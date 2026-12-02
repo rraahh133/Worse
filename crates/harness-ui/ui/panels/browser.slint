@@ -30,6 +30,8 @@ export global BrowserUi {
     callback key(string, bool, bool, bool, bool);
     // Ctrl+V: the user's clipboard text goes into the page.
     callback paste();
+    // Width, height of the page area (logical px): the page is laid out for it.
+    callback resize(float, float);
 }
 
 export component BrowserPanel inherits Rectangle {
@@ -127,6 +129,21 @@ export component BrowserPanel inherits Rectangle {
             // 网络视图打开时页面画面让出空间（不能用 if：地址栏会聚焦 page-keys）。
             visible: !NetUi.open;
             max-height: NetUi.open ? 0px : 100000px;
+            // 修复：网页按组件大小排版，不再固定 1280×800 留黑边。
+            function fit() {
+                if !NetUi.open && self.width > 40px && self.height > 40px {
+                    BrowserUi.resize((self.width - 2px) / 1px, (self.height - 2px) / 1px);
+                }
+            }
+            init => {
+                self.fit();
+            }
+            changed width => {
+                self.fit();
+            }
+            changed height => {
+                self.fit();
+            }
             clip: true;
             border-radius: Theme.radius-md;
             border-width: 1px;

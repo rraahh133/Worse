@@ -11,6 +11,7 @@ mod js;
 mod keys;
 mod launch;
 pub mod live;
+mod live_types;
 mod mcp;
 mod net_tools;
 mod page;

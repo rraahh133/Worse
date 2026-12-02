@@ -2,7 +2,7 @@
 //! user's mouse, wheel and keys to it. Runs on its own thread; knows nothing about the UI toolkit.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -15,61 +15,19 @@ use crate::cdp::Events;
 use crate::keys;
 use crate::page::{active_id, last_action, Browser};
 
-/// What the widget sends.
-#[derive(Debug, Clone)]
-pub enum Input {
-    /// `kind`: `down` / `up` / `move`; `x`, `y`: 0..1 of the picture; `button`: 0 left, 1 middle, 2 right.
-    Mouse {
-        kind: String,
-        x: f64,
-        y: f64,
-        button: u8,
-        clicks: u32,
-    },
-    /// Wheel at (`x`, `y`, 0..1) by (`dx`, `dy`) CSS px.
-    Wheel {
-        x: f64,
-        y: f64,
-        dx: f64,
-        dy: f64,
-    },
-    /// A key press as the UI toolkit reports it: the text (special keys use Slint's private-use characters).
-    Key {
-        text: String,
-        ctrl: bool,
-        alt: bool,
-        shift: bool,
-        meta: bool,
-    },
-    /// Text typed at once (a paste from the user's clipboard).
-    Text(String),
-    Navigate(String),
-    /// `back` / `forward` / `reload`.
-    History(String),
-    NewTab,
-}
+pub use crate::live_types::{Input, Update};
 
-/// What the widget shows.
-#[derive(Debug, Clone)]
-pub enum Update {
-    /// One JPEG frame of the active tab.
-    Frame(Vec<u8>),
-    Location {
-        title: String,
-        url: String,
-    },
-    /// Empty when everything works.
-    Status(String),
-    /// The last thing an agent did (`seq` changes with every action).
-    Caption {
-        seq: String,
-        text: String,
-    },
+/// State the widget sets and the feed thread reads.
+#[derive(Default)]
+struct Shared {
+    visible: AtomicBool,
+    /// Wanted page viewport in CSS px, `width << 32 | height`; 0 = the browser's own.
+    viewport: AtomicU64,
 }
 
 pub struct Live {
     tx: mpsc::UnboundedSender<Input>,
-    visible: Arc<AtomicBool>,
+    shared: Arc<Shared>,
 }
 
 impl Live {
@@ -79,14 +37,23 @@ impl Live {
 
     /// The widget is on screen: start (or stop) streaming.
     pub fn set_visible(&self, visible: bool) {
-        self.visible.store(visible, Ordering::SeqCst);
+        self.shared.visible.store(visible, Ordering::SeqCst);
+    }
+
+    /// The widget's page area changed size: the page is laid out for it (no black bars).
+    pub fn set_viewport(&self, width: u32, height: u32) {
+        let (w, h) = (
+            u64::from(width.clamp(320, 3840)),
+            u64::from(height.clamp(240, 2160)),
+        );
+        self.shared.viewport.store(w << 32 | h, Ordering::SeqCst);
     }
 }
 
 /// Starts the feed thread; `sink` receives updates on that thread.
 pub fn start(home: PathBuf, sink: impl Fn(Update) + Send + 'static) -> Live {
     let (tx, rx) = mpsc::unbounded_channel();
-    let visible = Arc::new(AtomicBool::new(false));
+    let visible = Arc::new(Shared::default());
     let shown = Arc::clone(&visible);
     std::thread::spawn(move || {
         let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
@@ -97,7 +64,10 @@ pub fn start(home: PathBuf, sink: impl Fn(Update) + Send + 'static) -> Live {
         };
         runtime.block_on(feed(home, rx, shown, sink));
     });
-    Live { tx, visible }
+    Live {
+        tx,
+        shared: visible,
+    }
 }
 
 const TICK: Duration = Duration::from_millis(400);
@@ -107,12 +77,12 @@ const STALL: Duration = Duration::from_secs(2);
 async fn feed(
     home: PathBuf,
     mut inputs: mpsc::UnboundedReceiver<Input>,
-    visible: Arc<AtomicBool>,
+    shared: Arc<Shared>,
     sink: impl Fn(Update),
 ) {
     let mut caption = String::new();
     loop {
-        while !visible.load(Ordering::SeqCst) {
+        while !shared.visible.load(Ordering::SeqCst) {
             tokio::time::sleep(TICK).await;
             while inputs.try_recv().is_ok() {}
         }
@@ -130,7 +100,7 @@ async fn feed(
             .call("Target.setDiscoverTargets", json!({"discover": true}), None)
             .await;
         // One tab after the other, until the browser goes away or the widget is hidden.
-        while visible.load(Ordering::SeqCst) && !browser.cdp.closed() {
+        while shared.visible.load(Ordering::SeqCst) && !browser.cdp.closed() {
             let tab = match browser.active().await {
                 Ok(tab) => tab,
                 Err(error) => {
@@ -164,13 +134,14 @@ async fn feed(
                     f64::from(crate::launch::VIEWPORT.1),
                 ),
                 quiet: Instant::now(),
+                viewport: 0,
             };
             stream
                 .run(
                     &home,
                     &mut events,
                     &mut inputs,
-                    &visible,
+                    &shared,
                     &mut caption,
                     &sink,
                 )
@@ -192,6 +163,8 @@ struct Stream<'a> {
     size: (f64, f64),
     /// Last frame or last bring-to-front.
     quiet: Instant,
+    /// Viewport applied to the page (`Shared::viewport`).
+    viewport: u64,
 }
 
 impl Stream<'_> {
@@ -201,7 +174,7 @@ impl Stream<'_> {
         home: &Path,
         events: &mut Events,
         inputs: &mut mpsc::UnboundedReceiver<Input>,
-        visible: &AtomicBool,
+        shared: &Shared,
         caption: &mut String,
         sink: &impl Fn(Update),
     ) {
@@ -222,11 +195,16 @@ impl Stream<'_> {
                     }
                 }
                 _ = tick.tick() => {
-                    if !visible.load(Ordering::SeqCst) || self.browser.cdp.closed() {
+                    if !shared.visible.load(Ordering::SeqCst) || self.browser.cdp.closed() {
                         return;
                     }
                     if active_id(home).is_some_and(|id| id != self.tab) {
                         return;
+                    }
+                    let want = shared.viewport.load(Ordering::SeqCst);
+                    if want != self.viewport {
+                        self.viewport = want;
+                        self.fit(want).await;
                     }
                     if self.quiet.elapsed() > STALL {
                         self.front().await;
@@ -249,6 +227,18 @@ impl Stream<'_> {
             .browser
             .cdp
             .call("Page.bringToFront", json!({}), Some(self.session));
+        let _ = call.await;
+    }
+
+    /// Lays the page out for the widget's size (the override ends with this session).
+    async fn fit(&self, want: u64) {
+        let (w, h) = (want >> 32, want & 0xffff_ffff);
+        let metrics = json!({"width": w, "height": h, "deviceScaleFactor": 0, "mobile": false});
+        let call = self.browser.cdp.call(
+            "Emulation.setDeviceMetricsOverride",
+            metrics,
+            Some(self.session),
+        );
         let _ = call.await;
     }
 

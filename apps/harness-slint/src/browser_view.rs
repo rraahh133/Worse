@@ -69,6 +69,14 @@ pub(crate) fn install(window: &AppWindow, home: &Path) {
             meta,
         });
     });
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    ui.on_resize(|w, h| {
+        STATE.with(|s| {
+            if let Some(live) = &s.borrow().live {
+                live.set_viewport(w.max(0.0).round() as u32, h.max(0.0).round() as u32);
+            }
+        });
+    });
     ui.on_paste(|| {
         if let Some(text) = clipboard_text().filter(|t| !t.is_empty()) {
             send(Input::Text(text));

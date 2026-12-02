@@ -94,8 +94,17 @@ export component PickerBar inherits Rectangle {
     property <int> count: (DockUi.modes.length > 0 ? 1 : 0) + (DockUi.models.length > 0 ? 1 : 0) + (DockUi.efforts.length > 0 ? 1 : 0);
     property <length> full-w: root.mode-w + root.model-w + root.effort-w + max(0, root.count - 1) * root.gap;
     property <bool> collapsible: DockUi.modes.length > 0 || DockUi.efforts.length > 0;
-    property <length> medium-w: root.model-w + (DockUi.models.length > 0 ? root.gap : 0px) + Theme.control;
-    property <string> level: root.full-w <= root.width || !root.collapsible ? "full" : root.medium-w <= root.width ? "medium" : "compact";
+    // 修复：窄的组件里 Mode 按钮（如 Machine）被收进选项弹窗看不到；现在先收 Effort、再收 Model，Mode 一直显示，
+    // 只有连 Mode + 选项按钮都放不下时才全部收起（"tiny"）。
+    // medium = Model (no effort) + Mode + options button; compact = Mode + options button; tiny = options only.
+    property <length> model-only-w: DockUi.models.length > 0 ? model-only-t.preferred-width + root.chrome : 0px;
+    property <bool> more-in-popup: DockUi.efforts.length > 0;
+    property <length> medium-w: root.model-only-w + root.gap + root.mode-w + (root.more-in-popup ? root.gap + Theme.control : 0px);
+    property <length> compact-w: root.mode-w + (DockUi.models.length > 0 || DockUi.efforts.length > 0 ? root.gap + Theme.control : 0px);
+    property <string> level: root.full-w <= root.width || !root.collapsible ? "full"
+        : DockUi.models.length > 0 && DockUi.modes.length > 0 && root.medium-w <= root.width ? "medium"
+        : DockUi.modes.length > 0 && root.compact-w <= root.width ? "compact"
+        : "tiny";
     init => {
         DockUi.picker-layout = root.level;
     }
@@ -129,12 +138,20 @@ export component PickerBar inherits Rectangle {
         font-size: Theme.ui-base;
         accessible-role: none;
     }
+    model-only-t := Text {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        text: DockUi.model-name;
+        font-size: Theme.ui-base;
+        accessible-role: none;
+    }
     HorizontalLayout {
         x: 0px;
         width: self.preferred-width;
         height: root.height;
         spacing: root.gap;
-        if root.level != "compact" && DockUi.models.length > 0: PickerButton {
+        if (root.level == "full" || root.level == "medium") && DockUi.models.length > 0: PickerButton {
             which: "model";
             value: DockUi.efforts.length > 0 && root.level == "full" ? DockUi.model-name + "  " + DockUi.effort-name : DockUi.model-name;
         }
@@ -142,11 +159,11 @@ export component PickerBar inherits Rectangle {
             which: "effort";
             value: DockUi.effort-name;
         }
-        if root.level == "full" && DockUi.modes.length > 0: PickerButton {
+        if root.level != "tiny" && DockUi.modes.length > 0: PickerButton {
             which: "mode";
             value: DockUi.mode-name;
         }
-        if root.level != "full": VerticalLayout {
+        if root.level == "tiny" || (root.level != "full" && (root.more-in-popup || (root.level == "compact" && DockUi.models.length > 0))): VerticalLayout {
             alignment: center;
             OptionsButton { }
         }

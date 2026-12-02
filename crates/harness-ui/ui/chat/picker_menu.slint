@@ -383,10 +383,11 @@ export component PickerMenu inherits HorizontalLayout {
         width: 280px;
         accessible-role: AccessibleRole.groupbox;
         accessible-label: @tr("Mode & effort");
-        if DockUi.modes.length > 0: OptionSection {
+        // Mode has its own button except at the narrowest level ("tiny", picker_bar.slint).
+        if DockUi.picker-layout == "tiny" && DockUi.modes.length > 0: OptionSection {
             which: "mode";
         }
-        if DockUi.picker-layout == "compact" && DockUi.models.length > 0: OptionSection {
+        if (DockUi.picker-layout == "compact" || DockUi.picker-layout == "tiny") && DockUi.models.length > 0: OptionSection {
             which: "model";
         }
         if DockUi.efforts.length > 0: OptionSection {

@@ -49,8 +49,15 @@ export component PanePickerBar inherits Rectangle {
     property <int> count: (root.dock.modes.length > 0 ? 1 : 0) + (root.dock.models.length > 0 ? 1 : 0) + (root.dock.efforts.length > 0 ? 1 : 0);
     property <length> full-w: root.mode-w + root.model-w + root.effort-w + max(0, root.count - 1) * root.gap;
     property <bool> collapsible: root.dock.modes.length > 0 || root.dock.efforts.length > 0;
-    property <length> medium-w: root.model-w + (root.dock.models.length > 0 ? root.gap : 0px) + Theme.control;
-    property <string> level: root.full-w <= root.width || !root.collapsible ? "full" : root.medium-w <= root.width ? "medium" : "compact";
+    // 修复：与主输入框一致，Mode 按钮一直显示（见 chat/picker_bar.slint）；最窄时才全部收进选项按钮（"tiny"）。
+    property <length> model-only-w: root.dock.models.length > 0 ? model-only-t.preferred-width + root.chrome : 0px;
+    property <bool> more-in-popup: root.dock.efforts.length > 0;
+    property <length> medium-w: root.model-only-w + root.gap + root.mode-w + (root.more-in-popup ? root.gap + Theme.control : 0px);
+    property <length> compact-w: root.mode-w + (root.dock.models.length > 0 || root.dock.efforts.length > 0 ? root.gap + Theme.control : 0px);
+    property <string> level: root.full-w <= root.width || !root.collapsible ? "full"
+        : root.dock.models.length > 0 && root.dock.modes.length > 0 && root.medium-w <= root.width ? "medium"
+        : root.dock.modes.length > 0 && root.compact-w <= root.width ? "compact"
+        : "tiny";
     init => {
         root.layout = root.level;
     }
@@ -82,12 +89,20 @@ export component PanePickerBar inherits Rectangle {
         font-size: Theme.ui-base;
         accessible-role: none;
     }
+    model-only-t := Text {
+        visible: false;
+        width: 0px;
+        height: 0px;
+        text: root.dock.model-name;
+        font-size: Theme.ui-base;
+        accessible-role: none;
+    }
     HorizontalLayout {
         x: 0px;
         width: self.preferred-width;
         height: root.height;
         spacing: root.gap;
-        if root.level != "compact" && root.dock.models.length > 0: PanePickerButton {
+        if (root.level == "full" || root.level == "medium") && root.dock.models.length > 0: PanePickerButton {
             dock: root.dock;
             which: "model";
             value: root.dock.efforts.length > 0 && root.level == "full" ? root.dock.model-name + "  " + root.dock.effort-name : root.dock.model-name;
@@ -101,14 +116,14 @@ export component PanePickerBar inherits Rectangle {
             open <=> root.open;
             anchor <=> root.anchor;
         }
-        if root.level == "full" && root.dock.modes.length > 0: PanePickerButton {
+        if root.level != "tiny" && root.dock.modes.length > 0: PanePickerButton {
             dock: root.dock;
             which: "mode";
             value: root.dock.mode-name;
             open <=> root.open;
             anchor <=> root.anchor;
         }
-        if root.level != "full": VerticalLayout {
+        if root.level == "tiny" || (root.level != "full" && (root.more-in-popup || (root.level == "compact" && root.dock.models.length > 0))): VerticalLayout {
             alignment: center;
             IconButton {
                 icon: Icons.sliders-horizontal;
@@ -264,14 +279,14 @@ export component PanePickerMenu inherits HorizontalLayout {
     }
     if root.open == "options": MenuShell {
         width: 280px;
-        if root.dock.modes.length > 0: PaneOptionSection {
+        if root.layout == "tiny" && root.dock.modes.length > 0: PaneOptionSection {
             dock: root.dock;
             which: "mode";
             pick(which, id) => {
                 root.pick(which, id);
             }
         }
-        if root.layout == "compact" && root.dock.models.length > 0: PaneOptionSection {
+        if (root.layout == "compact" || root.layout == "tiny") && root.dock.models.length > 0: PaneOptionSection {
             dock: root.dock;
             which: "model";
             pick(which, id) => {

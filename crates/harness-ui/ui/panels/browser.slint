@@ -4,6 +4,7 @@
 import { Theme } from "../theme/tokens.slint";
 import { Icons } from "../components/icons.slint";
 import { IconButton } from "../components/controls_basic.slint";
+import { NetUi, NetPanel } from "browser_net.slint";
 
 export global BrowserUi {
     in property <image> frame;
@@ -107,9 +108,25 @@ export component BrowserPanel inherits Rectangle {
                     BrowserUi.new-tab();
                 }
             }
+            IconButton {
+                icon: Icons.network;
+                label: @tr("Network");
+                size: 28px;
+                active: NetUi.open;
+                clicked => {
+                    NetUi.open = !NetUi.open;
+                    NetUi.show(NetUi.open);
+                }
+            }
+        }
+        if NetUi.open: NetPanel {
+            vertical-stretch: 1;
         }
         view := Rectangle {
             vertical-stretch: 1;
+            // 网络视图打开时页面画面让出空间（不能用 if：地址栏会聚焦 page-keys）。
+            visible: !NetUi.open;
+            max-height: NetUi.open ? 0px : 100000px;
             clip: true;
             border-radius: Theme.radius-md;
             border-width: 1px;

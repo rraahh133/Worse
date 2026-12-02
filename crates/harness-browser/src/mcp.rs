@@ -35,6 +35,9 @@ pub fn run() -> ExitCode {
 }
 
 async fn serve(home: PathBuf) {
+    // 网络抓包：应用没开时也由 MCP 进程录制（锁保证只有一个录制者）。
+    let recording = home.clone();
+    tokio::spawn(async move { crate::capture::record(&recording).await });
     let mut server = Server {
         home,
         browser: None,

@@ -1,0 +1,254 @@
+// Network view of the Browser widget: every request Harness's browser made (like HTTP Toolkit), with headers,
+// cookies and bodies. Data: NetUi, filled by src/browser_net.rs from <home>/browser/capture.
+import { ListView, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { Icons } from "../components/icons.slint";
+import { IconButton } from "../components/controls_basic.slint";
+
+export struct NetRow {
+    id: int,
+    method: string,
+    status: string,
+    kind: string,
+    size: string,
+    ms: string,
+    url: string,
+    bad: bool,
+}
+
+export global NetUi {
+    // The network view is on screen (the list refreshes only then).
+    in-out property <bool> open;
+    in property <[NetRow]> rows;
+    // Matching requests in all (rows holds the newest of them).
+    in property <int> total;
+    in property <bool> recording: true;
+    in-out property <int> selected: -1;
+    in property <string> detail;
+    // Short result of the last action ("Copied", "Saved to …").
+    in property <string> note;
+    callback show(bool);
+    callback filter(string);
+    callback record(bool);
+    callback clear();
+    callback select(int);
+    callback copy-curl(int);
+    callback export();
+}
+
+component NetLine inherits Rectangle {
+    in property <NetRow> item;
+    in property <bool> chosen;
+    callback picked;
+    height: 24px;
+    background: root.chosen ? Theme.menu-hover : touch.has-hover ? Theme.hover : transparent;
+    border-radius: Theme.radius-sm;
+    touch := TouchArea {
+        clicked => {
+            root.picked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 8px;
+        Text {
+            width: 44px;
+            text: root.item.method;
+            font-family: Theme.mono-font;
+            font-size: Theme.ui-xs;
+            color: Theme.foreground;
+            vertical-alignment: center;
+        }
+        Text {
+            width: 30px;
+            text: root.item.status;
+            font-family: Theme.mono-font;
+            font-size: Theme.ui-xs;
+            color: root.item.bad ? Theme.destructive : Theme.success;
+            vertical-alignment: center;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.item.url;
+            font-size: Theme.ui-xs;
+            color: Theme.foreground;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            width: 52px;
+            text: root.item.kind;
+            font-size: Theme.ui-xs;
+            color: Theme.foreground-subtlest;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            width: 58px;
+            text: root.item.size;
+            font-size: Theme.ui-xs;
+            color: Theme.foreground-subtlest;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Text {
+            width: 52px;
+            text: root.item.ms;
+            font-size: Theme.ui-xs;
+            color: Theme.foreground-subtlest;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component NetPanel inherits Rectangle {
+    background: Theme.dark ? #0b0c0e : #ffffff;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+    VerticalLayout {
+        padding: 6px;
+        spacing: 6px;
+        HorizontalLayout {
+            height: 28px;
+            spacing: 4px;
+            // Record / pause.
+            Rectangle {
+                width: 28px;
+                border-radius: Theme.radius-sm;
+                background: rec-touch.has-hover ? Theme.hover : transparent;
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    border-radius: NetUi.recording ? 5px : 2px;
+                    background: NetUi.recording ? Theme.destructive : Theme.foreground-subtlest;
+                }
+                rec-touch := TouchArea {
+                    clicked => {
+                        NetUi.record(!NetUi.recording);
+                    }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Theme.radius-sm;
+                background: find.has-focus ? Theme.input-focused : Theme.input;
+                border-width: 1px;
+                border-color: find.has-focus ? Theme.input-border-focused : Theme.input-border;
+                find := TextInput {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    single-line: true;
+                    font-size: Theme.ui-sm;
+                    color: Theme.foreground;
+                    accessible-label: @tr("Filter requests");
+                    edited => {
+                        NetUi.filter(self.text);
+                    }
+                }
+                if find.text == "": Text {
+                    x: 8px;
+                    text: @tr("Filter: URL, method, type");
+                    font-size: Theme.ui-sm;
+                    color: Theme.foreground-subtlest;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: NetUi.note != "" ? NetUi.note : NetUi.total + " " + @tr("requests");
+                font-size: Theme.ui-xs;
+                color: Theme.foreground-subtlest;
+                vertical-alignment: center;
+            }
+            IconButton {
+                icon: Icons.download;
+                label: @tr("Export HAR");
+                size: 28px;
+                clicked => {
+                    NetUi.export();
+                }
+            }
+            IconButton {
+                icon: Icons.trash-2;
+                label: @tr("Clear");
+                size: 28px;
+                clicked => {
+                    NetUi.clear();
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            ListView {
+                horizontal-stretch: 1;
+                for row in NetUi.rows: NetLine {
+                    item: row;
+                    chosen: row.id == NetUi.selected;
+                    picked => {
+                        NetUi.select(row.id);
+                    }
+                }
+            }
+            if NetUi.selected >= 0: Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Theme.radius-sm;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    HorizontalLayout {
+                        height: 28px;
+                        padding-left: 6px;
+                        spacing: 2px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: "#" + NetUi.selected;
+                            font-family: Theme.mono-font;
+                            font-size: Theme.ui-xs;
+                            color: Theme.foreground-subtlest;
+                            vertical-alignment: center;
+                        }
+                        IconButton {
+                            icon: Icons.copy;
+                            label: @tr("Copy as cURL");
+                            size: 26px;
+                            clicked => {
+                                NetUi.copy-curl(NetUi.selected);
+                            }
+                        }
+                        IconButton {
+                            icon: Icons.x;
+                            label: @tr("Close");
+                            size: 26px;
+                            clicked => {
+                                NetUi.select(-1);
+                            }
+                        }
+                    }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        content-width: self.visible-width;
+                        content-height: body.preferred-height + 16px;
+                        body := TextInput {
+                            x: 8px;
+                            y: 4px;
+                            width: parent.visible-width - 16px;
+                            text: NetUi.detail;
+                            read-only: true;
+                            single-line: false;
+                            wrap: char-wrap;
+                            font-family: Theme.mono-font;
+                            font-size: Theme.ui-xs;
+                            color: Theme.foreground;
+                            selection-background-color: Theme.text-selection;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

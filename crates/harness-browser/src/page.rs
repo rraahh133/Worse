@@ -133,12 +133,22 @@ impl Browser {
     /// # Errors
     /// The browser refused.
     pub async fn new_tab(&self, url: &str) -> Result<Tab, String> {
+        // 修复：先开空白页再导航，网络抓包才来得及挂上，首个文档请求不会漏录。
         let result = self
             .cdp
-            .call("Target.createTarget", json!({"url": url}), None)
+            .call("Target.createTarget", json!({"url": "about:blank"}), None)
             .await?;
         let id = str_of(&result, "targetId");
         set_active_id(&self.home, &id);
+        if url != "about:blank" {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            let session = self.attach(&id).await?;
+            let go = self
+                .cdp
+                .call("Page.navigate", json!({"url": url}), Some(&session));
+            let _ = go.await;
+            self.detach(&session).await;
+        }
         Ok(Tab {
             id,
             title: String::new(),

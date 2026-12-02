@@ -5,12 +5,14 @@
 //! widget and forwards the user's input to it (`live`).
 
 mod actions;
+pub mod capture;
 mod cdp;
 mod js;
 mod keys;
 mod launch;
 pub mod live;
 mod mcp;
+mod net_tools;
 mod page;
 mod run;
 mod tools;

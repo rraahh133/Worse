@@ -8,7 +8,8 @@ user watches live in Harness's Browser widget. Use it for web tasks instead of c
 mouse or types into their apps. Workflow: browser_navigate, then browser_snapshot to get the numbered [ref] of every \
 button, link and field, then browser_click / browser_type / browser_select with that ref; take a new snapshot after the \
 page changes. browser_screenshot shows what the page looks like. If a site needs the user to sign in, ask them to do it \
-in the Browser widget.";
+in the Browser widget. browser_network shows every HTTP request the browser made (headers, cookies, bodies) for \
+API analysis; the bodies and cookies are the user's, so quote only what the task needs.";
 
 fn tool(name: &str, description: &str, properties: &Value, required: &[&str]) -> Value {
     json!({
@@ -107,5 +108,6 @@ pub fn list() -> Value {
             &json!({"text": {"type": "string"}, "seconds": {"type": "number"}}),
             &[],
         ),
+        crate::net_tools::definition(),
     ])
 }

@@ -74,6 +74,9 @@ impl Server {
         if name == "browser_tabs" {
             return self.tabs(args).await;
         }
+        if name == "browser_network" {
+            return crate::net_tools::run(&self.home, args);
+        }
         let session = self.session().await?;
         let page = Page {
             cdp: self.cdp()?,

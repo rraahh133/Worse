@@ -185,12 +185,55 @@ fn compact(turn: &ContextTurn) -> String {
     )
 }
 
+/// Tool rows that carry no work for the next agent (Codex's approval reviewer).
+const NOISE_TOOLS: [&str; 1] = ["Guardian Review"];
+
+/// Progress output redrawn with carriage returns (`git clone`'s "Updating files: 1%…100%") keeps only its
+/// final state.
+fn last_redraw(text: &str) -> String {
+    if !text.contains('\r') {
+        return text.to_owned();
+    }
+    text.split('\n')
+        .map(|line| {
+            line.trim_end_matches('\r')
+                .rsplit('\r')
+                .next()
+                .unwrap_or("")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// 修复：交接种子里塞满了 Codex 的 git 进度输出（数千字符的 "Updating files: 25%…"）和 Guardian Review
+/// 审批行，每个新会话都要为这些无用字符付费；只保留进度的最终状态，去掉审批行。
+fn denoise(turn: &ContextTurn) -> ContextTurn {
+    ContextTurn {
+        seq: turn.seq,
+        agent: turn.agent.clone(),
+        user: last_redraw(&turn.user),
+        assistant: last_redraw(&turn.assistant),
+        tools: turn
+            .tools
+            .iter()
+            .filter(|t| !NOISE_TOOLS.contains(&t.title.trim()))
+            .map(|t| ToolDigest {
+                title: t.title.clone(),
+                input: t.input.clone(),
+                output: last_redraw(&t.output),
+            })
+            .collect(),
+    }
+}
+
 /// Renders turns within `budget`: the newest verbatim (up to 60% of the budget, or the whole budget for the
 /// newest turn alone), then condensed turns (user request, head and tail of the answer, tool titles) up to
 /// 85%, then one-line turns; the oldest are dropped with a note.
 #[must_use]
 pub fn render_history(turns: &[ContextTurn], budget: usize) -> String {
     type Tier = (fn(&ContextTurn) -> String, usize);
+    let cleaned: Vec<ContextTurn> = turns.iter().map(denoise).collect();
+    let turns = cleaned.as_slice();
     let tiers: [Tier; 3] = [
         (full, budget / 10 * 6),
         (condensed, budget / 100 * 85),

@@ -124,3 +124,30 @@ fn seed_stays_inside_the_budget() {
     assert!(small.len() < 16_000 + 400, "{}", small.len());
     assert!(full.len() > small.len() * 3);
 }
+
+#[test]
+fn drops_progress_redraws_and_approval_rows() {
+    let turn = ContextTurn {
+        seq: 1,
+        agent: "Codex".into(),
+        user: "hi".into(),
+        assistant: "Cloning\nUpdating files:  1% (1/4)\rUpdating files: 100% (4/4), done.\nok"
+            .into(),
+        tools: vec![
+            ToolDigest {
+                title: "Guardian Review".into(),
+                input: String::new(),
+                output: "Status: Approved".into(),
+            },
+            ToolDigest {
+                title: "Read a.rs".into(),
+                input: String::new(),
+                output: "fn a() {}".into(),
+            },
+        ],
+    };
+    let text = render_history(&[turn], 8_000);
+    assert!(text.contains("Updating files: 100% (4/4), done."));
+    assert!(!text.contains("1% (1/4)") && !text.contains("Guardian Review"));
+    assert!(text.contains("Read a.rs"));
+}

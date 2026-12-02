@@ -10,8 +10,16 @@ impl Worker {
         let Some(ws) = self.ws.clone() else {
             return;
         };
+        // 修复：大仓库/慢磁盘上 git status 比文件变化（300ms 防抖）还慢时，每次变化都新起一个 git，
+        // 旧的只丢结果不停进程，几十个 git 同时跑把 CPU 和磁盘占满。现在同一时间只跑一个，
+        // 期间的变化合并成结束后的一次刷新。
+        if self.git_running.is_some() {
+            self.git_again = true;
+            return;
+        }
         self.git_seq = self.next_seq();
         let seq = self.git_seq;
+        self.git_running = Some(seq);
         if show_loading {
             view::git_loading(&self.window, true);
         }
@@ -144,6 +152,17 @@ impl Worker {
         };
         self.git = Some(status);
         view::git_status(&self.window, view);
+    }
+
+    /// The status run `seq` ended: start the refresh that was asked for meanwhile.
+    pub(super) fn git_finished(&mut self, seq: u64) {
+        if self.git_running != Some(seq) {
+            return;
+        }
+        self.git_running = None;
+        if std::mem::take(&mut self.git_again) {
+            self.git_refresh(false);
+        }
     }
 
     /// A shown working-tree diff follows the files (watcher / git action).

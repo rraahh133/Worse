@@ -7,6 +7,9 @@ impl Worker {
     // ---- results and events -----------------------------------------------------------------------------------
 
     pub(super) fn done(&mut self, done: Done) {
+        if let Done::Git(seq, _) = &done {
+            self.git_finished(*seq);
+        }
         match done {
             Done::Git(seq, result) if seq == self.git_seq => match result {
                 Ok(status) => self.apply_git(status),

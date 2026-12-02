@@ -98,6 +98,10 @@ struct Worker {
     git: Option<GitStatus>,
     watch: Option<String>,
     git_due: Option<Instant>,
+    /// The `git status` run in flight; at most one at a time.
+    git_running: Option<u64>,
+    /// Files changed while it ran: refresh once more when it ends.
+    git_again: bool,
     diff_seq: u64,
     diff_source: Option<DiffSource>,
     diff_files: Vec<FileDiff>,
@@ -171,6 +175,8 @@ pub(crate) fn run(
             git: None,
             watch: None,
             git_due: None,
+            git_running: None,
+            git_again: false,
             diff_seq: 0,
             diff_source: None,
             diff_files: Vec::new(),
@@ -318,6 +324,8 @@ impl Worker {
         self.watch = None;
         self.git = None;
         self.git_due = None;
+        // 旧工作区仍在跑的 status 结果作废（它结束后会按新工作区再刷新一次）。
+        self.git_seq = self.next_seq();
         self.diff_source = None;
         self.diff_files.clear();
         self.diff_current = 0;

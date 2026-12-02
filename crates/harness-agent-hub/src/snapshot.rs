@@ -4,8 +4,10 @@
 //! tree object (`git add -A` + `git write-tree` under `GIT_INDEX_FILE`). The user's index, worktree, HEAD and
 //! refs are never modified; only blob/tree objects are added, as `git stash create` does.
 
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::Duration;
 
 use harness_core_api::diff::{parse_unified, FileDiff};
@@ -16,6 +18,20 @@ use crate::util::new_id;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+#[cfg(windows)]
+const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+
+/// One snapshot at a time per workspace: every turn of every session takes two (`git add -A` over the whole
+/// worktree), and many agents in one big repository must not hash it in parallel.
+fn workspace_gate(workspace: &Path) -> Arc<tokio::sync::Mutex<()>> {
+    static GATES: OnceLock<StdMutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>> =
+        OnceLock::new();
+    let gates = GATES.get_or_init(StdMutex::default);
+    let mut map = gates
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    Arc::clone(map.entry(workspace.to_path_buf()).or_default())
+}
 
 /// Upper bound of one git invocation (a stuck git must not hold the session actor forever).
 const GIT_LIMIT: Duration = Duration::from_secs(120);
@@ -50,8 +66,9 @@ async fn git(
     if let Some(index) = index_file {
         command.env("GIT_INDEX_FILE", index);
     }
+    // 快照是后台工作：低优先级运行，不和用户抢 CPU/磁盘。
     #[cfg(windows)]
-    command.creation_flags(CREATE_NO_WINDOW);
+    command.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
     let mut child = command.spawn().map_err(|e| format!("git: {e}"))?;
     let mut stdout = child.stdout.take().ok_or("git: no stdout")?;
     let mut stderr = child.stderr.take().ok_or("git: no stderr")?;
@@ -102,6 +119,9 @@ pub(crate) async fn git_text(cwd: &Path, args: &[&str]) -> Result<String, String
 /// Snapshot of `workspace` as a git tree id; `Ok(None)` when it is not inside a git work tree (or git is
 /// missing). `tmp_dir` holds the temporary index copy (removed again).
 pub(crate) async fn take(tmp_dir: &Path, workspace: &Path) -> Result<Option<String>, String> {
+    // 修复：多个会话同时开始/结束回合时，同一仓库会并行跑多份 git add -A，CPU 和磁盘被占满。
+    let gate = workspace_gate(workspace);
+    let _turn = gate.lock().await;
     let Ok(inside) = git_text(workspace, &["rev-parse", "--is-inside-work-tree"]).await else {
         return Ok(None);
     };

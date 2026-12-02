@@ -8,11 +8,11 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use slint::{ComponentHandle, FilterModel, Model, ModelRc, VecModel};
 
 use super::{
-    history, one_line, thumbs, tool_status, turn_status, turns, with_state, ChatItem, Command,
-    Event, Item, ItemId, MdBlock, PermOption, PermissionOptionKind, SessionId, UiState,
+    history, one_line, thumbs, tool_status, turn_status, turns, with_state, ChatItem, ChatView,
+    Command, Event, Item, ItemId, MdBlock, PermOption, PermissionOptionKind, SessionId, UiState,
 };
 use crate::ui::GridUi;
 
@@ -46,6 +46,8 @@ pub use options::{pane_pick, pane_queue, pane_queue_edit, pane_queue_move, pane_
 #[derive(Default)]
 struct Pane {
     chat: Rc<VecModel<ChatItem>>,
+    /// What the widget lists: `chat` without the folded tool rows (like the main chat's `CHAT_VIEW`).
+    view: Option<Rc<ChatView>>,
     rows: HashMap<ItemId, usize>,
     texts: HashMap<ItemId, String>,
     blocks: HashMap<ItemId, Rc<VecModel<MdBlock>>>,
@@ -59,7 +61,16 @@ struct Pane {
 
 impl Pane {
     fn new(session: &str) -> Self {
+        // 修复：折叠的工具行高度为 0，ListView 用可见行估算行高；可见区全是折叠行时估算为 0，整个额外聊天变成空白。
+        // 与主聊天一样先过滤掉折叠行再交给列表。
+        let chat = Rc::new(VecModel::default());
+        let shown = |row: &ChatItem| !row.folded;
         Self {
+            view: Some(Rc::new(FilterModel::new(
+                chat.clone(),
+                shown as fn(&ChatItem) -> bool,
+            ))),
+            chat,
             turn: turns::TurnState::for_pane(),
             active: Some(session.to_owned()),
             ..Self::default()
@@ -97,7 +108,8 @@ pub fn pane_view(session: &str) -> Option<(ModelRc<ChatItem>, PaneShow)> {
     PANES.with(|p| {
         let p = p.try_borrow().ok()?;
         let pane = p.get(session)?;
-        Some((ModelRc::from(pane.chat.clone()), pane.show.clone()))
+        let view = pane.view.clone()?;
+        Some((ModelRc::from(view), pane.show.clone()))
     })
 }
 

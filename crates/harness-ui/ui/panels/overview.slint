@@ -5,6 +5,8 @@ import { ChatUi, OutputRow } from "../chat/globals.slint";
 import { SubagentList, BackgroundTaskList } from "../chat/turns.slint";
 import { PanelGit, PanelNav } from "globals.slint";
 import { SectionHeader, InfoRow, LegendRow, OutputItem } from "./overview_parts.slint";
+import { GridUi } from "../layout/grid_ui.slint";
+import { OverviewChats } from "./overview_chats.slint";
 export { SectionHeader, InfoRow, LegendRow, OutputItem }
 
 export component OverviewPanel inherits Rectangle {
@@ -192,6 +194,11 @@ export component OverviewPanel inherits Rectangle {
                     }
                 }
             }
+            if GridUi.peeks.length > 0: Rectangle {
+                height: 1px;
+                background: Theme.section-line;
+            }
+            if GridUi.peeks.length > 0: OverviewChats { }
             if ChatUi.subagents.length > 0 || ChatUi.background-tasks.length > 0: Rectangle {
                 height: 1px;
                 background: Theme.section-line;

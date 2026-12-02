@@ -1,0 +1,109 @@
+// Overview of the extra chat widgets on the grid: one card per chat (slot colour, title, agent and state, its own
+// context window). The Overview panel scrolls, so every chat is listed however many there are.
+// 修复：Overview 只显示主聊天的信息；多个额外聊天时也要能在这里看到每一个。
+import { Theme } from "../theme/tokens.slint";
+import { GridUi, PeekView } from "../layout/grid_ui.slint";
+import { SectionHeader } from "./overview_parts.slint";
+
+component ChatCard inherits Rectangle {
+    in property <PeekView> view;
+    property <bool> empty: root.view.session == "";
+    property <float> used: root.view.usage.known ? clamp(root.view.usage.ratio, 0, 1) : 0;
+    height: col.preferred-height;
+    border-radius: Theme.radius-md;
+    background: ta.has-hover && !root.empty ? Theme.surface-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.view.cell.title;
+    accessible-action-default => {
+        if !root.empty {
+            GridUi.focus(root.view.cell.id);
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: root.empty ? default : pointer;
+        clicked => {
+            if !root.empty {
+                GridUi.focus(root.view.cell.id);
+            }
+        }
+        changed has-hover => {
+            if self.has-hover {
+                GridUi.hover-slot = root.view.cell.slot;
+            } else if GridUi.hover-slot == root.view.cell.slot {
+                GridUi.hover-slot = 0;
+            }
+        }
+    }
+    col := VerticalLayout {
+        padding: 6px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: GridUi.slot-color(root.view.cell.slot);
+                opacity: root.view.running ? 0.45 + 0.55 * abs(sin(animation-tick() / 1ms * 0.2deg)) : 1;
+            }
+            Text {
+                text: root.view.cell.title;
+                font-size: Theme.ui-sm;
+                font-weight: Theme.weight-medium;
+                color: root.empty ? Theme.muted : Theme.foreground;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            if root.view.usage.known: Text {
+                text: round(root.used * 100) + "%";
+                font-size: 11px;
+                color: Theme.muted;
+            }
+        }
+        if !root.empty: Text {
+            text: (root.view.paused ? @tr("Paused") : root.view.running ? @tr("Working…") : @tr("Idle"))
+                + (root.view.agent != "" ? "  ·  " + root.view.agent : "")
+                + (root.view.queued > 0 ? "  ·  " + @tr("{0} queued", root.view.queued) : "")
+                + (root.view.perm-visible ? "  ·  " + @tr("needs permission") : "");
+            font-size: 11px;
+            color: root.view.perm-visible ? Theme.destructive-surface-foreground : Theme.muted;
+            overflow: elide;
+        }
+        if !root.empty && root.view.usage.known: VerticalLayout {
+            spacing: 3px;
+            Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                clip: true;
+                background: Theme.foreground.with-alpha(0.1);
+                Rectangle {
+                    x: 0;
+                    width: parent.width * root.used;
+                    height: parent.height;
+                    background: GridUi.slot-color(root.view.cell.slot);
+                }
+            }
+            Text {
+                text: root.view.usage.text;
+                font-size: 11px;
+                color: Theme.foreground-subtle;
+            }
+        }
+    }
+}
+
+export component OverviewChats inherits VerticalLayout {
+    spacing: 4px;
+    chats := SectionHeader {
+        text: "Other chats";
+        open: true;
+        detail: GridUi.peeks.length + "";
+    }
+    if chats.open: VerticalLayout {
+        spacing: 2px;
+        for p in GridUi.peeks: ChatCard {
+            view: p;
+        }
+    }
+}

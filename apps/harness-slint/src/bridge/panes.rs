@@ -37,9 +37,13 @@ pub struct PaneShow {
     pub queue: Vec<(String, String)>,
     /// Context window of the session: tokens used and the window size (0 = not reported).
     pub usage: (u64, u64),
+    /// Subagents and background tasks of the session (Overview "Other chats").
+    pub procs: events::Procs,
 }
 
+mod events;
 mod options;
+use events::event_session;
 pub use options::{pane_pick, pane_queue, pane_queue_edit, pane_queue_move, pane_send_context};
 
 /// One extra chat: the `UiState` fields it swaps in, plus what it shows.
@@ -182,30 +186,6 @@ pub fn pane_permission(session: &str, request: i32, option: &str) {
         s.swap_pane(&mut pane);
         put(session.to_owned(), pane);
     });
-}
-
-/// Session an event belongs to, for the kinds an extra chat shows.
-fn event_session(event: &Event) -> Option<&str> {
-    match event {
-        Event::SessionOpened { session, .. } => Some(&session.id),
-        Event::ItemAdded { session, .. }
-        | Event::TextDelta { session, .. }
-        | Event::TurnEnded { session, .. }
-        | Event::ToolUpdated { session, .. }
-        | Event::ToolTitle { session, .. }
-        | Event::ToolDetail { session, .. }
-        | Event::Thought { session, .. }
-        | Event::PermissionRequested { session, .. }
-        | Event::PermissionChoices { session, .. }
-        | Event::PermissionCleared { session, .. }
-        | Event::Sticky { session, .. }
-        | Event::Running { session, .. }
-        | Event::Queue { session, .. }
-        | Event::Paused { session, .. }
-        | Event::Usage { session, .. }
-        | Event::SessionOptions { session, .. } => Some(session),
-        _ => None,
-    }
 }
 
 fn index_of(request: u64) -> i32 {
@@ -392,6 +372,9 @@ impl UiState {
             // 修复：额外聊天的用量弹窗显示主聊天的上下文；现在记下这个会话自己的用量。
             Event::Usage { usage, .. } => show.usage = (usage.used, usage.size),
             event @ Event::SessionOptions { .. } => options::apply(show, event),
+            event @ (Event::Subagents { .. } | Event::BackgroundTasks { .. }) => {
+                events::apply(self, &mut show.procs, &event);
+            }
             _ => {}
         }
     }

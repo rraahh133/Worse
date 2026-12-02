@@ -63,6 +63,15 @@ export struct PaneUsage {
     plan-current: [PlanSimple],
 }
 
+// Subagents and background tasks of an extra chat's session (Overview "Other chats"); `lines` = the running ones.
+export struct PaneProcs {
+    subagents: int,
+    subagents-running: int,
+    tasks: int,
+    tasks-running: int,
+    lines: [string],
+}
+
 export struct PeekView {
     cell: GridCell,
     session: string,
@@ -86,6 +95,7 @@ export struct PeekView {
     sticky: string,
     dock: PaneDock,
     usage: PaneUsage,
+    procs: PaneProcs,
     files: [PeekOption],
 }
 

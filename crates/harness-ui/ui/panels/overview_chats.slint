@@ -70,6 +70,37 @@ component ChatCard inherits Rectangle {
             color: root.view.perm-visible ? Theme.destructive-surface-foreground : Theme.muted;
             overflow: elide;
         }
+        // Subagents and background tasks of this chat's session; the running ones are listed by name.
+        if !root.empty && root.view.procs.subagents + root.view.procs.tasks > 0: Text {
+            text: (root.view.procs.subagents > 0 ? @tr("Subagents {0} / {1}", root.view.procs.subagents-running, root.view.procs.subagents) : "")
+                + (root.view.procs.subagents > 0 && root.view.procs.tasks > 0 ? "  ·  " : "")
+                + (root.view.procs.tasks > 0 ? @tr("Background {0} / {1}", root.view.procs.tasks-running, root.view.procs.tasks) : "");
+            font-size: 11px;
+            color: Theme.foreground-subtle;
+            overflow: elide;
+        }
+        if !root.empty: VerticalLayout {
+            spacing: 1px;
+            for line in root.view.procs.lines: HorizontalLayout {
+                spacing: 6px;
+                padding-left: 2px;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 5px;
+                    height: 5px;
+                    border-radius: 2.5px;
+                    background: GridUi.slot-color(root.view.cell.slot);
+                    opacity: 0.45 + 0.55 * abs(sin(animation-tick() / 1ms * 0.2deg));
+                }
+                Text {
+                    text: line;
+                    font-size: 11px;
+                    color: Theme.muted;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
         if !root.empty && root.view.usage.known: VerticalLayout {
             spacing: 3px;
             Rectangle {

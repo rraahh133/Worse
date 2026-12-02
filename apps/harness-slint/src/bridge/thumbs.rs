@@ -89,6 +89,16 @@ fn decode(path: &Path) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
                 .unwrap_or_else(crate::media::placeholder),
         );
     }
+    image_thumb(path, THUMB_WIDTH, THUMB_HEIGHT)
+}
+
+/// An image file scaled to fit `width`×`height` (aspect kept); `None` when it is over the size limit or cannot be
+/// decoded. Blocking: call it off the UI thread. Shared by the transcript strip and the composer's image chips.
+pub(crate) fn image_thumb(
+    path: &Path,
+    width: u32,
+    height: u32,
+) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     if std::fs::metadata(path).ok()?.len() > MAX_FILE_BYTES {
         return None;
     }
@@ -98,7 +108,7 @@ fn decode(path: &Path) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
         .ok()?
         .decode()
         .ok()?;
-    let thumb = image.thumbnail(THUMB_WIDTH, THUMB_HEIGHT).to_rgba8();
+    let thumb = image.thumbnail(width, height).to_rgba8();
     Some(SharedPixelBuffer::clone_from_slice(
         thumb.as_raw(),
         thumb.width(),

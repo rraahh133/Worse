@@ -58,7 +58,7 @@ pub use panes::{
     pane_view, sync_panes, PaneShow,
 };
 pub use pump::pump;
-pub(crate) use thumbs::gallery_of;
+pub(crate) use thumbs::{gallery_of, image_thumb};
 
 struct UiState {
     window: AppWindow,

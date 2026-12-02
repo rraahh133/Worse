@@ -5,33 +5,15 @@ use super::{
     MentionCandidate, Path, SharedString, LONG_PASTE_CHARS, MAX_HISTORY,
 };
 
-/// Largest image file decoded for a chip preview; bigger ones keep the plain image icon.
-const CHIP_THUMB_MAX_BYTES: u64 = 40 * 1024 * 1024;
 /// Chip previews are drawn 22 px round; 64 px keeps them sharp on high-DPI screens.
 const CHIP_THUMB_SIZE: u32 = 64;
 
-fn decode_chip_thumb(path: &Path) -> Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
-    if std::fs::metadata(path).ok()?.len() > CHIP_THUMB_MAX_BYTES {
-        return None;
-    }
-    let image = image::ImageReader::open(path)
-        .ok()?
-        .with_guessed_format()
-        .ok()?
-        .decode()
-        .ok()?;
-    let thumb = image.thumbnail(CHIP_THUMB_SIZE, CHIP_THUMB_SIZE).to_rgba8();
-    Some(slint::SharedPixelBuffer::clone_from_slice(
-        thumb.as_raw(),
-        thumb.width(),
-        thumb.height(),
-    ))
-}
-
 /// Decodes the chip preview off the UI thread; `key` is the path as the chip stores it.
+// 修复：PR #5 复制了一份缩略图解码（含硬编码的 40 MB 上限）；改用转录区的同一个解码函数和上限。
 fn spawn_chip_thumb(key: String, full: std::path::PathBuf) {
     std::thread::spawn(move || {
-        let Some(buffer) = decode_chip_thumb(&full) else {
+        let Some(buffer) = crate::bridge::image_thumb(&full, CHIP_THUMB_SIZE, CHIP_THUMB_SIZE)
+        else {
             return;
         };
         let _ = slint::invoke_from_event_loop(move || {

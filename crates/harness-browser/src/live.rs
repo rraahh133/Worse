@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use serde_json::{json, Value};
@@ -101,6 +101,8 @@ pub fn start(home: PathBuf, sink: impl Fn(Update) + Send + 'static) -> Live {
 }
 
 const TICK: Duration = Duration::from_millis(400);
+/// No frame for this long: bring the tab to the front again.
+const STALL: Duration = Duration::from_secs(2);
 
 async fn feed(
     home: PathBuf,
@@ -161,6 +163,7 @@ async fn feed(
                     f64::from(crate::launch::VIEWPORT.0),
                     f64::from(crate::launch::VIEWPORT.1),
                 ),
+                quiet: Instant::now(),
             };
             stream
                 .run(
@@ -187,6 +190,8 @@ struct Stream<'a> {
     tab: &'a str,
     /// Viewport of the page in CSS px (from the frame metadata).
     size: (f64, f64),
+    /// Last frame or last bring-to-front.
+    quiet: Instant,
 }
 
 impl Stream<'_> {
@@ -200,6 +205,7 @@ impl Stream<'_> {
         caption: &mut String,
         sink: &impl Fn(Update),
     ) {
+        self.front().await;
         let mut tick = tokio::time::interval(TICK);
         loop {
             tokio::select! {
@@ -222,6 +228,9 @@ impl Stream<'_> {
                     if active_id(home).is_some_and(|id| id != self.tab) {
                         return;
                     }
+                    if self.quiet.elapsed() > STALL {
+                        self.front().await;
+                    }
                     if let Some((seq, text)) = last_action(home) {
                         if *caption != seq {
                             caption.clone_from(&seq);
@@ -231,6 +240,16 @@ impl Stream<'_> {
                 }
             }
         }
+    }
+
+    /// Keeps the streamed tab in front: a hidden tab sends no screencast frames.
+    async fn front(&mut self) {
+        self.quiet = Instant::now();
+        let call = self
+            .browser
+            .cdp
+            .call("Page.bringToFront", json!({}), Some(self.session));
+        let _ = call.await;
     }
 
     /// Handles one browser event; false when this tab's stream ends.
@@ -251,15 +270,10 @@ impl Stream<'_> {
                         Some(self.session),
                     )
                     .await;
+                self.quiet = Instant::now();
                 if let Some(meta) = params.get("metadata") {
-                    let w = meta
-                        .get("deviceWidth")
-                        .and_then(Value::as_f64)
-                        .unwrap_or(0.0);
-                    let h = meta
-                        .get("deviceHeight")
-                        .and_then(Value::as_f64)
-                        .unwrap_or(0.0);
+                    let dim = |k: &str| meta.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+                    let (w, h) = (dim("deviceWidth"), dim("deviceHeight"));
                     if w > 0.0 && h > 0.0 {
                         self.size = (w, h);
                     }
@@ -279,6 +293,11 @@ impl Stream<'_> {
                         url: text(&info, "url"),
                     });
                 }
+                true
+            }
+            // 修复：网页弹出的新标签页会抢走前台，当前标签页被隐藏后不再推送画面，小组件卡住。
+            "Target.targetCreated" => {
+                self.front().await;
                 true
             }
             "Target.targetDestroyed" => text(&params, "targetId") != self.tab,
@@ -333,7 +352,7 @@ impl Stream<'_> {
                 .into_iter()
                 .filter(|(on, _)| *on)
                 .fold(0, |all, (_, bit)| all | bit);
-                key_input(&page, &text, modifiers).await;
+                keys::send(&page, &text, modifiers).await;
             }
             Input::Text(text) => {
                 let _ = page.insert_text(&text).await;
@@ -362,26 +381,4 @@ impl Stream<'_> {
         }
         true
     }
-}
-
-async fn key_input(page: &Page<'_>, text: &str, modifiers: u32) {
-    let mut chars = text.chars();
-    let (Some(c), None) = (chars.next(), chars.clone().next()) else {
-        // Several characters at once (input method): plain text.
-        if !text.is_empty() {
-            let _ = page.insert_text(text).await;
-        }
-        return;
-    };
-    if let Some(name) = keys::slint_special(c) {
-        if let Ok((key, _)) = keys::parse(name) {
-            let _ = page.key(&key, modifiers).await;
-        }
-        return;
-    }
-    // Modifier keys alone and other private-use keys (F1…) are not forwarded.
-    if c.is_control() || ('\u{E000}'..='\u{F8FF}').contains(&c) {
-        return;
-    }
-    let _ = page.key(&keys::char_key(c), modifiers).await;
 }

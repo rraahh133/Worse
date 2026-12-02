@@ -116,6 +116,29 @@ pub fn slint_special(c: char) -> Option<&'static str> {
     })
 }
 
+/// Sends one key from the live view (Slint text + modifier bits) to the page.
+pub(crate) async fn send(page: &crate::actions::Page<'_>, text: &str, modifiers: u32) {
+    let mut chars = text.chars();
+    let (Some(c), None) = (chars.next(), chars.clone().next()) else {
+        // Several characters at once (input method): plain text.
+        if !text.is_empty() {
+            let _ = page.insert_text(text).await;
+        }
+        return;
+    };
+    if let Some(name) = slint_special(c) {
+        if let Ok((key, _)) = parse(name) {
+            let _ = page.key(&key, modifiers).await;
+        }
+        return;
+    }
+    // Modifier keys alone and other private-use keys (F1…) are not forwarded.
+    if c.is_control() || ('\u{E000}'..='\u{F8FF}').contains(&c) {
+        return;
+    }
+    let _ = page.key(&char_key(c), modifiers).await;
+}
+
 #[cfg(test)]
 mod tests {
     use super::{parse, CTRL, SHIFT};

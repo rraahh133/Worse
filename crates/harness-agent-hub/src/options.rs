@@ -119,6 +119,9 @@ fn parse_config(options: &Value) -> Vec<ConfigOption> {
         .collect()
 }
 
+/// Config option id under which newer agents (Claude Code ACP) list their models.
+const MODEL_OPTION: &str = "model";
+
 /// A session's own choices for one agent.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Prefs {
@@ -133,11 +136,22 @@ impl Prefs {
         let Some(defaults) = defaults else {
             return self.clone();
         };
+        // 修复：会话选了 Sonnet（set_model），默认设置里 config "model"=opus 仍被追加发送，最后一条覆盖了会话的选择，
+        // 实际跑的是 Opus。会话自己选了模型（任一通道）时，默认的模型两种形式都不再发送。
+        let own_model = self.model.is_some() || self.config.contains_key(MODEL_OPTION);
         let mut config = defaults.config.clone();
+        if own_model {
+            config.remove(MODEL_OPTION);
+        }
         config.extend(self.config.clone());
+        let model = if own_model {
+            self.model.clone()
+        } else {
+            defaults.model.clone()
+        };
         Prefs {
             mode: self.mode.clone().or_else(|| defaults.mode.clone()),
-            model: self.model.clone().or_else(|| defaults.model.clone()),
+            model,
             config,
         }
     }
@@ -226,8 +240,15 @@ impl PrefChange {
     pub(crate) fn apply(&self, prefs: &mut Prefs) {
         match self {
             Self::Mode(id) => prefs.mode = Some(id.clone()),
-            Self::Model(id) => prefs.model = Some(id.clone()),
+            // 模型的两种形式（set_model / config "model"）只保留最新的一种，否则旧值会在下一个新会话里覆盖新选择。
+            Self::Model(id) => {
+                prefs.model = Some(id.clone());
+                prefs.config.remove(MODEL_OPTION);
+            }
             Self::Config(id, value) => {
+                if id == MODEL_OPTION {
+                    prefs.model = None;
+                }
                 prefs.config.insert(id.clone(), value.clone());
             }
         }
@@ -292,9 +313,11 @@ pub(crate) fn config_view(
         .unwrap_or_default()
         .into_iter()
         .map(|mut o| {
+            let own_model = o.id == MODEL_OPTION && prefs.model.is_some();
             if let Some(v) = prefs
                 .config
                 .get(&o.id)
+                .or(prefs.model.as_ref().filter(|_| own_model))
                 .or_else(|| defaults.and_then(|d| d.config.get(&o.id)))
             {
                 o.current = Some(v.clone());

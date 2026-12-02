@@ -179,6 +179,12 @@ pub(crate) fn load_prefs(
             _ => {}
         }
     }
+    // 旧数据可能两种都有：与界面一致（models_view 先看 model），以 set_model 的值为准。
+    for prefs in out.values_mut() {
+        if prefs.model.is_some() {
+            prefs.config.remove("model");
+        }
+    }
     Ok(out)
 }
 
@@ -193,6 +199,18 @@ pub(crate) fn save_pref(
          ON CONFLICT(session_id,agent_id,kind,key) DO UPDATE SET value=?5",
         params![session.as_str(), agent.as_str(), kind, key, value],
     )?;
+    // 模型只保留最新的一种形式（set_model 或 config "model"），见 options.rs PrefChange::apply。
+    let other = match (kind, key) {
+        ("model", _) => Some("kind='config' AND key='model'"),
+        ("config", "model") => Some("kind='model'"),
+        _ => None,
+    };
+    if let Some(other) = other {
+        c.execute(
+            &format!("DELETE FROM session_prefs WHERE session_id=?1 AND agent_id=?2 AND {other}"),
+            params![session.as_str(), agent.as_str()],
+        )?;
+    }
     Ok(())
 }
 

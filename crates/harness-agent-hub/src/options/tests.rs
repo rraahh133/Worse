@@ -37,3 +37,25 @@ fn parse_and_validate() {
     let view = config_view(AgentId::new("a"), &adv, &Prefs::default(), None);
     assert_eq!(view.options[0].current.as_deref(), Some("low"));
 }
+
+#[test]
+fn session_model_beats_default_model_config() {
+    // 会话选 Sonnet，默认设置 config "model"=opus：不能再发 opus 覆盖。
+    let prefs = Prefs {
+        model: Some("sonnet".into()),
+        ..Prefs::default()
+    };
+    let mut defaults = AgentDefaults::default();
+    defaults.config.insert("model".into(), "opus".into());
+    defaults.config.insert("effort".into(), "medium".into());
+    let target = prefs.over_defaults(Some(&defaults));
+    let calls = target.calls_from(&Prefs::default(), "n");
+    assert!(calls
+        .iter()
+        .all(|(_, p)| p.get("value").and_then(Value::as_str) != Some("opus")));
+    assert_eq!(calls.len(), 2);
+    let mut own = Prefs::default();
+    PrefChange::Config("model".into(), "opus".into()).apply(&mut own);
+    PrefChange::Model("sonnet".into()).apply(&mut own);
+    assert!(own.config.is_empty() && own.model.as_deref() == Some("sonnet"));
+}

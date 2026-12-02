@@ -143,13 +143,14 @@ enum Sent {
 
 async fn send(
     agent: &Agent,
+    session: &str,
     messages: &[Value],
     tools: &[Value],
     token: &CancellationToken,
 ) -> Result<Sent, Value> {
     let provider = &agent.provider;
     let mut body = json!({
-        "model": provider.model,
+        "model": agent.model_of(session),
         "messages": messages,
         "stream": true,
         "stream_options": {"include_usage": true}
@@ -250,7 +251,7 @@ pub async fn complete(
         } else {
             base
         };
-        match send(agent, &payload, tools, token).await? {
+        match send(agent, session, &payload, tools, token).await? {
             Sent::Ok(response) => {
                 if unmarked {
                     agent.disable_cache_control();

@@ -16,14 +16,7 @@ impl Agent {
             "session/load" => self.load_session(params).await,
             "session/prompt" => self.prompt(params).await,
             "session/set_mode" => self.set_mode(params).await,
-            "session/set_model" => {
-                let model = text_param(params, "modelId");
-                if model == self.provider.model {
-                    Ok(json!({}))
-                } else {
-                    Err(json!({"code": -32602, "message": format!("unknown model {model}")}))
-                }
-            }
+            "session/set_model" => self.set_model(params).await,
             _ => Err(json!({"code": -32601, "message": format!("unknown method {method}")})),
         }
     }
@@ -41,7 +34,14 @@ impl Agent {
         })
     }
 
-    pub(super) fn advertisement(&self, mode: &str) -> Value {
+    /// 修复：自定义 provider 只能用配置里的一个模型；现在列出端点 `/models` 的全部模型，会话可以在模型菜单里切换。
+    pub(super) async fn advertisement(&self, mode: &str, session: &str) -> Value {
+        let mut out = Self::modes_advertisement(mode);
+        out["models"] = self.models_advertisement(session).await;
+        out
+    }
+
+    fn modes_advertisement(mode: &str) -> Value {
         json!({
             "modes": {
                 "currentModeId": mode,
@@ -50,12 +50,24 @@ impl Agent {
                     {"id": "acceptEdits", "name": "Accept edits", "description": "Edit files in the project without asking; commands still ask"},
                     {"id": "readOnly", "name": "Read only", "description": "Read and search only; no changes, no commands"}
                 ]
-            },
-            "models": {
-                "currentModelId": self.provider.model,
-                "availableModels": [{"modelId": self.provider.model, "name": self.provider.model}]
             }
         })
+    }
+
+    async fn set_model(&self, params: &Value) -> Reply {
+        let id = text_param(params, "sessionId");
+        let model = text_param(params, "modelId");
+        if !self.models().await.contains(&model) {
+            return Err(json!({"code": -32602, "message": format!("unknown model {model}")}));
+        }
+        let Some(session) = self.session(&id) else {
+            return Err(json!({"code": -32002, "message": format!("session {id} not found")}));
+        };
+        let mut s = session.lock().await;
+        s.model = (model != self.provider.model).then(|| model.clone());
+        self.pick_model(&id, s.model.clone());
+        s.persist(self.provider.state_dir.as_deref(), &id).await;
+        Ok(json!({}))
     }
 
     pub(super) async fn new_session(&self, params: &Value) -> Value {
@@ -68,7 +80,7 @@ impl Agent {
                 .cloned()
                 .unwrap_or_default(),
         );
-        let mut result = self.advertisement(&session.mode);
+        let mut result = self.advertisement(&session.mode, &id).await;
         if hermes::is_gateway(self).await {
             // A gateway decides approvals by its own rules: Harness's modes do not apply.
             result["modes"] = json!({"currentModeId": "default", "availableModes": []});
@@ -93,20 +105,25 @@ impl Agent {
         let loaded = if let Some(existing) = self.session(&id) {
             let mut s = existing.lock().await;
             s.set_mcp(mcp);
-            (s.transcript(), s.mode.clone())
+            (s.transcript(), s.mode.clone(), s.model.clone())
         } else {
             let Some(session) =
                 Session::restore(self.provider.state_dir.as_deref(), &id, mcp).await
             else {
                 return Err(json!({"code": -32002, "message": format!("session {id} not found")}));
             };
-            let out = (session.transcript(), session.mode.clone());
+            let out = (
+                session.transcript(),
+                session.mode.clone(),
+                session.model.clone(),
+            );
             if let Ok(mut sessions) = self.sessions.lock() {
                 sessions.insert(id.clone(), Arc::new(tokio::sync::Mutex::new(session)));
             }
             out
         };
-        let (transcript, mode) = loaded;
+        let (transcript, mode, model) = loaded;
+        self.pick_model(&id, model);
         let gateway = hermes::is_gateway(self).await;
         // ACP: replay the conversation as updates before answering.
         for (user, text) in transcript {
@@ -120,7 +137,7 @@ impl Agent {
                 &json!({"sessionUpdate": kind, "content": {"type": "text", "text": text}}),
             );
         }
-        let mut result = self.advertisement(&mode);
+        let mut result = self.advertisement(&mode, &id).await;
         if gateway {
             result["modes"] = json!({"currentModeId": "default", "availableModes": []});
         }

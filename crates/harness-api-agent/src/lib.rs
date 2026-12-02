@@ -20,6 +20,7 @@ mod factcheck_claims;
 mod hermes;
 mod llm;
 mod mcp;
+mod models;
 mod papers;
 mod project_docs;
 mod prompt_source;
@@ -157,6 +158,10 @@ pub(crate) struct Agent {
     system_probe: tokio::sync::Mutex<()>,
     /// Whether the endpoint is a Hermes gateway: 0 = not asked yet, 1 = no, 2 = yes.
     pub(crate) gateway_mode: std::sync::atomic::AtomicU8,
+    /// Models the endpoint lists (`models.rs`), asked once.
+    model_list: tokio::sync::OnceCell<Vec<String>>,
+    /// Model picked per session (absent = the provider's configured model).
+    picked: Mutex<HashMap<String, String>>,
 }
 
 impl Agent {

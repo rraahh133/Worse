@@ -34,6 +34,8 @@ pub struct Session {
     /// Folded ranges of `messages`; the model sees their summaries instead.
     pub folds: Folds,
     pub mode: String,
+    /// Model picked with `session/set_model` (`None` = the provider's configured model).
+    pub model: Option<String>,
     mcp_specs: Vec<Value>,
     mcp: Option<McpSet>,
     always: HashSet<String>,
@@ -58,6 +60,7 @@ impl Session {
             messages: Vec::new(),
             folds: Folds::default(),
             mode: "default".into(),
+            model: None,
             mcp_specs,
             mcp: None,
             always: HashSet::new(),
@@ -79,7 +82,7 @@ impl Session {
         if let Some(dir) = path.parent() {
             let _ = tokio::fs::create_dir_all(dir).await;
         }
-        let body = json!({"cwd": self.cwd, "mode": self.mode, "messages": self.messages, "context": self.folds.to_json()});
+        let body = json!({"cwd": self.cwd, "mode": self.mode, "model": self.model, "messages": self.messages, "context": self.folds.to_json()});
         let tmp = path.with_extension("json.tmp");
         if tokio::fs::write(&tmp, body.to_string()).await.is_ok() {
             let _ = tokio::fs::rename(&tmp, &path).await;
@@ -99,6 +102,10 @@ impl Session {
             .and_then(Value::as_str)
             .unwrap_or("default")
             .clone_into(&mut session.mode);
+        session.model = value
+            .get("model")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         session.messages = value
             .get("messages")
             .and_then(Value::as_array)

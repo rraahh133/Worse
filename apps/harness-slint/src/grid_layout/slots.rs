@@ -1,27 +1,48 @@
 //! Chat widgets on the grid: the main chat ("chat", slot 1) shows the open session and is fully interactive;
-//! the extra ones ("chat2".."chat4", slots 2-4) are each pinned to a session and show its tail read-only.
+//! the extra ones ("chat2", "chat3", …) are each pinned to a session and show its tail read-only.
 //! A slot's colour (`GridUi.slot-color`) marks the widget and the session row it shows.
 
-use super::layout::{self, Cell};
+use std::sync::OnceLock;
 
-/// Extra chat widgets, in the order they are handed out.
-pub(super) const EXTRA: [&str; 3] = ["chat2", "chat3", "chat4"];
+use super::layout::{self, Cell, COLS, ROWS};
 
-/// Slot number of a widget id: 1 the main chat, 2..4 an extra chat, 0 any other widget.
+/// Highest extra chat slot: one per grid cell, so only the grid's free room limits extra chats.
+const LAST: i32 = COLS * ROWS + 1;
+
+/// Extra chat widget ids ("chat2".."chat145"), in the order they are handed out.
+pub(super) fn extras() -> &'static [&'static str] {
+    static IDS: OnceLock<Vec<&'static str>> = OnceLock::new();
+    IDS.get_or_init(|| {
+        (2..=LAST)
+            .map(|n| &*Box::leak(format!("chat{n}").into_boxed_str()))
+            .collect()
+    })
+}
+
+/// The static id of an extra chat widget ("chat7"), if `id` is one.
+pub(super) fn extra(id: &str) -> Option<&'static str> {
+    let index = usize::try_from(number(id) - 2).ok()?;
+    extras().get(index).copied()
+}
+
+/// Slot number of a widget id: 1 the main chat, 2.. an extra chat, 0 any other widget.
 pub(super) fn number(id: &str) -> i32 {
-    match id {
-        "chat" => 1,
-        "chat2" => 2,
-        "chat3" => 3,
-        "chat4" => 4,
-        _ => 0,
+    if id == "chat" {
+        return 1;
     }
+    // 修复：额外聊天组件原来最多 3 个（chat2..chat4）；现在只受网格空位限制。
+    id.strip_prefix("chat")
+        .filter(|n| !n.starts_with('0'))
+        .and_then(|n| n.parse::<i32>().ok())
+        .filter(|n| (2..=LAST).contains(n))
+        .unwrap_or(0)
 }
 
 /// The next extra chat id not on the grid.
 pub(super) fn free_slot(cells: &[Cell]) -> Option<&'static str> {
-    EXTRA
-        .into_iter()
+    extras()
+        .iter()
+        .copied()
         .find(|id| cells.iter().all(|c| c.id != *id))
 }
 
@@ -69,7 +90,7 @@ pub(super) enum Drop {
 }
 
 pub(super) const NO_SLOT: &str =
-    "Four chat widgets at most: close one or drop on an existing chat.";
+    "No room for another chat widget: close one or drop on an existing chat.";
 pub(super) const IN_MAIN: &str = "That session is already in the main chat.";
 const NO_ROOM: &str = "No room there: drop the session on an empty spot or a chat.";
 
@@ -178,5 +199,24 @@ mod tests {
         assert!(cells.iter().any(|c| c.id == "chat3" && c.pin == "e"));
         assert_eq!(number("chat4"), 4);
         assert_eq!(free_slot(&cells), Some("chat4"));
+        assert_eq!(number("chat12"), 12);
+        assert_eq!(extra("chat12"), Some("chat12"));
+        assert_eq!(
+            (number("chat1"), number("chat07"), number("chatx")),
+            (0, 0, 0)
+        );
+    }
+
+    #[test]
+    fn extra_chats_are_limited_only_by_room() {
+        // A grid of 1×1 cells filled with chats: the 5th, 6th, … chat widget still gets added.
+        let mut cells = layout::parse("chat:0,0,1,1");
+        for n in 0..6 {
+            let session = format!("s{n}");
+            assert_eq!(open_new(&mut cells, &session, None), Drop::Pinned);
+        }
+        assert_eq!(cells.len(), 7);
+        assert!(cells.iter().any(|c| c.id == "chat7" && c.pin == "s5"));
+        assert_eq!(layout::parse(&layout::serialize(&cells)), cells);
     }
 }

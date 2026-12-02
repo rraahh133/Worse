@@ -5,7 +5,7 @@ pub(super) const COLS: i32 = 12;
 pub(super) const ROWS: i32 = 12;
 
 /// (id, title, default width, default height) of every widget, in "Add widget" order.
-pub(super) const CATALOG: [(&str, &str, i32, i32); 12] = [
+pub(super) const CATALOG: [(&str, &str, i32, i32); 9] = [
     ("sessions", "Sessions", 2, 12),
     ("chat", "Chat", 4, 12),
     ("files", "Files", 3, 6),
@@ -15,11 +15,19 @@ pub(super) const CATALOG: [(&str, &str, i32, i32); 12] = [
     ("overview", "Overview", 3, 6),
     ("work", "Work", 4, 6),
     ("browser", "Browser", 6, 8),
-    // Extra chat widgets, each pinned to a session (`slots.rs`).
-    ("chat2", "Chat", 4, 8),
-    ("chat3", "Chat", 4, 8),
-    ("chat4", "Chat", 4, 8),
 ];
+
+/// Default size of an extra chat widget ("chat2", "chat3", …, each pinned to a session, `slots.rs`).
+const EXTRA_CHAT: (i32, i32) = (4, 8);
+
+/// (static id, title, default width, default height) of a catalog widget or an extra chat.
+fn spec(id: &str) -> Option<(&'static str, &'static str, i32, i32)> {
+    CATALOG
+        .iter()
+        .copied()
+        .find(|(i, ..)| *i == id)
+        .or_else(|| super::slots::extra(id).map(|id| (id, "Chat", EXTRA_CHAT.0, EXTRA_CHAT.1)))
+}
 
 /// Arrangements shown as a widget grid; the snap presets start from a template.
 pub(super) const GRID_ARRANGEMENTS: [&str; 4] = ["ide", "studio", "code", "grid"];
@@ -65,14 +73,11 @@ impl Cell {
 }
 
 pub(super) fn title(id: &str) -> &'static str {
-    CATALOG
-        .iter()
-        .find(|(i, ..)| *i == id)
-        .map_or("", |(_, t, ..)| *t)
+    spec(id).map_or("", |(_, t, ..)| t)
 }
 
 fn known(id: &str) -> Option<&'static str> {
-    CATALOG.iter().find(|(i, ..)| *i == id).map(|(i, ..)| *i)
+    spec(id).map(|(i, ..)| i)
 }
 
 /// Parses `id:col,row,w,h[@session];…`; unknown ids, duplicates, cells outside the grid and overlaps are dropped.
@@ -190,7 +195,7 @@ pub(super) fn add(cells: &mut Vec<Cell>, id: &str) -> bool {
 
 /// Like `add`, but with `at` the widget must cover that (col, row) cell (a session dropped on the grid).
 pub(super) fn add_at(cells: &mut Vec<Cell>, id: &str, at: Option<(i32, i32)>) -> bool {
-    let Some(&(id, _, dw, dh)) = CATALOG.iter().find(|(i, ..)| *i == id) else {
+    let Some((id, _, dw, dh)) = spec(id) else {
         return false;
     };
     if cells.iter().any(|c| c.id == id) {
@@ -232,12 +237,11 @@ pub(super) fn add_at(cells: &mut Vec<Cell>, id: &str, at: Option<(i32, i32)>) ->
 
 /// Catalog widgets not on the grid; of the extra chat widgets only the next free one.
 pub(super) fn hidden(cells: &[Cell]) -> Vec<&'static str> {
-    let next_chat = super::slots::free_slot(cells);
     CATALOG
         .iter()
         .map(|(id, ..)| *id)
         .filter(|id| cells.iter().all(|c| c.id != *id))
-        .filter(|id| super::slots::number(id) < 2 || Some(*id) == next_chat)
+        .chain(super::slots::free_slot(cells))
         .collect()
 }
 
@@ -282,7 +286,8 @@ mod tests {
         let mut cells = for_arrangement("code", "");
         close(&mut cells, "chat");
         // Live is on the grid; of the extra chats only the next one (chat2) is offered.
-        assert_eq!(hidden(&cells).len(), CATALOG.len() - 3);
+        assert_eq!(hidden(&cells).len(), CATALOG.len());
+        assert_eq!(hidden(&cells).last(), Some(&"chat2"));
         assert!(add(&mut cells, "files"));
         let files = cells.iter().find(|c| c.id == "files").cloned();
         assert_eq!(files.map(|c| (c.col, c.row, c.w, c.h)), Some((7, 0, 3, 6)));

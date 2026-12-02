@@ -186,7 +186,11 @@ export global GridUi {
 
     // Colour of a chat slot, shared by the widget edge and the session row it shows.
     pure public function slot-color(slot: int) -> color {
-        slot == 1 ? #5b8cff : slot == 2 ? #34c28a : slot == 3 ? #f2a33a : slot == 4 ? #b07cff : transparent
+        // Extra chats past the palette reuse its colours in turn.
+        slot < 1 ? transparent : slot == 1 ? #5b8cff : root.extra-color(Math.mod(slot - 2, 6))
+    }
+    pure function extra-color(i: int) -> color {
+        i == 0 ? #34c28a : i == 1 ? #f2a33a : i == 2 ? #b07cff : i == 3 ? #ef6b8a : i == 4 ? #3cc4d6 : #d6c23c
     }
     // The pointer of a session drag is over the grid, and the cell under it.
     pure public function link-over() -> bool {

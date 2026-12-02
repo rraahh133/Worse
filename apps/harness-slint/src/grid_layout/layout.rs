@@ -5,7 +5,7 @@ pub(super) const COLS: i32 = 12;
 pub(super) const ROWS: i32 = 12;
 
 /// (id, title, default width, default height) of every widget, in "Add widget" order.
-pub(super) const CATALOG: [(&str, &str, i32, i32); 11] = [
+pub(super) const CATALOG: [(&str, &str, i32, i32); 12] = [
     ("sessions", "Sessions", 2, 12),
     ("chat", "Chat", 4, 12),
     ("files", "Files", 3, 6),
@@ -14,6 +14,7 @@ pub(super) const CATALOG: [(&str, &str, i32, i32); 11] = [
     ("live", "Live", 4, 6),
     ("overview", "Overview", 3, 6),
     ("work", "Work", 4, 6),
+    ("browser", "Browser", 6, 8),
     // Extra chat widgets, each pinned to a session (`slots.rs`).
     ("chat2", "Chat", 4, 8),
     ("chat3", "Chat", 4, 8),

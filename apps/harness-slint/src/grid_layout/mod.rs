@@ -214,7 +214,7 @@ fn push(end_drag: bool) {
         let s = s.borrow();
         let find = |id: &str| to_ui(&s, s.cells.iter().find(|c| c.id == id), id);
         let fixed = [
-            "sessions", "chat", "files", "terminal", "git", "live", "overview", "work",
+            "sessions", "chat", "files", "terminal", "git", "live", "overview", "work", "browser",
         ]
         .map(find);
         let widgets: Vec<GridCell> = s.cells.iter().map(|c| to_ui(&s, Some(c), c.id)).collect();
@@ -233,7 +233,10 @@ fn push(end_drag: bool) {
     sync(&models.1, peeks);
     with_window(|window| {
         let ui = window.global::<GridUi>();
-        let [sessions, chat, files, terminal, git, live_cell, overview, work] = fixed;
+        let [sessions, chat, files, terminal, git, live_cell, overview, work, browser] = fixed;
+        // 浏览器组件只在网格上可见时才拉取画面（`browser_view.rs`）。
+        crate::browser_view::set_visible(browser.shown);
+        ui.set_browser(browser);
         ui.set_sessions(sessions);
         ui.set_chat(chat);
         ui.set_files(files);

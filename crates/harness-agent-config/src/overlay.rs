@@ -19,15 +19,18 @@ pub const GATEWAY_SERVER: &str = "harness-tools";
 pub const WORK_SERVER: &str = "harness-work";
 /// Built-in computer-use server.
 pub const COMPUTER_SERVER: &str = "harness-computer";
-pub const BUILTIN_SERVERS: [&str; 5] = [
+/// Built-in browser server (Harness's own headless browser).
+pub const BROWSER_SERVER: &str = "harness-browser";
+pub const BUILTIN_SERVERS: [&str; 6] = [
     MEMORY_SERVER,
     "harness-delegate",
     COMPUTER_SERVER,
     GATEWAY_SERVER,
     WORK_SERVER,
+    BROWSER_SERVER,
 ];
 /// Built-in servers the user can switch off as plugins (`docs/plans/plugins.md` §3).
-pub const SWITCHABLE_BUILTINS: [&str; 2] = [WORK_SERVER, COMPUTER_SERVER];
+pub const SWITCHABLE_BUILTINS: [&str; 3] = [WORK_SERVER, COMPUTER_SERVER, BROWSER_SERVER];
 /// `{"disabled": [names]}` under the data dir: built-in plugins the user switched off.
 const BUILTINS_FILE: &str = "plugins/builtins.json";
 

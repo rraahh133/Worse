@@ -26,7 +26,7 @@ const PAGE: usize = 30;
 /// Key prefix of the plugins shipped inside Harness.
 const BUILTIN: &str = "builtin";
 /// Built-in plugins: (server, title, description).
-const BUILTINS: [(&str, &str, &str); 2] = [
+const BUILTINS: [(&str, &str, &str); 3] = [
     (
         harness_agent_config::overlay::WORK_SERVER,
         "Office documents",
@@ -36,6 +36,11 @@ const BUILTINS: [(&str, &str, &str); 2] = [
         harness_agent_config::overlay::COMPUTER_SERVER,
         "Computer use",
         "Lets agents take screenshots and drive the mouse and keyboard on this machine.",
+    ),
+    (
+        harness_agent_config::overlay::BROWSER_SERVER,
+        "Browser",
+        "A browser of Harness's own for agents, shown live in the Browser widget. Never moves your mouse.",
     ),
 ];
 

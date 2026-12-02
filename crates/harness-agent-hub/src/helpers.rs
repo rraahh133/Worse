@@ -22,6 +22,8 @@ pub const FLAG_DELEGATE: &str = "--delegate";
 pub const FLAG_API_AGENT: &str = "--api-agent";
 pub const FLAG_COMPUTER_MCP: &str = "--computer-mcp";
 pub const FLAG_WORK_MCP: &str = "--work-mcp";
+/// Mode flag of the `harness-browser` MCP server (`<exe> --browser-mcp`).
+pub const FLAG_BROWSER_MCP: &str = "--browser-mcp";
 /// Mode flag of the `harness-tools` gateway in front of the overlay MCP servers (`<exe> --tool-gateway`).
 pub const FLAG_TOOL_GATEWAY: &str = "--tool-gateway";
 /// Mode flag of a connector bridge (`<exe> --connector-mcp <id>`, `docs/plans/connectors.md`).
@@ -37,6 +39,8 @@ pub enum Helper {
     /// ACP agent of one OpenAI-compatible provider (§9.7).
     ApiAgent,
     Computer,
+    /// `harness-browser`: Harness's own headless browser for agents.
+    Browser,
     /// Work edition MCP server (`work_*` tools).
     Work,
     /// `harness-tools`: `find_tools` / `call_tool` over the overlay servers.
@@ -119,6 +123,7 @@ impl HelperLaunch {
                 Helper::MemoryMcp
                 | Helper::Delegate
                 | Helper::Computer
+                | Helper::Browser
                 | Helper::Work
                 | Helper::ToolGateway
                 | Helper::Connector,
@@ -135,6 +140,7 @@ impl HelperLaunch {
             (_, Helper::Delegate) => Some(FLAG_DELEGATE),
             (Self::SelfExe { .. }, Helper::ApiAgent) => Some(FLAG_API_AGENT),
             (_, Helper::Computer) => Some(FLAG_COMPUTER_MCP),
+            (_, Helper::Browser) => Some(FLAG_BROWSER_MCP),
             (_, Helper::ToolGateway) => Some(FLAG_TOOL_GATEWAY),
             (_, Helper::Connector) => Some(FLAG_CONNECTOR_MCP),
             (Self::SelfExe { .. }, Helper::Work) => Some(FLAG_WORK_MCP),

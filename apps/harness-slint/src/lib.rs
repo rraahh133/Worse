@@ -6,6 +6,7 @@
 mod agy_cred;
 mod agy_usage;
 mod bridge;
+mod browser_view;
 mod chat;
 mod computer_mcp;
 mod core;
@@ -159,6 +160,7 @@ pub fn run() -> ExitCode {
     setup::install(&window, first_run_done);
     chat::install(&window, files_tx.clone(), &workspace_dir, &data_dir);
     machine_view::install(&window, &data_dir);
+    browser_view::install(&window, &data_dir);
 
     perf::install(&window, &data_dir);
     bridge::install(&window, cmd_tx, files_tx, &workspace_dir);

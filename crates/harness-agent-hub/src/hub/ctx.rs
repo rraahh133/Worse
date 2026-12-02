@@ -234,6 +234,17 @@ impl HubCtx {
                     ]
                 })
             }));
+            let browser = crate::helpers::Helper::Browser;
+            servers.extend(on(harness_agent_config::overlay::BROWSER_SERVER).then(|| {
+                json!({
+                    "name": "harness-browser",
+                    "command": self.config.helpers.program(browser).to_string_lossy(),
+                    "args": self.config.helpers.args(browser),
+                    "env": [
+                        {"name": "HARNESS_HOME", "value": self.config.home.to_string_lossy()}
+                    ]
+                })
+            }));
             let work_helper = crate::helpers::Helper::Work;
             servers.extend(on(harness_agent_config::overlay::WORK_SERVER).then(|| {
                 json!({

@@ -276,6 +276,9 @@ export component GridPanes inherits Rectangle {
     if GridUi.work.shown: Pane {
         cell: GridUi.work;
     }
+    if GridUi.browser.shown: Pane {
+        cell: GridUi.browser;
+    }
     // Extra chat widgets pinned to sessions, and the timer that keeps their glances fresh.
     for p in GridUi.peeks: ChatPeek {
         view: p;

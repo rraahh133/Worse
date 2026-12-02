@@ -70,6 +70,7 @@ xcap = "0.9"
 enigo = "0.6"
 # Phase 12 remote phone access: loopback HTTP/WS server serving `HarnessCore` + pairing tokens.
 harness-remote = { path = "../../crates/harness-remote" }
+harness-browser = { path = "../../crates/harness-browser" }
 # Pair link (`https://<host>/p#t=<token>`) as a QR matrix in the Remote settings page.
 qrcode = { version = "0.14", default-features = false }
 cpal = "0.17.3"

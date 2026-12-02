@@ -1,0 +1,215 @@
+// Browser widget: the active tab of Harness's own browser (the one agents drive through the harness-browser MCP
+// server), live, with an address bar. The user can click, scroll and type in the picture; input goes to the page,
+// never to the user's own mouse or browser. Data: BrowserUi, filled by src/browser_view.rs.
+import { Theme } from "../theme/tokens.slint";
+import { Icons } from "../components/icons.slint";
+import { IconButton } from "../components/controls_basic.slint";
+
+export global BrowserUi {
+    in property <image> frame;
+    in property <bool> has-frame;
+    // Height / width of the page picture.
+    in property <float> ratio: 0.625;
+    in property <string> url;
+    in property <string> title;
+    // Starting / error text; empty while the page streams.
+    in property <string> status;
+    // The last thing an agent did, and a counter that changes with every action.
+    in property <string> caption;
+    in property <int> caption-seq;
+    callback navigate(string);
+    // "back" | "forward" | "reload"
+    callback nav(string);
+    callback new-tab();
+    // kind ("down" | "up" | "move"), x and y (0..1 of the picture), button (0 left, 1 middle, 2 right).
+    callback pointer(string, float, float, int);
+    // x, y (0..1), dx, dy (CSS px, positive = scroll down / right).
+    callback wheel(float, float, float, float);
+    // text, control, alt, shift, meta
+    callback key(string, bool, bool, bool, bool);
+    // Ctrl+V: the user's clipboard text goes into the page.
+    callback paste();
+}
+
+export component BrowserPanel inherits Rectangle {
+    property <bool> noting: false;
+    property <int> seen: BrowserUi.caption-seq;
+    changed seen => {
+        root.noting = BrowserUi.caption != "";
+        note-end.running = false;
+        note-end.running = root.noting;
+    }
+    note-end := Timer {
+        interval: 3500ms;
+        running: false;
+        triggered => {
+            root.noting = false;
+            self.running = false;
+        }
+    }
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 2px;
+            height: 30px;
+            IconButton {
+                icon: Icons.arrow-left;
+                label: @tr("Back");
+                size: 28px;
+                clicked => {
+                    BrowserUi.nav("back");
+                }
+            }
+            IconButton {
+                icon: Icons.arrow-right;
+                label: @tr("Forward");
+                size: 28px;
+                clicked => {
+                    BrowserUi.nav("forward");
+                }
+            }
+            IconButton {
+                icon: Icons.rotate-cw;
+                label: @tr("Reload");
+                size: 28px;
+                clicked => {
+                    BrowserUi.nav("reload");
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Theme.radius-sm;
+                background: url-in.has-focus ? Theme.input-focused : Theme.input;
+                border-width: 1px;
+                border-color: url-in.has-focus ? Theme.input-border-focused : Theme.input-border;
+                url-in := TextInput {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    single-line: true;
+                    text: BrowserUi.url;
+                    font-size: Theme.ui-sm;
+                    color: Theme.foreground;
+                    accessible-label: @tr("Address");
+                    accepted => {
+                        BrowserUi.navigate(self.text);
+                        page-keys.focus();
+                    }
+                }
+            }
+            IconButton {
+                icon: Icons.plus;
+                label: @tr("New tab");
+                size: 28px;
+                clicked => {
+                    BrowserUi.new-tab();
+                }
+            }
+        }
+        view := Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: page-keys.has-focus ? Theme.input-border-focused : Theme.border;
+            background: Theme.dark ? #000000 : #ffffff;
+            property <length> iw: min(self.width - 2px, (self.height - 2px) / max(0.1, BrowserUi.ratio));
+            property <length> ih: self.iw * BrowserUi.ratio;
+            page-keys := FocusScope {
+                x: (parent.width - parent.iw) / 2;
+                y: (parent.height - parent.ih) / 2;
+                width: parent.iw;
+                height: parent.ih;
+                key-pressed(e) => {
+                    if e.modifiers.control && (e.text == "v" || e.text == "V") {
+                        BrowserUi.paste();
+                        return accept;
+                    }
+                    BrowserUi.key(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta);
+                    accept
+                }
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: BrowserUi.frame;
+                    image-fit: fill;
+                    visible: BrowserUi.has-frame;
+                    accessible-role: none;
+                }
+                page := TouchArea {
+                    function at(kind: string, button: int) {
+                        BrowserUi.pointer(kind, clamp(self.mouse-x / max(1px, self.width), 0, 1), clamp(self.mouse-y / max(1px, self.height), 0, 1), button);
+                    }
+                    changed mouse-x => {
+                        if self.has-hover {
+                            self.at("move", 0);
+                        }
+                    }
+                    changed mouse-y => {
+                        if self.has-hover {
+                            self.at("move", 0);
+                        }
+                    }
+                    pointer-event(e) => {
+                        if e.kind == PointerEventKind.down {
+                            page-keys.focus();
+                        }
+                        if e.kind == PointerEventKind.down || e.kind == PointerEventKind.up {
+                            self.at(e.kind == PointerEventKind.down ? "down" : "up", e.button == PointerEventButton.right ? 2 : e.button == PointerEventButton.middle ? 1 : 0);
+                        }
+                    }
+                    scroll-event(e) => {
+                        BrowserUi.wheel(clamp(self.mouse-x / max(1px, self.width), 0, 1), clamp(self.mouse-y / max(1px, self.height), 0, 1), -e.delta-x / 1px, -e.delta-y / 1px);
+                        accept
+                    }
+                }
+            }
+            if !BrowserUi.has-frame || BrowserUi.status != "": Rectangle {
+                background: BrowserUi.has-frame ? (Theme.dark ? #0b0c0ecc : #ffffffdd) : transparent;
+                VerticalLayout {
+                    alignment: center;
+                    padding: 24px;
+                    spacing: 8px;
+                    Text {
+                        text: "( o.o)⌐";
+                        font-family: Theme.art-font;
+                        font-size: 14px;
+                        color: Theme.foreground-subtlest;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: BrowserUi.status != "" ? BrowserUi.status : @tr("Agents browse here with the harness-browser tools. Type an address above to browse yourself.");
+                        font-size: Theme.ui-sm;
+                        color: Theme.foreground-subtlest;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            // What the agent just did, for a few seconds.
+            if root.noting: Rectangle {
+                x: 10px;
+                y: parent.height - self.height - 10px;
+                width: min(parent.width - 20px, note-t.preferred-width + 20px);
+                height: 22px;
+                border-radius: 7px;
+                background: Theme.dark ? #0b0c0ee6 : #ffffffee;
+                border-width: 1px;
+                border-color: Theme.accent-line;
+                note-t := Text {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    height: parent.height;
+                    text: "AI · " + BrowserUi.caption;
+                    font-family: Theme.art-font;
+                    font-size: 10px;
+                    color: Theme.foreground;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}

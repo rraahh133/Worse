@@ -3289,6 +3289,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "harness-browser"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+]
+
+[[package]]
 name = "harness-config"
 version = "0.1.0"
 dependencies = [
@@ -3571,6 +3582,7 @@ dependencies = [
  "harness-agent-config",
  "harness-agent-hub",
  "harness-api-agent",
+ "harness-browser",
  "harness-connectors",
  "harness-core-api",
  "harness-graph-view",

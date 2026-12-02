@@ -47,6 +47,12 @@ started you; `claim_paths` / `release_paths` reserve the files you edit.\n",
             "- harness-computer: `screenshot`, `click`, `type`, `key`, `scroll`, `drag`, `windows`: see \
 and control this computer. It works only while the session's mode is Machine.\n",
         );
+        // 内置浏览器与电脑操作同时提供（同一个程序的辅助模式）。
+        text.push_str(
+            "- harness-browser: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, \
+`browser_screenshot`, `browser_tabs` …: a browser of Harness's own that the user watches in the Browser \
+widget. Use it for web tasks (it never touches the user's mouse, keyboard or own browser).\n",
+        );
     }
     if attached.graph {
         text.push_str(

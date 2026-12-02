@@ -1,0 +1,18 @@
+[package]
+name = "harness-browser"
+version = "0.1.0"
+description = "Harness's own browser for agents: a headless Chromium (Edge / Chrome) driven over the DevTools protocol, the harness-browser MCP server and the live view feed."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+base64 = { workspace = true }
+tokio = { workspace = true, features = ["fs", "net", "io-std", "io-util", "macros", "rt", "sync", "time"] }
+# Same spec as harness-remote: no new crates in the lock file. Only plain ws:// to 127.0.0.1 is used.
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "__rustls-tls"] }
+
+[lints]
+workspace = true

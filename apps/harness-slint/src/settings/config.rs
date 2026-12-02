@@ -164,7 +164,7 @@ impl State {
     }
 }
 
-const BUILTIN_MCP: [(&str, &str); 3] = [
+const BUILTIN_MCP: [(&str, &str); 4] = [
     (
         "harness-memory",
         "Global and project memory (MEMORY.md) and the working notes of each session",
@@ -174,6 +174,10 @@ const BUILTIN_MCP: [(&str, &str); 3] = [
         "Subagent delegation and coordination between sessions",
     ),
     ("harness-computer", "Screen, mouse and keyboard control"),
+    (
+        "harness-browser",
+        "Harness's own browser for agents (Browser widget)",
+    ),
 ];
 
 #[allow(clippy::too_many_lines)]

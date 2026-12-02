@@ -288,6 +288,7 @@ pub(super) fn helper_mode() -> Option<ExitCode> {
         helpers::FLAG_CONNECTOR_MCP => Some(helpers::run_connector_mcp(args)),
         helpers::FLAG_API_AGENT => Some(harness_api_agent::run()),
         helpers::FLAG_COMPUTER_MCP => Some(computer_mcp::run()),
+        helpers::FLAG_BROWSER_MCP => Some(harness_browser::run_mcp()),
         helpers::FLAG_WORK_MCP => Some(harness_work::run_mcp()),
         crate::install::FLAG_INSTALL => Some(crate::install::run_cli()),
         _ => None,

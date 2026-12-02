@@ -192,7 +192,22 @@ fn install_drop(window: &AppWindow) {
             }
             WindowEvent::HoveredFile(_) => drop_hover(true),
             WindowEvent::HoveredFileCancelled => drop_hover(false),
-            WindowEvent::DroppedFile(path) => dropped(path),
+            WindowEvent::DroppedFile(path) => {
+                // 修复：拖放到额外聊天组件上的文件总是进了主聊天；按光标位置找到组件，附加到它的会话。
+                let pane = weak.upgrade().and_then(|window| {
+                    let grid = window.global::<crate::ui::GridUi>();
+                    match crate::workarea::cursor_in_window(window.window()) {
+                        Some((x, y)) => crate::grid_layout::pane_at(&grid, x, y),
+                        None => Some(grid.get_pane().to_string()).filter(|p| !p.is_empty()),
+                    }
+                });
+                if let Some(session) = pane {
+                    drop_hover(false);
+                    crate::grid_layout::attach_to_pane(&session, path.clone());
+                } else {
+                    dropped(path);
+                }
+            }
             WindowEvent::Occluded(occluded) => set_visible(!occluded),
             // Windows reports a minimized window as a 0x0 resize.
             WindowEvent::Resized(size) => set_visible(size.width > 0 && size.height > 0),

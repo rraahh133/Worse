@@ -223,6 +223,29 @@ pub fn place_dragged(window: &slint::Window, saved: Option<Rect>, fraction: f64,
     true
 }
 
+/// Pointer position in the window's logical coordinates. Windows sends no mouse moves during an OS file drag,
+/// so a drop asks the system cursor where it landed.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn cursor_in_window(window: &slint::Window) -> Option<(f32, f32)> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::ScreenToClient;
+    let hwnd = hwnd_of(window)?;
+    let (x, y) = cursor_pos()?;
+    let mut point = POINT { x, y };
+    if unsafe { ScreenToClient(hwnd, &mut point) } == 0 {
+        return None;
+    }
+    let scale = window.scale_factor();
+    #[allow(clippy::cast_precision_loss)]
+    Some((point.x as f32 / scale, point.y as f32 / scale))
+}
+
+#[cfg(not(windows))]
+pub fn cursor_in_window(_window: &slint::Window) -> Option<(f32, f32)> {
+    None
+}
+
 #[cfg(not(windows))]
 pub fn maximize(_window: &slint::Window) -> Option<Rect> {
     None

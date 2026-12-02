@@ -82,6 +82,28 @@ pub fn attach_to_pane(session: &str, path: PathBuf) {
     add(session, vec![path]);
 }
 
+/// Session of the extra chat widget at window point (`x`, `y`, logical px), same geometry as `GridUi.x/y/w/h`.
+pub fn pane_at(ui: &GridUi<'_>, x: f32, y: f32) -> Option<String> {
+    use slint::Model;
+    let (cols, rows) = (ui.get_cols().max(1), ui.get_rows().max(1));
+    let gap = ui.get_gap();
+    #[allow(clippy::cast_precision_loss)]
+    let (col_w, row_h) = (
+        (ui.get_desk_w() + gap) / cols as f32,
+        (ui.get_desk_h() + gap) / rows as f32,
+    );
+    let (px, py) = (x - ui.get_desk_x(), y - ui.get_desk_y());
+    #[allow(clippy::cast_precision_loss)]
+    ui.get_peeks().iter().find_map(|peek| {
+        let cell = &peek.cell;
+        let (left, top) = (cell.col as f32 * col_w, cell.row as f32 * row_h);
+        let right = left + cell.w as f32 * col_w - gap;
+        let bottom = top + cell.h as f32 * row_h - gap;
+        let inside = px >= left && px < right && py >= top && py < bottom;
+        (inside && !peek.session.is_empty()).then(|| peek.session.to_string())
+    })
+}
+
 /// A session or skill picked in `session`'s "@" popup, sent with its next message.
 pub fn attach_context(session: &str, label: String, item: ContextItem) {
     STATE.with(|s| {

@@ -18,7 +18,7 @@ mod layout;
 mod slots;
 mod usage;
 
-pub use attach::{attach_context, attach_to_pane};
+pub use attach::{attach_context, attach_to_pane, pane_at};
 pub use chats::{panes_changed, peek, session_opened, sessions_changed, slot_of};
 use layout::Cell;
 

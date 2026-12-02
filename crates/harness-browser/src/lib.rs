@@ -18,5 +18,5 @@ mod page;
 mod run;
 mod tools;
 
-pub use launch::{browser_dir, find_browser};
+pub use launch::{browser_dir, find_browser, shutdown};
 pub use mcp::run as run_mcp;

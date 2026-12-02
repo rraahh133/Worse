@@ -89,3 +89,24 @@ async fn records_a_post() {
     tokio::time::sleep(Duration::from_secs(1)).await;
     let _ = std::fs::remove_dir_all(&home);
 }
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "starts a real browser"]
+async fn shutdown_closes_the_browser() {
+    let home = std::env::temp_dir().join(format!("hb-close-{}", std::process::id()));
+    let (browser, _events) = Browser::open(&home).await.unwrap();
+    browser.new_tab("about:blank").await.unwrap();
+    assert!(crate::launch::running(&home).await.is_some());
+    crate::launch::shutdown(home.clone());
+    let mut gone = false;
+    for _ in 0..40 {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        if crate::launch::running(&home).await.is_none() {
+            gone = true;
+            break;
+        }
+    }
+    assert!(gone, "the browser still runs");
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let _ = std::fs::remove_dir_all(&home);
+}

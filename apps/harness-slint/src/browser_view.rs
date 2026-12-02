@@ -6,7 +6,7 @@
 #![allow(clippy::cast_precision_loss)]
 
 use std::cell::RefCell;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -20,6 +20,7 @@ struct State {
     live: Option<Live>,
     /// Asked for before `install` (the grid pushes first).
     visible: bool,
+    home: Option<PathBuf>,
 }
 
 thread_local! {
@@ -36,7 +37,11 @@ pub(crate) fn install(window: &AppWindow, home: &Path) {
     });
     let visible = STATE.with(|s| s.borrow().visible);
     feed.set_visible(visible);
-    STATE.with(|s| s.borrow_mut().live = Some(feed));
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.live = Some(feed);
+        s.home = Some(home.to_path_buf());
+    });
 
     let ui = window.global::<BrowserUi>();
     ui.on_navigate(|url| send(Input::Navigate(url.to_string())));
@@ -88,6 +93,13 @@ pub(crate) fn install(window: &AppWindow, home: &Path) {
 pub(crate) fn set_visible(visible: bool) {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
+        // 关闭浏览器组件 = 关掉整个浏览器（所有标签页），防止页面卡住后在后台一直加载。
+        // 只在“显示 → 关闭”时触发；启动时的初始 false 不会关掉代理正在用的浏览器。
+        if s.visible && !visible {
+            if let Some(home) = &s.home {
+                harness_browser::shutdown(home.clone());
+            }
+        }
         s.visible = visible;
         if let Some(live) = &s.live {
             live.set_visible(visible);

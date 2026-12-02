@@ -115,6 +115,62 @@ pub async fn running(home: &Path) -> Option<String> {
     answers(port).await.then_some(url)
 }
 
+/// Closes the running browser (every tab), if one runs; on a thread of its own. The next agent tool or the
+/// widget starts a fresh one.
+pub fn shutdown(home: PathBuf) {
+    std::thread::spawn(move || {
+        let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        else {
+            return;
+        };
+        runtime.block_on(async {
+            let Some(url) = running(&home).await else {
+                return;
+            };
+            let Ok((cdp, _events)) = crate::cdp::Cdp::connect(&url).await else {
+                return;
+            };
+            let info = cdp.call("SystemInfo.getProcessInfo", serde_json::json!({}), None);
+            let pid = info.await.ok().and_then(|v| {
+                let list = v.get("processInfo")?.as_array()?.clone();
+                list.iter()
+                    .find(|p| p.get("type").and_then(|t| t.as_str()) == Some("browser"))
+                    .and_then(|p| p.get("id")?.as_u64())
+            });
+            let close = cdp.call("Browser.close", serde_json::json!({}), None);
+            let _ = tokio::time::timeout(Duration::from_secs(3), close).await;
+            for _ in 0..12 {
+                if running(&home).await.is_none() {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+            // 浏览器卡死不响应关闭：按进程号强制结束。
+            if let Some(pid) = pid {
+                kill(pid);
+            }
+        });
+    });
+}
+
+#[cfg(windows)]
+fn kill(pid: u64) {
+    use std::os::windows::process::CommandExt;
+    let _ = Command::new("taskkill")
+        .args(["/F", "/T", "/PID", &pid.to_string()])
+        .creation_flags(0x0800_0000)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
+#[cfg(unix)]
+fn kill(pid: u64) {
+    let _ = Command::new("kill").args(["-9", &pid.to_string()]).status();
+}
+
 /// The browser's endpoint, starting it when none runs.
 ///
 /// # Errors

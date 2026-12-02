@@ -1,5 +1,4 @@
 import { Theme } from "../theme/tokens.slint";
-import { ConfirmDialog } from "../settings/parts.slint";
 import { NewSessionMenu, GroupMenu, SessionMenu, HeaderMenu } from "./menus.slint";
 
 export component MenuLayer inherits Rectangle {
@@ -22,7 +21,6 @@ export component MenuLayer inherits Rectangle {
     in-out property <bool> nmenu-open;
     property <length> nmenu-x;
     property <length> nmenu-y;
-    property <bool> folder-confirm;
     // Group menu (sidebar group header).
     in-out property <bool> gctx-open;
     property <string> gctx-id;
@@ -45,13 +43,11 @@ export component MenuLayer inherits Rectangle {
         root.nmenu-y = y;
         root.nmenu-open = true;
     }
+    // 修复：打开文件夹早已不再重启 Harness（只新建一个该文件夹的会话草稿），运行中的回合不受影响；
+    // 旧的“重启到另一个文件夹？”确认框已删除。
     function pick-folder() {
         root.nmenu-open = false;
-        if root.running {
-            root.folder-confirm = true;
-        } else {
-            root.open-folder();
-        }
+        root.open-folder();
     }
     public function open-group-menu(id: string, x: length, y: length) {
         root.ctx-open = false;
@@ -84,19 +80,6 @@ export component MenuLayer inherits Rectangle {
         new-session => { root.new-session(); }
         new-worktree-session => { root.new-worktree-session(); }
         pick-folder => { root.pick-folder(); }
-    }
-    if root.folder-confirm: ConfirmDialog {
-        title: @tr("A turn is running. Restart Harness in another folder?");
-        message: @tr("Harness restarts in the folder you pick. Running and queued turns are interrupted.");
-        confirm-text: @tr("Open folder");
-        destructive: false;
-        close => {
-            root.folder-confirm = false;
-        }
-        confirm => {
-            root.folder-confirm = false;
-            root.open-folder();
-        }
     }
     if root.gctx-open: GroupMenu {
         x: min(root.gctx-x, root.width - self.width - 8px);

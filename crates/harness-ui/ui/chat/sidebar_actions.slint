@@ -141,11 +141,12 @@ export component SidebarActions inherits VerticalLayout {
             }
         }
     }
+    // 修复：列表样式里新建会话的菜单（新会话 / worktree / 打开文件夹）只能右键打开，用户找不到；现在左键就弹出菜单。
     if Look.sidebar-actions == "list": ActionRow {
         icon: Icons.plus;
         text: @tr("New session");
         clicked => {
-            root.new-session();
+            root.open-new-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px);
         }
         right-clicked => {
             root.open-new-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px);

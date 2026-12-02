@@ -82,8 +82,9 @@ export component SidebarCard inherits VerticalLayout {
             icon-size: Theme.icon-sm;
             icon: Icons.plus;
             label: @tr("New session");
+            // Opens the New session menu (new session, in a worktree, or in another folder).
             clicked => {
-                root.new-session();
+                root.open-new-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px);
             }
         }
         if Look.sidebar-actions == "icons": IconButton {

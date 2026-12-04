@@ -1,4 +1,4 @@
-//! Minimal MCP stdio client for the servers passed in ACP `session/new`.
+//! Minimal MCP client (stdio and Streamable HTTP) for the servers passed in ACP `session/new`.
 //! Harness's own servers start with the session's first prompt; every other server starts only when the model
 //! loads its tools (`mcp_load_tools`), so their definitions are not resent with every request. Started servers
 //! are kept until the session is dropped.
@@ -14,6 +14,7 @@ use tokio::process::{Child, ChildStdin};
 use tokio::sync::oneshot;
 
 // 修复：拆分时 #[cfg(windows)] 误贴到了 mod server 上，导致 Linux/macOS 编译失败；它只属于这个常量。
+mod http;
 mod server;
 
 use server::{sanitize, Server};

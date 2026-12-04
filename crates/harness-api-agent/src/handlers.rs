@@ -27,7 +27,7 @@ impl Agent {
                 "agentCapabilities": {
                     "loadSession": true,
                     "promptCapabilities": {"image": true, "audio": false, "embeddedContext": true},
-                    "mcpCapabilities": {"http": false, "sse": false}
+                    "mcpCapabilities": {"http": true, "sse": false}
                 },
                 "authMethods": [],
                 "agentInfo": {"name": "harness-api-agent", "title": self.provider.label, "version": env!("CARGO_PKG_VERSION")}

@@ -27,7 +27,7 @@ use calls::{agent_state, agents, claim, message, notify, quota, release, task_te
 use delegation::delegate;
 pub(crate) use push::push;
 pub(crate) use results::new_view;
-use results::{delegation_scope, result, set_scope, turn_ended, PREAMBLE};
+use results::{delegation_scope, result, set_scope, turn_ended};
 
 /// Largest request line (a task is at most 100 000 characters, i.e. up to 400 KB of UTF-8).
 const MAX_REQUEST: u64 = 1024 * 1024;

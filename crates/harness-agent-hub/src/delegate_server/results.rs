@@ -4,7 +4,44 @@ use super::{
 };
 
 /// Coordination note put before a new subagent's first task (§9.8.1).
-pub(super) const PREAMBLE: &str = "[Harness] You are a subagent working for another agent in this workspace; other agents may be editing files at the same time. Before you edit files, call the claim_paths tool (harness-delegate) with the files or folders you will change; if a path is held by someone else, do not edit it and use `notify_parent` to explain. Use `notify_parent` for important progress or when you are blocked. Your final answer is returned to the parent agent.";
+const PREAMBLE: &str = "[Harness] You are a subagent working for another agent in this workspace; other agents may be editing files at the same time. Before you edit files, call the claim_paths tool (harness-delegate) with the files or folders you will change; if a path is held by someone else, do not edit it and use `notify_parent` to explain. Use `notify_parent` for important progress or when you are blocked. Your final answer is returned to the parent agent.";
+
+/// Added to [`PREAMBLE`] when settings `orchestra.nestedSubagents` is on.
+const NESTED_NOTE: &str = "[Harness] Nested subagents are enabled: you are allowed to start your own subagents. Use the delegate tool (harness-delegate; list_agents shows the agents) for independent parts of your task that can run in parallel, give each one different files, and combine their answers in your final answer.";
+
+/// The note before a new subagent's first task: the coordination rules, who deployed it and, when nested
+/// subagents are on, that it may deploy its own.
+// 修复：开启“子代理可再启动子代理”后，子代理并不知道自己被允许，父代理又常忘了告诉它，所以从不再委派；
+// 现在由 Harness 自动写进第一条消息，并写明是谁部署了它（例如 Claude 编排 → DeepSeek 子代理 → DeepSeek 再部署）。
+pub(super) async fn intro(hub: &Arc<Hub>, parent: &store::SessionRow, child: &AgentId) -> String {
+    let agents = hub.list_agents().await.unwrap_or_default();
+    let name = |id: &AgentId| {
+        agents
+            .iter()
+            .find(|a| &a.id == id)
+            .map_or_else(|| id.to_string(), |a| a.display_name.clone())
+    };
+    let parent_name = name(&parent.active_agent);
+    let lineage = if hub.ctx.subagents.is_child(&parent.id) {
+        format!(
+            "[Harness] You were deployed by {parent_name}, itself a subagent (session {}); your answer goes back to it.",
+            parent.id
+        )
+    } else {
+        format!(
+            "[Harness] You were deployed by {parent_name} (session {}); your answer goes back to it.",
+            parent.id
+        )
+    };
+    if hub.ctx.config.delegation.nested() {
+        let me = name(child);
+        format!(
+            "{PREAMBLE}\n{lineage}\n{NESTED_NOTE} Subagents you start are deployed by you ({me})."
+        )
+    } else {
+        format!("{PREAMBLE}\n{lineage}")
+    }
+}
 
 pub(super) async fn turn_ended(
     hub: &Arc<Hub>,

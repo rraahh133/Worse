@@ -1,7 +1,7 @@
 use super::{
     agent_state, delegation_scope, json, now_ms, quota, result, set_scope, store, task_text, team,
     turn_ended, AgentId, Arc, CreateSession, EventKind, HarnessCore, Hub, OrchestraNode,
-    OrchestraRole, RecvError, SendMessage, SessionId, Value, PREAMBLE,
+    OrchestraRole, RecvError, SendMessage, SessionId, Value,
 };
 
 /// Runs the task as one turn of a (new or existing) subagent session and waits for its answer.
@@ -108,10 +108,11 @@ pub(super) async fn delegate(
                 }
             }
             // §9.8.1：新子会话的第一轮附带协作说明。
+            let intro = super::results::intro(hub, parent, &summary.active_agent).await;
             task = if role_line.is_empty() {
-                format!("{PREAMBLE}\n\n{task}")
+                format!("{intro}\n\n{task}")
             } else {
-                format!("{PREAMBLE}\n\n{role_line}\n\n{task}")
+                format!("{intro}\n\n{role_line}\n\n{task}")
             };
             (summary.id, None)
         }

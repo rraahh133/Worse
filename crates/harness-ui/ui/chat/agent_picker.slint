@@ -6,7 +6,7 @@ import { Theme } from "../theme/tokens.slint";
 export component AgentPicker inherits HorizontalLayout {
     in property <[AgentRow]> agents;
     in property <string> sticky;
-    // 全部 agent 都耗尽（暂停）时允许手动选择已耗尽的 agent 重试：hub 会清除其耗尽标记并恢复暂停的回合。
+    // 全部 agent 都耗尽（暂停）时；已耗尽的 agent 现在随时可选（见下），hub 清除标记并恢复暂停的回合。
     in property <bool> paused;
     callback choose(string);
     // Above the agent button that opened it (the button sits at the left of the composer).
@@ -36,12 +36,14 @@ export component AgentPicker inherits HorizontalLayout {
     MenuShell {
         width: 260px;
         for a[i] in root.agents: MenuItem {
-            property <bool> selectable: a.state == 0 || (a.state == 2 && root.paused);
+            // 修复：自定义提供商充值后仍显示 Limit reached（无重置时间时要等 5 小时），且只有全部耗尽时才能点。
+            // 现在随时可选：手动选择即清除耗尽标记（hub `on_set_agent`），仍未恢复的话下一次请求会重新标记。
+            property <bool> selectable: a.state == 0 || a.state == 2;
             text: a.name;
             label: "agent-option " + a.name;
             detail: a.id == root.sticky ? @tr("Active") : a.state == 0 ? @tr("Fallback #{0}", i + 1) : (a.state == 1 ? @tr("Not installed") : (a.reset != "" ? @tr("Limit reached · resets {0}", a.reset) : @tr("Limit reached")));
             detail-color: a.state == 2 ? Theme.warning-surface-foreground : Theme.foreground-subtle;
-            description: a.id == root.sticky ? @tr("Active agent; on a usage limit Harness switches automatically down the fallback order") : a.state == 0 ? @tr("Fallback #{0}: used automatically when the agents above hit their limit", i + 1) : self.detail;
+            description: a.id == root.sticky ? @tr("Active agent; on a usage limit Harness switches automatically down the fallback order") : a.state == 0 ? @tr("Fallback #{0}: used automatically when the agents above hit their limit", i + 1) : a.state == 2 ? "Limit reached: pick it to clear the mark and use it again (for example after a top-up)" : self.detail;
             enabled: self.selectable;
             checked: a.id == root.sticky;
             clicked => {

@@ -15,6 +15,7 @@ impl Agent {
             "session/new" => Ok(self.new_session(params).await),
             "session/load" => self.load_session(params).await,
             "session/prompt" => self.prompt(params).await,
+            "_session/steering" => Ok(self.steer(params)),
             "session/set_mode" => self.set_mode(params).await,
             "session/set_model" => self.set_model(params).await,
             _ => Err(json!({"code": -32601, "message": format!("unknown method {method}")})),
@@ -30,6 +31,7 @@ impl Agent {
                     "mcpCapabilities": {"http": true, "sse": false}
                 },
                 "authMethods": [],
+                "_meta": {"steering": {"supported": true}},
                 "agentInfo": {"name": "harness-api-agent", "title": self.provider.label, "version": env!("CARGO_PKG_VERSION")}
         })
     }
@@ -181,6 +183,7 @@ impl Agent {
         } else {
             session::run_turn(self, &id, &mut s, user, &token).await
         };
+        self.close_steers(&id);
         s.persist(self.provider.state_dir.as_deref(), &id).await;
         drop(s);
         if let Ok(mut map) = self.cancels.lock() {

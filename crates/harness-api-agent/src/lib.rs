@@ -26,6 +26,7 @@ mod project_docs;
 mod prompt_source;
 mod search;
 mod session;
+mod steer;
 mod tools;
 mod web;
 mod web_search;
@@ -143,6 +144,9 @@ pub(crate) struct Agent {
     next_id: Mutex<u64>,
     sessions: Mutex<HashMap<String, Arc<tokio::sync::Mutex<Session>>>>,
     cancels: Mutex<HashMap<String, CancellationToken>>,
+    /// Messages steered into a running turn (`_session/steering`), by session; an entry exists only while
+    /// that session's turn can still take them (`steer.rs`).
+    steers: Mutex<HashMap<String, Vec<Value>>>,
     me: Weak<Agent>,
     jobs: background::Jobs,
     async_tasks: AtomicBool,

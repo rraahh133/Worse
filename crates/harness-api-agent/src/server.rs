@@ -56,6 +56,7 @@ pub(super) async fn serve() -> std::process::ExitCode {
         next_id: Mutex::new(0),
         sessions: Mutex::new(HashMap::new()),
         cancels: Mutex::new(HashMap::new()),
+        steers: Mutex::new(HashMap::new()),
         me: me.clone(),
         jobs: background::Jobs::default(),
         async_tasks: AtomicBool::new(false),

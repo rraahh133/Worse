@@ -167,6 +167,7 @@ pub async fn run_turn(
     session
         .messages
         .push(json!({"role": "user", "content": user}));
+    agent.open_steers(id);
     llm::prune_images(&mut session.messages, KEEP_IMAGES);
     session.trim();
     if let Some(note) = compress_tools::nudge(&mut session.folds, &session.messages) {
@@ -269,6 +270,12 @@ pub async fn run_turn(
             return Ok(json!({"stopReason": "cancelled"}));
         }
         if completion.tool_calls.is_empty() {
+            // 修复：父会话/用户在这一轮里 Steer 的消息原来只能排队；还有未读的就继续这一轮。
+            let steered = agent.take_steers_or_close(id);
+            if !steered.is_empty() {
+                session.messages.extend(crate::steer::messages(steered));
+                continue;
+            }
             return Ok(
                 json!({"stopReason": "end_turn", "usage": usage(input_tokens, output_tokens, cached_read, cached_write)}),
             );
@@ -317,6 +324,9 @@ pub async fn run_turn(
                 .push(json!({"role": "user", "content": parts}));
             llm::prune_images(&mut session.messages, KEEP_IMAGES);
         }
+        session
+            .messages
+            .extend(crate::steer::messages(agent.take_steers(id)));
         if token.is_cancelled() {
             return Ok(json!({"stopReason": "cancelled"}));
         }

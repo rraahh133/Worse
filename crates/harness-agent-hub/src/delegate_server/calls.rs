@@ -80,22 +80,33 @@ pub(super) async fn message(
             return Err("the subagent did not stop within 10 s; the message was not sent".into());
         }
     }
-    let accepted = hub
-        .send_message(SendMessage {
-            session_id: child.clone(),
-            text,
-            agent: None,
-            client_message_id: None,
-            context: Vec::new(),
-        })
-        .await
-        .map_err(|e| e.to_string())?;
+    let request = SendMessage {
+        session_id: child.clone(),
+        text,
+        agent: None,
+        client_message_id: None,
+        context: Vec::new(),
+    };
+    // 修复：父会话发给正在运行的子代理的消息原来进普通队列，要等子代理整轮跑完才看到。
+    // 现在先尝试 Steer 注入当前轮次；代理不支持时 Steer 自己退回到队首。
+    if active && !interrupted {
+        let accepted = hub.steer(request).await.map_err(|e| e.to_string())?;
+        let injected = accepted.mode == harness_core_api::SteerMode::Injected;
+        return Ok(json!({
+            "sessionId": child,
+            "turnId": accepted.turn_id,
+            "interrupted": false,
+            "injected": injected,
+            "queued": !injected,
+        }));
+    }
+    let accepted = hub.send_message(request).await.map_err(|e| e.to_string())?;
     Ok(json!({
         "sessionId": child,
         "turnId": accepted.turn_id,
         "position": accepted.position,
         "interrupted": interrupted,
-        "queued": active && !interrupted,
+        "queued": false,
     }))
 }
 

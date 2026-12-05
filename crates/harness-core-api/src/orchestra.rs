@@ -74,7 +74,6 @@ impl Orchestra {
         if self.nodes.len() > MAX_ORCHESTRA_NODES {
             return Err(format!("at most {MAX_ORCHESTRA_NODES} agents"));
         }
-        let mut orchestrators = 0;
         for (i, node) in self.nodes.iter().enumerate() {
             if node.id.trim().is_empty() {
                 return Err("a node has no id".into());
@@ -93,12 +92,6 @@ impl Orchestra {
             if !node.x.is_finite() || !node.y.is_finite() {
                 return Err("a node has an invalid position".into());
             }
-            if node.role == OrchestraRole::Orchestrator {
-                orchestrators += 1;
-            }
-        }
-        if orchestrators > 1 {
-            return Err("only one agent can be the orchestrator".into());
         }
         for (i, edge) in self.edges.iter().enumerate() {
             if edge.from == edge.to {
@@ -117,19 +110,37 @@ impl Orchestra {
         Ok(())
     }
 
-    /// The orchestrator node, if any.
+    /// The first orchestrator node, if any (the one the inbox routes with).
     #[must_use]
     pub fn orchestrator(&self) -> Option<&OrchestraNode> {
-        self.nodes
-            .iter()
-            .find(|n| n.role == OrchestraRole::Orchestrator)
+        self.orchestrators().next()
     }
 
-    /// Nodes reachable from the orchestrator over edges in either direction (orchestrator excluded), in node order.
+    /// Every orchestrator node, in node order (API 0.28.0: more than one is allowed, each with its own team).
+    pub fn orchestrators(&self) -> impl Iterator<Item = &OrchestraNode> {
+        self.nodes
+            .iter()
+            .filter(|n| n.role == OrchestraRole::Orchestrator)
+    }
+
+    /// The team of the first orchestrator.
     #[must_use]
     pub fn team(&self) -> Vec<&OrchestraNode> {
-        let Some(root) = self.orchestrator() else {
-            return Vec::new();
+        self.orchestrator()
+            .map(|root| self.team_of(root))
+            .unwrap_or_default()
+    }
+
+    /// Nodes reachable from `root` over edges in either direction, in node order. Other orchestrators are
+    /// neither included nor crossed: each orchestrator leads its own team.
+    #[must_use]
+    pub fn team_of(&self, root: &OrchestraNode) -> Vec<&OrchestraNode> {
+        let is_other_root = |id: &str| {
+            id != root.id
+                && self
+                    .nodes
+                    .iter()
+                    .any(|n| n.id == id && n.role == OrchestraRole::Orchestrator)
         };
         let mut seen: Vec<&str> = vec![root.id.as_str()];
         let mut frontier: Vec<&str> = vec![root.id.as_str()];
@@ -142,7 +153,7 @@ impl Orchestra {
                 } else {
                     continue;
                 };
-                if !seen.contains(&next) {
+                if !seen.contains(&next) && !is_other_root(next) {
                     seen.push(next);
                     frontier.push(next);
                 }
@@ -152,5 +163,91 @@ impl Orchestra {
             .iter()
             .filter(|n| n.id != root.id && seen.contains(&n.id.as_str()))
             .collect()
+    }
+
+    /// The team an agent works in: the team of the orchestrator it is (`mine`), else of the first orchestrator
+    /// whose team it belongs to, else of the first orchestrator. `None` when there is no orchestrator.
+    #[must_use]
+    pub fn team_for(&self, mine: impl Fn(&AgentId) -> bool) -> Option<Vec<&OrchestraNode>> {
+        let roots: Vec<&OrchestraNode> = self.orchestrators().collect();
+        let first = *roots.first()?;
+        if let Some(root) = roots.iter().find(|r| mine(&r.agent)) {
+            return Some(self.team_of(root));
+        }
+        let team = roots
+            .iter()
+            .map(|root| self.team_of(root))
+            .find(|team| team.iter().any(|n| mine(&n.agent)));
+        Some(team.unwrap_or_else(|| self.team_of(first)))
+    }
+
+    /// Whether `mine` is an orchestrator or in any orchestrator's team.
+    #[must_use]
+    pub fn involves(&self, mine: impl Fn(&AgentId) -> bool) -> bool {
+        self.orchestrators()
+            .any(|root| mine(&root.agent) || self.team_of(root).iter().any(|n| mine(&n.agent)))
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn node(id: &str, role: OrchestraRole) -> OrchestraNode {
+        OrchestraNode {
+            id: id.into(),
+            agent: id.into(),
+            role,
+            x: 0.0,
+            y: 0.0,
+            instructions: String::new(),
+        }
+    }
+
+    fn edge(from: &str, to: &str) -> OrchestraEdge {
+        OrchestraEdge {
+            from: from.into(),
+            to: to.into(),
+        }
+    }
+
+    #[test]
+    fn several_orchestrators_each_lead_their_own_team() {
+        let graph = Orchestra {
+            nodes: vec![
+                node("claude", OrchestraRole::Orchestrator),
+                node("codex", OrchestraRole::Orchestrator),
+                node("deepseek", OrchestraRole::Subagent),
+                node("glm", OrchestraRole::Subagent),
+                node("cerebras", OrchestraRole::Subagent),
+            ],
+            edges: vec![
+                edge("claude", "deepseek"),
+                edge("deepseek", "glm"),
+                edge("codex", "cerebras"),
+                edge("glm", "codex"),
+            ],
+        };
+        assert!(graph.validate().is_ok());
+        let ids = |team: Vec<&OrchestraNode>| team.iter().map(|n| n.id.clone()).collect::<Vec<_>>();
+        // A team stops at another orchestrator instead of running into its team.
+        assert_eq!(
+            ids(graph.team_for(|a| a.as_str() == "claude").unwrap()),
+            ["deepseek", "glm"]
+        );
+        // glm is linked to both orchestrators, so codex's team reaches deepseek through it (but not claude).
+        assert_eq!(
+            ids(graph.team_for(|a| a.as_str() == "codex").unwrap()),
+            ["deepseek", "glm", "cerebras"]
+        );
+        // A subagent works in the team of the first orchestrator that has it.
+        assert_eq!(
+            ids(graph.team_for(|a| a.as_str() == "glm").unwrap()),
+            ["deepseek", "glm"]
+        );
+        assert!(graph.involves(|a| a.as_str() == "cerebras"));
+        assert!(!graph.involves(|a| a.as_str() == "agy"));
+        assert!(Orchestra::default().team_for(|_| true).is_none());
     }
 }

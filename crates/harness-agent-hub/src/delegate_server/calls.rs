@@ -314,16 +314,16 @@ pub(super) fn agent_state(a: &harness_core_api::AgentInfo) -> &'static str {
 /// The agents `parent` may delegate to when Orchestra is active (§9.11): the team, minus the parent's own agent.
 pub(super) async fn team(hub: &Arc<Hub>, parent: &store::SessionRow) -> Option<Vec<OrchestraNode>> {
     let orchestra = hub.load_orchestra().await;
-    orchestra.orchestrator()?;
     let config = &hub.ctx.config;
     let me = &parent.active_agent;
     let same = |agent: &AgentId| {
         agent == me
             || (crate::accounts::is_claude(config, agent) && crate::accounts::is_claude(config, me))
     };
+    // 修复：Orchestra 现在可以有多个 Orchestrator，各自带自己的团队；按父会话所在的那一个取团队。
     Some(
         orchestra
-            .team()
+            .team_for(same)?
             .into_iter()
             .filter(|n| !same(&n.agent))
             .cloned()

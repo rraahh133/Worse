@@ -142,15 +142,8 @@ pub fn install(window: &AppWindow) {
             let Some(i) = index(i).filter(|i| *i < s.graph.nodes.len()) else {
                 return;
             };
-            let role = role_of(role);
-            if role == OrchestraRole::Orchestrator {
-                for node in &mut s.graph.nodes {
-                    if node.role == OrchestraRole::Orchestrator {
-                        node.role = OrchestraRole::Subagent;
-                    }
-                }
-            }
-            s.graph.nodes[i].role = role;
+            // 修复：原来设为 Orchestrator 会把其他 Orchestrator 降为 Subagent，只能有一个；现在可以有多个，各带团队。
+            s.graph.nodes[i].role = role_of(role);
         });
     });
     ui.on_connect_at(|i, x, y| {

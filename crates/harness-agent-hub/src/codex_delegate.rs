@@ -40,8 +40,6 @@ pub(crate) async fn hint(
         .ok()
         .flatten()?;
     let orchestra = serde_json::from_str::<Orchestra>(&raw).ok()?;
-    orchestra
-        .orchestrator()
-        .is_some_and(|node| &node.agent == agent)
-        .then_some(HINT)
+    let leads = orchestra.orchestrators().any(|node| &node.agent == agent);
+    leads.then_some(HINT)
 }

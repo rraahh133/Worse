@@ -54,10 +54,10 @@ pub(crate) async fn may_delegate(ctx: &HubCtx, agent: &AgentId) -> bool {
 }
 
 fn allows(orchestra: &Orchestra, mine: impl Fn(&AgentId) -> bool) -> bool {
-    let Some(root) = orchestra.orchestrator() else {
+    if orchestra.orchestrator().is_none() {
         return true;
-    };
-    mine(&root.agent) || orchestra.team().iter().any(|node| mine(&node.agent))
+    }
+    orchestra.involves(mine)
 }
 
 /// Accounts of one CLI count as the same agent (a Claude or agy account after quota failover).

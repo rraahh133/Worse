@@ -109,3 +109,23 @@ fn rejection_needs_image_hint() {
     assert!(!image_rejection(400, "cache_control is not supported"));
     assert!(!image_rejection(500, "image"));
 }
+
+#[test]
+fn streamed_tool_names_are_not_doubled() {
+    let merged = |pieces: &[&str]| {
+        let mut name = String::new();
+        for piece in pieces {
+            super::stream::merge_name(&mut name, piece);
+        }
+        name
+    };
+    // DeepSeek repeats the whole name in every chunk.
+    assert_eq!(
+        merged(&["run_command", "run_command", "run_command"]),
+        "run_command"
+    );
+    // OpenAI sends it once; others send real fragments or the name so far.
+    assert_eq!(merged(&["read_file", "", ""]), "read_file");
+    assert_eq!(merged(&["run_", "command"]), "run_command");
+    assert_eq!(merged(&["run_", "run_command"]), "run_command");
+}

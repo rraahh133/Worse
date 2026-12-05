@@ -1,5 +1,16 @@
 use super::*;
 
+/// Adds a streamed `function.name` piece to the name so far.
+// 修复：DeepSeek 等服务在每个分片里都重复完整的函数名，直接拼接得到 "run_commandrun_command…"，
+// 工具找不到。重复的完整名或累计名直接覆盖，只有真正的片段才拼接。
+pub(super) fn merge_name(name: &mut String, piece: &str) {
+    if piece.starts_with(name.as_str()) {
+        piece.clone_into(name);
+    } else if !name.ends_with(piece) {
+        name.push_str(piece);
+    }
+}
+
 /// Accumulates streamed deltas into a [`Completion`] and forwards text to the client.
 pub(super) struct Accumulator<'a> {
     pub(super) agent: &'a Agent,
@@ -57,7 +68,7 @@ impl Accumulator<'_> {
         }
         if let Some(f) = call.get("function") {
             if let Some(name) = f.get("name").and_then(Value::as_str) {
-                slot.1.push_str(name);
+                merge_name(&mut slot.1, name);
             }
             if let Some(args) = f.get("arguments") {
                 match args {

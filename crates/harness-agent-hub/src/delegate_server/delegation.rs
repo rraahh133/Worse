@@ -36,6 +36,21 @@ pub(super) async fn delegate(
             Err(reason) => tracing::debug!(%reason, "delegation picked by rule"),
         }
     }
+    // Still no agent: the Default subagent of settings, when it is available and in the team (if there is one).
+    if agent.is_none() && args["session_id"].as_str().map_or(true, str::is_empty) {
+        if let Some(default) = hub.ctx.config.delegation.default_agent() {
+            let in_team = team
+                .as_deref()
+                .map_or(true, |team| team.iter().any(|n| n.agent == default));
+            let list = hub.list_agents().await.unwrap_or_default();
+            let available = list
+                .iter()
+                .any(|a| a.id == default && agent_state(a) == "available");
+            if in_team && available {
+                agent = Some(default);
+            }
+        }
+    }
     if let Some(team) = team {
         let node = if let Some(id) = &agent {
             team.iter()

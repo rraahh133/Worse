@@ -1,6 +1,6 @@
 use super::{
-    json, now_ms, result, store, AgentId, Arc, HarnessCore, Hub, OrchestraNode, QuotaState,
-    RecvError, SendMessage, SessionId, TurnStatus, Value, MAX_TASK_CHARS,
+    json, now_ms, result, store, AgentId, Arc, HarnessCore, Hub, OrchestraNode, OrchestraRole,
+    QuotaState, RecvError, SendMessage, SessionId, TurnStatus, Value, MAX_TASK_CHARS,
 };
 
 /// `parent`'s own quota: top-level sessions use Max concurrent subagents, subagents use Max subagents per subagent.
@@ -328,9 +328,11 @@ pub(super) async fn team(hub: &Arc<Hub>, parent: &store::SessionRow) -> Option<V
         None if !orchestra.nodes.is_empty() => orchestra.nodes.iter().collect(),
         None => return None,
     };
+    // 修复：原来团队里和父会话同一个 agent 的节点全部去掉，画布上只有 glm（Subagent）而会话也用 glm 时团队为空；
+    // 现在只去掉父会话自己的 Orchestrator 节点，同一 agent 作为 Subagent / Reviewer / Planner 仍可被委派。
     Some(
         team.into_iter()
-            .filter(|n| !same(&n.agent))
+            .filter(|n| !(n.role == OrchestraRole::Orchestrator && same(&n.agent)))
             .cloned()
             .collect(),
     )

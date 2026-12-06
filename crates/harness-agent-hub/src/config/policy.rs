@@ -81,6 +81,8 @@ pub struct DelegationPolicy {
     limit: Arc<AtomicUsize>,
     nested_limit: Arc<AtomicUsize>,
     nested: Arc<AtomicBool>,
+    /// Agent a task without a named agent goes to (settings `orchestra.defaultAgent`; empty = automatic).
+    default_agent: Arc<std::sync::RwLock<String>>,
 }
 
 impl Default for DelegationPolicy {
@@ -89,11 +91,29 @@ impl Default for DelegationPolicy {
             limit: Arc::new(AtomicUsize::new(Limits::DEFAULT.max_subagents)),
             nested_limit: Arc::new(AtomicUsize::new(Limits::DEFAULT.max_nested_subagents)),
             nested: Arc::new(AtomicBool::new(false)),
+            default_agent: Arc::default(),
         }
     }
 }
 
 impl DelegationPolicy {
+    /// The default subagent (`None` = automatic choice).
+    #[must_use]
+    pub fn default_agent(&self) -> Option<harness_core_api::AgentId> {
+        self.default_agent
+            .read()
+            .ok()
+            .map(|id| id.trim().to_owned())
+            .filter(|id| !id.is_empty())
+            .map(harness_core_api::AgentId::new)
+    }
+
+    pub fn set_default_agent(&self, id: &str) {
+        if let Ok(mut guard) = self.default_agent.write() {
+            id.clone_into(&mut guard);
+        }
+    }
+
     /// Direct subagents that may run at once under one top-level session (at least 1); nested ones do not count.
     #[must_use]
     pub fn limit(&self) -> usize {

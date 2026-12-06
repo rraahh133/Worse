@@ -40,6 +40,8 @@ pub(super) async fn hub_config(home: &Path, store: &SettingsStore) -> Result<Hub
         policy.set_limit(usize::from(settings.orchestra.max_concurrent));
         policy.set_nested(settings.orchestra.nested_subagents);
         policy.set_nested_limit(usize::from(settings.orchestra.max_nested_per_subagent));
+        // 修复：设置里的 "Default subagent" 从未传给 hub，选了也没有效果。
+        policy.set_default_agent(&settings.orchestra.default_agent);
         fact_check.set_on(settings.research.fact_check);
         auto_update.set_on(settings.setup.auto_update_adapters);
     };

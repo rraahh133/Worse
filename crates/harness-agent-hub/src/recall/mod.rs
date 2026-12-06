@@ -186,6 +186,9 @@ pub struct Config {
     /// Give agents the project's Graphify graph when there is one ([`crate::graphify`]): its MCP server and a
     /// note in the first prompt.
     pub graph: bool,
+    /// Rebuild the project's graph in the background when it falls behind the code (a newer commit, or a day
+    /// old); Harness only refreshes a graph that already exists.
+    pub graph_auto: bool,
     pub concise: bool,
     /// Characters of earlier turns handed to an agent that joins (or rejoins) the conversation
     /// ([`crate::catchup::history_budget`]; 0 = default).
@@ -198,6 +201,7 @@ impl Default for Config {
             recall: true,
             capture: true,
             graph: true,
+            graph_auto: true,
             concise: true,
             handover: 0,
         }

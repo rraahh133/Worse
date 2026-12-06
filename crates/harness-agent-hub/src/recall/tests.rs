@@ -285,6 +285,7 @@ fn config_defaults_on_and_round_trips() {
             recall: true,
             capture: false,
             graph: true,
+            graph_auto: true,
             concise: true,
             handover: 0
         }

@@ -120,12 +120,14 @@ export global GraphUi {
     in property <string> log;
     in property <string> note;
     in property <bool> give-agents: true;
+    in property <bool> auto-update: true;
     callback refresh();
     callback build();
     callback install();
     callback open-html();
     callback open-report();
     callback set-give-agents(bool);
+    callback set-auto-update(bool);
 }
 
 // Settings › Orchestra › Decision model (`harness_agent_hub::decision`): the API provider that picks the agent

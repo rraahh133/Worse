@@ -283,6 +283,12 @@ graph_stats).",
         (false, false) => "",
     };
     text.push_str(ask);
+    if mcp || cli {
+        text.push_str(
+            " Each node it returns names its file and line (src=… loc=L…): read that spot directly instead of \
+grepping for it.",
+        );
+    }
     if report {
         use std::fmt::Write as _;
         let _ = write!(

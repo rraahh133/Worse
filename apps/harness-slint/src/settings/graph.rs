@@ -16,6 +16,7 @@ use slint::ComponentHandle;
 use super::graph_view;
 use crate::ui::{AppWindow, GraphUi};
 
+mod auto;
 mod installer;
 mod runner;
 
@@ -46,6 +47,7 @@ struct State {
     has_html: bool,
     has_report: bool,
     give_agents: bool,
+    auto_update: bool,
 }
 
 thread_local! {
@@ -92,8 +94,11 @@ pub fn install(window: &AppWindow, home: &Path, workspace: &Path) {
     let ui = window.global::<GraphUi>();
     ui.set_install_command(graphify::INSTALL_COMMAND.into());
     ui.set_project(workspace.to_string_lossy().as_ref().into());
-    ui.set_give_agents(recall::Store::new(home).config().graph);
+    let config = recall::Store::new(home).config();
+    ui.set_give_agents(config.graph);
+    ui.set_auto_update(config.graph_auto);
     graph_view::install(window, home, workspace);
+    auto::start(&ctx);
 
     let c = ctx.clone();
     ui.on_refresh(move || refresh(&c, None));
@@ -143,19 +148,24 @@ pub fn install(window: &AppWindow, home: &Path, workspace: &Path) {
     let c = ctx.clone();
     ui.on_open_report(move || open_path(&graphify::paths(&c.root()).report));
 
+    let c = ctx.clone();
+    ui.on_set_give_agents(move |on| save_config(&c, move |config| config.graph = on));
     let c = ctx;
-    ui.on_set_give_agents(move |on| {
-        let c = c.clone();
-        spawn(move || {
-            let store = recall::Store::new(&c.home);
-            let mut config = store.config();
-            config.graph = on;
-            let note = store
-                .set_config(config)
-                .err()
-                .map(|error| format!("Could not save the setting: {error}"));
-            refresh(&c, note);
-        });
+    ui.on_set_auto_update(move |on| save_config(&c, move |config| config.graph_auto = on));
+}
+
+/// Changes one recall switch off the UI thread, then shows the page again.
+fn save_config(ctx: &Ctx, change: impl FnOnce(&mut recall::Config) + Send + 'static) {
+    let c = ctx.clone();
+    spawn(move || {
+        let store = recall::Store::new(&c.home);
+        let mut config = store.config();
+        change(&mut config);
+        let note = store
+            .set_config(config)
+            .err()
+            .map(|error| format!("Could not save the setting: {error}"));
+        refresh(&c, note);
     });
 }
 
@@ -220,6 +230,7 @@ fn summary(stats: graphify::Stats, updated: Option<&str>) -> String {
 
 fn gather(root: &Path, home: &Path) -> State {
     let files = graphify::paths(root);
+    let config = recall::Store::new(home).config();
     let graph_text = std::fs::read_to_string(&files.graph).ok();
     let graph = graph_text.as_deref().and_then(Graph::parse).map(Arc::new);
     let graph_summary = graph_text.map(|text| {
@@ -241,7 +252,8 @@ fn gather(root: &Path, home: &Path) -> State {
         summary: graph_summary,
         has_html: files.html.is_file(),
         has_report: files.report.is_file(),
-        give_agents: recall::Store::new(home).config().graph,
+        give_agents: config.graph,
+        auto_update: config.graph_auto,
     }
 }
 
@@ -276,6 +288,7 @@ fn refresh(ctx: &Ctx, note: Option<String>) {
             ui.set_has_html(state.has_html);
             ui.set_has_report(state.has_report);
             ui.set_give_agents(state.give_agents);
+            ui.set_auto_update(state.auto_update);
             if let Some(note) = note {
                 ui.set_note(note.into());
             }

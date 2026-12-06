@@ -26,6 +26,17 @@ export component GraphBody inherits VerticalLayout {
                 }
             }
         }
+        SettingRow {
+            title: "Update the graph automatically";
+            description: "Rebuilds the project's graph in the background after a new commit, or once it is a day old, so agents never query old code. Only a graph that already exists is updated.";
+            Switch {
+                label: "Update the graph automatically";
+                checked: GraphUi.auto-update;
+                toggled(on) => {
+                    GraphUi.set-auto-update(on);
+                }
+            }
+        }
     }
     DCard {
         VerticalLayout {

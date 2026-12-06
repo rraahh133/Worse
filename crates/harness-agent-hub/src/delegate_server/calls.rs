@@ -321,10 +321,15 @@ pub(super) async fn team(hub: &Arc<Hub>, parent: &store::SessionRow) -> Option<V
             || (crate::accounts::is_claude(config, agent) && crate::accounts::is_claude(config, me))
     };
     // 修复：Orchestra 现在可以有多个 Orchestrator，各自带自己的团队；按父会话所在的那一个取团队。
+    // 修复：画布上只有子代理、没有 Orchestrator 时，原来当作 Orchestra 关闭，list_agents 列出全部 agent；
+    // 现在画布上的 agent 就是团队，只有画布为空才是全部。
+    let team: Vec<&OrchestraNode> = match orchestra.team_for(same) {
+        Some(team) => team,
+        None if !orchestra.nodes.is_empty() => orchestra.nodes.iter().collect(),
+        None => return None,
+    };
     Some(
-        orchestra
-            .team_for(same)?
-            .into_iter()
+        team.into_iter()
             .filter(|n| !same(&n.agent))
             .cloned()
             .collect(),

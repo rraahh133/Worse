@@ -67,6 +67,11 @@ pub fn open_session(id: &str) {
     });
 }
 
+/// The main chat leaves its session and starts an empty draft in the same project ("New session").
+pub fn start_new_draft() {
+    with_state(|s| s.start_draft(false, super::draft::DraftTarget::Current));
+}
+
 pub fn show_earlier() {
     with_state(|s| {
         if let Some(session) = s.active.clone() {

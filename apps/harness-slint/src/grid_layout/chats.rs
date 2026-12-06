@@ -148,6 +148,16 @@ fn place(session: &str, change: impl FnOnce(&mut Vec<Cell>, Option<&str>) -> Dro
     }
     match result {
         Drop::Main => crate::bridge::open_session(session),
+        // 主聊天打开目标组件的会话；session_opened 把原来的会话钉进那个组件（互换）。
+        Drop::Swap(other) => crate::bridge::open_session(&other),
+        // 主聊天的会话已搬进组件：主聊天变成新的草稿，组件开始显示它。
+        Drop::Moved => {
+            crate::bridge::start_new_draft();
+            crate::bridge::send(Command::PeekSession {
+                session: session.to_owned(),
+            });
+            crate::bridge::refresh_session_rows();
+        }
         Drop::Pinned => {
             crate::bridge::send(Command::PeekSession {
                 session: session.to_owned(),

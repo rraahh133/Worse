@@ -85,14 +85,30 @@ pub(super) enum Drop {
     Main,
     /// It went into an extra chat (pinned there): ask for its tail.
     Pinned,
+    /// The main chat's session was dropped on an extra chat showing this other session: the two swap places
+    /// (the main chat opens it; `session_opened` pins the main chat's session where it was).
+    Swap(String),
+    /// The main chat's session moved into an extra chat that had none: the main chat starts a new draft.
+    Moved,
     /// Refused; the text is the toast.
     Refused(&'static str),
 }
 
 pub(super) const NO_SLOT: &str =
     "No room for another chat widget: close one or drop on an existing chat.";
-pub(super) const IN_MAIN: &str = "That session is already in the main chat.";
 const NO_ROOM: &str = "No room there: drop the session on an empty spot or a chat.";
+
+// 修复：主聊天里的会话拖到另一个聊天组件时被拒绝（“already in the main chat”）。现在可以拖到任何组件：
+// 目标有会话就互换，没有会话（或空位上的新组件）就搬过去，主聊天变成新的草稿。
+/// The main chat's session pinned into extra chat `id`, which had `before` pinned.
+fn move_out(cells: &mut [Cell], id: &str, session: &str, before: &str) -> Drop {
+    if before.is_empty() || before == session {
+        pin(cells, id, session);
+        Drop::Moved
+    } else {
+        Drop::Swap(before.to_owned())
+    }
+}
 
 /// A session dropped at (col, row): onto a chat widget, or onto an empty spot (a new chat widget there).
 /// Another widget under the pointer refuses the drop (widgets are never split).
@@ -102,10 +118,16 @@ pub(super) fn drop_at(
     active: Option<&str>,
     (col, row): (i32, i32),
 ) -> Drop {
-    let target = at(cells, col, row).map(|c| c.id);
+    let target = at(cells, col, row).map(|c| (c.id, c.pin.clone()));
+    let (target, before) = target.unzip();
     match target.map(number) {
         Some(1) => Drop::Main,
-        Some(n) if n > 1 && active == Some(session) => Drop::Refused(IN_MAIN),
+        Some(n) if n > 1 && active == Some(session) => move_out(
+            cells,
+            target.unwrap_or_default(),
+            session,
+            &before.unwrap_or_default(),
+        ),
         Some(n) if n > 1 => {
             pin(cells, target.unwrap_or_default(), session);
             Drop::Pinned
@@ -117,9 +139,6 @@ pub(super) fn drop_at(
             let Some(id) = id else {
                 return Drop::Refused(NO_SLOT);
             };
-            if !main && active == Some(session) {
-                return Drop::Refused(IN_MAIN);
-            }
             if !layout::add_at(cells, id, Some((col, row))) {
                 return Drop::Refused(NO_ROOM);
             }
@@ -127,7 +146,11 @@ pub(super) fn drop_at(
                 return Drop::Main;
             }
             pin(cells, id, session);
-            Drop::Pinned
+            if active == Some(session) {
+                Drop::Moved
+            } else {
+                Drop::Pinned
+            }
         }
     }
 }
@@ -141,9 +164,6 @@ pub(super) fn open_new(cells: &mut Vec<Cell>, session: &str, active: Option<&str
             Drop::Refused(NO_ROOM)
         };
     }
-    if active == Some(session) {
-        return Drop::Refused(IN_MAIN);
-    }
     if cells.iter().any(|c| c.pin == session) {
         return Drop::Pinned;
     }
@@ -154,7 +174,11 @@ pub(super) fn open_new(cells: &mut Vec<Cell>, session: &str, active: Option<&str
         return Drop::Refused(NO_ROOM);
     }
     pin(cells, id, session);
-    Drop::Pinned
+    if active == Some(session) {
+        Drop::Moved
+    } else {
+        Drop::Pinned
+    }
 }
 
 #[cfg(test)]
@@ -171,13 +195,19 @@ mod tests {
         assert_eq!(drop_at(&mut cells, "c", Some("a"), (3, 3)), Drop::Main);
         assert_eq!(drop_at(&mut cells, "c", Some("a"), (7, 2)), Drop::Pinned);
         assert_eq!(cells[2].pin, "c");
+        // The main chat's session on a chat showing "c": the two swap (the pin changes in `session_opened`).
         assert_eq!(
             drop_at(&mut cells, "a", Some("a"), (7, 2)),
-            Drop::Refused(IN_MAIN)
+            Drop::Swap("c".into())
         );
+        assert_eq!(cells[2].pin, "c");
         // Empty spot: a new chat3 there, pinned.
         assert_eq!(drop_at(&mut cells, "d", Some("a"), (8, 9)), Drop::Pinned);
         assert!(cells.iter().any(|c| c.id == "chat3" && c.pin == "d"));
+        // The main chat's session on an empty spot: it moves into a new chat (the main chat starts a draft).
+        let mut fresh = grid();
+        assert_eq!(drop_at(&mut fresh, "a", Some("a"), (8, 9)), Drop::Moved);
+        assert!(fresh.iter().any(|c| c.id == "chat3" && c.pin == "a"));
         // On a non-chat widget: refused, nothing is split.
         assert_eq!(
             drop_at(&mut cells, "e", Some("a"), (0, 9)),

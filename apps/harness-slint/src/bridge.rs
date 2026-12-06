@@ -48,7 +48,8 @@ use api::archive_session;
 pub use api::{
     agent_names, archive, choose_agent, install_open_folder, open_session, orchestra_agents,
     refresh_session_rows, refresh_usage_parts, request_agent_options, schedule_action, send,
-    session_action, show_earlier, teardown, transcript, workspace_path, TranscriptRow,
+    session_action, show_earlier, start_new_draft, teardown, transcript, workspace_path,
+    TranscriptRow,
 };
 pub use dock::{pane_agy, pane_chosen, pane_mode_name, pane_rows};
 pub use install::install;

@@ -44,6 +44,7 @@ pub struct PaneShow {
 mod events;
 mod options;
 use events::event_session;
+pub use events::Procs as PaneProcsData;
 pub use options::{pane_pick, pane_queue, pane_queue_edit, pane_queue_move, pane_send_context};
 
 /// One extra chat: the `UiState` fields it swaps in, plus what it shows.

@@ -4,7 +4,7 @@
 // a drop on a taken spot and saves the layout in `appearance.gridLayout`.
 import { AgentRow, ChatItem, PermOption, QueueRow } from "../models.slint";
 import { OptionRow } from "../chat/dock_ui.slint";
-import { PlanLimit, PlanSimple } from "../chat/chat_types.slint";
+import { PlanLimit, PlanSimple, SubagentRow, BackgroundTaskRow } from "../chat/chat_types.slint";
 
 export struct GridCell {
     id: string,
@@ -70,6 +70,10 @@ export struct PaneProcs {
     tasks: int,
     tasks-running: int,
     lines: [string],
+    // Full rows for the Overview's Subagents / Background tasks lists.
+    subagent-rows: [SubagentRow],
+    subagent-active-rows: [SubagentRow],
+    task-rows: [BackgroundTaskRow],
 }
 
 export struct PeekView {
@@ -111,6 +115,15 @@ export global GridUi {
     // A session row being dragged onto the grid: its id, title and the pointer (window coordinates).
     in-out property <string> link-id;
     in-out property <string> link-title;
+    // OS file drag over the grid: the chat widget the files will be attached to ("" = none yet).
+    in property <string> drop-id;
+    // Subagents and background tasks of every extra chat together (Overview lists them under the main chat's).
+    in property <int> other-subagents;
+    in property <int> other-subagents-running;
+    in property <int> other-tasks;
+    in property <int> other-tasks-running;
+    // Stop a background task of an extra chat's session (session, task id).
+    callback stop-pane-task(string, string);
     in-out property <length> link-x;
     in-out property <length> link-y;
     // Top-left of the grid area in window coordinates, written by the desk.

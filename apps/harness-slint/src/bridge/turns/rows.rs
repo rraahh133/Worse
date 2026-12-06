@@ -113,7 +113,7 @@ pub(super) fn trails(items: &[SubagentView]) -> Vec<(Vec<String>, u32)> {
     })
 }
 
-pub(super) fn background_row(t: &BackgroundTask) -> BackgroundTaskRow {
+pub(in crate::bridge) fn background_row(t: &BackgroundTask) -> BackgroundTaskRow {
     let secs = |ms: i64| i32::try_from(ms / 1000).unwrap_or(i32::MAX);
     BackgroundTaskRow {
         id: sv(&t.id),

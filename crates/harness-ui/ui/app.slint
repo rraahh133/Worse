@@ -687,7 +687,8 @@ export component AppWindow inherits Window {
         }
 
         // OS file drag over the window: drop target hint (files become composer chips).
-        if ChatUi.drop-hover: DropHint { }
+        // 修复：网格布局里提示盖满整个窗口，看不出文件会附加到哪个聊天组件；网格里改由 GridOverlay 只高亮目标组件。
+        if ChatUi.drop-hover && !(Look.grid && GridUi.drop-id != ""): DropHint { }
 
         if ChatUi.toast != "": Toast {
             x: (parent.width - self.width) / 2;

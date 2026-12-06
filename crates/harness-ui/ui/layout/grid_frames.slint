@@ -176,6 +176,44 @@ export component GridOverlay inherits Rectangle {
             item: c;
         }
     }
+    // OS files dragged over the grid: only the chat widget they will be attached to lights up.
+    for c in GridUi.widgets: Rectangle {
+        if c.id == GridUi.drop-id: Rectangle {
+            x: c.col * GridUi.cw();
+            y: c.row * GridUi.ch();
+            width: c.w * GridUi.cw() - GridUi.gap;
+            height: c.h * GridUi.ch() - GridUi.gap;
+            border-radius: Look.card-radius;
+            border-width: 2px;
+            border-color: Theme.input-border-focused;
+            background: Theme.scrim;
+            Rectangle {
+                width: min(260px, parent.width - 24px);
+                height: 72px;
+                border-radius: Theme.radius-2xl;
+                background: Theme.popover;
+                border-width: 1px;
+                border-color: Theme.input-border-focused;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Icon {
+                            source: Icons.paperclip;
+                            tint: Theme.icon;
+                        }
+                    }
+                    Text {
+                        text: @tr("Drop files to attach");
+                        font-size: Theme.ui-base;
+                        color: Theme.foreground;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+        }
+    }
     // A session row dragged onto the grid: the cell it lands on (an empty spot makes a new chat there) and
     // its title under the pointer.
     if GridUi.link-id != "" && GridUi.link-over(): Rectangle {

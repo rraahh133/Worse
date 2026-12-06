@@ -293,10 +293,12 @@ pub fn dropped(path: &Path) {
         );
         s.add_file_chip(&shown);
     });
+    crate::grid_layout::drop_hint::track(false);
 }
 
 pub fn drop_hover(on: bool) {
     with_state(|s| s.ui().set_drop_hover(on));
+    crate::grid_layout::drop_hint::track(on);
 }
 
 /// Workspace walk reply (files worker).

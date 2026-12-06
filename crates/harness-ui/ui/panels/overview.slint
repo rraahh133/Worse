@@ -12,6 +12,11 @@ export { SectionHeader, InfoRow, LegendRow, OutputItem }
 export component OverviewPanel inherits Rectangle {
     in property <string> workspace;
     property <float> used: ChatUi.usage-known ? clamp(ChatUi.usage-ratio, 0, 1) : 0;
+    // The main chat's subagents and background tasks together with those of every extra chat widget.
+    property <int> subagents-total: ChatUi.subagents.length + GridUi.other-subagents;
+    property <int> subagents-active: ChatUi.subagents-active.length + GridUi.other-subagents-running;
+    property <int> tasks-total: ChatUi.background-tasks.length + GridUi.other-tasks;
+    property <int> tasks-running: ChatUi.background-tasks-running + GridUi.other-tasks-running;
     init => {
         PanelGit.refresh();
     }
@@ -199,27 +204,27 @@ export component OverviewPanel inherits Rectangle {
                 background: Theme.section-line;
             }
             if GridUi.peeks.length > 0: OverviewChats { }
-            if ChatUi.subagents.length > 0 || ChatUi.background-tasks.length > 0: Rectangle {
+            if root.subagents-total > 0 || root.tasks-total > 0: Rectangle {
                 height: 1px;
                 background: Theme.section-line;
             }
-            if ChatUi.subagents.length > 0: VerticalLayout {
+            if root.subagents-total > 0: VerticalLayout {
                 spacing: 6px;
                 sub := SectionHeader {
                     text: "Subagents";
                     open: true;
-                    detail: ChatUi.subagents-running + " / " + ChatUi.subagents.length;
+                    detail: (ChatUi.subagents-running + GridUi.other-subagents-running) + " / " + root.subagents-total;
                 }
                 // Running only by default; a small pill toggles the finished subagents in and out.
-                if sub.open && ChatUi.subagents.length > ChatUi.subagents-active.length: HorizontalLayout {
+                if sub.open && root.subagents-total > root.subagents-active: HorizontalLayout {
                     height: 24px;
                     spacing: 8px;
                     Text {
                         text: ChatUi.subagents-show-all
-                            ? @tr("All {0} subagents", ChatUi.subagents.length)
-                            : ChatUi.subagents-active.length > 0
-                                ? @tr("{0} running · {1} finished hidden", ChatUi.subagents-active.length, ChatUi.subagents.length - ChatUi.subagents-active.length)
-                                : @tr("Nothing running · {0} finished", ChatUi.subagents.length);
+                            ? @tr("All {0} subagents", root.subagents-total)
+                            : root.subagents-active > 0
+                                ? @tr("{0} running · {1} finished hidden", root.subagents-active, root.subagents-total - root.subagents-active)
+                                : @tr("Nothing running · {0} finished", root.subagents-total);
                         font-size: 11px;
                         color: Theme.muted;
                         vertical-alignment: center;
@@ -258,16 +263,16 @@ export component OverviewPanel inherits Rectangle {
                 }
                 if sub.open: SubagentList { }
             }
-            if ChatUi.subagents.length > 0 && ChatUi.background-tasks.length > 0: Rectangle {
+            if root.subagents-total > 0 && root.tasks-total > 0: Rectangle {
                 height: 1px;
                 background: Theme.section-line;
             }
-            if ChatUi.background-tasks.length > 0: VerticalLayout {
+            if root.tasks-total > 0: VerticalLayout {
                 spacing: 4px;
                 bg := SectionHeader {
                     text: "Background tasks";
                     open: true;
-                    detail: ChatUi.background-tasks-running > 0 ? ChatUi.background-tasks-running + " running" : ChatUi.background-tasks.length + " done";
+                    detail: root.tasks-running > 0 ? root.tasks-running + " running" : root.tasks-total + " done";
                 }
                 if bg.open: BackgroundTaskList { }
             }

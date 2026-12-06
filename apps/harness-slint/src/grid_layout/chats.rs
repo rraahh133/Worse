@@ -8,7 +8,7 @@ use super::layout::{self, Cell};
 use super::slots::{self, Drop};
 use super::{is_grid, push, save, toast, State, STATE};
 use crate::core::{Command, Peek};
-use crate::ui::{GridUi, PaneDock, PaneProcs, PeekLine, PeekView, QueueRow};
+use crate::ui::{GridUi, PaneDock, PeekLine, PeekView, QueueRow};
 
 /// What an extra chat shows of its session.
 #[derive(Clone, Default)]
@@ -237,6 +237,7 @@ pub fn panes_changed() {
         let s = s.borrow();
         (s.peeks.clone(), views(&s))
     });
+    super::others::totals(&rows);
     super::sync(&model, rows);
 }
 
@@ -324,19 +325,7 @@ pub(super) fn views(s: &State) -> Vec<PeekView> {
                 perm_request: show.perm_request,
                 perm_title: SharedString::from(show.perm_title.as_str()),
                 perm_detail: SharedString::from(show.perm_detail.as_str()),
-                procs: PaneProcs {
-                    subagents: show.procs.subagents,
-                    subagents_running: show.procs.subagents_running,
-                    tasks: show.procs.tasks,
-                    tasks_running: show.procs.tasks_running,
-                    lines: ModelRc::new(VecModel::from(
-                        show.procs
-                            .lines
-                            .iter()
-                            .map(|l| SharedString::from(l.as_str()))
-                            .collect::<Vec<_>>(),
-                    )),
-                },
+                procs: super::others::procs(&show.procs),
                 perm_options: ModelRc::new(VecModel::from(show.perm_options)),
                 sticky: SharedString::from(show.sticky.as_str()),
                 dock,

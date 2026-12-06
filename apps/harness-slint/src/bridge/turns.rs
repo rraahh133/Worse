@@ -39,8 +39,8 @@ use parts::{
     diff_counts, peek_parts, plan_rows, schedule_row, thought_preview, tokens, tool_parts,
     THOUGHT_PREVIEW_CHARS,
 };
-pub(super) use rows::subagent_row;
-use rows::{background_row, trails};
+use rows::trails;
+pub(super) use rows::{background_row, subagent_row};
 
 /// Longest diff body shown in a tool card (lines); the rest is summarised in one line.
 const MAX_DIFF_LINES: usize = 400;

@@ -3,30 +3,42 @@ import { Icon, Icons, IconsFill, Spinner, Button, IconButton, Tag, Divider, Dial
 import { TextField, TextArea, Switch } from "../settings/parts.slint";
 import { AgentTint, Pill, ProgressTrack, CapsHeader } from "../panels/common.slint";
 import { ChatUi, ChatImage, ToolPart, ChangeRow, PlanRow, ScheduleRow, SubagentRow } from "globals.slint";
+import { BackgroundTaskRow } from "chat_types.slint";
 import { LiveUi } from "../panels/live.slint";
 import { ArtClock } from "../components/ascii.slint";
 import { GridUi } from "../layout/grid_ui.slint";
 import { Look } from "../theme/look.slint";
 
-// Subagent cards (frame 01 right panel, 05/14): agent dot + title + status pill, 4px progress track while running,
-// meta line "agent · activity · elapsed" in muted. Expanded card shows the detail and "Open session".
-export component SubagentList inherits VerticalLayout {
-    property <length> content-width: 260px;
-    changed width => {
-        root.content-width = root.width;
+// "In <chat>" with the chat widget's colour: which extra chat a subagent or background task belongs to.
+component ChatLabel inherits HorizontalLayout {
+    in property <string> chat;
+    in property <color> tint;
+    spacing: 6px;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: root.tint;
     }
-    init => {
-        root.content-width = root.width;
+    Text {
+        text: @tr("In {0}", root.chat);
+        font-size: 10px;
+        color: Theme.muted;
+        overflow: elide;
+        horizontal-stretch: 1;
+        accessible-role: none;
     }
-    spacing: 8px;
-    Timer {
-        interval: 1s;
-        running: ChatUi.subagents-running > 0;
-        triggered => {
-            ChatUi.subagent-action("tick", "");
-        }
-    }
-    for s in ChatUi.subagents-show-all ? ChatUi.subagents : ChatUi.subagents-active: Rectangle {
+}
+
+// One subagent card (frame 01 right panel, 05/14): agent dot + title + status pill, 4px progress track while
+// running, meta line "agent · activity · elapsed" in muted. Expanded card shows the detail and "Open session".
+component SubagentCard inherits Rectangle {
+    in property <SubagentRow> s;
+    // The extra chat widget it belongs to ("" = the main chat) and that widget's colour.
+    in property <string> chat;
+    in property <color> chat-tint;
+    in property <length> content-width;
         property <bool> open: ChatUi.subagent-expanded == s.id;
         property <string> detail: s.status == 1 ? @tr("Needs approval — open to answer") : s.status == 0 ? (s.activity != "" ? s.activity : @tr("Thinking…")) : s.preview != "" ? s.preview : s.status == 2 ? @tr("Done") : s.status == 3 ? @tr("Failed") : s.status == 4 ? @tr("Cancelled") : @tr("Interrupted");
         property <string> pill: s.status == 0 ? @tr("Running") : s.status == 1 ? @tr("Needs approval") : s.status == 2 ? @tr("Done") : s.status == 3 ? @tr("Failed") : s.status == 4 ? @tr("Cancelled") : @tr("Interrupted");
@@ -124,6 +136,10 @@ export component SubagentList inherits VerticalLayout {
                         overflow: elide;
                         accessible-role: none;
                     }
+                    if root.chat != "": ChatLabel {
+                        chat: root.chat;
+                        tint: root.chat-tint;
+                    }
                     HorizontalLayout {
                         spacing: 6px;
                         Text {
@@ -174,20 +190,54 @@ export component SubagentList inherits VerticalLayout {
                 }
             }
         }
-    }
 }
 
-// Background tasks of the open session (§9.17): one compact row per task (frame 01/05), Stop while running.
-export component BackgroundTaskList inherits VerticalLayout {
-    spacing: 2px;
+// The subagent cards of the Overview: the main chat's first, then those of every extra chat widget, labelled
+// with that chat.
+export component SubagentList inherits VerticalLayout {
+    property <length> content-width: 260px;
+    changed width => {
+        root.content-width = root.width;
+    }
+    init => {
+        root.content-width = root.width;
+    }
+    // Gaps sit under each card, so an extra chat without subagents takes no room.
     Timer {
         interval: 1s;
-        running: ChatUi.background-tasks-running > 0;
+        running: ChatUi.subagents-running + GridUi.other-subagents-running > 0;
         triggered => {
             ChatUi.subagent-action("tick", "");
         }
     }
-    for t in ChatUi.background-tasks: Rectangle {
+    for s in ChatUi.subagents-show-all ? ChatUi.subagents : ChatUi.subagents-active: VerticalLayout {
+        padding-bottom: 8px;
+        SubagentCard {
+            s: s;
+            content-width: root.content-width;
+        }
+    }
+    // 修复：额外聊天组件的子代理不在 Overview 的 Subagents 列表里；现在列在主聊天的后面，并标出所属聊天。
+    for p in GridUi.peeks: VerticalLayout {
+        for s in ChatUi.subagents-show-all ? p.procs.subagent-rows : p.procs.subagent-active-rows: VerticalLayout {
+            padding-bottom: 8px;
+            SubagentCard {
+                s: s;
+                chat: p.cell.title;
+                chat-tint: GridUi.slot-color(p.cell.slot);
+                content-width: root.content-width;
+            }
+        }
+    }
+}
+
+// One background task row (§9.17, frame 01/05), Stop while running.
+component TaskRow inherits Rectangle {
+    in property <BackgroundTaskRow> t;
+    // The extra chat's session ("" = the main chat's open session), its title and colour.
+    in property <string> session;
+    in property <string> chat;
+    in property <color> chat-tint;
         property <bool> failed: !t.running && t.state != "completed";
         height: row.preferred-height + 12px;
         border-radius: Theme.radius-md;
@@ -247,14 +297,50 @@ export component BackgroundTaskList inherits VerticalLayout {
                     overflow: elide;
                     accessible-role: none;
                 }
+                if root.chat != "": ChatLabel {
+                    chat: root.chat;
+                    tint: root.chat-tint;
+                }
             }
             if t.running && t.can-stop: Button {
                 y: (parent.height - self.height) / 2;
                 text: @tr("Stop");
                 size: "sm";
                 clicked => {
-                    ChatUi.stop-background-task(t.id);
+                    if root.session == "" {
+                        ChatUi.stop-background-task(t.id);
+                    } else {
+                        GridUi.stop-pane-task(root.session, t.id);
+                    }
                 }
+            }
+        }
+}
+
+// Background tasks: the open session's first, then those of every extra chat widget, labelled with that chat.
+export component BackgroundTaskList inherits VerticalLayout {
+    Timer {
+        interval: 1s;
+        running: ChatUi.background-tasks-running + GridUi.other-tasks-running > 0;
+        triggered => {
+            ChatUi.subagent-action("tick", "");
+        }
+    }
+    for t in ChatUi.background-tasks: VerticalLayout {
+        padding-bottom: 2px;
+        TaskRow {
+            t: t;
+        }
+    }
+    // 修复：额外聊天组件里跑的后台任务不在 Overview 里显示；现在列在主聊天的后面，并标出所属聊天。
+    for p in GridUi.peeks: VerticalLayout {
+        for t in p.procs.task-rows: VerticalLayout {
+            padding-bottom: 2px;
+            TaskRow {
+                t: t;
+                session: p.session;
+                chat: p.cell.title;
+                chat-tint: GridUi.slot-color(p.cell.slot);
             }
         }
     }

@@ -14,7 +14,9 @@ use crate::ui::{AppWindow, GridCell, GridUi, LiveUi, Look, PeekView};
 
 mod attach;
 mod chats;
+pub mod drop_hint;
 mod layout;
+mod others;
 mod slots;
 mod usage;
 
@@ -94,6 +96,7 @@ pub fn install(window: &AppWindow) {
     });
     chats::wire(&ui);
     attach::wire(&ui);
+    others::wire(&ui);
     push(true);
 }
 
@@ -230,6 +233,7 @@ fn push(end_drag: bool) {
         (s.widgets.clone(), s.peeks.clone())
     });
     sync(&models.0, widgets);
+    others::totals(&peeks);
     sync(&models.1, peeks);
     with_window(|window| {
         let ui = window.global::<GridUi>();

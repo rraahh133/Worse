@@ -55,7 +55,7 @@ pub use install::install;
 use install::show_workspace;
 pub use panes::{
     pane_permission, pane_pick, pane_queue, pane_queue_edit, pane_queue_move, pane_send_context,
-    pane_view, sync_panes, PaneShow,
+    pane_view, sync_panes, PaneProcsData, PaneShow,
 };
 pub use pump::pump;
 pub(crate) use thumbs::{gallery_of, image_thumb};

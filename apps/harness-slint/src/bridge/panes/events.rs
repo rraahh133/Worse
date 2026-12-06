@@ -1,12 +1,13 @@
 //! Which events an extra chat takes (`event_session`), and the subagents and background tasks of its session,
-//! shown on the Overview's "Other chats" cards.
+//! shown on the Overview's "Other chats" cards and in its Subagents / Background tasks lists.
 //!
 //! 修复：Overview 只显示主聊天的子代理和后台任务；额外聊天的会话在跑的进程看不到。现在每个额外聊天都记下自己的。
 
 use super::{Event, UiState};
+use crate::ui::{BackgroundTaskRow, SubagentRow};
 
 /// Subagents and background tasks of an extra chat's session.
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Procs {
     pub subagents: i32,
     pub subagents_running: i32,
@@ -14,6 +15,11 @@ pub struct Procs {
     pub tasks_running: i32,
     /// One line per running subagent ("Codex · fix the tests") and running background task.
     pub lines: Vec<String>,
+    /// Full rows, like the main chat's `ChatUi.subagents` / `ChatUi.background-tasks`.
+    pub subagent_rows: Vec<SubagentRow>,
+    /// `subagent_rows` that are running or waiting for approval (the Overview's default view).
+    pub subagent_active_rows: Vec<SubagentRow>,
+    pub task_rows: Vec<BackgroundTaskRow>,
     /// The two halves of `lines`, kept apart so either event replaces only its own.
     subagent_lines: Vec<String>,
     task_lines: Vec<String>,
@@ -78,6 +84,19 @@ pub(super) fn apply(state: &UiState, procs: &mut Procs, event: &Event) {
                     format!("{} · {}", state.agent_name(s.agent.as_str()), what.trim())
                 })
                 .collect();
+            procs.subagent_rows = items
+                .iter()
+                .map(|s| SubagentRow {
+                    agent_name: state.agent_name(s.agent.as_str()).as_str().into(),
+                    ..crate::bridge::turns::subagent_row(s)
+                })
+                .collect();
+            procs.subagent_active_rows = items
+                .iter()
+                .zip(&procs.subagent_rows)
+                .filter(|(s, _)| s.status.is_active())
+                .map(|(_, row)| row.clone())
+                .collect();
         }
         Event::BackgroundTasks { tasks, .. } => {
             let running: Vec<_> = tasks.iter().filter(|t| t.is_running()).collect();
@@ -92,6 +111,10 @@ pub(super) fn apply(state: &UiState, procs: &mut Procs, event: &Event) {
                         format!("{} · {}", t.name, t.description.trim())
                     }
                 })
+                .collect();
+            procs.task_rows = tasks
+                .iter()
+                .map(crate::bridge::turns::background_row)
                 .collect();
         }
         _ => return,

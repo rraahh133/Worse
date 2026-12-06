@@ -14,6 +14,8 @@ import { Composer } from "./composer.slint";
 
 export component ChatDock inherits HorizontalLayout {
     in property <length> chat-pad;
+    // Height its menus may take above the composer.
+    in property <length> room: 10000px;
     in property <bool> paused;
     in property <string> error-text;
     in property <bool> perm-visible;
@@ -145,6 +147,7 @@ export component ChatDock inherits HorizontalLayout {
                 y: -self.preferred-height - 4px;
                 width: parent.width;
                 height: self.preferred-height;
+                room: root.room;
             }
         }
         if root.picker-open: AgentPicker {

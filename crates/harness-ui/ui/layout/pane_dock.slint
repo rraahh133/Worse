@@ -195,6 +195,8 @@ component PaneWorkingLine inherits Rectangle {
 
 export component PaneChatDock inherits VerticalLayout {
     in property <PeekView> view;
+    // Height its menus may take above the composer.
+    in property <length> room: 10000px;
     callback sent();
     property <bool> agent-open;
     property <string> picker-open;
@@ -267,6 +269,7 @@ export component PaneChatDock inherits VerticalLayout {
             dock: root.view.dock;
             session: root.view.session;
             layout: root.picker-layout;
+            room: root.room;
             anchor: root.anchor;
             open <=> root.picker-open;
         }

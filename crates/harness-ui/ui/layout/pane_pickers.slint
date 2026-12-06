@@ -169,6 +169,8 @@ export component PanePickerMenu inherits HorizontalLayout {
     in property <string> layout;
     in property <length> anchor;
     in-out property <string> open;
+    // Height the menu may take above the composer; a taller one scrolls.
+    in property <length> room: 10000px;
     alignment: start;
     // Set from `report` (binding it to the position would be a layout loop, as in `chat/picker_menu.slint`).
     property <length> pad;
@@ -238,7 +240,7 @@ export component PanePickerMenu inherits HorizontalLayout {
     if root.open == "model": MenuShell {
         width: 260px;
         Flickable {
-            height: min(root.dock.models.length * 34px, 340px);
+            height: max(68px, min(root.dock.models.length * 34px, 340px, root.room - 64px));
             content-height: root.dock.models.length * 34px;
             VerticalLayout {
                 width: parent.width;
@@ -277,27 +279,36 @@ export component PanePickerMenu inherits HorizontalLayout {
             }
         }
     }
+    // 修复：组件很小时这个菜单比可用空间高，上半部分（Model 标题、前几个模型）跑出组件看不到；
+    // 现在高度不超过输入框上方的空间，多出的部分滚动。
     if root.open == "options": MenuShell {
         width: 280px;
-        if root.layout == "tiny" && root.dock.modes.length > 0: PaneOptionSection {
-            dock: root.dock;
-            which: "mode";
-            pick(which, id) => {
-                root.pick(which, id);
-            }
-        }
-        if (root.layout == "compact" || root.layout == "tiny") && root.dock.models.length > 0: PaneOptionSection {
-            dock: root.dock;
-            which: "model";
-            pick(which, id) => {
-                root.pick(which, id);
-            }
-        }
-        if root.dock.efforts.length > 0: PaneOptionSection {
-            dock: root.dock;
-            which: "effort";
-            pick(which, id) => {
-                root.pick(which, id);
+        Flickable {
+            height: max(96px, min(sections.preferred-height, root.room - 16px));
+            content-height: sections.preferred-height;
+            sections := VerticalLayout {
+                width: parent.width;
+                if root.layout == "tiny" && root.dock.modes.length > 0: PaneOptionSection {
+                    dock: root.dock;
+                    which: "mode";
+                    pick(which, id) => {
+                        root.pick(which, id);
+                    }
+                }
+                if (root.layout == "compact" || root.layout == "tiny") && root.dock.models.length > 0: PaneOptionSection {
+                    dock: root.dock;
+                    which: "model";
+                    pick(which, id) => {
+                        root.pick(which, id);
+                    }
+                }
+                if root.dock.efforts.length > 0: PaneOptionSection {
+                    dock: root.dock;
+                    which: "effort";
+                    pick(which, id) => {
+                        root.pick(which, id);
+                    }
+                }
             }
         }
     }

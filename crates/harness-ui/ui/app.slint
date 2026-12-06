@@ -548,6 +548,8 @@ export component AppWindow inherits Window {
                         // 底部区域不参与纵向拉伸，多余高度全部给聊天列表。
                         ChatDock {
                             chat-pad: root.chat-pad;
+                            // Room above the composer for its menus (a small chat widget scrolls them).
+                            room: max(96px, main-panel.height - self.height - 24px);
                             paused: root.paused;
                             error-text: root.error-text;
                             perm-visible: root.perm-visible;

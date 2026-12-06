@@ -100,6 +100,8 @@ export component ChatPeek inherits Rectangle {
             // 修复：额外聊天的输入区和主聊天不一样；现在用 PaneChatDock（主聊天 ChatDock 的 1:1 复制）。
             if root.view.session != "": PaneChatDock {
                 view: root.view;
+                // Room above the composer for its menus (a small widget scrolls them).
+                room: max(96px, root.height - self.height - 24px);
                 sent => {
                     root.stick = true;
                 }

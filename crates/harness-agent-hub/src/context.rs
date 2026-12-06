@@ -5,12 +5,15 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use harness_core_api::{
-    chat::limits, ApiError, ApiResult, BlockKind, ContextItem, ResolvedItem, SessionId, TurnId,
+    chat::limits, ApiError, ApiResult, BlockKind, ContextItem, ResolvedItem, SessionId,
 };
 use serde_json::{json, Value};
 
 use crate::hub::HubCtx;
 use crate::store;
+
+mod images;
+pub(crate) use images::store_images;
 
 /// ACP `promptCapabilities` of an agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -236,44 +239,6 @@ pub(crate) async fn validate(
     // 修复：原来所有附件按文件大小合计不得超过 20 MB，视频等大文件发不出去；但文件本来只以路径
     // （resource_link）交给代理，并不上传内容，所以不再限制总大小。
     Ok(())
-}
-
-/// Writes pasted image data to `<home>/attachments/<turn>/<n>.<ext>`; the stored items keep only the path.
-pub(crate) async fn store_images(
-    home: &Path,
-    turn: &TurnId,
-    items: Vec<ContextItem>,
-) -> ApiResult<Vec<ContextItem>> {
-    let mut out = Vec::with_capacity(items.len());
-    for (index, item) in items.into_iter().enumerate() {
-        match item {
-            ContextItem::Image {
-                data_base64: Some(data),
-                mime,
-                ..
-            } => {
-                let bytes = base64::engine::general_purpose::STANDARD
-                    .decode(data.trim())
-                    .map_err(|e| ApiError::InvalidArgument(format!("context item {index}: {e}")))?;
-                let ext = mime.rsplit('/').next().unwrap_or("bin");
-                let dir = home.join("attachments").join(turn.as_str());
-                tokio::fs::create_dir_all(&dir)
-                    .await
-                    .map_err(|e| ApiError::Storage(e.to_string()))?;
-                let path = dir.join(format!("{index}.{ext}"));
-                tokio::fs::write(&path, &bytes)
-                    .await
-                    .map_err(|e| ApiError::Storage(e.to_string()))?;
-                out.push(ContextItem::Image {
-                    path: Some(path.to_string_lossy().into_owned()),
-                    data_base64: None,
-                    mime,
-                });
-            }
-            other => out.push(other),
-        }
-    }
-    Ok(out)
 }
 
 /// ACP content blocks of the items for an agent with `caps` (built per attempt, so failover adapts).

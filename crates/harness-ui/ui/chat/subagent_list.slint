@@ -5,6 +5,8 @@ import { AgentTint, Pill, ProgressTrack, CapsHeader } from "../panels/common.sli
 import { ChatUi, ChatImage, ToolPart, ChangeRow, PlanRow, ScheduleRow, SubagentRow } from "globals.slint";
 import { LiveUi } from "../panels/live.slint";
 import { ArtClock } from "../components/ascii.slint";
+import { GridUi } from "../layout/grid_ui.slint";
+import { Look } from "../theme/look.slint";
 
 // Subagent cards (frame 01 right panel, 05/14): agent dot + title + status pill, 4px progress track while running,
 // meta line "agent · activity · elapsed" in muted. Expanded card shows the detail and "Open session".
@@ -29,6 +31,8 @@ export component SubagentList inherits VerticalLayout {
         property <string> detail: s.status == 1 ? @tr("Needs approval — open to answer") : s.status == 0 ? (s.activity != "" ? s.activity : @tr("Thinking…")) : s.preview != "" ? s.preview : s.status == 2 ? @tr("Done") : s.status == 3 ? @tr("Failed") : s.status == 4 ? @tr("Cancelled") : @tr("Interrupted");
         property <string> pill: s.status == 0 ? @tr("Running") : s.status == 1 ? @tr("Needs approval") : s.status == 2 ? @tr("Done") : s.status == 3 ? @tr("Failed") : s.status == 4 ? @tr("Cancelled") : @tr("Interrupted");
         property <color> pill-tint: s.status == 0 ? Theme.info : s.status == 1 ? Theme.warning-surface-foreground : s.status == 2 ? Theme.success-surface-foreground : s.status == 3 ? Theme.destructive-surface-foreground : Theme.muted;
+        // The press turned into a drag onto the grid: its release must not also toggle the card.
+        property <bool> dragged;
         border-radius: Theme.radius-lg;
         background: sa.has-hover || self.open ? Theme.raised : Theme.surface;
         border-width: 1px;
@@ -44,9 +48,33 @@ export component SubagentList inherits VerticalLayout {
             Rectangle {
                 height: head.preferred-height;
                 sa := TouchArea {
-                    mouse-cursor: pointer;
+                    mouse-cursor: GridUi.link-id == s.id ? grabbing : pointer;
                     clicked => {
-                        ChatUi.subagent-expanded = ChatUi.subagent-expanded == s.id ? "" : s.id;
+                        if !dragged {
+                            ChatUi.subagent-expanded = ChatUi.subagent-expanded == s.id ? "" : s.id;
+                        }
+                    }
+                    // 新功能：把子代理卡片拖到网格上的聊天组件（或空位），在那个组件里实时查看它的会话，
+                    // 和侧边栏会话行的拖放一样（GridUi.link）。
+                    moved => {
+                        if self.pressed && Look.grid && (GridUi.link-id != "" || abs(self.mouse-x - self.pressed-x) > 12px || abs(self.mouse-y - self.pressed-y) > 12px) {
+                            GridUi.link-id = s.id;
+                            GridUi.link-title = s.title != "" ? s.title : @tr("Subagent");
+                            GridUi.link-x = self.absolute-position.x + self.mouse-x;
+                            GridUi.link-y = self.absolute-position.y + self.mouse-y;
+                            dragged = true;
+                        }
+                    }
+                    pointer-event(event) => {
+                        if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                            dragged = false;
+                        }
+                        if event.button == PointerEventButton.left && event.kind == PointerEventKind.up && GridUi.link-id == s.id {
+                            if GridUi.link-over() {
+                                GridUi.link(s.id, GridUi.link-col(), GridUi.link-row());
+                            }
+                            GridUi.link-id = "";
+                        }
                     }
                 }
                 head := VerticalLayout {

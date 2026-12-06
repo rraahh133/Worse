@@ -206,11 +206,11 @@ impl ContextItem {
 pub mod limits {
     /// Items per turn.
     pub const MAX_ITEMS: usize = 10;
-    /// One image.
+    /// One image sent inline; a bigger image file is passed by path (API 0.29.0).
     pub const MAX_IMAGE_BYTES: u64 = 5 * 1024 * 1024;
     /// Pasted text.
     pub const MAX_PASTED_BYTES: u64 = 1024 * 1024;
-    /// All items of a turn.
+    /// All items of a turn. No longer enforced (API 0.29.0): files are passed by path, not uploaded.
     pub const MAX_TOTAL_BYTES: u64 = 20 * 1024 * 1024;
     /// Text files up to this size are embedded (when the agent accepts embedded context).
     pub const MAX_EMBED_BYTES: u64 = 256 * 1024;

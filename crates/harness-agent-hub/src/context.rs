@@ -150,6 +150,11 @@ async fn check_one(
                     Ok(meta) if meta.is_file() => row.bytes = meta.len(),
                     _ => return Some(format!("{path} does not exist")),
                 }
+                // A file too big to send inline goes to the agent as its path (see `blocks`).
+                if row.bytes > limits::MAX_IMAGE_BYTES {
+                    row.block_kind = BlockKind::ResourceLink;
+                    return None;
+                }
             } else {
                 return Some("image has neither a path nor data".into());
             }
@@ -228,13 +233,8 @@ pub(crate) async fn validate(
             bad.error.clone().unwrap_or_default()
         )));
     }
-    let total: u64 = rows.iter().map(|r| r.bytes).sum();
-    if total > limits::MAX_TOTAL_BYTES {
-        return Err(ApiError::InvalidArgument(format!(
-            "context items are larger than {} MB in total",
-            limits::MAX_TOTAL_BYTES / 1024 / 1024
-        )));
-    }
+    // 修复：原来所有附件按文件大小合计不得超过 20 MB，视频等大文件发不出去；但文件本来只以路径
+    // （resource_link）交给代理，并不上传内容，所以不再限制总大小。
     Ok(())
 }
 
@@ -312,6 +312,16 @@ pub(crate) async fn blocks(
                 let name = path
                     .as_deref()
                     .map_or_else(|| "pasted image".to_owned(), |p| file_name(Path::new(p)));
+                // 大图片不再拒绝：超过内联上限的图片文件只发路径，由代理自己读取。
+                if let (None, Some(path)) = (data_base64, path) {
+                    let full = absolute(workspace, path);
+                    let len = tokio::fs::metadata(&full).await.map_or(0, |m| m.len());
+                    if len > limits::MAX_IMAGE_BYTES {
+                        out.push(json!({"type": "resource_link", "uri": file_uri(&full),
+                            "name": name, "mimeType": mime, "size": len}));
+                        continue;
+                    }
+                }
                 if !caps.image {
                     out.push(json!({"type": "text",
                         "text": format!("[image {name} omitted: {agent_name} does not accept images]")}));

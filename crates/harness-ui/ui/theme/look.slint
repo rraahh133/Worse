@@ -26,6 +26,11 @@ export global Look {
     in property <bool> wallpaper-animated;
     // 0..1: how much of the canvas colour lies over the wallpaper (darkens in dark mode, lightens in light).
     in-out property <float> dim: 0.55;
+    // See-through window (Background › Clear): the desktop shows behind everything under the `dim` veil.
+    // Only true when the window was created transparent (it applies after a restart).
+    in property <bool> window-clear;
+    // Glass panels lie over something to frost: a wallpaper or (see-through) the desktop.
+    out property <bool> frosted: self.has-wallpaper || self.window-clear;
     // File name shown in Settings; `wallpaper-note` is the load state ("", "loading", or an error text).
     in property <string> wallpaper-name;
     in property <string> wallpaper-note;
@@ -41,9 +46,14 @@ export global Look {
     // Optional colour wash over the sidebar card; `sidebar-tinted` is false for the theme default.
     in-out property <color> sidebar-tint: transparent;
     in-out property <bool> sidebar-tinted: false;
-    // Prompt box and side pane: "glass" | "solid".
+    // Prompt box: "glass" | "solid". Side pane and grid widgets: "glass" | "solid" | "clear".
     in-out property <string> composer-style: "solid";
     in-out property <string> pane-style: "glass";
+    // Optional colour wash over the side pane; `pane-tinted` is false for the theme default.
+    in-out property <color> pane-tint: transparent;
+    in-out property <bool> pane-tinted: false;
+    // Top bar above the chat: "clear" (floats on the backdrop) | "glass" | "solid".
+    in-out property <string> topbar-style: "clear";
     // Second line of a sidebar session row: "full" (agent · time) | "time" | "none" (title only, shorter rows).
     in-out property <string> session-meta: "full";
     in-out property <bool> agent-dot: true;

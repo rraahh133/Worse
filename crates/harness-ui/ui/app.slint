@@ -103,7 +103,8 @@ export component AppWindow inherits Window {
     // Use the OS window frame (Windows title bar): the custom title bar then only renders the
     // Harness header row, and drag/resize/maximize stay native. Applied at startup.
     in property <bool> native-frame: true;
-    background: Theme.canvas;
+    // Background › Clear: a see-through window; MidnightBackdrop lays the dim veil over the desktop.
+    background: Look.window-clear ? transparent : Theme.canvas;
     default-font-size: Theme.ui-base;
     callback window-action(string);
     in property <bool> win-maximized;

@@ -1,0 +1,79 @@
+// Settings › Appearance › Background: the wallpaper (an image, a video, or Clear = the desktop seen through
+// a transparent window), its blur and the dim veil. Rust mirrors the values into `Look` (src/wallpaper.rs,
+// src/settings/state.rs); Clear takes effect after a restart (the window is created transparent).
+import { Look } from "../../theme/look.slint";
+import { SettingsUi } from "../globals.slint";
+import { SettingRow, RangeSlider, SetButton } from "../parts.slint";
+
+export component WallpaperRows inherits VerticalLayout {
+    in property <bool> stacked;
+    property <bool> clear-wanted: SettingsUi.get-bool("appearance.windowClear", SettingsUi.rev);
+    SettingRow {
+        stacked: root.stacked;
+        wide: true;
+        pad-y: 10px;
+        title: @tr("Wallpaper");
+        description: root.clear-wanted ? (Look.window-clear ? @tr("Clear: the desktop shows through Harness. Dim sets how much of the theme colour lies over it; GPU rendering is used.") : @tr("Clear: restart Harness to make the window see-through.")) : Look.wallpaper-note == "loading" ? @tr("Loading…") : Look.wallpaper-note != "" ? @tr("Could not load: {}", Look.wallpaper-note) : Look.wallpaper-name != "" ? (Look.wallpaper-animated ? @tr("{} · animated: the whole window repaints for every frame, so it costs CPU. It pauses while the window is not focused; GPU rendering (General) makes it cheap.", Look.wallpaper-name) : Look.wallpaper-name) : @tr("A picture (PNG, JPG, WebP), an animated GIF / WebP or a looping video (MP4, WebM, MOV; needs ffmpeg) behind the whole window.");
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            if Look.wallpaper-name != "" && !root.clear-wanted: SetButton {
+                text: @tr("Remove");
+                variant: "ghost";
+                clicked => {
+                    Look.clear-wallpaper();
+                }
+            }
+            // Clear: a see-through window, the desktop instead of a wallpaper.
+            SetButton {
+                text: @tr("Clear");
+                variant: root.clear-wanted ? "primary" : "secondary";
+                clicked => {
+                    SettingsUi.set-bool("appearance.windowClear", !root.clear-wanted);
+                }
+            }
+            SetButton {
+                text: @tr("Choose image…");
+                clicked => {
+                    SettingsUi.set-bool("appearance.windowClear", false);
+                    Look.pick-wallpaper();
+                }
+            }
+        }
+    }
+    SettingRow {
+        stacked: root.stacked;
+        wide: true;
+        pad-y: 10px;
+        title: @tr("Blur");
+        description: @tr("Softens the wallpaper. Glass panels always show a frosted copy of it.");
+        RangeSlider {
+            label: @tr("Blur");
+            value: SettingsUi.get-int("appearance.wallpaperBlur", SettingsUi.rev);
+            maximum: 40;
+            suffix: "px";
+            changed-value(v) => {
+                SettingsUi.set-int("appearance.wallpaperBlur", v);
+            }
+        }
+    }
+    SettingRow {
+        stacked: root.stacked;
+        wide: true;
+        pad-y: 10px;
+        title: @tr("Dim");
+        description: @tr("How much of the theme colour covers the wallpaper or, with Clear, the desktop: darker in dark mode, lighter in light mode.");
+        RangeSlider {
+            label: @tr("Dim");
+            value: SettingsUi.get-int("appearance.wallpaperDim", SettingsUi.rev);
+            maximum: 95;
+            suffix: "%";
+            moved(v) => {
+                Look.dim = v / 100;
+            }
+            changed-value(v) => {
+                SettingsUi.set-int("appearance.wallpaperDim", v);
+            }
+        }
+    }
+}

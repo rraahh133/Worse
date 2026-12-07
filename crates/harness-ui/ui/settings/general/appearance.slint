@@ -6,6 +6,7 @@ import { SettingsUi } from "../globals.slint";
 import { PageHeader, Group, SettingRow, Switch, TextField, Stepper, RangeSlider, Select, SetButton, Pill, SegmentedControl, CapsLabel, Dot } from "../parts.slint";
 import { BoolRow, SectionCaps, ThemeOption, Swatch, ThinkTile, FieldTile } from "./parts.slint";
 import { LayoutCard } from "./layout_card.slint";
+import { WallpaperRows } from "./wallpaper_rows.slint";
 
 export component AppearancePage inherits VerticalLayout {
     in property <bool> stacked;
@@ -251,64 +252,8 @@ export component AppearancePage inherits VerticalLayout {
                 }
             }
         }
-        SettingRow {
+        WallpaperRows {
             stacked: root.stacked;
-            wide: true;
-            pad-y: 10px;
-            title: @tr("Wallpaper");
-            description: Look.wallpaper-note == "loading" ? @tr("Loading…") : Look.wallpaper-note != "" ? @tr("Could not load: {}", Look.wallpaper-note) : Look.wallpaper-name != "" ? (Look.wallpaper-animated ? @tr("{} · animated: the whole window repaints for every frame, so it costs CPU. It pauses while the window is not focused; GPU rendering (General) makes it cheap.", Look.wallpaper-name) : Look.wallpaper-name) : @tr("A picture (PNG, JPG, WebP), an animated GIF / WebP or a looping video (MP4, WebM, MOV; needs ffmpeg) behind the whole window.");
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: end;
-                if Look.wallpaper-name != "": SetButton {
-                    text: @tr("Remove");
-                    variant: "ghost";
-                    clicked => {
-                        Look.clear-wallpaper();
-                    }
-                }
-                SetButton {
-                    text: @tr("Choose image…");
-                    clicked => {
-                        Look.pick-wallpaper();
-                    }
-                }
-            }
-        }
-        SettingRow {
-            stacked: root.stacked;
-            wide: true;
-            pad-y: 10px;
-            title: @tr("Blur");
-            description: @tr("Softens the wallpaper. Glass panels always show a frosted copy of it.");
-            RangeSlider {
-                label: @tr("Blur");
-                value: SettingsUi.get-int("appearance.wallpaperBlur", SettingsUi.rev);
-                maximum: 40;
-                suffix: "px";
-                changed-value(v) => {
-                    SettingsUi.set-int("appearance.wallpaperBlur", v);
-                }
-            }
-        }
-        SettingRow {
-            stacked: root.stacked;
-            wide: true;
-            pad-y: 10px;
-            title: @tr("Dim");
-            description: @tr("How much of the theme colour covers the wallpaper: darker in dark mode, lighter in light mode.");
-            RangeSlider {
-                label: @tr("Dim");
-                value: SettingsUi.get-int("appearance.wallpaperDim", SettingsUi.rev);
-                maximum: 95;
-                suffix: "%";
-                moved(v) => {
-                    Look.dim = v / 100;
-                }
-                changed-value(v) => {
-                    SettingsUi.set-int("appearance.wallpaperDim", v);
-                }
-            }
         }
     }
     Group {

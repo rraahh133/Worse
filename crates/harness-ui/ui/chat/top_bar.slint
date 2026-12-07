@@ -7,6 +7,7 @@ import { GraphUi } from "../settings/globals.slint";
 import { ChatUi } from "./globals.slint";
 import { TitleDrag } from "./title_drag.slint";
 import { Look } from "../theme/look.slint";
+import { Frost } from "../theme/backdrop.slint";
 import { SnapGrid } from "../layout/snap_grid.slint";
 import { GridMenu } from "../layout/grid_menu.slint";
 import { OrchButton, PrdButton, WindowControls, PanelsMenu } from "./top_bar_parts.slint";
@@ -29,7 +30,17 @@ export component TopBar inherits Rectangle {
     callback window-action(string);
     callback open-memory-graph();
     height: Theme.topbar-height;
-    background: transparent;
+    // Settings › Appearance › Layout › Top bar: "clear" floats on the backdrop (wallpaper or, with Clear, the
+    // desktop); "glass" is a frosted card; "solid" an opaque one.
+    property <bool> glassy: Look.topbar-style == "glass";
+    property <bool> carded: Look.topbar-style == "glass" || Look.topbar-style == "solid";
+    background: !root.carded ? transparent : root.glassy ? Theme.panel : Theme.glass-strong;
+    border-radius: root.carded ? Look.box-radius : 0px;
+    border-width: root.carded ? 1px : 0px;
+    border-color: root.glassy ? Theme.glass-rim : Theme.border;
+    if Look.frosted && root.glassy: Frost {
+        radius: parent.border-radius;
+    }
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 4px;

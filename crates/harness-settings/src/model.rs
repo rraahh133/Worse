@@ -312,14 +312,21 @@ pub struct AppearanceSettings {
     pub wallpaper_blur: u16,
     /// How much of the canvas colour lies over the wallpaper, percent 0..=95.
     pub wallpaper_dim: u16,
+    /// See-through window: the desktop shows behind Harness instead of the canvas or a wallpaper, under a
+    /// veil of `wallpaper_dim`. Needs a GPU renderer; takes effect after restart.
+    pub window_clear: bool,
     /// Sidebar card: "glass" | "solid" | "clear".
     pub sidebar_style: String,
     /// Colour wash over the sidebar card, "#RRGGBB" ("" = theme default).
     pub sidebar_tint: String,
     /// Prompt box: "glass" | "solid".
     pub composer_style: String,
-    /// Side panel (files, git, terminal): "glass" | "solid".
+    /// Side panel (files, git, terminal) and grid widgets: "glass" | "solid" | "clear".
     pub pane_style: String,
+    /// Colour wash over the side panel, "#RRGGBB" ("" = theme default).
+    pub pane_tint: String,
+    /// Top bar above the chat: "clear" (floats on the backdrop) | "glass" | "solid".
+    pub topbar_style: String,
     /// Card corners: "square" | "soft" | "round".
     pub corners: String,
     /// Line under each sidebar session title: "full" (agent · time) | "time" | "none".
@@ -336,9 +343,8 @@ pub struct AppearanceSettings {
     pub nav_arrows: bool,
     /// The "Sessions" header (with its New group button) above the list.
     pub section_labels: bool,
-    /// Snap layout: "classic" | "mirror" (sessions on the right) | "focus" (no sidebar) | "ide" (sessions,
-    /// editor, chat) | "studio" (sessions, chat, editor) | "code" (editor and chat only) | "grid" (the
-    /// user's own widget grid, `grid_layout`).
+    /// Snap layout: "classic" | "mirror" (sessions right) | "focus" (no sidebar) | "ide" | "studio" |
+    /// "code" (editor + chat) | "grid" (the user's own widget grid, `grid_layout`).
     pub arrangement: String,
     /// Widgets of the "grid" arrangement: `id:col,row,w,h` joined by `;` on a 12×12 grid ("" = default).
     pub grid_layout: String,
@@ -369,10 +375,13 @@ impl Default for AppearanceSettings {
             wallpaper_path: String::new(),
             wallpaper_blur: 8,
             wallpaper_dim: 55,
+            window_clear: false,
             sidebar_style: "glass".into(),
             sidebar_tint: String::new(),
             composer_style: "solid".into(),
             pane_style: "glass".into(),
+            pane_tint: String::new(),
+            topbar_style: "clear".into(),
             corners: "soft".into(),
             session_meta: "full".into(),
             agent_dot: true,

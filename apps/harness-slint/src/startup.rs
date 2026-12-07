@@ -160,7 +160,11 @@ pub(super) fn select_renderer() {
     if std::env::var_os("SLINT_BACKEND").is_some_and(|v| !v.is_empty()) {
         return;
     }
+    let clear = setting_bool(&harness_home(), "/appearance/windowClear", false);
     let order: &[&str] = match std::env::var("HARNESS_RENDERER").as_deref() {
+        // See-through window: OpenGL (femtovg) honours the alpha channel on Windows 10 and 11. Skia on the
+        // CPU paints an opaque surface, and Skia's DX12 swapchain often offers no alpha mode.
+        _ if clear => &["femtovg", "skia", "skia-software", "software"],
         Ok("software") => &["software", "skia-software", "skia", "femtovg"],
         Ok("femtovg") => &["femtovg", "skia-software", "skia", "software"],
         Ok("skia" | "gpu") => &["skia", "skia-software", "femtovg", "software"],
@@ -179,10 +183,9 @@ pub(super) fn select_renderer() {
             .select()
         {
             Ok(()) => {
-                GPU_RENDERING.store(
-                    renderer == "skia" || renderer == "femtovg",
-                    std::sync::atomic::Ordering::Relaxed,
-                );
+                let gpu = renderer == "skia" || renderer == "femtovg";
+                GPU_RENDERING.store(gpu, std::sync::atomic::Ordering::Relaxed);
+                window_frame::set_clear(clear && gpu);
                 return;
             }
             Err(error) => eprintln!("harness-slint: {renderer} renderer unavailable: {error}"),
@@ -204,6 +207,12 @@ pub(crate) fn gpu_rendering() -> bool {
 /// store exist, so this reads the file directly: `<base>/settings.json`, or the one in the relocated data
 /// directory named by `<base>/relocated.json`. A missing or unreadable value means "on" (the default).
 pub(super) fn gpu_rendering_setting(base: &Path) -> bool {
+    setting_bool(base, "/general/gpuRendering", true)
+}
+
+/// A boolean of the settings file at a JSON pointer, read before the settings store exists (see
+/// `gpu_rendering_setting`); `default` when missing or unreadable.
+fn setting_bool(base: &Path, pointer: &str, default: bool) -> bool {
     let read = |path: &Path| -> Option<serde_json::Value> {
         serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
     };
@@ -212,11 +221,8 @@ pub(super) fn gpu_rendering_setting(base: &Path) -> bool {
         .filter(|dir| dir.join(relocation::DATA_MARKER).exists())
         .unwrap_or_else(|| base.to_path_buf());
     read(&data_dir.join(harness_settings::SETTINGS_FILE))
-        .and_then(|v| {
-            v.pointer("/general/gpuRendering")
-                .and_then(serde_json::Value::as_bool)
-        })
-        .unwrap_or(true)
+        .and_then(|v| v.pointer(pointer).and_then(serde_json::Value::as_bool))
+        .unwrap_or(default)
 }
 
 /// Gates only (automation builds): `HARNESS_UI_WINDOW_SIZE=<w>x<h>` opens the window at that logical size, so the

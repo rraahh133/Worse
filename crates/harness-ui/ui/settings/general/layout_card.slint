@@ -9,6 +9,17 @@ import { SnapGrid } from "../../layout/snap_grid.slint";
 export component LayoutCard inherits Group {
     in property <bool> stacked;
     property <string> tint: SettingsUi.get-string("appearance.sidebarTint", SettingsUi.rev);
+    property <string> pane-tint: SettingsUi.get-string("appearance.paneTint", SettingsUi.rev);
+    // Colour washes offered for the sidebar and the side panel ("" = theme default).
+    property <[{c: color, h: string}]> swatches: [
+        { c: Theme.border-hover, h: "" },
+        { c: #7cc4ff, h: "#7CC4FF" },
+        { c: #5fd8cb, h: "#5FD8CB" },
+        { c: #b18cff, h: "#B18CFF" },
+        { c: #f2708a, h: "#F2708A" },
+        { c: #f5b14c, h: "#F5B14C" },
+        { c: #c8f04a, h: "#C8F04A" },
+    ];
     title: @tr("Layout");
     note: @tr("Customise every panel");
     SettingRow {
@@ -46,15 +57,7 @@ export component LayoutCard inherits Group {
         HorizontalLayout {
             spacing: 10px;
             alignment: end;
-            for s in [
-                { c: Theme.border-hover, h: "" },
-                { c: #7cc4ff, h: "#7CC4FF" },
-                { c: #5fd8cb, h: "#5FD8CB" },
-                { c: #b18cff, h: "#B18CFF" },
-                { c: #f2708a, h: "#F2708A" },
-                { c: #f5b14c, h: "#F5B14C" },
-                { c: #c8f04a, h: "#C8F04A" },
-            ]: Swatch {
+            for s in root.swatches: Swatch {
                 tint: s.c;
                 hex: s.h == "" ? @tr("Theme default") : s.h;
                 selected: root.tint == s.h;
@@ -83,14 +86,48 @@ export component LayoutCard inherits Group {
         stacked: root.stacked;
         wide: true;
         pad-y: 10px;
+        title: @tr("Top bar");
+        description: @tr("The bar above the chat. Clear floats it on the wallpaper (or the desktop with Clear); the Windows title bar above it is drawn by Windows.");
+        SegmentedControl {
+            label: @tr("Top bar");
+            options: [{ id: "clear", label: @tr("Clear") }, { id: "glass", label: @tr("Glass") }, { id: "solid", label: @tr("Solid") }];
+            current: SettingsUi.get-string("appearance.topbarStyle", SettingsUi.rev);
+            select(id) => {
+                SettingsUi.set-string("appearance.topbarStyle", id);
+            }
+        }
+    }
+    SettingRow {
+        stacked: root.stacked;
+        wide: true;
+        pad-y: 10px;
         title: @tr("Side panel");
-        description: @tr("Files, Git, Terminal and Overview beside the chat.");
+        description: @tr("Overview, Git, Terminal, Files, Live and Work beside the chat, and the grid widgets. Clear drops the card entirely.");
         SegmentedControl {
             label: @tr("Side panel");
-            options: [{ id: "glass", label: @tr("Glass") }, { id: "solid", label: @tr("Solid") }];
+            options: [{ id: "glass", label: @tr("Glass") }, { id: "solid", label: @tr("Solid") }, { id: "clear", label: @tr("Clear") }];
             current: SettingsUi.get-string("appearance.paneStyle", SettingsUi.rev);
             select(id) => {
                 SettingsUi.set-string("appearance.paneStyle", id);
+            }
+        }
+    }
+    SettingRow {
+        stacked: root.stacked;
+        wide: true;
+        pad-y: 10px;
+        title: @tr("Side panel colour");
+        description: @tr("A colour wash over the side panel. The first swatch keeps the theme colour.");
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            for s in root.swatches: Swatch {
+                tint: s.c;
+                hex: s.h == "" ? @tr("Theme default") : s.h;
+                selected: root.pane-tint == s.h;
+                picked => {
+                    SettingsUi.set-string("appearance.paneTint", s.h);
+                }
             }
         }
     }

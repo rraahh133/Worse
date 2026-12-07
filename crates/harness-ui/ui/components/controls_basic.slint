@@ -80,7 +80,7 @@ export component Glass inherits Rectangle {
     in property <bool> tinted: false;
     property <bool> glassy: root.finish == "glass";
     property <color> base: root.level == "strong" ? Theme.glass-strong : root.level == "deep" ? Theme.glass-deep : root.level == "card" ? Theme.card : Theme.glass;
-    background: root.finish == "clear" ? transparent : root.finish == "pane" ? (Look.pane-style == "solid" ? Theme.glass-strong : Theme.panel) : root.finish == "solid" ? (root.tinted ? Theme.glass-strong.mix(root.tint, 0.82) : Theme.glass-strong) : root.base;
+    background: root.finish == "clear" ? transparent : root.finish == "pane" ? (Look.pane-style == "solid" ? Theme.glass-strong : Look.pane-style == "clear" ? transparent : Theme.panel) : root.finish == "solid" ? (root.tinted ? Theme.glass-strong.mix(root.tint, 0.82) : Theme.glass-strong) : root.base;
     border-radius: root.radius;
     border-width: root.finish == "clear" ? 0px : 1px;
     border-color: root.level == "card" ? Theme.card-border : root.finish == "solid" ? Theme.border : Theme.glass-rim;
@@ -88,13 +88,13 @@ export component Glass inherits Rectangle {
     drop-shadow-offset-y: root.shadow && root.finish != "clear" ? Theme.glass-shadow-y : 0px;
     drop-shadow-color: root.shadow && root.finish != "clear" ? Theme.glass-shadow : transparent;
     // Over a wallpaper the pane shows a frosted copy of it instead of its flat fill.
-    if Look.has-wallpaper && root.level != "card" && root.glassy: Frost {
+    if Look.frosted && root.level != "card" && root.glassy: Frost {
         radius: root.radius;
         veil: root.level == "strong" ? 0.3 : 0.18;
     }
     // 修复：网格卡片几乎全透明（Theme.panel 4% 白），壁纸的亮部直接透出来，卡片上半截发亮、像有一道缝；
     // 和网格框一样加磨砂层（模糊的壁纸 + 遮罩）。
-    if Look.has-wallpaper && root.finish == "pane" && Look.pane-style != "solid": Frost {
+    if Look.frosted && root.finish == "pane" && Look.pane-style == "glass": Frost {
         radius: root.radius;
     }
     if root.tinted && root.finish != "solid": Rectangle {

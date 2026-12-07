@@ -32,20 +32,28 @@ export component SidePane inherits Rectangle {
         }
     }
     // Floating glass pane beside the transcript.
-    // Settings › Appearance › Layout: "solid" is an opaque card without frost or inner glow.
-    property <bool> glassy: Look.pane-style != "solid" && !root.single;
-    background: root.single ? transparent : root.glassy ? Theme.panel : Theme.glass-strong;
+    // Settings › Appearance › Layout: "solid" is an opaque card without frost or inner glow, "clear" drops the
+    // card entirely (no fill, rim or shadow), like the sidebar's Clear.
+    property <bool> glassy: Look.pane-style == "glass" && !root.single;
+    property <bool> bare: root.single || Look.pane-style == "clear";
+    background: root.bare ? transparent : root.glassy ? Theme.panel : Look.pane-tinted ? Theme.glass-strong.mix(Look.pane-tint, 0.82) : Theme.glass-strong;
     border-radius: Look.card-radius;
-    border-width: root.single ? 0px : 1px;
+    border-width: root.bare ? 0px : 1px;
     border-color: root.glassy ? Theme.glass-rim : Theme.border;
     // 修复：网格组件里阴影只把模糊设为 0，偏移 18px 和 50% 黑色还在；Slint 仍然画出一块硬边的阴影，
     // 透过透明的面板显示成从标题中间开始的暗色圆角框（Overview / Files / Live 顶部像有一道缝）。单独模式完全不画阴影。
-    drop-shadow-blur: root.single ? 0px : Theme.glass-shadow-blur;
-    drop-shadow-offset-y: root.single ? 0px : Theme.glass-shadow-y;
-    drop-shadow-color: root.single ? transparent : Theme.glass-shadow;
+    drop-shadow-blur: root.bare ? 0px : Theme.glass-shadow-blur;
+    drop-shadow-offset-y: root.bare ? 0px : Theme.glass-shadow-y;
+    drop-shadow-color: root.bare ? transparent : Theme.glass-shadow;
     clip: true;
-    if Look.has-wallpaper && root.glassy: Frost {
+    if Look.frosted && root.glassy: Frost {
         radius: parent.border-radius;
+    }
+    // Colour wash (Layout › Side panel colour): a veil over glass / clear; solid mixes it into the fill.
+    if Look.pane-tinted && !root.single && Look.pane-style != "solid": Rectangle {
+        border-radius: parent.border-radius;
+        background: Look.pane-tint.with-alpha(root.glassy ? 0.12 : 0.08);
+        accessible-role: none;
     }
     if root.glassy: Rectangle {
         border-radius: parent.border-radius;

@@ -32,6 +32,12 @@ fn apply_layout(look: &crate::ui::Look<'_>, a: &harness_settings::AppearanceSett
     look.set_sidebar_tint(tint.unwrap_or_default());
     look.set_composer_style(a.composer_style.as_str().into());
     look.set_pane_style(a.pane_style.as_str().into());
+    look.set_topbar_style(a.topbar_style.as_str().into());
+    let pane_tint = parse_hex(&a.pane_tint);
+    look.set_pane_tinted(pane_tint.is_some());
+    look.set_pane_tint(pane_tint.unwrap_or_default());
+    // 透明窗口只在启动时创建：设置打开但窗口仍不透明时，画布保持不透明（否则会露出黑底）。
+    look.set_window_clear(a.window_clear && crate::window_frame::is_clear());
     look.set_corners(a.corners.as_str().into());
     look.set_session_meta(a.session_meta.as_str().into());
     look.set_agent_dot(a.agent_dot);

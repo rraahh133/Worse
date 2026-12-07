@@ -48,9 +48,29 @@ const fn frame(dark: bool) -> Frame {
     }
 }
 
+/// The window is see-through (Settings › Appearance › Background › Clear, with a GPU renderer). Set once,
+/// before the window exists.
+static CLEAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_clear(clear: bool) {
+    CLEAR.store(clear, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether this window was created see-through; toggling the setting only takes effect after a restart.
+#[must_use]
+pub fn is_clear() -> bool {
+    CLEAR.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Applied to the main window's attributes before winit creates it (see `select_renderer`).
 #[must_use]
 pub fn attributes(attributes: WindowAttributes) -> WindowAttributes {
+    // Slint already asks winit for a transparent window; keep that, and insist on it for Clear.
+    let attributes = if is_clear() {
+        attributes.with_transparent(true)
+    } else {
+        attributes
+    };
     #[cfg(windows)]
     {
         use slint::winit_030::winit::platform::windows::{

@@ -8,16 +8,17 @@ import { GlyphAnim, AsciiArt } from "../components/ascii.slint";
 export component MidnightBackdrop inherits Rectangle {
     // Settings and dialogs keep a plain canvas.
     in property <bool> plain: false;
-    background: Theme.canvas;
+    property <bool> see-through: Look.window-clear && !root.plain;
+    background: root.see-through ? Theme.canvas.with-alpha(Look.dim) : Theme.canvas;
     clip: true;
-    if Look.has-wallpaper && !root.plain: Image {
+    if Look.has-wallpaper && !root.plain && !Look.window-clear: Image {
         width: 100%;
         height: 100%;
         source: Look.wallpaper;
         image-fit: cover;
         accessible-role: none;
     }
-    if Look.has-wallpaper && !root.plain: Rectangle {
+    if Look.has-wallpaper && !root.plain && !Look.window-clear: Rectangle {
         background: Theme.canvas.with-alpha(Look.dim);
         accessible-role: none;
     }
@@ -34,7 +35,7 @@ export component Frost inherits Rectangle {
     border-radius: root.radius;
     clip: true;
     accessible-role: none;
-    if !Look.wallpaper-animated: Image {
+    if !Look.wallpaper-animated && !Look.window-clear: Image {
         x: -root.absolute-position.x;
         y: -root.absolute-position.y;
         width: Look.win-w;
@@ -45,7 +46,7 @@ export component Frost inherits Rectangle {
     }
     Rectangle {
         // Over a moving wallpaper there is no frosted copy: the veil alone has to quiet it down.
-        background: Theme.canvas.with-alpha(Look.wallpaper-animated ? min(0.92, 0.45 + Look.dim * 0.5 + root.veil) : min(0.94, Look.dim + root.veil));
+        background: Theme.canvas.with-alpha(Look.wallpaper-animated || Look.window-clear ? min(0.92, 0.45 + Look.dim * 0.5 + root.veil) : min(0.94, Look.dim + root.veil));
         accessible-role: none;
     }
 }
@@ -94,7 +95,7 @@ export component DitherField inherits Rectangle {
     // Rain falls quickly; the others drift.
     property <int> divider: root.style == "rain" ? 2 : root.style == "circuit" ? 3 : root.style == "stars" ? 5 : 7;
     // Over a wallpaper the glyphs fade by their own ink (a gradient), not by painting the canvas over them.
-    property <bool> over-image: Look.has-wallpaper;
+    property <bool> over-image: Look.has-wallpaper || Look.window-clear;
     property <color> strong: Theme.foreground.with-alpha(Theme.dark ? 0.26 : 0.3);
     clip: true;
     if root.reach > 40px && root.style != "none": FieldSide {

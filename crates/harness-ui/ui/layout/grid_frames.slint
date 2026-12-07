@@ -24,7 +24,7 @@ component Frame inherits Rectangle {
     width: GridUi.w(root.item);
     height: GridUi.h(root.item);
     border-radius: Look.card-radius;
-    background: root.own-card ? transparent : Look.pane-style == "solid" ? Theme.glass-strong : Theme.panel;
+    background: root.own-card || Look.pane-style == "clear" ? transparent : Look.pane-style == "solid" ? Theme.glass-strong : Theme.panel;
     border-width: root.lit ? 2px : 1px;
     border-color: root.dragging ? Theme.accent-fg : root.lit ? GridUi.slot-color(root.item.slot) : root.tinted ? GridUi.slot-color(root.item.slot).with-alpha(0.55) : root.own-card ? transparent : Theme.glass-rim;
     animate border-color { duration: 120ms; }
@@ -35,7 +35,7 @@ component Frame inherits Rectangle {
     clip: true;
     // 修复：卡片填充只有 4% 白，壁纸的亮部（例如黑洞的光环）直接透出来，卡片顶部一截发亮、下面发暗，看起来像缝隙；
     // 和主聊天输入框 / 侧边面板一样，有壁纸时卡片下面垫一层磨砂（模糊的壁纸 + 遮罩），亮度均匀。
-    if Look.has-wallpaper && Look.pane-style != "solid" && !root.own-card: Frost {
+    if Look.frosted && Look.pane-style == "glass" && !root.own-card: Frost {
         radius: root.border-radius;
     }
 }

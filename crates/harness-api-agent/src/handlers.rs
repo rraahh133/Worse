@@ -74,15 +74,28 @@ impl Agent {
 
     pub(super) async fn new_session(&self, params: &Value) -> Value {
         let id = format!("api-{}", uuid::Uuid::new_v4().simple());
-        let session = Session::new(
-            text_param(params, "cwd"),
-            params
-                .get("mcpServers")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default(),
-        );
+        let mcp = params
+            .get("mcpServers")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        // 修复：hub 加载旧会话失败时会带上旧 id（_meta.harness.resumeFrom）；能读到就接着用旧的对话，
+        // 不再从零开始（“重启后全忘了”）。
+        let old = params
+            .pointer("/_meta/harness/resumeFrom")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let resumed = if old.is_empty() {
+            None
+        } else {
+            Session::restore(self.provider.state_dir.as_deref(), old, mcp.clone()).await
+        };
+        let carried = resumed.is_some();
+        let session = resumed.unwrap_or_else(|| Session::new(text_param(params, "cwd"), mcp));
         let mut result = self.advertisement(&session.mode, &id).await;
+        if carried {
+            result["_meta"] = json!({"harness": {"resumed": true}});
+        }
         if hermes::is_gateway(self).await {
             // A gateway decides approvals by its own rules: Harness's modes do not apply.
             result["modes"] = json!({"currentModeId": "default", "availableModes": []});
@@ -169,6 +182,18 @@ impl Agent {
 
     pub(super) async fn prompt(&self, params: &Value) -> Reply {
         let id = text_param(params, "sessionId");
+        // A session this process has not loaded yet (e.g. after a restart of the agent): read it from disk.
+        if self.session(&id).is_none() {
+            if let Some(restored) =
+                Session::restore(self.provider.state_dir.as_deref(), &id, Vec::new()).await
+            {
+                if let Ok(mut sessions) = self.sessions.lock() {
+                    sessions
+                        .entry(id.clone())
+                        .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(restored)));
+                }
+            }
+        }
         let Some(session) = self.session(&id) else {
             return Err(json!({"code": -32002, "message": format!("session {id} not found")}));
         };

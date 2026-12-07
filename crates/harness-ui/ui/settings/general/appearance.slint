@@ -256,7 +256,7 @@ export component AppearancePage inherits VerticalLayout {
             wide: true;
             pad-y: 10px;
             title: @tr("Wallpaper");
-            description: Look.wallpaper-note == "loading" ? @tr("Loading…") : Look.wallpaper-note != "" ? @tr("Could not load: {}", Look.wallpaper-note) : Look.wallpaper-name != "" ? (Look.wallpaper-animated ? @tr("{} · animated: the whole window repaints for every frame, so it costs CPU. It pauses while the window is not focused; GPU rendering (General) makes it cheap.", Look.wallpaper-name) : Look.wallpaper-name) : @tr("A picture or an animated GIF / WebP behind the whole window.");
+            description: Look.wallpaper-note == "loading" ? @tr("Loading…") : Look.wallpaper-note != "" ? @tr("Could not load: {}", Look.wallpaper-note) : Look.wallpaper-name != "" ? (Look.wallpaper-animated ? @tr("{} · animated: the whole window repaints for every frame, so it costs CPU. It pauses while the window is not focused; GPU rendering (General) makes it cheap.", Look.wallpaper-name) : Look.wallpaper-name) : @tr("A picture (PNG, JPG, WebP), an animated GIF / WebP or a looping video (MP4, WebM, MOV; needs ffmpeg) behind the whole window.");
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;

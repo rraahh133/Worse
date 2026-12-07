@@ -1,6 +1,7 @@
 //! Window wallpaper (Settings › Appearance › Background).
 //!
-//! A still image (PNG, JPEG, BMP, WebP) or an animation (GIF, animated WebP) drawn behind the UI. Decoding,
+//! A still image (PNG, JPEG, BMP, WebP), an animation (GIF, animated WebP) or a looping video (MP4, `WebM`, MOV,
+//! MKV, AVI, M4V; decoded by the user's ffmpeg, see `video.rs`) drawn behind the UI. Decoding,
 //! scaling and blurring run on a worker thread; the UI thread only swaps finished pixel buffers into `Look`.
 //! Every frame is kept twice: the wallpaper itself, blurred as configured, and a small, heavily blurred copy
 //! that glass panels show ("frost"). The dim is not baked in: Slint draws it as a veil of the canvas colour, so
@@ -33,8 +34,15 @@ use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, Timer, TimerM
 use crate::ui::{AppWindow, ArtClock, Look, Theme};
 
 mod decode;
+mod video;
 
 use decode::load;
+
+/// What a load produced: decoded frames, or a running video.
+enum Loaded {
+    Frames(Vec<Frame>),
+    Video(Frame, video::Stream),
+}
 
 /// Larger files are refused (a wallpaper is decoded whole).
 const MAX_FILE: u64 = 96 * 1024 * 1024;
@@ -77,6 +85,8 @@ struct State {
     shown: usize,
     started: Option<Instant>,
     timer: Timer,
+    /// The running video wallpaper (dropping it stops ffmpeg).
+    video: Option<video::Stream>,
 }
 
 thread_local! {
@@ -92,8 +102,16 @@ pub(crate) fn install(window: &AppWindow) {
     look.on_pick_wallpaper(|| {
         // The OS file picker blocks, so it runs on its own thread; the choice comes back as a settings write.
         std::thread::spawn(|| {
+            const IMAGES: [&str; 6] = ["png", "jpg", "jpeg", "bmp", "webp", "gif"];
+            let all: Vec<&str> = IMAGES
+                .iter()
+                .chain(crate::media::VIDEO_EXT.iter())
+                .copied()
+                .collect();
             let picked = rfd::FileDialog::new()
-                .add_filter("Images", &["png", "jpg", "jpeg", "bmp", "webp", "gif"])
+                .add_filter("Images and videos", &all)
+                .add_filter("Images", &IMAGES)
+                .add_filter("Videos", &crate::media::VIDEO_EXT)
                 .pick_file();
             if let Some(path) = picked {
                 let path = path.to_string_lossy().into_owned();
@@ -139,8 +157,14 @@ pub(crate) fn apply(window: &AppWindow, appearance: &AppearanceSettings) {
     look.set_wallpaper_note("loading".into());
     let weak = window.as_weak();
     std::thread::spawn(move || {
-        let result = load(&PathBuf::from(&spec.path), spec.blur);
+        let path = PathBuf::from(&spec.path);
+        let result = if video::is_video(&path) {
+            video::open(&path, spec.blur).map(|(first, stream)| Loaded::Video(first, stream))
+        } else {
+            load(&path, spec.blur).map(Loaded::Frames)
+        };
         let _ = slint::invoke_from_event_loop(move || {
+            // An outdated result is dropped here (a video stops its ffmpeg).
             if GENERATION.load(Ordering::SeqCst) != generation {
                 return;
             }
@@ -148,7 +172,8 @@ pub(crate) fn apply(window: &AppWindow, appearance: &AppearanceSettings) {
                 return;
             };
             match result {
-                Ok(frames) => show(&window, frames),
+                Ok(Loaded::Frames(frames)) => show(&window, frames),
+                Ok(Loaded::Video(first, stream)) => video::show(&window, &first, stream),
                 Err(error) => clear(&window, &error),
             }
         });
@@ -163,6 +188,7 @@ fn clear(window: &AppWindow, note: &str) {
         s.frames.clear();
         s.ends.clear();
         s.started = None;
+        s.video = None;
     });
     let look = window.global::<Look>();
     look.set_has_wallpaper(false);
@@ -191,6 +217,7 @@ fn show(window: &AppWindow, frames: Vec<Frame>) {
     STATE.with(|cell| {
         let mut s = cell.borrow_mut();
         s.timer.stop();
+        s.video = None;
         let mut end = 0u64;
         s.ends = frames
             .iter()

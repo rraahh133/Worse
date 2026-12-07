@@ -13,13 +13,13 @@ use crate::ui::{AppWindow, MediaUi};
 
 mod audio;
 mod playback;
-mod probe;
+pub(crate) mod probe;
 mod video;
 
 pub use probe::{placeholder, video_thumb};
 
 const IMAGE_EXT: [&str; 6] = ["png", "jpg", "jpeg", "bmp", "gif", "webp"];
-const VIDEO_EXT: [&str; 6] = ["mp4", "mov", "webm", "mkv", "avi", "m4v"];
+pub(crate) const VIDEO_EXT: [&str; 6] = ["mp4", "mov", "webm", "mkv", "avi", "m4v"];
 /// Largest side of an image shown in the viewer.
 const MAX_SIDE: u32 = 4096;
 

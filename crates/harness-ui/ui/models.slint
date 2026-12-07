@@ -110,6 +110,8 @@ export struct SessionRow {
     worktree: bool,
     // Grid chat widget showing this session: 0 none, 1 the main chat, 2..4 an extra chat (GridUi.slot-color).
     slot: int,
+    // User group the session is in ("" = none): dropping a dragged session on this row moves it there.
+    group: string,
 }
 
 // state: 0 available, 1 not installed, 2 limit reached.

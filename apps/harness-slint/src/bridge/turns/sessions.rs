@@ -180,6 +180,14 @@ impl UiState {
         self.move_sessions(session.to_string(), group);
     }
 
+    /// The user group `s` is in, or "" when it has none (or its group no longer exists).
+    fn group_of<'a>(&self, s: &'a crate::core::SessionSummary) -> &'a str {
+        s.group_id
+            .as_deref()
+            .filter(|id| self.turn.groups.iter().any(|g| g.id == *id))
+            .unwrap_or_default()
+    }
+
     /// Projects tree of the sidebar: the given sessions by `project` (workspace key) in first-seen order, each with
     /// its header row (folder name, session count; collapse is UI-local).
     pub(super) fn project_sections<'a>(
@@ -247,12 +255,9 @@ impl UiState {
                 unread: s.unread,
                 worktree: s.branch.is_some(),
                 slot: crate::grid_layout::slot_of(&s.id, self.is_active(&s.id)),
+                group: sv(self.group_of(s)),
                 ..SessionRow::default()
             }
-        };
-        let known_group = |g: &Option<String>| {
-            g.as_ref()
-                .is_some_and(|id| self.turn.groups.iter().any(|x| &x.id == id))
         };
         let mut push = |rows: &mut Vec<SessionRow>,
                         list: Vec<&crate::core::SessionSummary>,
@@ -304,7 +309,7 @@ impl UiState {
         let rest: Vec<&crate::core::SessionSummary> = self
             .summaries
             .iter()
-            .filter(|s| !s.pinned && !known_group(&s.group_id))
+            .filter(|s| !s.pinned && self.group_of(s).is_empty())
             .collect();
         if self.ui().get_by_project() {
             // 项目树：其余会话按 `project`（工作区 key）分组，组内保持 hub 的顺序；折叠状态是界面局部状态。

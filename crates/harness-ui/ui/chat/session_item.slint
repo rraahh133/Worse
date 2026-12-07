@@ -12,11 +12,21 @@ import { GridUi } from "../layout/grid_ui.slint";
 export component SessionItem inherits Rectangle {
     in property <SessionRow> s;
     in property <length> origin-y;
-    in property <length> drop-row;
-    in property <length> drop-top;
     in-out property <string> drag-id;
     in-out property <bool> dragged;
     in-out property <length> drag-y;
+    // Group a dragged session would go to: the target of the row under the pointer ("*" = none, "" = no group).
+    in-out property <string> drop-target;
+    // This row's drop target: its group (a header-only group row: that group); Pinned rows take no drops.
+    property <string> target: root.s.pinned ? "*" : (root.s.header == "group" && root.s.id == "" ? root.s.header-id : root.s.group);
+    property <length> top: root.absolute-position.y - root.origin-y;
+    property <bool> under: root.drag-id != "" && root.drag-y >= root.top && root.drag-y < root.top + root.height;
+    // 修复：拖动会话时要先拖到底部的 "Move to …" 列表；现在直接拖到上面的分组上就能放下。
+    changed under => {
+        if self.under {
+            root.drop-target = root.target;
+        }
+    }
     callback open-session(string);
     callback archive-session(string);
     callback menu(string, length, length);
@@ -28,6 +38,13 @@ export component SessionItem inherits Rectangle {
     // Ctrl held when the row was pressed: the click opens the session in a new grid chat widget.
     property <bool> ctrl;
     height: (root.s.header != "" ? (root.s.header == "group" || root.s.header == "project" ? 36px : 30px) : 0px) + (root.s.id != "" ? (root.meta ? (Look.compact ? 40px : 49px) : (Look.compact ? 28px : 34px)) : 0px);
+    // While a session is dragged: every row of the group under the pointer lights up.
+    if root.drag-id != "" && root.target != "*" && root.drop-target == root.target: Rectangle {
+        border-radius: Theme.radius-md;
+        background: Theme.accent-fg.with-alpha(0.10);
+        border-width: root.under ? 1px : 0px;
+        border-color: Theme.accent-fg.with-alpha(0.5);
+    }
     VerticalLayout {
         padding-bottom: root.s.id != "" ? 2px : 0px;
         if root.s.header == "project": Rectangle {
@@ -282,8 +299,11 @@ export component SessionItem inherits Rectangle {
                         GridUi.link-y = self.absolute-position.y + self.mouse-y;
                         root.dragged = true;
                     }
-                    // Drag to a group (ZCode task list): starts after 8px; the drop list shows the targets.
+                    // Drag to a group (ZCode task list): starts after 8px; drop it on any row of the target group.
                     if self.pressed && GridUi.link-id == "" && ChatUi.groups.length > 0 && (root.drag-id != "" || abs(self.mouse-y - self.pressed-y) > 8px) {
+                        if root.drag-id == "" {
+                            root.drop-target = root.target;
+                        }
                         root.drag-id = root.s.id;
                         root.dragged = true;
                         root.drag-y = self.absolute-position.y + self.mouse-y - root.origin-y;
@@ -304,14 +324,11 @@ export component SessionItem inherits Rectangle {
                         GridUi.open-new(root.s.id);
                     }
                     if event.button == PointerEventButton.left && event.kind == PointerEventKind.up && root.drag-id != "" {
-                        if root.drag-y >= root.drop-top {
-                            if floor((root.drag-y - root.drop-top) / root.drop-row) < ChatUi.groups.length {
-                                ChatUi.drop-session(root.drag-id, ChatUi.groups[floor((root.drag-y - root.drop-top) / root.drop-row)].id);
-                            } else {
-                                ChatUi.drop-session(root.drag-id, "");
-                            }
+                        if root.drop-target != "*" && root.drop-target != root.s.group {
+                            ChatUi.drop-session(root.drag-id, root.drop-target);
                         }
                         root.drag-id = "";
+                        root.drop-target = "*";
                     }
                     if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
                         root.menu(root.s.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);

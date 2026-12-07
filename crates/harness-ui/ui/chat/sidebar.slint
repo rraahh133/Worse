@@ -28,12 +28,12 @@ export component Sidebar inherits Rectangle {
     callback menu(string, length, length);
     // Group menu (header right click or its "More" button).
     callback group-menu(string, length, length);
-    // Session drag (R11): the dragged session id, the pointer y in the sidebar and the drop list geometry.
+    // Session drag (R11): the dragged session id, the pointer y in the sidebar and the group it would go to
+    // (the rows of that group light up; "*" = no target).
     property <string> drag-id;
     property <bool> dragged;
     property <length> drag-y;
-    property <length> drop-row: 28px;
-    property <length> drop-top: root.height - 48px - (ChatUi.groups.length + 1) * root.drop-row;
+    property <string> drop-target: "*";
     // Nothing here yet: the ASCII bunny naps where the list would be.
     if root.sessions.length == 0: VerticalLayout {
         x: 0;
@@ -120,8 +120,7 @@ export component Sidebar inherits Rectangle {
                 for s in root.sessions: SessionItem {
                     s: s;
                     origin-y: root.absolute-position.y;
-                    drop-row: root.drop-row;
-                    drop-top: root.drop-top;
+                    drop-target <=> root.drop-target;
                     drag-id <=> root.drag-id;
                     dragged <=> root.dragged;
                     drag-y <=> root.drag-y;
@@ -157,56 +156,6 @@ export component Sidebar inherits Rectangle {
             workspace: root.workspace;
             open-settings => { root.open-settings(); }
             open-page(id) => { root.open-page(id); }
-        }
-    }
-    // Drop targets while a session is dragged: one row per group, then "No group".
-    if root.drag-id != "": Rectangle {
-        x: 8px;
-        y: root.drop-top;
-        width: root.width - 16px;
-        height: (ChatUi.groups.length + 1) * root.drop-row;
-        border-radius: Theme.radius-lg;
-        border-width: 1px;
-        border-color: Theme.border;
-        background: Theme.popover;
-        drop-shadow-blur: 12px;
-        drop-shadow-color: #00000022;
-        for g[gi] in ChatUi.groups: Rectangle {
-            y: gi * root.drop-row;
-            height: root.drop-row;
-            border-radius: Theme.radius-md;
-            background: root.drag-y >= root.drop-top + gi * root.drop-row && root.drag-y < root.drop-top + (gi + 1) * root.drop-row ? Theme.hover : transparent;
-            HorizontalLayout {
-                padding-left: 10px;
-                spacing: 6px;
-                Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: ChatUi.group-color(g.color);
-                }
-                Text {
-                    text: @tr("Move to {0}", g.name);
-                    font-size: Theme.ui-sm;
-                    color: Theme.foreground;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                }
-            }
-        }
-        Rectangle {
-            y: ChatUi.groups.length * root.drop-row;
-            height: root.drop-row;
-            border-radius: Theme.radius-md;
-            background: root.drag-y >= root.drop-top + ChatUi.groups.length * root.drop-row ? Theme.hover : transparent;
-            Text {
-                x: 24px;
-                text: @tr("Remove from group");
-                font-size: Theme.ui-sm;
-                color: Theme.foreground-subtle;
-                vertical-alignment: center;
-            }
         }
     }
 }

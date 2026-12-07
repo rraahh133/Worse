@@ -86,6 +86,8 @@ function apiSocket(path) {
 const BACKOFF_MIN = 500;
 const BACKOFF_MAX = 15000;
 const BUSY = new Set(['running', 'paused']);
+// 修复：中继页面在 /<device-id> 下，回到 "/" 会丢掉设备路径，刷新后变成中继首页、连不上桌面。
+const HOME = relayActive ? location.pathname : '/';
 
 const state = {
   authed: false,
@@ -272,6 +274,10 @@ async function pair(body) {
   try {
     res = await postJson('/api/v1/pair', body);
   } catch (err) {
+    // 修复：中继模式下原来的错误原因被吞掉，只显示 "Cannot reach the Harness hub."，无法判断是哪一段断了。
+    if (relayActive) {
+      throw new Error('Cannot reach the desktop through the relay (' + err.message + '). Try again.');
+    }
     throw new Error('Cannot reach the Harness hub.');
   }
   if (res.ok) return;
@@ -448,7 +454,7 @@ function viewApi() {
       location.hash = '#/usage';
     },
     closeSettings: () => {
-      history.replaceState(null, '', '/');
+      history.replaceState(null, '', HOME);
       route().catch(() => undefined);
     },
   };
@@ -2078,7 +2084,7 @@ function bindUi() {
     try {
       await pair({ code, name: deviceName() });
       input.value = '';
-      history.replaceState(null, '', '/');
+      history.replaceState(null, '', HOME);
       await afterPaired();
     } catch (err) {
       showPairError(err.message);
@@ -2101,7 +2107,7 @@ function bindUi() {
       location.hash = sessionHash(parent);
     } else {
       navigating = false;
-      history.replaceState(null, '', '/');
+      history.replaceState(null, '', HOME);
       leaveSession();
       loadList().catch(() => undefined);
     }
@@ -2224,7 +2230,7 @@ async function boot() {
   const fragment = new URLSearchParams(location.hash.replace(/^#/, ''));
   const token = relayActive ? takePairToken() : fragment.get('t');
   if (token) {
-    if (!relayActive) history.replaceState(null, '', '/');
+    if (!relayActive) history.replaceState(null, '', HOME);
     try {
       await pair({ token, name: deviceName() });
     } catch (err) {

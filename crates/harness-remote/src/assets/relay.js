@@ -22,6 +22,9 @@ const REQUEST_TIMEOUT_MS = 60000;
 const READY_TIMEOUT_MS = 20000;
 const BACKOFF_MIN = 1000;
 const BACKOFF_MAX = 30000;
+/** The relay answers "ping" with "pong" without waking up; a socket silent for STALE_MS is treated as dead. */
+const PING_EVERY_MS = 20000;
+const STALE_MS = 50000;
 const COOKIE = 'harness_remote=';
 
 const match = ID_RE.exec(location.pathname);
@@ -147,6 +150,9 @@ const conn = {
   /** Serializes encryption so sequence numbers go out in order. */
   outbox: Promise.resolve(),
   waiters: [],
+  /** When the socket last received anything (control, frame or "pong"). */
+  seen: 0,
+  pinger: 0,
   backoff: BACKOFF_MIN,
   retry: 0,
   nextId: 1,
@@ -171,14 +177,29 @@ function open() {
   }
   ws.binaryType = 'arraybuffer';
   conn.ws = ws;
+  conn.seen = Date.now();
+  // 修复：手机锁屏/切到别的 app 时 WebSocket 可能"静默断开"（不触发 close），phase 仍是 ready，
+  // 配对请求发进死连接后报 "Cannot reach the Harness hub."。定期 ping，长时间没有任何消息就丢弃重连。
+  clearInterval(conn.pinger);
+  conn.pinger = setInterval(() => {
+    if (conn.ws !== ws) return;
+    if (Date.now() - conn.seen > STALE_MS) {
+      abandon('connection to the relay timed out');
+      if (conn.waiters.length) open();
+      return;
+    }
+    if (ws.readyState === 1) ws.send('ping');
+  }, PING_EVERY_MS);
   ws.addEventListener('message', (event) => {
     if (conn.ws !== ws) return;
+    conn.seen = Date.now();
     if (typeof event.data === 'string') onControl(event.data);
     else onBinary(new Uint8Array(event.data));
   });
   ws.addEventListener('close', () => {
     if (conn.ws !== ws) return;
     conn.ws = null;
+    clearInterval(conn.pinger);
     reset('connection to the relay closed');
     scheduleReconnect();
   });
@@ -311,6 +332,20 @@ function dropConnection() {
   if (conn.ws) conn.ws.close();
 }
 
+/** Forgets a socket that stopped answering right away (its close event may never come) and fails its requests. */
+function abandon(reason) {
+  const ws = conn.ws;
+  if (!ws) return;
+  conn.ws = null;
+  clearInterval(conn.pinger);
+  reset(reason);
+  try {
+    ws.close();
+  } catch (err) {
+    /* closed */
+  }
+}
+
 function onMessage(message) {
   if (!message || typeof message !== 'object') return;
   if (message.t === 'res') {
@@ -340,6 +375,8 @@ function flushWaiters(error) {
 }
 
 function ready() {
+  // Timers sleep while the phone is locked: a socket that has been silent too long is probably dead.
+  if (conn.ws && Date.now() - conn.seen > STALE_MS) abandon('connection to the relay timed out');
   if (conn.phase === 'ready') return Promise.resolve();
   if (!store.k) return Promise.reject(new Error('Scan the QR code on the desktop to connect.'));
   open();

@@ -95,6 +95,14 @@ async fn load(
     None
 }
 
+fn plain_error(message: String) -> AgentErrorInfo {
+    AgentErrorInfo {
+        code: None,
+        message,
+        data: None,
+    }
+}
+
 /// Acquires the agent process and establishes the native session (new, reused or loaded).
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn drive_setup(
@@ -109,20 +117,12 @@ pub(super) async fn drive_setup(
 ) -> Result<Ready, AgentErrorInfo> {
     crate::agy_agents::ensure_account(ctx, agent)
         .await
-        .map_err(|message| AgentErrorInfo {
-            code: None,
-            message,
-            data: None,
-        })?;
+        .map_err(plain_error)?;
     let connection = ctx
         .pool
         .acquire(agent, code_mode)
         .await
-        .map_err(|message| AgentErrorInfo {
-            code: None,
-            message,
-            data: None,
-        })?;
+        .map_err(plain_error)?;
     let sink: RouteSink = {
         let tx = tx.clone();
         Arc::new(move |inbound| {

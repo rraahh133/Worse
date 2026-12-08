@@ -56,6 +56,16 @@ fn matches(r: &ConnectorRow, query: &str, category: &str) -> bool {
                 .any(|f| f.to_lowercase().contains(&q)))
 }
 
+/// Categories of the connector catalog (merged into the plugin categories by `rows::push`).
+pub(super) fn categories(s: &State) -> Vec<String> {
+    s.connectors
+        .catalog
+        .iter()
+        .map(|e| e.category.clone())
+        .filter(|x| !x.is_empty())
+        .collect()
+}
+
 pub(super) fn push(s: &State, ui: &PluginsUi<'_>) {
     let c = &s.connectors;
     let mut all: Vec<ConnectorRow> = c.catalog.iter().map(|e| row(s, e, false)).collect();
@@ -80,18 +90,6 @@ pub(super) fn push(s: &State, ui: &PluginsUi<'_>) {
     ui.set_connectors_yours(ModelRc::new(VecModel::from(yours)));
     ui.set_connectors(ModelRc::new(VecModel::from(more)));
     ui.set_connectors_hidden(i32::try_from(hidden).unwrap_or(i32::MAX));
-    if s.section == "connectors" {
-        let mut categories: Vec<String> = all
-            .iter()
-            .map(|r| r.category.to_string())
-            .filter(|x| !x.is_empty())
-            .collect();
-        categories.sort();
-        categories.dedup();
-        ui.set_categories(ModelRc::new(VecModel::from(
-            categories.iter().map(|x| sv(x)).collect::<Vec<_>>(),
-        )));
-    }
     match &c.client_for {
         Some((id, server)) => {
             let target = all

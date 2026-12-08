@@ -1,9 +1,9 @@
 // Settings › Plugins (docs/plans/plugins.md §2, docs/plans/connectors.md): a Claude-style "Customize" screen.
-// Connectors (remote MCP servers the user signs in to) and plugins (Claude Code marketplaces) share one compact row
-// look. State lives in `PluginsUi` (plugins_ui.slint), Rust is its only writer; this page only calls callbacks.
+// Connectors (remote MCP servers the user signs in to) and plugins (Claude Code marketplaces) are one list with one
+// search and one set of categories. State lives in `PluginsUi` (plugins_ui.slint), Rust is its only writer; this page only calls callbacks.
 import { Theme } from "../theme/tokens.slint";
 import { Icons, Icon, Spinner, Button, MenuShell, MenuItem, Dialog } from "../components/controls.slint";
-import { PageHeader, Group, RowDivider, SearchField, TextField, Switch, Badge, StatusLine, SegmentedControl, SetButton } from "parts.slint";
+import { PageHeader, Group, RowDivider, SearchField, TextField, Switch, Badge, StatusLine, SetButton } from "parts.slint";
 import { PluginsUi, PluginRow, ConnectorRow } from "plugins_ui.slint";
 import { PluginArt, Tile, RowMenu, ConnectorActions, ConnectorRowView, PluginActions, PluginRowView, ListHeader, CategoryChip, EmptyNote } from "plugins_rows.slint";
 import { AddMenu, AddConnectorDialog, ClientDialog, FigCraftDialog, PluginDetailView } from "plugins_dialogs.slint";
@@ -39,25 +39,10 @@ export component PluginsPage inherits Rectangle {
             // 现在只保留 Connectors/Plugins 一组、搜索框和一个 ⋯ 菜单，同一高度居中对齐。
             HorizontalLayout {
                 height: 32px; spacing: 8px;
-                VerticalLayout {
-                    alignment: center;
-                    SegmentedControl {
-                        label: @tr("Connectors or plugins");
-                        current: PluginsUi.section;
-                        options: [
-                            { id: "connectors", label: @tr("Connectors") },
-                            { id: "plugins", label: @tr("Plugins") },
-                        ];
-                        select(id) => {
-                            PluginsUi.set-section(id);
-                            PluginsUi.set-tab("");
-                        }
-                    }
-                }
                 Rectangle { horizontal-stretch: 1; }
                 SearchField {
                     width: 260px; height: 32px; horizontal-stretch: 0;
-                    placeholder: PluginsUi.section == "connectors" ? @tr("Search connectors…") : @tr("Search plugins…");
+                    placeholder: @tr("Search plugins…");
                     text <=> PluginsUi.query;
                     edited(q) => { PluginsUi.search(q); }
                 }
@@ -84,57 +69,35 @@ export component PluginsPage inherits Rectangle {
                     }
                 }
             }
-            if PluginsUi.section == "connectors": VerticalLayout {
+            // 修复：原来 Connectors / Plugins 分两个页签，用户分不清区别；现在合并成一个列表。
+            if PluginsUi.tab != "marketplaces": VerticalLayout {
                 spacing: 12px;
                 if PluginsUi.tab != "discover": VerticalLayout {
                     spacing: 2px;
-                    ListHeader { title: @tr("Yours"); count: PluginsUi.connectors-yours.length; }
-                    if PluginsUi.connectors-yours.length == 0: EmptyNote {
-                        text: PluginsUi.loading ? @tr("Loading connectors…") : @tr("No connectors yet. Add one from the top right.");
+                    ListHeader { title: @tr("Yours"); count: PluginsUi.connectors-yours.length + PluginsUi.yours.length; }
+                    if PluginsUi.connectors-yours.length + PluginsUi.yours.length == 0: EmptyNote {
+                        text: PluginsUi.loading ? @tr("Loading plugins…") : @tr("Nothing added yet.");
                     }
                     for c in PluginsUi.connectors-yours: ConnectorRowView { item: c; }
-                }
-                if PluginsUi.tab != "yours": VerticalLayout {
-                    spacing: 2px;
-                    ListHeader {
-                        title: @tr("More you can add");
-                        count: PluginsUi.connectors.length + PluginsUi.connectors-hidden;
-                        show-all: PluginsUi.connectors-hidden > 0;
-                        total: PluginsUi.connectors.length + PluginsUi.connectors-hidden;
-                        more => { PluginsUi.show-more(); }
-                    }
-                    if PluginsUi.connectors.length == 0: EmptyNote {
-                        text: PluginsUi.loading ? @tr("Loading connectors…") : @tr("No connectors match.");
-                    }
-                    for c in PluginsUi.connectors: ConnectorRowView { item: c; }
-                }
-            }
-            if PluginsUi.section == "plugins" && PluginsUi.tab != "marketplaces": VerticalLayout {
-                spacing: 12px;
-                if PluginsUi.tab != "discover": VerticalLayout {
-                    spacing: 2px;
-                    ListHeader { title: @tr("Yours"); count: PluginsUi.yours.length; }
-                    if PluginsUi.yours.length == 0: EmptyNote {
-                        text: PluginsUi.loading ? @tr("Loading marketplaces…") : @tr("Nothing installed yet.");
-                    }
                     for p in PluginsUi.yours: PluginRowView { item: p; }
                 }
                 if PluginsUi.tab != "yours": VerticalLayout {
                     spacing: 2px;
                     ListHeader {
                         title: @tr("More you can add");
-                        count: PluginsUi.rows.length + PluginsUi.hidden;
-                        show-all: PluginsUi.hidden > 0;
-                        total: PluginsUi.rows.length + PluginsUi.hidden;
+                        count: PluginsUi.connectors.length + PluginsUi.connectors-hidden + PluginsUi.rows.length + PluginsUi.hidden;
+                        show-all: PluginsUi.connectors-hidden + PluginsUi.hidden > 0;
+                        total: PluginsUi.connectors.length + PluginsUi.connectors-hidden + PluginsUi.rows.length + PluginsUi.hidden;
                         more => { PluginsUi.show-more(); }
                     }
-                    if PluginsUi.rows.length == 0: EmptyNote {
-                        text: PluginsUi.loading ? @tr("Loading marketplaces…") : @tr("No plugins match.");
+                    if PluginsUi.connectors.length + PluginsUi.rows.length == 0: EmptyNote {
+                        text: PluginsUi.loading ? @tr("Loading plugins…") : @tr("No plugins match.");
                     }
+                    for c in PluginsUi.connectors: ConnectorRowView { item: c; }
                     for p in PluginsUi.rows: PluginRowView { item: p; }
                 }
             }
-            if PluginsUi.section == "plugins" && PluginsUi.tab == "marketplaces": VerticalLayout {
+            if PluginsUi.tab == "marketplaces": VerticalLayout {
                 spacing: 12px;
                 HorizontalLayout {
                     alignment: start;

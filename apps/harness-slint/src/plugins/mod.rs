@@ -101,7 +101,7 @@ pub fn install(window: &AppWindow, req: UnboundedSender<Req>, data_dir: &std::pa
             installed: Installed::default(),
             disabled_builtins: Vec::new(),
             figcraft: None,
-            section: "connectors".to_owned(),
+            section: "plugins".to_owned(),
             connectors: connectors::Connectors::new(),
             tab: String::new(),
             query: String::new(),
@@ -146,12 +146,10 @@ pub fn install(window: &AppWindow, req: UnboundedSender<Req>, data_dir: &std::pa
     });
     ui.on_show_more(|| {
         // 「显示全部」：一次放开当前分区的全部条目。
+        // 连接器和插件已合并为一个列表：两边一起放开。
         with(|s| {
-            if s.section == "connectors" {
-                s.connectors.limit = usize::MAX;
-            } else {
-                s.limit = usize::MAX;
-            }
+            s.connectors.limit = usize::MAX;
+            s.limit = usize::MAX;
         });
         rows::push();
     });

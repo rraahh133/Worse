@@ -315,6 +315,7 @@ pub(super) fn push() {
             .map(|r| r.category.to_string())
             .filter(|c| !c.is_empty())
             .collect();
+        categories.extend(super::connector_rows::categories(s));
         categories.sort();
         categories.dedup();
         let (yours, more): (Vec<PluginRow>, Vec<PluginRow>) = all

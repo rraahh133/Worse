@@ -273,7 +273,7 @@ pub fn run_tool_gateway() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let mut gateway = crate::tool_gateway::Gateway::new(servers);
+    let mut gateway = crate::tool_gateway::Gateway::new(servers).with_cache(&home);
     match gateway.serve(BufReader::new(io::stdin().lock()), io::stdout().lock()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

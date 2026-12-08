@@ -1,18 +1,22 @@
 //! `harness-tools`: one MCP server that fronts the user's overlay servers (`mcp.json`) for agents that break
 //! or drop tools when they get hundreds of them (agy, the API agent). The agent sees two tools, `find_tools`
-//! and `call_tool`; the real servers start on first use, inside this process tree.
+//! and `call_tool`; the real servers start on first use, inside this process tree. Their tool lists are cached
+//! on disk, so `find_tools` starts a server only the first time it is seen (or after its command changed).
 //!
 //! The gateway reads `mcp.json` itself (`HARNESS_HOME`, `HARNESS_GATEWAY_AGENT`), so no server env or key
 //! passes through the agent's `session/new`.
 
+mod cache;
 mod upstream;
 
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
+use std::path::Path;
 
 use harness_agent_config::McpServer;
 use serde_json::{json, Value};
 
+use cache::ToolCache;
 use upstream::Upstream;
 
 /// Most matches `find_tools` returns.
@@ -26,6 +30,7 @@ pub struct Gateway {
     servers: Vec<McpServer>,
     live: HashMap<String, Upstream>,
     failed: HashMap<String, String>,
+    cache: ToolCache,
 }
 
 impl Gateway {
@@ -40,21 +45,31 @@ impl Gateway {
             servers,
             live: HashMap::new(),
             failed: HashMap::new(),
+            cache: ToolCache::empty(),
         }
+    }
+
+    /// Reads and keeps the tool lists of `<home>/cache/mcp-tools.json`.
+    #[must_use]
+    pub fn with_cache(mut self, home: &Path) -> Self {
+        self.cache = ToolCache::load(home);
+        self
     }
 
     fn names(&self) -> Vec<&str> {
         self.servers.iter().map(|s| s.name.as_str()).collect()
     }
 
-    /// Starts every fronted server in `only` (all when empty) that is not running, in parallel.
-    fn ensure(&mut self, only: Option<&str>) {
+    /// Starts every fronted server in `only` (all when empty) that is not running, in parallel; with `listing`
+    /// a server whose tool list is cached is left stopped.
+    fn ensure(&mut self, only: Option<&str>, listing: bool) {
         self.live.retain(|_, up| up.alive());
         let todo: Vec<&McpServer> = self
             .servers
             .iter()
             .filter(|s| only.map_or(true, |name| s.name == name))
             .filter(|s| !self.live.contains_key(&s.name))
+            .filter(|s| !(listing && self.cache.get(s).is_some()))
             .collect();
         let started: Vec<(String, Result<Upstream, String>)> = std::thread::scope(|scope| {
             let jobs: Vec<_> = todo
@@ -71,6 +86,9 @@ impl Gateway {
         for (name, result) in started {
             match result {
                 Ok(up) => {
+                    if let Some(server) = self.servers.iter().find(|s| s.name == name) {
+                        self.cache.put(server, &up.tools);
+                    }
                     self.failed.remove(&name);
                     self.live.insert(name, up);
                 }
@@ -83,7 +101,7 @@ impl Gateway {
 
     fn find(&mut self, args: &Value) -> Value {
         let server = args.get("server").and_then(Value::as_str);
-        self.ensure(server);
+        self.ensure(server, true);
         let limit = args
             .get("limit")
             .and_then(Value::as_u64)
@@ -100,11 +118,19 @@ impl Gateway {
             .map(str::to_owned)
             .collect();
         let mut hits: Vec<(usize, &str, &Value)> = Vec::new();
-        for (name, up) in &self.live {
-            if server.is_some_and(|s| s != name) {
+        for s in &self.servers {
+            let name = &s.name;
+            if server.is_some_and(|only| only != name) {
                 continue;
             }
-            for tool in &up.tools {
+            let tools = match self.live.get(name) {
+                Some(up) => &up.tools,
+                None => match self.cache.get(s) {
+                    Some(tools) => tools,
+                    None => continue,
+                },
+            };
+            for tool in tools {
                 let score = score(tool, name, &words);
                 if score > 0 || words.is_empty() {
                     hits.push((score, name.as_str(), tool));
@@ -158,7 +184,7 @@ impl Gateway {
             ));
         }
         let arguments = args.get("arguments").cloned().unwrap_or_else(|| json!({}));
-        self.ensure(Some(server));
+        self.ensure(Some(server), false);
         let up = self.live.get_mut(server).ok_or_else(|| {
             let why = self.failed.get(server).map_or("", String::as_str);
             format!("server {server} is not available: {why}")

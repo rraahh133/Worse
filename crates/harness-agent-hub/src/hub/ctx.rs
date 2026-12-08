@@ -298,8 +298,8 @@ impl HubCtx {
         Value::Array(servers)
     }
 
-    /// Overlay servers in ACP shape. agy and API provider agents drop or choke on hundreds of tools, so their
-    /// stdio servers go behind one `harness-tools` gateway (`find_tools` / `call_tool`); others get them direct.
+    /// Overlay servers in ACP shape. Stdio servers go behind one `harness-tools` gateway (`find_tools` /
+    /// `call_tool`) for every agent: they start only when a tool is called; remote ones stay direct.
     // 修复：overlay 里的 dokploy 等服务器有数百个工具，agy 只加载了一部分，连 harness-delegate 的工具也被挤掉。
     fn overlay_entries(
         &self,
@@ -307,11 +307,9 @@ impl HubCtx {
         servers: &[harness_agent_config::McpServer],
         caps: harness_agent_config::overlay::AcpMcpCapabilities,
     ) -> Vec<Value> {
-        let gated = crate::agy_ops::is_agy(self, agent)
-            || self
-                .specs
-                .get(agent)
-                .is_some_and(crate::providers::is_provider);
+        // 修复：每个会话都直接拉起全部 stdio MCP 服务器（autocad、ssh 等每会话一份，几百 MB），没人用也一直跑。
+        // 现在所有 agent 都经 harness-tools 网关：服务器在第一次 call_tool 时才启动。
+        let gated = true;
         let stdio = |s: &&harness_agent_config::McpServer| {
             s.transport == harness_agent_config::McpTransport::Stdio
         };

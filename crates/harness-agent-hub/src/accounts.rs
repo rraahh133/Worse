@@ -23,17 +23,6 @@ pub const CLAUDE_CONFIG_ENV: &str = "CLAUDE_CONFIG_DIR";
 const BASE_CLAUDE: &str = "claude-code";
 const LABEL_MAX: usize = 40;
 const SLUG_MAX: usize = 24;
-/// Shared from the main `~/.claude` into every profile (linked, so installs show up everywhere).
-const SHARED_DIRS: &[&str] = &[
-    "skills",
-    "agents",
-    "commands",
-    "plugins",
-    "output-styles",
-    "hooks",
-];
-/// Copied into the profile when the main file is newer.
-const SHARED_FILES: &[&str] = &["settings.json", "CLAUDE.md"];
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub(crate) struct AccountsFile {
@@ -97,32 +86,37 @@ pub(crate) async fn apply(config: &mut HubConfig) {
     let file = match load(&config.home).await {
         Ok(file) => file,
         Err(error) => {
+            // Still isolate the built-in agent below; only the extra accounts are skipped.
             tracing::warn!(%error, "accounts.json ignored");
-            return;
+            AccountsFile::default()
         }
     };
-    if file.claude.is_empty() {
-        return;
-    }
+    // 修复：内置 Claude Code 原来用通用的 ~/.claude 登录，和 Harness 账号撞在一起（切换后还是同一个账号）。
+    // 现在它也有自己的 Harness profile（Default 账号），Harness 不再读取通用登录。
+    let home = config.home.clone();
     let Some(base) = config
         .agents
-        .iter()
+        .iter_mut()
         .find(|a| a.id.as_str() == BASE_CLAUDE)
-        .cloned()
     else {
         tracing::warn!("accounts.json: no claude-code agent to base accounts on");
         return;
     };
-    let main_dir = main_claude_dir(&config.home);
+    let default_dir = profile_dir(&home, BASE_CLAUDE);
+    prepare_profile(&default_dir).await;
+    base.env.retain(|(k, _)| k != CLAUDE_CONFIG_ENV);
+    base.env.push((
+        CLAUDE_CONFIG_ENV.into(),
+        default_dir.to_string_lossy().into_owned(),
+    ));
+    let base = base.clone();
     for entry in file.claude {
         let id = AgentId::new(entry.id.clone());
         if config.agents.iter().any(|a| a.id == id) {
             continue;
         }
         let dir = profile_dir(&config.home, &entry.id);
-        if let Some(main) = &main_dir {
-            prepare_profile(main, &dir).await;
-        }
+        prepare_profile(&dir).await;
         let mut spec: AgentSpec = base.clone();
         spec.id = id.clone();
         spec.display_name = format!("{} · {}", base.display_name, entry.label);
@@ -144,86 +138,12 @@ pub(crate) fn is_claude(config: &HubConfig, agent: &AgentId) -> bool {
     agent.as_str() == BASE_CLAUDE || config.agent_kinds.get(agent) == Some(&AgentKind::ClaudeCode)
 }
 
-fn main_claude_dir(home: &Path) -> Option<PathBuf> {
-    ConfigPaths::from_env(home, None).ok().map(|p| p.claude_dir)
-}
-
-/// Creates the profile and shares the main config into it (never credentials or `.claude.json`).
-pub(crate) async fn prepare_profile(main: &Path, profile: &Path) {
-    if main == profile {
-        return;
-    }
+/// Creates an empty profile folder. Nothing is linked or copied from the universal `~/.claude`: Harness
+/// profiles are their own ecosystem (memory `own-account-ecosystem`).
+pub(crate) async fn prepare_profile(profile: &Path) {
     if let Err(error) = tokio::fs::create_dir_all(profile).await {
         tracing::warn!(%error, profile = %profile.display(), "account profile not created");
-        return;
     }
-    for name in SHARED_DIRS {
-        let src = main.join(name);
-        let dst = profile.join(name);
-        let src_is_dir = tokio::fs::metadata(&src).await.is_ok_and(|m| m.is_dir());
-        if !src_is_dir || tokio::fs::symlink_metadata(&dst).await.is_ok() {
-            continue;
-        }
-        if let Err(error) = link_dir(&src, &dst).await {
-            tracing::warn!(%error, dir = %dst.display(), "account profile link failed");
-        }
-    }
-    for name in SHARED_FILES {
-        let src = main.join(name);
-        let dst = profile.join(name);
-        let Ok(src_meta) = tokio::fs::metadata(&src).await else {
-            continue;
-        };
-        let newer = match tokio::fs::metadata(&dst).await {
-            Ok(dst_meta) => match (src_meta.modified(), dst_meta.modified()) {
-                (Ok(s), Ok(d)) => s > d,
-                _ => true,
-            },
-            Err(_) => true,
-        };
-        if newer {
-            if let Err(error) = tokio::fs::copy(&src, &dst).await {
-                tracing::warn!(%error, file = %dst.display(), "account profile copy failed");
-            }
-        }
-    }
-}
-
-#[cfg(windows)]
-async fn link_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
-    // Junctions need no admin rights or developer mode (unlike directory symlinks).
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let status = tokio::process::Command::new("cmd")
-        .arg("/C")
-        .arg("mklink")
-        .arg("/J")
-        .arg(dst)
-        .arg(src)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .status()
-        .await?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(std::io::Error::other(format!(
-            "mklink /J exited with {status}"
-        )))
-    }
-}
-
-#[cfg(unix)]
-async fn link_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
-    tokio::fs::symlink(src, dst).await
-}
-
-#[cfg(not(any(windows, unix)))]
-async fn link_dir(_src: &Path, _dst: &Path) -> std::io::Result<()> {
-    Err(std::io::Error::other(
-        "links not supported on this platform",
-    ))
 }
 
 async fn auth_of(probe: &crate::config::SharedAuthProbe, home: &Path, dir: &Path) -> AuthPresence {
@@ -250,7 +170,13 @@ pub(crate) async fn list(
     loaded: &(dyn Fn(&AgentId) -> bool + Sync),
 ) -> Result<Vec<AccountInfo>, ApiError> {
     let file = load(&config.home).await?;
-    let mut out = Vec::with_capacity(file.claude.len());
+    let mut out = Vec::with_capacity(file.claude.len() + 1);
+    // The built-in Claude Code agent's own profile, listed first so it can be signed in like any account.
+    let default = AccountEntry {
+        id: BASE_CLAUDE.into(),
+        label: "Default".into(),
+    };
+    out.push(info(config, default, loaded).await);
     for entry in file.claude {
         out.push(info(config, entry, loaded).await);
     }
@@ -308,18 +234,18 @@ pub(crate) async fn add(
     file.claude.push(entry.clone());
     save(&config.home, &file).await?;
     let dir = profile_dir(&config.home, &id);
-    match main_claude_dir(&config.home) {
-        Some(main) => prepare_profile(&main, &dir).await,
-        None => {
-            tokio::fs::create_dir_all(&dir)
-                .await
-                .map_err(|e| ApiError::Storage(format!("{}: {e}", dir.display())))?;
-        }
-    }
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| ApiError::Storage(format!("{}: {e}", dir.display())))?;
     Ok(info(config, entry, loaded).await)
 }
 
 pub(crate) async fn remove(config: &HubConfig, id: &AgentId) -> Result<(), ApiError> {
+    if id.as_str() == BASE_CLAUDE {
+        return Err(ApiError::InvalidArgument(
+            "the Default account belongs to the Claude Code agent and stays".into(),
+        ));
+    }
     let mut file = load(&config.home).await?;
     let before = file.claude.len();
     file.claude.retain(|e| e.id != id.as_str());

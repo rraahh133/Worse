@@ -103,6 +103,33 @@ pub(super) fn open_account_login(dir: &str) -> std::io::Result<()> {
     }
 }
 
+/// Watches the profile's `.credentials.json` while the login console is open and re-lists the accounts as soon
+/// as the CLI writes (or rewrites) it, so "Signed in" shows without a restart or a refresh click.
+// 修复：在控制台里 /login 之后列表仍显示 "Not signed in"，因为没人重新读取；现在轮询登录文件，变化即刷新。
+fn watch_login(dir: &std::path::Path) {
+    const EVERY: std::time::Duration = std::time::Duration::from_secs(2);
+    const ROUNDS: u32 = 450; // 15 minutes
+    let file = dir.join(".credentials.json");
+    let stamp = move || std::fs::metadata(&file).and_then(|m| m.modified()).ok();
+    let before = stamp();
+    std::thread::spawn(move || {
+        for _ in 0..ROUNDS {
+            std::thread::sleep(EVERY);
+            let now = stamp();
+            if now.is_some() && now != before {
+                // 文件可能还在写入：稍等再刷新。
+                std::thread::sleep(EVERY);
+                let _ = slint::invoke_from_event_loop(|| {
+                    crate::bridge::send(crate::core::Command::Accounts(
+                        crate::core::AccountsCall::List,
+                    ));
+                });
+                return;
+            }
+        }
+    });
+}
+
 /// Waits for the launcher on a thread so it is reaped (it exits as soon as the console is open).
 pub(super) fn reap(mut child: std::process::Child) {
     std::thread::spawn(move || {
@@ -144,7 +171,10 @@ pub(super) fn wire(window: &AppWindow) {
                 return;
             };
             match open_account_login(&dir) {
-                Ok(()) => ui.set_account_error(SharedString::new()),
+                Ok(()) => {
+                    ui.set_account_error(SharedString::new());
+                    watch_login(std::path::Path::new(&dir));
+                }
                 Err(error) => ui.set_account_error(format!("open console: {error}").into()),
             }
         });

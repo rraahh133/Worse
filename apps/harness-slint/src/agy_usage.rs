@@ -1,12 +1,13 @@
-//! Antigravity (agy) plan quota for the usage popover: reads agy's live login from the credential store
-//! read-only, asks Cloud Code for the project and per-model quota, and groups models by family.
-//! The access token only goes into the `Authorization` header; it is never logged or stored.
+//! Antigravity (agy) plan quota for the usage popover: reads each Harness agy account's login file read-only
+//! (`harness_agent_hub::agy_profile`), asks Cloud Code for the project and per-model quota, and groups models
+//! by family. The user's own agy login is never read. The access token only goes into the `Authorization`
+//! header; it is never logged or stored.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use harness_agent_hub::agy_cred::{slot_target, AGY_LIVE_TARGET};
+use harness_agent_hub::agy_profile;
 use serde_json::{json, Value};
 
 use crate::plan_usage::{parse_rfc3339, resets_in, Fetched};
@@ -91,17 +92,24 @@ fn row(id: &str, label: &str, error: &str) -> Fetched {
     }
 }
 
-fn read_token(target: &str) -> Result<Option<String>, String> {
-    let store = crate::agy_cred::shared();
-    if !store.0.available() {
-        return Ok(None);
-    }
-    let Some(blob) = store.0.read(target)? else {
+/// The login JSON agy wrote into account `id`'s profile; `None` when there is none.
+// 修复：agy 账号改为独立 profile 后，登录在 profile 的文件里，不再在凭据管理器里。
+fn read_login(id: &str) -> Option<Value> {
+    let home = crate::startup::harness_home();
+    let bytes = std::fs::read(agy_profile::token_path(&home, id)).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn read_token(id: &str) -> Result<Option<String>, String> {
+    let Some(json) = read_login(id) else {
         return Err("Not signed in".into());
     };
-    let json: Value = serde_json::from_slice(&blob.secret).map_err(|_| "Cannot read login")?;
-    drop(blob);
-    let token = &json["token"];
+    // The file holds the same JSON agy keeps in the credential store (`token` + `id_token_email`).
+    let token = if json.get("token").is_some() {
+        &json["token"]
+    } else {
+        &json
+    };
     let expired = token["expiry"]
         .as_str()
         .and_then(parse_rfc3339)
@@ -156,9 +164,6 @@ async fn post(
 
 /// Failure rows when the shared HTTP client cannot be created.
 pub(crate) fn unavailable_rows(slots: &[AgySlot], error: &str) -> Vec<Fetched> {
-    if !crate::agy_cred::shared().0.available() {
-        return Vec::new();
-    }
     if slots.is_empty() {
         return vec![row(AGY_ID, "Antigravity", error)];
     }
@@ -172,43 +177,26 @@ pub(crate) fn unavailable_rows(slots: &[AgySlot], error: &str) -> Vec<Fetched> {
         .collect()
 }
 
-/// One row per saved agy account (the active one from agy's live login, the others from their Harness copies);
-/// without saved accounts one row for the live login. Empty when the credential store does not exist here.
+/// One row per Harness agy account that is signed in (its own profile's login file).
 pub(crate) async fn fetch(client: &reqwest::Client, slots: &[AgySlot]) -> Vec<Fetched> {
-    if !crate::agy_cred::shared().0.available() {
-        return Vec::new();
-    }
-    if slots.is_empty() {
-        return vec![fetch_one(client, AGY_LIVE_TARGET, AGY_ID, "Antigravity").await];
-    }
     let mut out = Vec::new();
-    for slot in slots {
-        let target = if slot.active {
-            AGY_LIVE_TARGET.to_owned()
-        } else {
-            slot_target(&slot.id)
-        };
+    for slot in slots.iter().filter(|s| read_login(&s.id).is_some()) {
         let id = format!("{AGY_ID}:{}", slot.id);
         let label = format!("Antigravity · {}", slot.name);
-        out.push(fetch_one(client, &target, &id, &label).await);
+        out.push(fetch_one(client, &slot.id, &id, &label).await);
     }
     out
 }
 
-async fn fetch_one(client: &reqwest::Client, target: &str, id: &str, label: &str) -> Fetched {
-    let mut out = fetch_quota(client, target, id, label).await;
-    out.email = login_email(target);
+async fn fetch_one(client: &reqwest::Client, account: &str, id: &str, label: &str) -> Fetched {
+    let mut out = fetch_quota(client, account, id, label).await;
+    out.email = login_email(account);
     out
 }
 
-/// Google account email of a stored agy login (`id_token_email`); empty when unknown.
-fn login_email(target: &str) -> String {
-    let store = crate::agy_cred::shared();
-    let Ok(Some(blob)) = store.0.read(target) else {
-        return String::new();
-    };
-    serde_json::from_slice::<Value>(&blob.secret)
-        .ok()
+/// Google account email of an account's agy login (`id_token_email`); empty when unknown.
+fn login_email(account: &str) -> String {
+    read_login(account)
         .and_then(|json| {
             json["id_token_email"]
                 .as_str()
@@ -237,8 +225,8 @@ async fn fetch_quota(client: &reqwest::Client, target: &str, id: &str, label: &s
                 shown(id, label, plan, &bars, Some(at))
             } else {
                 let mut out = row(id, label, &error);
-                if error.starts_with("Login expired") && target != AGY_LIVE_TARGET {
-                    out.error = "Login expired; switch to this account once to refresh it".into();
+                if error.starts_with("Login expired") {
+                    out.error = "Login expired; use this account once to refresh it".into();
                 }
                 out
             }

@@ -1,7 +1,8 @@
-//! Antigravity (agy) account list and the credential swaps between account slots and agy's live login.
+//! Antigravity (agy) account list. Each account is its own isolated agy profile ([`crate::agy_profile`]); the
+//! base `agy` agent is the [`DEFAULT`] account, every other account gets an `agy-account-<id>` agent.
 //!
-//! Owner: the hub owns `<home>/agy_accounts.json` (no secrets). Logins live only in the credential store:
-//! agy's own entry ([`AGY_LIVE_TARGET`]) and one Harness copy per account ([`slot_target`]).
+//! Owner: the hub owns `<home>/agy_accounts.json` (names and order only, no secrets). Logins live in each
+//! profile's token file, written by agy itself. The user's own agy login is never read, imported or swapped.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -9,21 +10,23 @@ use std::path::Path;
 use harness_core_api::{AgyAccountInfo, AgyAccounts, ApiError};
 use serde::{Deserialize, Serialize};
 
-use crate::agy_cred::{slot_target, AgyCredStore, CredBlob, AGY_LIVE_TARGET};
-use crate::util::now_ms;
+use crate::agy_profile::{self, DEFAULT};
 
 pub(crate) const AGY_ACCOUNTS_FILE: &str = "agy_accounts.json";
 const NAME_MAX: usize = 40;
 const SLUG_MAX: usize = 24;
+const DEFAULT_NAME: &str = "Default";
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct AgyFile {
     #[serde(default)]
     pub accounts: Vec<AgyEntry>,
+    /// The account the base agent's card shows as selected (informational only: nothing is swapped).
     #[serde(default)]
     pub active: Option<String>,
     #[serde(default)]
     pub order: Vec<String>,
+    /// Left over from the credential-swap accounts; always cleared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending: Option<String>,
 }
@@ -37,12 +40,14 @@ pub(crate) struct AgyEntry {
 
 pub(crate) async fn load(home: &Path) -> Result<AgyFile, ApiError> {
     let path = home.join(AGY_ACCOUNTS_FILE);
-    match tokio::fs::read(&path).await {
+    let mut file = match tokio::fs::read(&path).await {
         Ok(bytes) => serde_json::from_slice(&bytes)
-            .map_err(|e| ApiError::Storage(format!("{}: {e}", path.display()))),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(AgyFile::default()),
-        Err(e) => Err(ApiError::Storage(format!("{}: {e}", path.display()))),
-    }
+            .map_err(|e| ApiError::Storage(format!("{}: {e}", path.display())))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => AgyFile::default(),
+        Err(e) => return Err(ApiError::Storage(format!("{}: {e}", path.display()))),
+    };
+    file.normalize();
+    Ok(file)
 }
 
 pub(crate) async fn save(home: &Path, file: &AgyFile) -> Result<(), ApiError> {
@@ -80,16 +85,19 @@ impl AgyFile {
         self.accounts.iter().any(|a| a.id == id)
     }
 
-    fn require(&self, id: &str) -> Result<(), String> {
-        if self.contains(id) {
-            Ok(())
-        } else {
-            Err(format!("no Antigravity account {id}"))
-        }
-    }
-
-    /// Keeps `order` a permutation of the account ids and drops dangling references.
+    /// Puts the [`DEFAULT`] account first, keeps `order` a permutation of the account ids and drops dangling
+    /// references.
     pub(crate) fn normalize(&mut self) {
+        if !self.contains(DEFAULT) {
+            self.accounts.insert(
+                0,
+                AgyEntry {
+                    id: DEFAULT.into(),
+                    name: DEFAULT_NAME.into(),
+                    created_ms: 0,
+                },
+            );
+        }
         let ids: Vec<String> = self.accounts.iter().map(|a| a.id.clone()).collect();
         let mut seen = HashSet::new();
         self.order
@@ -102,9 +110,7 @@ impl AgyFile {
         if self.active.as_ref().is_some_and(|id| !self.contains(id)) {
             self.active = None;
         }
-        if self.pending.as_ref().is_some_and(|id| !self.contains(id)) {
-            self.pending = None;
-        }
+        self.pending = None;
     }
 
     pub(crate) fn add(&mut self, name: &str, now_ms: i64) -> Result<String, String> {
@@ -115,7 +121,7 @@ impl AgyFile {
         let stem = slug(name);
         let mut id = stem.clone();
         let mut n = 2;
-        while self.contains(&id) {
+        while self.contains(&id) || id == DEFAULT {
             id = format!("{stem}-{n}");
             n += 1;
         }
@@ -133,212 +139,30 @@ impl AgyFile {
         self.normalize();
     }
 
-    /// Next account in fallback order after the active one that has a login and is not exhausted.
-    pub(crate) fn next_fallback(
-        &self,
-        has_login: &dyn Fn(&str) -> bool,
-        exhausted: &HashSet<String>,
-    ) -> Option<String> {
-        let start = self
-            .active
-            .as_ref()
-            .and_then(|a| self.order.iter().position(|id| id == a))
-            .map_or(0, |i| i + 1);
-        (0..self.order.len())
-            .map(|offset| &self.order[(start + offset) % self.order.len()])
-            .find(|id| {
-                Some(*id) != self.active.as_ref() && !exhausted.contains(*id) && has_login(id)
-            })
-            .cloned()
-    }
-    fn free_name(&self, stem: &str) -> String {
-        let mut name = stem.to_owned();
-        let mut n = 2;
-        while self
-            .accounts
-            .iter()
-            .any(|a| a.name.eq_ignore_ascii_case(&name))
-        {
-            name = format!("{stem} {n}");
-            n += 1;
+    /// Removes an account (not [`DEFAULT`]); the caller deletes its profile folder.
+    pub(crate) fn remove(&mut self, id: &str) -> Result<(), String> {
+        if id == DEFAULT {
+            return Err("the Default account belongs to the Antigravity agent and stays".into());
         }
-        name
-    }
-}
-
-/// Copies agy's live login into the active account's slot (keeps refreshed tokens). When no account is
-/// active and the live login is not already stored in a slot, auto-imports it as "Main" (or "Main 2"…) so
-/// a subsequent swap or sign-in never loses an unimported login.
-pub(crate) fn save_live(store: &dyn AgyCredStore, file: &mut AgyFile) -> Result<(), String> {
-    let Some(live) = store.read(AGY_LIVE_TARGET)? else {
-        return Ok(());
-    };
-    if let Some(active) = &file.active {
-        return store.write(&slot_target(active), &live);
-    }
-    // 修复：等待登录的新账号会把当前 live 登录（常常是 Main 的）存进自己的槽位，变成 Main 的克隆。
-    // live 属于已有账号时取消等待并刷新该账号的槽位；只有真正的新登录才存进等待中的账号。
-    let owner = owner_of(store, file, &live, file.pending.as_deref())?;
-    if let Some(pending) = file.pending.take() {
-        let target = owner.unwrap_or(pending);
-        store.write(&slot_target(&target), &live)?;
-        file.active = Some(target);
-        return Ok(());
-    }
-    if owner.is_some() {
-        return Ok(());
-    }
-    let name = file.free_name("Main");
-    let id = file.add(&name, now_ms())?;
-    store.write(&slot_target(&id), &live)?;
-    file.active = Some(id);
-    Ok(())
-}
-
-fn login_email(blob: &CredBlob) -> Option<String> {
-    let json: serde_json::Value = serde_json::from_slice(&blob.secret).ok()?;
-    json["id_token_email"]
-        .as_str()
-        .map(str::trim)
-        .filter(|e| !e.is_empty())
-        .map(str::to_ascii_lowercase)
-}
-
-/// Same Google account: identical blobs, or the same `id_token_email` (agy refreshes tokens in place).
-fn same_login(a: &CredBlob, b: &CredBlob) -> bool {
-    a == b || login_email(a).is_some_and(|e| login_email(b).as_deref() == Some(e.as_str()))
-}
-
-/// The account (other than `except`) whose saved login is the same Google account as `live`.
-fn owner_of(
-    store: &dyn AgyCredStore,
-    file: &AgyFile,
-    live: &CredBlob,
-    except: Option<&str>,
-) -> Result<Option<String>, String> {
-    for entry in &file.accounts {
-        if Some(entry.id.as_str()) == except {
-            continue;
+        if !self.contains(id) {
+            return Err(format!("no Antigravity account {id}"));
         }
-        if let Some(slot) = store.read(&slot_target(&entry.id))? {
-            if same_login(&slot, live) {
-                return Ok(Some(entry.id.clone()));
-            }
+        self.accounts.retain(|a| a.id != id);
+        self.normalize();
+        Ok(())
+    }
+
+    pub(crate) fn require(&self, id: &str) -> Result<(), String> {
+        if self.contains(id) {
+            Ok(())
+        } else {
+            Err(format!("no Antigravity account {id}"))
         }
     }
-    Ok(None)
 }
 
-/// Result of [`finish_sign_in`].
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Finish {
-    /// No sign-in waiting, or agy has no login yet.
-    Waiting,
-    /// The new login is stored in the waiting account.
-    Done,
-    /// agy is signed in to the same Google account as this other account (its name); nothing was stored and
-    /// that account is active again.
-    SameAs(String),
-}
-
-/// Saves the current login, signs agy out and marks `id` as waiting for its login.
-pub(crate) fn begin_sign_in(
-    store: &dyn AgyCredStore,
-    file: &mut AgyFile,
-    id: &str,
-) -> Result<(), String> {
-    file.require(id)?;
-    save_live(store, file)?;
-    store.delete(AGY_LIVE_TARGET)?;
-    file.active = None;
-    file.pending = Some(id.to_owned());
-    Ok(())
-}
-
-/// Stores a fresh live login into the pending account, unless it is another account's Google login.
-pub(crate) fn finish_sign_in(
-    store: &dyn AgyCredStore,
-    file: &mut AgyFile,
-) -> Result<Finish, String> {
-    let Some(id) = file.pending.clone() else {
-        return Ok(Finish::Waiting);
-    };
-    let Some(live) = store.read(AGY_LIVE_TARGET)? else {
-        return Ok(Finish::Waiting);
-    };
-    // 修复：新账号直接接收任何 live 登录；浏览器自动选了已登录的 Google 账号时，新账号成了 Main 的克隆。
-    if let Some(owner) = owner_of(store, file, &live, Some(&id))? {
-        store.write(&slot_target(&owner), &live)?;
-        let name = file
-            .accounts
-            .iter()
-            .find(|a| a.id == owner)
-            .map_or_else(|| owner.clone(), |a| a.name.clone());
-        file.active = Some(owner);
-        file.pending = None;
-        return Ok(Finish::SameAs(name));
-    }
-    store.write(&slot_target(&id), &live)?;
-    file.active = Some(id);
-    file.pending = None;
-    Ok(Finish::Done)
-}
-
-/// Makes `id`'s saved login the live one.
-pub(crate) fn use_account(
-    store: &dyn AgyCredStore,
-    file: &mut AgyFile,
-    id: &str,
-) -> Result<(), String> {
-    file.require(id)?;
-    let Some(slot) = store.read(&slot_target(id))? else {
-        return Err("this account has no saved login; click Sign in first".into());
-    };
-    save_live(store, file)?;
-    store.write(AGY_LIVE_TARGET, &slot)?;
-    file.active = Some(id.to_owned());
-    file.pending = None;
-    Ok(())
-}
-
-/// New account from agy's current login; it becomes active.
-pub(crate) fn import_live(
-    store: &dyn AgyCredStore,
-    file: &mut AgyFile,
-    name: &str,
-    now_ms: i64,
-) -> Result<String, String> {
-    let Some(live) = store.read(AGY_LIVE_TARGET)? else {
-        return Err("agy is not signed in".into());
-    };
-    let id = file.add(name, now_ms)?;
-    store.write(&slot_target(&id), &live)?;
-    file.active = Some(id.clone());
-    Ok(id)
-}
-
-/// Deletes the slot and the row; the live login is left alone.
-pub(crate) fn remove(store: &dyn AgyCredStore, file: &mut AgyFile, id: &str) -> Result<(), String> {
-    file.require(id)?;
-    store.delete(&slot_target(id))?;
-    // 修复：删除当前账号后 agy 仍保留该登录，下一次切换又把它自动导入成 "Main 2"。删除当前账号时同时登出 agy。
-    if file.active.as_deref() == Some(id) {
-        store.delete(AGY_LIVE_TARGET)?;
-        file.active = None;
-    }
-    file.accounts.retain(|a| a.id != id);
-    file.normalize();
-    Ok(())
-}
-
-pub(crate) fn view(
-    store: &dyn AgyCredStore,
-    file: &AgyFile,
-    exhausted: &HashSet<String>,
-) -> AgyAccounts {
-    if !store.available() {
-        return AgyAccounts::default();
-    }
+/// The list for the Agents page: signed in = the profile has agy's login file.
+pub(crate) fn view(home: &Path, file: &AgyFile, exhausted: &HashSet<String>) -> AgyAccounts {
     let accounts = file
         .accounts
         .iter()
@@ -346,7 +170,7 @@ pub(crate) fn view(
             id: a.id.clone(),
             name: a.name.clone(),
             created_ms: a.created_ms,
-            signed_in: store.exists(&slot_target(&a.id)).unwrap_or(false),
+            signed_in: agy_profile::signed_in(home, &a.id),
             active: file.active.as_deref() == Some(a.id.as_str()),
             exhausted: exhausted.contains(&a.id),
         })
@@ -355,8 +179,8 @@ pub(crate) fn view(
         available: true,
         accounts,
         order: file.order.clone(),
-        live_signed_in: store.exists(AGY_LIVE_TARGET).unwrap_or(false),
-        pending: file.pending.clone(),
+        live_signed_in: false,
+        pending: None,
     }
 }
 

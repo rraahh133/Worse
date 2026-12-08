@@ -115,9 +115,6 @@ pub(super) async fn drive_setup(
     session: &harness_core_api::SessionId,
     code_mode: bool,
 ) -> Result<Ready, AgentErrorInfo> {
-    crate::agy_agents::ensure_account(ctx, agent)
-        .await
-        .map_err(plain_error)?;
     let connection = ctx
         .pool
         .acquire(agent, code_mode)

@@ -95,15 +95,7 @@ impl SessionActor {
                 Some(class.clone()),
             )
             .await;
-            if crate::agy_ops::is_agy(&self.ctx, agent)
-                && crate::agy_agents::account_of(agent).is_none()
-                && crate::agy_ops::rotate_on_quota(&self.ctx).await
-            {
-                let attempts = self.turn(turn_id).map_or(0, |t| t.attempts.len());
-                self.round_base.insert(turn_id.clone(), attempts);
-                self.start_turn(turn_id.clone()).await;
-                return;
-            }
+            // agy accounts are separate agents now: a usage limit fails over like any other agent.
             self.ctx
                 .set_quota(
                     agent,

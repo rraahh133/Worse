@@ -1,127 +1,67 @@
 //! One agent entry per Antigravity account, so the picker can pin a session to an account.
 //!
-//! agy reads a single login from the credential store, so an account agent swaps its login in before
-//! its process starts. The base `agy` agent keeps using whichever account is active.
-
-use std::sync::Arc;
+//! Every agy agent runs on its own isolated profile ([`crate::agy_profile`]): the base `agy` agent on the
+//! default account, each other account as `agy-account-<id>`. Nothing is swapped when an agent starts, so
+//! accounts can run side by side and the user's own agy login is never touched.
 
 use harness_agent_config::AgentKind;
-use harness_core_api::{AgentId, AgentRuntimeState};
+use harness_core_api::AgentId;
 
 use crate::agy_accounts as accounts;
-use crate::agy_cred::slot_target;
-use crate::agy_ops::is_agy;
+use crate::agy_profile::{self, DEFAULT};
 use crate::config::HubConfig;
-use crate::hub::HubCtx;
 
 pub(crate) const BASE_AGY: &str = "agy";
 pub(crate) const PREFIX: &str = "agy-account-";
 
-/// The account an agent is pinned to, if it is an account agent.
-pub(crate) fn account_of(agent: &AgentId) -> Option<&str> {
-    agent
-        .as_str()
-        .strip_prefix(PREFIX)
-        .filter(|id| !id.is_empty())
+/// The agent that runs account `id` (the base agent for the default account).
+pub(crate) fn agent_of(id: &str) -> AgentId {
+    if id == DEFAULT {
+        AgentId::new(BASE_AGY)
+    } else {
+        AgentId::new(format!("{PREFIX}{id}"))
+    }
 }
 
-/// Adds an agent per Antigravity account after the base agy agent.
+// 修复：agy 原来只有一个全局登录，账号之间靠交换凭据切换，和 Harness 外的 agy 登录互相覆盖、切换后发现还是同一个
+// 账号。现在每个账号是独立 profile（自己的 HOME + 文件 token），base agy 用 Default 账号。
+/// Gives the base agy agent the default profile and adds an agent per other account after it.
 pub(crate) async fn apply(config: &mut HubConfig) {
-    if !config.agy_creds.0.available() {
-        return;
-    }
     let file = match accounts::load(&config.home).await {
         Ok(file) => file,
         Err(error) => {
             tracing::warn!(%error, "agy_accounts.json ignored");
-            return;
+            accounts::AgyFile::default()
         }
     };
-    if file.accounts.is_empty() {
-        return;
-    }
-    let Some(base) = config
-        .agents
-        .iter()
-        .find(|a| a.id.as_str() == BASE_AGY)
-        .cloned()
-    else {
+    let home = config.home.clone();
+    let Some(base) = config.agents.iter_mut().find(|a| a.id.as_str() == BASE_AGY) else {
         return;
     };
+    agy_profile::prepare(&home, DEFAULT);
+    base.env.extend(agy_profile::env(&home, DEFAULT));
+    let base = base.clone();
     let mut position = config
         .default_fallback_order
         .iter()
         .position(|a| a.as_str() == BASE_AGY)
         .map_or(config.default_fallback_order.len(), |i| i + 1);
-    for entry in &file.accounts {
-        let id = AgentId::new(format!("{PREFIX}{}", entry.id));
+    for entry in file.accounts.iter().filter(|a| a.id != DEFAULT) {
+        let id = agent_of(&entry.id);
         if config.agents.iter().any(|a| a.id == id) {
             continue;
         }
+        agy_profile::prepare(&home, &entry.id);
         let mut spec = base.clone();
         spec.id = id.clone();
         spec.display_name = format!("{} · {}", base.display_name, entry.name);
+        let own = agy_profile::env(&home, &entry.id);
+        spec.env
+            .retain(|(k, _)| !own.iter().any(|(name, _)| name == k));
+        spec.env.extend(own);
         config.agent_kinds.insert(id.clone(), AgentKind::Agy);
         config.default_fallback_order.insert(position, id);
         position += 1;
         config.agents.push(spec);
     }
-}
-
-/// Before an account agent starts: makes its account agy's live login. Fails when another agy process
-/// is busy on a different account, since swapping would cut that turn off.
-pub(crate) async fn ensure_account(ctx: &HubCtx, agent: &AgentId) -> Result<(), String> {
-    let Some(account) = account_of(agent) else {
-        return Ok(());
-    };
-    let account = account.to_owned();
-    let store = Arc::clone(&ctx.config.agy_creds.0);
-    if !store.available() {
-        return Err("Antigravity accounts need Windows Credential Manager".into());
-    }
-    let _guard = ctx.agy.lock.lock().await;
-    let home = ctx.config.home.clone();
-    let mut file = accounts::load(&home).await.map_err(|e| e.to_string())?;
-    file.normalize();
-    let name = file
-        .accounts
-        .iter()
-        .find(|a| a.id == account)
-        .map(|a| a.name.clone())
-        .ok_or_else(|| format!("Antigravity account {account} was removed"))?;
-    if file.active.as_deref() == Some(account.as_str()) {
-        return Ok(());
-    }
-    for other in ctx
-        .specs
-        .keys()
-        .filter(|id| is_agy(ctx, id) && *id != agent)
-    {
-        if ctx.pool.runtime_state(other).await == AgentRuntimeState::Busy {
-            return Err(format!(
-                "Antigravity is busy on another account; wait for it to finish before using {name}"
-            ));
-        }
-    }
-    let probe = Arc::clone(&store);
-    let target = slot_target(&account);
-    let has = tokio::task::spawn_blocking(move || probe.exists(&target))
-        .await
-        .map_err(|e| e.to_string())??;
-    if !has {
-        return Err(format!(
-            "Antigravity account {name} has no saved login; sign in under Settings → Agents"
-        ));
-    }
-    crate::agy_ops::stop_agy(ctx).await;
-    let file = tokio::task::spawn_blocking(move || {
-        accounts::use_account(store.as_ref(), &mut file, &account).map(|()| file)
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    accounts::save(&home, &file)
-        .await
-        .map_err(|e| e.to_string())?;
-    tracing::info!("agy: switched login for a pinned account agent");
-    Ok(())
 }

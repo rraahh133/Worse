@@ -226,14 +226,16 @@ impl Adapter {
             })),
             Command::Accounts(call) => drop(tokio::spawn(accounts_call(core, ev, call))),
             Command::Providers(call) => drop(tokio::spawn(providers_call(core, ev, call))),
+            // 修复：agy 账号改为各自独立的 profile，登录由 hub 在浏览器里完成，不再打开 agy 登录控制台。
             Command::AgyAccounts(op) => drop(tokio::spawn(async move {
-                let sign_in = match &op {
-                    api::AgyAccountOp::SignIn { id } => Some(id.clone()),
-                    _ => None,
-                };
                 let result = core.agy_accounts(op).await.map_err(|e| e.to_string());
-                let sign_in = sign_in.filter(|_| result.is_ok());
-                emit(&ev, Event::AgyAccounts { sign_in, result });
+                emit(
+                    &ev,
+                    Event::AgyAccounts {
+                        sign_in: None,
+                        result,
+                    },
+                );
             })),
             Command::AgentStore(op) => drop(tokio::spawn(async move {
                 let target = match &op {

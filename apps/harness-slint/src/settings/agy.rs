@@ -1,5 +1,5 @@
-//! "Antigravity accounts" group of the Agents page. The hub owns the account list and the login swaps; this
-//! module mirrors the list into `AgentsUi` and opens the agy login console after a successful `SignIn`.
+//! "Antigravity accounts" group of the Agents page. The hub owns the account list and each account's own agy
+//! profile (sign-in runs agy's Google login in the browser); this module mirrors the list into `AgentsUi`.
 
 use std::cell::RefCell;
 
@@ -22,18 +22,12 @@ pub(super) fn refresh() {
 }
 
 /// Account list (or the error of the last call) from the hub.
-pub fn accounts(sign_in: Option<&str>, result: Result<api::AgyAccounts, String>) {
-    let mut console_error = None;
-    if sign_in.is_some() {
-        if let Err(error) = open_login() {
-            console_error = Some(format!("open console: {error}"));
-        }
-    }
+pub fn accounts(_sign_in: Option<&str>, result: Result<api::AgyAccounts, String>) {
     with_state(|s| {
         let ui = s.window.global::<AgentsUi>();
         match result {
             Ok(list) => {
-                ui.set_agy_error(console_error.unwrap_or_default().into());
+                ui.set_agy_error(SharedString::new());
                 ui.set_agy_available(list.available);
                 ui.set_agy_live_signed_in(list.live_signed_in);
                 ui.set_agy_pending(list.pending.clone().unwrap_or_default().into());
@@ -52,7 +46,10 @@ pub fn accounts(sign_in: Option<&str>, result: Result<api::AgyAccounts, String>)
                 ORDER.with(|o| *o.borrow_mut() = list.order);
                 ui.set_agy_accounts(model(rows));
             }
-            Err(error) => ui.set_agy_error(error.into()),
+            Err(error) => {
+                ui.set_agy_pending(SharedString::new());
+                ui.set_agy_error(error.into());
+            }
         }
     });
 }
@@ -83,7 +80,15 @@ pub(super) fn wire(window: &AppWindow) {
         send(api::AgyAccountOp::Add { name });
     });
     ui.on_agy_remove(|id| send(api::AgyAccountOp::Remove { id: id.into() }));
-    ui.on_agy_sign_in(|id| send(api::AgyAccountOp::SignIn { id: id.into() }));
+    ui.on_agy_sign_in(|id| {
+        with_state(|s| {
+            // 浏览器登录最长 5 分钟：先标记为登录中，hub 返回列表时 pending 会被清空。
+            let ui = s.window.global::<AgentsUi>();
+            ui.set_agy_error(SharedString::new());
+            ui.set_agy_pending(id.clone());
+        });
+        send(api::AgyAccountOp::SignIn { id: id.into() });
+    });
     ui.on_agy_use(|id| send(api::AgyAccountOp::Use { id: id.into() }));
     ui.on_agy_import(|| {
         send(api::AgyAccountOp::Import {
@@ -93,27 +98,4 @@ pub(super) fn wire(window: &AppWindow) {
     ui.on_agy_done(|| send(api::AgyAccountOp::FinishSignIn));
     ui.on_agy_refresh(refresh);
     ui.on_agy_move_up(|id| move_up(&id));
-}
-
-/// Opens a console running `agy` so the user signs in; agy stores the login itself.
-fn open_login() -> std::io::Result<()> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let mut child = std::process::Command::new("cmd")
-            .args(["/C", "start", "Antigravity login", "cmd", "/K", "agy"])
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()?;
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-        Ok(())
-    }
-    #[cfg(not(windows))]
-    {
-        Err(std::io::Error::other(
-            "Antigravity accounts are only supported on Windows",
-        ))
-    }
 }

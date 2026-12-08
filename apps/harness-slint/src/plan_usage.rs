@@ -142,12 +142,13 @@ pub fn accounts(result: &Result<Vec<api::AccountInfo>, String>) {
         }
         s.wanted = false;
         s.busy = true;
+        // 修复：hub 的账号列表已包含内置 Claude Code 的 Default profile，不再另加通用 ~/.claude。
         let mut list = Vec::new();
-        if let Some(dir) = default_dir() {
+        if !s.accounts.iter().any(|a| a.id == "claude-code") {
             list.push(Account {
                 id: "claude-code".into(),
                 label: "Claude Code".into(),
-                dir,
+                dir: default_dir(),
             });
         }
         list.extend(s.accounts.iter().map(|a| Account {
@@ -162,14 +163,12 @@ pub fn accounts(result: &Result<Vec<api::AccountInfo>, String>) {
     }
 }
 
-pub(crate) fn default_dir() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|d| !d.is_empty()) {
-        return Some(PathBuf::from(dir));
-    }
-    std::env::var_os("USERPROFILE")
-        .filter(|d| !d.is_empty())
-        .or_else(|| std::env::var_os("HOME"))
-        .map(|home| PathBuf::from(home).join(".claude"))
+/// Profile of the built-in Claude Code agent: `<harness home>/accounts/claude-code` (Harness never reads the
+/// universal `~/.claude` login, memory `own-account-ecosystem`).
+pub(crate) fn default_dir() -> PathBuf {
+    crate::startup::harness_home()
+        .join("accounts")
+        .join("claude-code")
 }
 
 pub(crate) struct Fetched {

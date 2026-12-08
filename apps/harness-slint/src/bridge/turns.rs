@@ -123,9 +123,7 @@ fn measure_memory(workspace: std::path::PathBuf) {
             workspace.join("AGENTS.md"),
             workspace.join(".claude").join("CLAUDE.md"),
         ];
-        if let Some(dir) = crate::plan_usage::default_dir() {
-            files.push(dir.join("CLAUDE.md"));
-        }
+        files.push(crate::plan_usage::default_dir().join("CLAUDE.md"));
         let total = tokio::runtime::Builder::new_current_thread()
             .build()
             .map_or(0, |rt| {

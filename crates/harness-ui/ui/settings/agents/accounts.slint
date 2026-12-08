@@ -17,7 +17,7 @@ export component ClaudeAccounts inherits SectionCard {
             VerticalLayout {
                 alignment: center;
                 DButton {
-                    text: @tr("Sign in");
+                    text: acc.auth == 0 ? "Re-auth" : @tr("Sign in");
                     h: 26px;
                     pad: 10px;
                     size: 11.5px;
@@ -26,7 +26,7 @@ export component ClaudeAccounts inherits SectionCard {
                     }
                 }
             }
-            VerticalLayout {
+            if acc.id != "claude-code": VerticalLayout {
                 alignment: center;
                 Glyph {
                     text: "✕";
@@ -62,14 +62,14 @@ export component ClaudeAccounts inherits SectionCard {
 
 export component AgyAccounts inherits SectionCard {
     title: @tr("Antigravity accounts");
-    note: "Logins live in Windows Credential Manager";
+    note: "Each account has its own agy profile in the Harness folder";
     for acc[i] in AgentsUi.agy-accounts: VerticalLayout {
         if i > 0: Divider { }
         ManageRow {
             name: acc.name;
             sub: acc.id;
             dot: acc.exhausted ? Theme.warning : acc.signed-in ? Theme.success : Theme.icon-subtlest;
-            state: (AgentsUi.agy-pending == acc.id ? "Waiting for sign-in" : acc.exhausted ? "Limit reached" : acc.signed-in ? "Signed in" : "Not signed in") + (acc.active ? " · active" : "");
+            state: (AgentsUi.agy-pending == acc.id ? "Signing in…" : acc.exhausted ? "Limit reached" : acc.signed-in ? "Signed in" : "Not signed in") + (acc.active ? " · active" : "");
             if i > 0: VerticalLayout {
                 alignment: center;
                 Glyph {
@@ -96,20 +96,17 @@ export component AgyAccounts inherits SectionCard {
             VerticalLayout {
                 alignment: center;
                 DButton {
-                    text: AgentsUi.agy-pending == acc.id ? "Done" : "Sign in";
+                    text: AgentsUi.agy-pending == acc.id ? "Signing in…" : acc.signed-in ? "Re-auth" : "Sign in";
                     h: 26px;
                     pad: 10px;
                     size: 11.5px;
+                    enabled: AgentsUi.agy-pending == "";
                     clicked => {
-                        if AgentsUi.agy-pending == acc.id {
-                            AgentsUi.agy-done();
-                        } else {
-                            AgentsUi.agy-sign-in(acc.id);
-                        }
+                        AgentsUi.agy-sign-in(acc.id);
                     }
                 }
             }
-            VerticalLayout {
+            if acc.id != "default": VerticalLayout {
                 alignment: center;
                 Glyph {
                     text: "✕";
@@ -128,22 +125,10 @@ export component AgyAccounts inherits SectionCard {
         padding-left: 16px;
         spacing: 8px;
         Hint {
-            text: AgentsUi.agy-error != "" ? AgentsUi.agy-error : "Sign in signs agy out and opens a console running agy: log in there, then click Done. Running agy sessions restart on every switch.";
+            text: AgentsUi.agy-error != "" ? AgentsUi.agy-error : "Sign in opens Google in your browser and keeps the login in that account's own profile. Your own agy login outside Harness is never used or changed.";
             color: AgentsUi.agy-error != "" ? Theme.destructive-surface-foreground : Theme.icon-subtlest;
             vertical-alignment: center;
             horizontal-stretch: 1;
-        }
-        if AgentsUi.agy-accounts.length == 0 && AgentsUi.agy-live-signed-in: VerticalLayout {
-            alignment: center;
-            DButton {
-                text: "Import current login";
-                h: 26px;
-                pad: 10px;
-                size: 11.5px;
-                clicked => {
-                    AgentsUi.agy-import();
-                }
-            }
         }
         VerticalLayout {
             alignment: center;

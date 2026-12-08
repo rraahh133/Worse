@@ -11,16 +11,9 @@ pub(super) async fn fetch_one(client: &reqwest::Client, account: Account) -> Fet
     row
 }
 
-/// Email of the Claude account (`oauthAccount.emailAddress` in `.claude.json`): inside the profile folder, or
-/// next to the default `~/.claude` folder.
+/// Email of the Claude account (`oauthAccount.emailAddress` in the profile's `.claude.json`).
 async fn account_email(account: &Account) -> String {
-    let mut files = vec![account.dir.join(".claude.json")];
-    if account.id == "claude-code" {
-        if let Some(parent) = account.dir.parent() {
-            files.push(parent.join(".claude.json"));
-        }
-    }
-    for file in files {
+    for file in [account.dir.join(".claude.json")] {
         let Ok(bytes) = tokio::fs::read(&file).await else {
             continue;
         };

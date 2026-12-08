@@ -16,6 +16,7 @@ mod agy_agents;
 pub mod agy_cred;
 mod agy_delegate;
 mod agy_ops;
+pub mod agy_profile;
 mod agy_tasks;
 mod board;
 mod board_sync;

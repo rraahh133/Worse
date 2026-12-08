@@ -80,6 +80,16 @@ export global DockUi {
     // "resume" | "discard"
     callback resume-action(string);
 
+    // ---- /btw side question (answered in a throwaway agent session, never stored) ----
+    in property <bool> btw-shown;
+    in property <string> btw-question;
+    // The answer, or the error when `btw-failed`.
+    in property <string> btw-answer;
+    in property <bool> btw-busy;
+    in property <bool> btw-failed;
+    // "copy" | "dismiss"
+    callback btw-action(string);
+
     pure public function failure-title(kind: string) -> string {
         if kind == "auth" { return @tr("Sign-in required"); }
         if kind == "processExited" { return @tr("The agent process exited"); }

@@ -376,6 +376,12 @@ pub enum ChatCall {
         session: SessionId,
         reply: Reply<()>,
     },
+    /// `/btw`: a side question answered outside the transcript.
+    SideQuestion {
+        session: SessionId,
+        question: String,
+        reply: Reply<String>,
+    },
 }
 
 /// One find-in-session hit mapped onto the opened transcript.

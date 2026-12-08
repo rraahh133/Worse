@@ -77,7 +77,7 @@ pub use types::{
 };
 
 /// API version string; bumped (minor) on every additive change.
-pub const API_VERSION: &str = "0.31.0";
+pub const API_VERSION: &str = "0.32.0";
 
 /// Default body of the methods added in 0.4.0 and later.
 fn unsupported<T: Send + 'static>(name: &'static str) -> BoxFuture<'static, ApiResult<T>> {
@@ -126,6 +126,17 @@ pub trait HarnessCore: Send + Sync {
     fn clear_agent_quota(&self, agent: AgentId) -> BoxFuture<'_, ApiResult<()>> {
         let _ = agent;
         unsupported("clear_agent_quota")
+    }
+
+    /// `/btw`: answers a side question about the conversation in a throwaway agent session (API 0.32.0).
+    /// Nothing is stored in the transcript, and the running turn and queue are not touched.
+    fn side_question(
+        &self,
+        session_id: SessionId,
+        question: String,
+    ) -> BoxFuture<'_, ApiResult<String>> {
+        let _ = (session_id, question);
+        unsupported("side_question")
     }
 
     /// Cancels the running turn of a session. Queued turns stay queued.

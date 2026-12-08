@@ -211,6 +211,7 @@ impl FakeCore {
             ChatCall::ResumeRun { reply, .. } | ChatCall::DiscardRun { reply, .. } => {
                 unsupported(reply, "resumable runs");
             }
+            ChatCall::SideQuestion { reply, .. } => unsupported(reply, "side questions"),
         }
     }
 }

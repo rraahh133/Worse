@@ -50,8 +50,31 @@ impl ChatState {
                     ));
                 }
             }
+            // /btw 由 Harness 自己处理（旁问，不进对话）；写入草稿后用户接着输入问题。
+            let btw = self.mention_pane.is_none();
+            if btw {
+                if let Some(score) = fuzzy::score(query, "btw") {
+                    let order = rows.len();
+                    rows.push((
+                        score,
+                        order,
+                        PaletteRow {
+                            kind: sv("command"),
+                            id: sv("btw"),
+                            title: sv("/btw"),
+                            detail: sv("Ask a side question about the current conversation without interrupting it (usage: /btw <question>)"),
+                            shortcut: SharedString::new(),
+                            icon: 0,
+                        },
+                        Target::Slash("btw".into()),
+                    ));
+                }
+            }
             // R13：agent 广播的命令与 CLI 配置里的命令（hub `list_commands`），写入草稿后随消息发给 agent。
             for (name, description) in &self.agent_commands {
+                if btw && name == "btw" {
+                    continue;
+                }
                 if let Some(score) = fuzzy::score(query, name) {
                     let order = rows.len();
                     rows.push((

@@ -22,6 +22,8 @@ use super::{with_state, UiState};
 use crate::core::{ChatCall, Command, QueuedMessage, SessionId};
 use crate::ui::{ChatUi, DockUi, OptionRow};
 
+mod btw;
+pub(super) use btw::btw_question;
 mod failure;
 mod pane;
 mod pickers;
@@ -55,6 +57,8 @@ pub(super) struct DockState {
     prd: std::collections::HashSet<SessionId>,
     /// PRD mode chosen before the first message of a new chat.
     draft_prd: bool,
+    /// Number of the latest `/btw` question; an answer to an older one is dropped.
+    btw: u64,
 }
 
 /// Picker values of one `Event::SessionOptions`.
@@ -160,6 +164,7 @@ impl UiState {
         self.dismiss_failure();
         self.load_skills();
         self.load_resumable();
+        self.btw_action("dismiss");
     }
 
     // ---- queue (R12) ---------------------------------------------------------------------------------
@@ -299,6 +304,7 @@ pub(super) fn wire(window: &crate::ui::AppWindow) {
     });
     dock.on_failure_action(|action| with_state(|s| s.failure_action(&action)));
     dock.on_resume_action(|action| with_state(|s| s.resume_action(&action)));
+    dock.on_btw_action(|action| with_state(|s| s.btw_action(&action)));
 }
 
 #[cfg(test)]

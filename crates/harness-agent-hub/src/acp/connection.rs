@@ -274,6 +274,13 @@ impl AcpConnection {
         }
     }
 
+    /// Stops routing an ACP session (throwaway sessions such as `/btw`).
+    pub fn remove_route(&self, native: &str) {
+        if let Ok(mut state) = self.state.lock() {
+            state.routes.remove(native);
+        }
+    }
+
     /// ACP `initialize`.
     ///
     /// # Errors

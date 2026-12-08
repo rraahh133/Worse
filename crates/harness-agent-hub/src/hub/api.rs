@@ -89,6 +89,14 @@ impl HarnessCore for Hub {
         })
     }
 
+    fn side_question(
+        &self,
+        session_id: SessionId,
+        question: String,
+    ) -> BoxFuture<'_, ApiResult<String>> {
+        Box::pin(self.do_side_question(session_id, question))
+    }
+
     fn stop(&self, session_id: SessionId) -> BoxFuture<'_, ApiResult<()>> {
         Box::pin(async move {
             // §9.8: stopping a parent leaves its subagents running; their results reach the parent later

@@ -3,7 +3,7 @@ import { Icon, IconButton, Icons, IconsFill, MenuShell } from "../components/con
 import { AgentRow, PermOption, QueueRow } from "../models.slint";
 import { OrchLiveUi } from "../orchestra/live.slint";
 import { ChatUi } from "./globals.slint";
-import { DockUi, FailureBanner, PickerMenu, ResumeBanner } from "./dock.slint";
+import { BtwCard, DockUi, FailureBanner, PickerMenu, ResumeBanner } from "./dock.slint";
 import { StatusPanel, SubagentBar, TeamStrip } from "./turns.slint";
 import { ResultList } from "./palette.slint";
 import { PermissionCard } from "./permission_card.slint";
@@ -113,6 +113,7 @@ export component ChatDock inherits HorizontalLayout {
         }
         if DockUi.failure-shown: FailureBanner { }
         if DockUi.resume-shown: ResumeBanner { }
+        if DockUi.btw-shown: BtwCard { }
         if root.perm-visible: PermissionCard {
             title: root.perm-title;
             detail: root.perm-detail;

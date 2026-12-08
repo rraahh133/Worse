@@ -311,6 +311,14 @@ impl Adapter {
             ChatCall::DiscardRun { session, reply } => answer(reply, async move {
                 core.discard_run(api::SessionId::new(session)).await
             }),
+            ChatCall::SideQuestion {
+                session,
+                question,
+                reply,
+            } => answer(reply, async move {
+                core.side_question(api::SessionId::new(session), question)
+                    .await
+            }),
         }
     }
 

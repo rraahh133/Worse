@@ -150,6 +150,11 @@ fn wire_callbacks(window: &AppWindow) {
             if text.trim().is_empty() && context.is_empty() {
                 return;
             }
+            // 新功能：/btw 旁问不进入对话，也不打断正在运行的回合。
+            if let Some(question) = super::dock::btw_question(&text) {
+                s.ask_btw(question);
+                return;
+            }
             // 正在编辑队列消息：Send 改为 EditQueued（队列由 hub 持有，结果以下一次 Queue 事件为准）。
             if s.send_edit(text.clone()) {
                 return;

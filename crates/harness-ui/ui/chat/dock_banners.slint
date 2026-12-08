@@ -136,6 +136,96 @@ export component FailureBanner inherits Rectangle {
     }
 }
 
+// `/btw` side question: the question, then the answer from a throwaway agent session (not in the transcript).
+// The conversation keeps running meanwhile. Copy / Dismiss on the right.
+export component BtwCard inherits Rectangle {
+    vertical-stretch: 0;
+    background: Theme.card;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: DockUi.btw-failed ? Theme.destructive-surface-foreground.with-alpha(0.35) : Theme.border;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "side question " + DockUi.btw-question;
+    VerticalLayout {
+        padding: 12px;
+        padding-left: 14px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                width: badge.preferred-width + 12px;
+                height: 18px;
+                y: 1px;
+                border-radius: 9px;
+                background: Theme.link.with-alpha(0.15);
+                badge := Text {
+                    text: "btw";
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: Theme.link;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: DockUi.btw-question;
+                wrap: word-wrap;
+                font-size: 13px;
+                font-weight: Theme.weight-semibold;
+                color: Theme.foreground;
+                accessible-role: none;
+            }
+            if !DockUi.btw-busy && !DockUi.btw-failed: IconButton {
+                icon: Icons.copy;
+                label: @tr("Copy answer");
+                size: Theme.control-sm;
+                icon-size: Theme.icon-sm;
+                clicked => {
+                    DockUi.btw-action("copy");
+                }
+            }
+            IconButton {
+                icon: Icons.x;
+                label: @tr("Dismiss side question");
+                size: Theme.control-sm;
+                icon-size: Theme.icon-sm;
+                clicked => {
+                    DockUi.btw-action("dismiss");
+                }
+            }
+        }
+        if DockUi.btw-busy: VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: @tr("Asking without interrupting the conversation…");
+                font-size: 12px;
+                color: Theme.muted;
+                accessible-role: AccessibleRole.text;
+            }
+            ProgressTrack {
+                ratio: -1;
+                tint: Theme.link;
+            }
+        }
+        if !DockUi.btw-busy: Flickable {
+            height: min(260px, answer.preferred-height);
+            viewport-height: answer.preferred-height;
+            answer := TextInput {
+                width: parent.width;
+                text: DockUi.btw-answer;
+                read-only: true;
+                single-line: false;
+                wrap: word-wrap;
+                font-size: 13px;
+                color: DockUi.btw-failed ? Theme.destructive-surface-foreground : Theme.foreground;
+                accessible-label: @tr("Side answer");
+            }
+        }
+    }
+}
+
 // Resumable-run banner (docs/specs/harness/resumable-runs.md Â§6): the hub stopped before the turn
 // finished, so the finished tool calls are recorded. Resume starts a new turn that skips them;
 // Discard drops the offer. Mirrors the failure banner, in the warning tint.

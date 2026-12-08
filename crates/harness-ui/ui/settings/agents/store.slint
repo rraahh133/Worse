@@ -50,11 +50,27 @@ component StoreCard inherits Rectangle {
             spacing: 11px;
             VerticalLayout {
                 alignment: start;
-                Tile {
+                if !root.r.has-icon: Tile {
                     size: 30px;
                     initial: root.r.initial;
                     tone: AgentsLook.color-of(root.r.id);
                     dim: !root.r.available && root.r.state == 0;
+                }
+                // The agent's own logo from the registry, small, on a quiet tile.
+                if root.r.has-icon: Rectangle {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 8px;
+                    background: Theme.raised;
+                    opacity: !root.r.available && root.r.state == 0 ? 0.5 : 1;
+                    Image {
+                        width: 18px;
+                        height: 18px;
+                        source: root.r.icon;
+                        image-fit: contain;
+                        colorize: root.r.icon-mono ? Theme.foreground : transparent;
+                        accessible-role: none;
+                    }
                 }
             }
             VerticalLayout {

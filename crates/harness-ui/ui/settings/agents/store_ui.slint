@@ -4,8 +4,13 @@
 export struct StoreRow {
     id: string,
     name: string,
-    // first letter of the name (tile)
+    // first letter of the name (tile, when there is no logo)
     initial: string,
+    // the agent's logo from the registry (empty = none)
+    icon: image,
+    has-icon: bool,
+    // a one-colour (black) logo: drawn in the text colour so it shows on dark themes
+    icon-mono: bool,
     version: string,
     description: string,
     authors: string,

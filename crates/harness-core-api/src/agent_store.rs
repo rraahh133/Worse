@@ -38,6 +38,9 @@ pub struct StoreEntry {
     pub license: Option<String>,
     /// SVG icon URL (registry CDN).
     pub icon_url: Option<String>,
+    /// The same logo cached on this machine (API 0.31.0), for the Store card.
+    #[serde(default)]
+    pub icon_path: Option<String>,
     /// The kind Harness would install here (binary first, then npx, then uvx).
     pub kind: Option<StoreKind>,
     /// Harness can install it on this machine.

@@ -15,6 +15,43 @@ thread_local! {
     static LAST: RefCell<api::AgentStore> = RefCell::new(api::AgentStore::default());
     /// An `AddCustom` is on its way (the form closes when it succeeds).
     static ADDING: Cell<bool> = const { Cell::new(false) };
+    /// Loaded logos by file path (logo, one-colour), so filtering does not reload the SVGs.
+    static ICONS: RefCell<std::collections::HashMap<String, Option<(slint::Image, bool)>>> =
+        RefCell::new(std::collections::HashMap::new());
+}
+
+/// The logo at `path` (an SVG the hub cached) and whether it is one-colour; `None` when it does not load.
+fn icon(path: &str) -> Option<(slint::Image, bool)> {
+    ICONS.with(|cache| {
+        cache
+            .borrow_mut()
+            .entry(path.to_owned())
+            .or_insert_with(|| {
+                let image = slint::Image::load_from_path(std::path::Path::new(path)).ok()?;
+                let text = std::fs::read_to_string(path).unwrap_or_default();
+                Some((image, one_colour(&text)))
+            })
+            .clone()
+    })
+}
+
+/// An SVG that only uses black (or `currentColor`), which would vanish on a dark theme.
+fn one_colour(svg: &str) -> bool {
+    let lower = svg.to_ascii_lowercase();
+    let black = [
+        "#000",
+        "#000000",
+        "black",
+        "currentcolor",
+        "#fff",
+        "#ffffff",
+        "white",
+        "none",
+    ];
+    let mut colours = lower
+        .split(['"', '\'', ';', ':', '=', ' ', '>'])
+        .filter(|word| word.starts_with('#') || word.starts_with("rgb") || word.starts_with("hsl"));
+    colours.all(|c| black.contains(&c.trim_end_matches(['/', ')'])))
 }
 
 fn send(op: api::AgentStoreOp) {
@@ -235,10 +272,15 @@ fn initial(name: &str) -> String {
 }
 
 fn row(entry: &api::StoreEntry, installed: Option<&api::InstalledAgent>) -> StoreRow {
+    // The agent's own logo (a small SVG the hub cached from the registry); the initial when there is none.
+    let logo = entry.icon_path.as_deref().and_then(icon);
     StoreRow {
         id: entry.id.clone().into(),
         name: entry.name.clone().into(),
         initial: initial(&entry.name).into(),
+        has_icon: logo.is_some(),
+        icon_mono: logo.as_ref().is_some_and(|(_, mono)| *mono),
+        icon: logo.map(|(image, _)| image).unwrap_or_default(),
         version: entry.version.clone().into(),
         description: entry.description.clone().into(),
         authors: entry.authors.join(", ").into(),
@@ -295,6 +337,7 @@ fn orphan(installed: &api::InstalledAgent) -> api::StoreEntry {
         authors: Vec::new(),
         license: None,
         icon_url: None,
+        icon_path: None,
         kind: installed.kind,
         available: false,
         unavailable_reason: None,

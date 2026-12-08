@@ -6,6 +6,7 @@
 
 mod auth;
 mod custom;
+mod icons;
 mod install;
 mod installed;
 mod registry;
@@ -182,10 +183,11 @@ async fn listing(hub: &Hub, store_dir: &Path, refresh: bool) -> ApiResult<AgentS
             InstalledFile::default()
         }
     };
+    icons::fetch_missing(store_dir, &index.agents).await;
     let entries = index
         .agents
         .iter()
-        .map(|agent| entry(hub, &file, agent))
+        .map(|agent| entry(hub, store_dir, &file, agent))
         .collect();
     let installed = file
         .agents
@@ -202,7 +204,7 @@ async fn listing(hub: &Hub, store_dir: &Path, refresh: bool) -> ApiResult<AgentS
     })
 }
 
-fn entry(hub: &Hub, file: &InstalledFile, agent: &Agent) -> StoreEntry {
+fn entry(hub: &Hub, store_dir: &Path, file: &InstalledFile, agent: &Agent) -> StoreEntry {
     let plan = plan_of(agent);
     let configured = configured_as(hub, file, &agent.id);
     StoreEntry {
@@ -215,6 +217,7 @@ fn entry(hub: &Hub, file: &InstalledFile, agent: &Agent) -> StoreEntry {
         authors: agent.authors.clone(),
         license: agent.license.clone(),
         icon_url: agent.icon.clone(),
+        icon_path: icons::cached(store_dir, &agent.id),
         kind: plan.as_ref().ok().map(Plan::kind),
         available: plan.is_ok() && configured.is_none(),
         checksum: matches!(&plan, Ok(Plan::Binary(b)) if b.sha256.as_deref().is_some_and(|s| !s.trim().is_empty())),

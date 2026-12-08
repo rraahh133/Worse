@@ -26,12 +26,24 @@ export component ClaudeAccounts inherits SectionCard {
                     }
                 }
             }
+            if acc.id == "claude-code" && acc.auth == 0: VerticalLayout {
+                alignment: center;
+                DButton {
+                    text: "Sign out";
+                    h: 26px;
+                    pad: 10px;
+                    size: 11.5px;
+                    clicked => {
+                        AgentsUi.remove-account(acc.id);
+                    }
+                }
+            }
             if acc.id != "claude-code": VerticalLayout {
                 alignment: center;
                 Glyph {
                     text: "✕";
                     size: 10px;
-                    label: @tr("Remove {0}", acc.label);
+                    label: "Remove " + acc.label + " and its login";
                     clicked => {
                         AgentsUi.remove-account(acc.id);
                     }
@@ -103,6 +115,18 @@ export component AgyAccounts inherits SectionCard {
                     enabled: AgentsUi.agy-pending == "";
                     clicked => {
                         AgentsUi.agy-sign-in(acc.id);
+                    }
+                }
+            }
+            if acc.id == "default" && acc.signed-in: VerticalLayout {
+                alignment: center;
+                DButton {
+                    text: "Sign out";
+                    h: 26px;
+                    pad: 10px;
+                    size: 11.5px;
+                    clicked => {
+                        AgentsUi.agy-remove(acc.id);
                     }
                 }
             }

@@ -240,11 +240,17 @@ pub(crate) async fn add(
     Ok(info(config, entry, loaded).await)
 }
 
+/// Removes an account and deletes its profile (login, history). The Default account stays (it is the
+/// built-in agent's profile): removing it only signs it out. The caller stops the account's process first.
+// 修复：原来删除账号只删列表项，profile 里的登录（.credentials.json）留在磁盘上；Default 账号也无法登出。
 pub(crate) async fn remove(config: &HubConfig, id: &AgentId) -> Result<(), ApiError> {
+    let dir = profile_dir(&config.home, id.as_str());
     if id.as_str() == BASE_CLAUDE {
-        return Err(ApiError::InvalidArgument(
-            "the Default account belongs to the Claude Code agent and stays".into(),
-        ));
+        return match tokio::fs::remove_file(dir.join(".credentials.json")).await {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(ApiError::Storage(format!("sign out: {e}"))),
+        };
     }
     let mut file = load(&config.home).await?;
     let before = file.claude.len();
@@ -252,5 +258,11 @@ pub(crate) async fn remove(config: &HubConfig, id: &AgentId) -> Result<(), ApiEr
     if file.claude.len() == before {
         return Err(ApiError::NotFound(format!("account {id}")));
     }
-    save(&config.home, &file).await
+    save(&config.home, &file).await?;
+    if let Err(error) = tokio::fs::remove_dir_all(&dir).await {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            tracing::warn!(%error, profile = %dir.display(), "account profile not deleted");
+        }
+    }
+    Ok(())
 }

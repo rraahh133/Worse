@@ -396,6 +396,7 @@ impl HarnessCore for Hub {
     fn remove_account(&self, id: AgentId) -> BoxFuture<'_, ApiResult<()>> {
         Box::pin(async move {
             self.check_open()?;
+            self.ctx.pool.stop_agent(&id).await;
             crate::accounts::remove(&self.ctx.config, &id).await
         })
     }

@@ -62,6 +62,16 @@ pub(crate) async fn run(ctx: &HubCtx, op: AgyAccountOp) -> ApiResult<AgyAccounts
                 .map_err(ApiError::InvalidArgument)?;
             agy_profile::prepare(&home, &id);
         }
+        // Default 账号属于内置 agy：删除只表示登出（删掉它 profile 里的登录文件）。
+        AgyAccountOp::Remove { id } if id == agy_profile::DEFAULT => {
+            ctx.pool.stop_agent(&agent_of(&id)).await;
+            match tokio::fs::remove_file(agy_profile::token_path(&home, &id)).await {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(ApiError::Storage(format!("sign out: {e}")));
+                }
+                _ => {}
+            }
+        }
         AgyAccountOp::Remove { id } => {
             file.remove(&id).map_err(ApiError::InvalidArgument)?;
             ctx.pool.stop_agent(&agent_of(&id)).await;

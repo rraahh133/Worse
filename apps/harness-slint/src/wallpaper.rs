@@ -34,7 +34,9 @@ use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, Timer, TimerM
 use crate::ui::{AppWindow, ArtClock, Look, Theme};
 
 mod decode;
+mod fit;
 mod pack;
+pub(crate) use fit::{resized, scrolled};
 mod video;
 
 use decode::load;
@@ -183,6 +185,7 @@ pub(crate) fn apply(window: &AppWindow, appearance: &AppearanceSettings) {
 
 /// No wallpaper: `note` says why when a load failed.
 fn clear(window: &AppWindow, note: &str) {
+    fit::reset(window);
     STATE.with(|cell| {
         let mut s = cell.borrow_mut();
         s.timer.stop();
@@ -207,6 +210,7 @@ fn show(window: &AppWindow, frames: Vec<Frame>) {
         clear(window, "the image has no frames");
         return;
     };
+    fit::reset(window);
     let look = window.global::<Look>();
     let animated = frames.len() > 1;
     look.set_wallpaper_animated(animated);
@@ -233,6 +237,8 @@ fn show(window: &AppWindow, frames: Vec<Frame>) {
     });
     if animated {
         arm(window, first_delay);
+    } else {
+        fit::refit(window);
     }
 }
 

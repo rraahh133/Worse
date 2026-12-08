@@ -1,14 +1,16 @@
 //! Video wallpaper (MP4, `WebM`, MOV, MKV, AVI, M4V). The first time a video is chosen, the user's ffmpeg
 //! turns it into a pack (`pack.rs`): small frames, already slowed to the wallpaper frame rate and blurred,
-//! stored as JPEGs. Playback reads one frame per tick from that file and decodes it in Harness, so no ffmpeg
-//! runs while the wallpaper plays and memory stays at about one frame. While the window is hidden or unfocused
-//! the timer does nothing.
+//! stored as JPEGs. One pack serves both renderers. A worker thread reads and decodes the frames (and, with
+//! the CPU renderer, scales them to the window, see `fit.rs`) into a one-slot channel; the UI timer takes one
+//! per tick. No ffmpeg runs while the wallpaper plays. While the window is hidden or unfocused, or the user is
+//! scrolling, the timer takes nothing: the worker then waits on the full channel.
 
 use std::fmt::Write as _;
 use std::hash::{Hash, Hasher};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::mpsc::{sync_channel, Receiver};
 use std::time::Duration;
 
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, TimerMode};
@@ -19,12 +21,12 @@ use super::{Frame, BLUR_BASE, STATE};
 use crate::media::probe;
 use crate::ui::{AppWindow, ArtClock, Look, Theme};
 
-/// Widest frame and frames a second, with the GPU renderer and with the CPU one. The picture is blurred and
-/// stretched over the window, so a small frame is enough.
-const GPU_WIDTH: u32 = 640;
-const CPU_WIDTH: u32 = 480;
-const GPU_FPS: u32 = 15;
-const CPU_FPS: u32 = 10;
+/// Widest frame and frames a second of a pack. The picture is blurred and stretched over the window, so a
+/// small frame is enough.
+const PACK_WIDTH: u32 = 640;
+const PACK_FPS: u32 = 15;
+/// Shortest time between two frames on screen with the CPU renderer (it repaints the whole window per frame).
+const CPU_FRAME_MS: u32 = 100;
 /// Longest part of a video kept in the loop, in seconds.
 const MAX_SECS: u32 = 60;
 /// Changes when the pack layout or its encoding does, so old packs are rebuilt.
@@ -37,10 +39,11 @@ pub(super) fn is_video(path: &Path) -> bool {
         .is_some_and(|e| crate::media::VIDEO_EXT.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-/// A playing video wallpaper: the open pack and the next frame to show.
+/// A playing video wallpaper: the frames its worker prepares (dropping it ends the worker).
 pub(super) struct Stream {
-    pack: Pack,
-    next: usize,
+    frames: Receiver<SharedPixelBuffer<Rgba8Pixel>>,
+    len: usize,
+    interval_ms: u32,
 }
 
 /// `width` x `height` fitted into a `max` x `max` box (never enlarged), both even.
@@ -148,14 +151,10 @@ fn build(
 /// stream of the next ones.
 pub(super) fn open(path: &Path, blur: u16) -> Result<(Frame, Stream), String> {
     let info = probe::info(path).ok_or_else(|| "not a video ffmpeg can read".to_owned())?;
-    let (max_w, max_fps) = if crate::gpu_rendering() {
-        (GPU_WIDTH, GPU_FPS)
-    } else {
-        (CPU_WIDTH, CPU_FPS)
-    };
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let fps = (info.fps.round() as u32).clamp(1, max_fps);
-    let size = out_size(info.width, info.height, max_w);
+    let fps = (info.fps.round() as u32).clamp(1, PACK_FPS);
+    // 修复：原来包的尺寸/帧率随 GPU/CPU 渲染器不同，切换 GPU 渲染后会重新跑 ffmpeg 生成新包；现在两者共用一个包。
+    let size = out_size(info.width, info.height, PACK_WIDTH);
     let target = pack_path(path, size, fps, blur)?;
     // 修复：原来 ffmpeg 一直循环解码视频（4K 原片约 1 GB，小副本也要约 70 MB）。现在只在第一次用 ffmpeg
     // 生成帧包，播放时由 Harness 自己解码小 JPEG，不再常驻 ffmpeg 进程。
@@ -168,19 +167,53 @@ pub(super) fn open(path: &Path, blur: u16) -> Result<(Frame, Stream), String> {
         .frame(0)
         .ok_or_else(|| "the wallpaper pack is damaged".to_owned())?;
     let first = compose(&first, pack.width, 0, pack.interval_ms);
-    Ok((first, Stream { pack, next: 1 }))
+    let interval_ms = if crate::gpu_rendering() {
+        pack.interval_ms
+    } else {
+        pack.interval_ms.max(CPU_FRAME_MS)
+    };
+    let step = usize::try_from(interval_ms.div_ceil(pack.interval_ms.max(1))).unwrap_or(1);
+    let len = pack.len();
+    let (tx, rx) = sync_channel(1);
+    std::thread::spawn(move || {
+        let mut n = 0;
+        loop {
+            n = (n + step) % len;
+            let Some(image) = pack.frame(n) else { break };
+            let frame = match super::fit::target() {
+                Some(size) => super::fit::cover(&image, size),
+                None => SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+                    image.as_raw(),
+                    image.width(),
+                    image.height(),
+                ),
+            };
+            if tx.send(frame).is_err() {
+                break;
+            }
+        }
+    });
+    Ok((
+        first,
+        Stream {
+            frames: rx,
+            len,
+            interval_ms,
+        },
+    ))
 }
 
 /// Shows the first frame and plays the stream (UI thread).
 pub(super) fn show(window: &AppWindow, first: &Frame, stream: Stream) {
+    super::fit::reset(window);
     let look = window.global::<Look>();
-    let animated = stream.pack.len() > 1;
+    let animated = stream.len > 1;
     look.set_wallpaper_animated(animated);
     look.set_wallpaper(Image::from_rgba8(first.wall.clone()));
     look.set_frost(Image::from_rgba8(first.frost.clone()));
     look.set_has_wallpaper(true);
     look.set_wallpaper_note(slint::SharedString::new());
-    let interval = Duration::from_millis(u64::from(stream.pack.interval_ms));
+    let interval = Duration::from_millis(u64::from(stream.interval_ms.max(15)));
     let weak = window.as_weak();
     STATE.with(|cell| {
         let mut s = cell.borrow_mut();
@@ -199,24 +232,20 @@ pub(super) fn show(window: &AppWindow, first: &Frame, stream: Stream) {
     });
 }
 
-/// Shows the next frame, unless the window is hidden, unfocused or motion is reduced.
+/// Shows the next frame, unless the window is hidden, unfocused, motion is reduced or the user is scrolling
+/// with the CPU renderer.
 fn tick(window: &AppWindow) {
     let clock = window.global::<ArtClock>();
     if !clock.get_visible() || !clock.get_focused() || window.global::<Theme>().get_reduce_motion()
     {
         return;
     }
+    if !crate::gpu_rendering() && super::fit::scrolling() {
+        return;
+    }
     let frame = STATE.with(|cell| {
-        let mut s = cell.borrow_mut();
-        let stream = s.video.as_mut()?;
-        let n = stream.next;
-        stream.next = (n + 1) % stream.pack.len();
-        let image = stream.pack.frame(n)?;
-        Some(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
-            image.as_raw(),
-            image.width(),
-            image.height(),
-        ))
+        let s = cell.borrow();
+        s.video.as_ref()?.frames.try_recv().ok()
     });
     if let Some(frame) = frame {
         window

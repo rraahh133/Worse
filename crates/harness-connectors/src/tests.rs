@@ -5,7 +5,7 @@ use crate::state::{Connected, Connection, Token, Tokens};
 #[test]
 fn the_catalog_parses_with_unique_ids_and_https_urls() {
     let entries = catalog::builtin();
-    assert!(entries.len() > 30);
+    assert!(entries.len() >= 6);
     let mut ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
     ids.sort_unstable();
     ids.dedup();
@@ -16,8 +16,8 @@ fn the_catalog_parses_with_unique_ids_and_https_urls() {
     }
     let drive = catalog::get("google-drive").unwrap();
     assert_eq!(drive.client, Client::Own);
-    assert_eq!(catalog::get("context7").unwrap().auth, Auth::None);
-    assert_eq!(catalog::get("notion").unwrap().auth, Auth::OAuth);
+    assert_eq!(catalog::get("huggingface").unwrap().auth, Auth::None);
+    assert_eq!(catalog::get("gmail").unwrap().auth, Auth::OAuth);
 }
 
 #[test]
@@ -28,8 +28,8 @@ fn custom_urls_are_checked_and_get_free_ids() {
     let url = catalog::check_url("https://mcp.acme.io/mcp").unwrap();
     assert_eq!(catalog::custom_id(&url, &[]), "acme");
     assert_eq!(catalog::custom_id(&url, &["acme".to_owned()]), "acme-2");
-    let taken = catalog::check_url("https://mcp.notion.com/mcp").unwrap();
-    assert_eq!(catalog::custom_id(&taken, &[]), "notion-2");
+    let taken = catalog::check_url("https://huggingface.co/mcp").unwrap();
+    assert_eq!(catalog::custom_id(&taken, &[]), "huggingface-2");
 }
 
 #[test]

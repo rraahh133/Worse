@@ -21,6 +21,8 @@ pub const WORK_SERVER: &str = "harness-work";
 pub const COMPUTER_SERVER: &str = "harness-computer";
 /// Built-in browser server (Harness's own headless browser).
 pub const BROWSER_SERVER: &str = "harness-browser";
+/// The user's FigCraft design app, attached live (set up on the Plugins page; hub module `figcraft`).
+pub const FIGCRAFT_SERVER: &str = "figcraft";
 pub const BUILTIN_SERVERS: [&str; 6] = [
     MEMORY_SERVER,
     "harness-delegate",
@@ -30,7 +32,12 @@ pub const BUILTIN_SERVERS: [&str; 6] = [
     BROWSER_SERVER,
 ];
 /// Built-in servers the user can switch off as plugins (`docs/plans/plugins.md` §3).
-pub const SWITCHABLE_BUILTINS: [&str; 3] = [WORK_SERVER, COMPUTER_SERVER, BROWSER_SERVER];
+pub const SWITCHABLE_BUILTINS: [&str; 4] = [
+    WORK_SERVER,
+    COMPUTER_SERVER,
+    BROWSER_SERVER,
+    FIGCRAFT_SERVER,
+];
 /// `{"disabled": [names]}` under the data dir: built-in plugins the user switched off.
 const BUILTINS_FILE: &str = "plugins/builtins.json";
 

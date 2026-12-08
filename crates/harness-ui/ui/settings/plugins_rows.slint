@@ -172,11 +172,14 @@ export component PluginActions inherits HorizontalLayout {
         toggled(on) => { PluginsUi.set-enabled(root.item.key, on); }
     }
     // 修复：内置插件没有更新也不能卸载，菜单会是空的；这时不显示 ⋯（点整行即可打开详情）。
-    if !root.item.busy && root.item.installed && (root.item.update || !root.item.builtin): RowMenu {
+    if !root.item.busy && root.item.installed && (root.item.update || !root.item.builtin || root.item.name == "figcraft"): RowMenu {
         label: @tr("Actions for {0}", root.item.title);
-        items: (root.item.update ? 1 : 0) + (root.item.builtin ? 0 : 1);
+        items: (root.item.update ? 1 : 0) + (root.item.builtin ? 0 : 1) + (root.item.name == "figcraft" ? 2 : 0);
         if root.item.update: MenuItem { text: @tr("Update"); show-check: false; clicked => { PluginsUi.install(root.item.key); } }
         if !root.item.builtin: MenuItem { text: @tr("Uninstall"); show-check: false; clicked => { PluginsUi.uninstall(root.item.key); } }
+        // FigCraft 插件可以改路径/模式，也可以移除设置（FigCraft 本身不卸载）。
+        if root.item.name == "figcraft": MenuItem { text: "Settings…"; show-check: false; clicked => { PluginsUi.figcraft-settings(); } }
+        if root.item.name == "figcraft": MenuItem { text: "Remove"; show-check: false; clicked => { PluginsUi.uninstall(root.item.key); } }
     }
 }
 

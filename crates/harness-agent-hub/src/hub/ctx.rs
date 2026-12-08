@@ -269,8 +269,13 @@ impl HubCtx {
             &self.config.helpers.args(connector),
         )
         .await;
+        // FigCraft 插件：先打开用户可见的 FigCraft 窗口，再让 agent 以 --attach 连接它。
+        let figcraft = crate::figcraft::mcp_server(&self.config.home, cwd).await;
         match harness_agent_config::overlay::servers(&self.config.home, agent.as_str()).await {
             Ok(mut extra) => {
+                if figcraft.is_some() {
+                    extra.retain(|s| s.name != crate::figcraft::SERVER);
+                }
                 // 连接器（远程 MCP）以 stdio 桥接进程提供：令牌只在桥接进程里，所有 agent 都能用。
                 extra.retain(|s| !connectors.iter().any(|c| c.name == s.name));
                 extra.extend(connectors);
@@ -279,6 +284,7 @@ impl HubCtx {
             // 叠加配置损坏时不能让轮次失败：只记录告警并仅传 harness-memory（spec §9.1.4）。
             Err(error) => tracing::warn!(%error, "ignoring unreadable MCP overlay"),
         }
+        servers.extend(figcraft);
         // The project's Graphify graph, unless the user already configured a server of that name.
         let named = |server: &Value| {
             server.get("name").and_then(Value::as_str) == Some(crate::graphify::MCP_NAME)

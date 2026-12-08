@@ -6,7 +6,7 @@ import { Icons, Icon, Spinner, Button, MenuShell, MenuItem, Dialog } from "../co
 import { PageHeader, Group, RowDivider, SearchField, TextField, Switch, Badge, StatusLine, SegmentedControl, SetButton } from "parts.slint";
 import { PluginsUi, PluginRow, ConnectorRow } from "plugins_ui.slint";
 import { PluginArt, Tile, RowMenu, ConnectorActions, ConnectorRowView, PluginActions, PluginRowView, ListHeader, CategoryChip, EmptyNote } from "plugins_rows.slint";
-import { AddMenu, AddConnectorDialog, ClientDialog, PluginDetailView } from "plugins_dialogs.slint";
+import { AddMenu, AddConnectorDialog, ClientDialog, FigCraftDialog, PluginDetailView } from "plugins_dialogs.slint";
 
 export component PluginsPage inherits Rectangle {
     in property <bool> stacked;
@@ -216,5 +216,11 @@ export component PluginsDialogs inherits Rectangle {
         height: root.height;
         cancel => { PluginsUi.cancel-client(); }
         submit(id, secret) => { PluginsUi.submit-client(PluginsUi.client-for.id, id, secret); }
+    }
+    if PluginsUi.figcraft-open: FigCraftDialog {
+        width: root.width;
+        height: root.height;
+        cancel => { PluginsUi.figcraft-open = false; }
+        submit(path, headless) => { PluginsUi.figcraft-save(path, headless); }
     }
 }

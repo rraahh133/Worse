@@ -35,6 +35,7 @@ mod delegate_server;
 mod error;
 mod factcheck;
 mod failure;
+pub mod figcraft;
 mod files;
 mod gh;
 pub mod graphify;

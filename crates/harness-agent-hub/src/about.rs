@@ -16,6 +16,10 @@ pub struct Attached {
     pub computer: bool,
     /// The project's Graphify graph server.
     pub graph: bool,
+    /// The FigCraft plugin (`figcraft` server).
+    pub figcraft: bool,
+    /// FigCraft attached to the window the user watches (false = headless).
+    pub figcraft_live: bool,
 }
 
 /// The block for the first prompt of a fresh agent session.
@@ -60,6 +64,20 @@ widget. Use it for web tasks (it never touches the user's mouse, keyboard or own
 knowledge graph of this project.\n",
         );
     }
+    if attached.figcraft {
+        // FigCraft 插件：告诉 agent 设计工作用 figcraft，并说明用户是否在实时看窗口。
+        text.push_str(if attached.figcraft_live {
+            "- figcraft: the user's FigCraft design app (interface design: frames, components, auto layout, \
+styles). Every call edits the document open in the FigCraft window the user is watching live, so design work \
+belongs there, not in an HTML mock-up. Build with `batch` / `create_node` / `set_properties` and components, \
+check with `inspect_document` and `screenshot`, and read the server's own instructions first. Do not save or \
+export unless asked; `agent_folders` says where files go.\n"
+        } else {
+            "- figcraft: FigCraft design engine without a window (headless), limited to this project folder: \
+create and edit .figcraft designs, check them with `inspect_document` and `screenshot`, then `save_file` or \
+`export` into the project. Read the server's own instructions first.\n"
+        });
+    }
     text.push_str(
         "When the user asks what you can do in Harness or which tools you have, answer from this list \
 and your own tool list; do not inspect the application's files to find out.\n</harness>",
@@ -95,6 +113,8 @@ mod tests {
             child: false,
             computer: true,
             graph: true,
+            figcraft: true,
+            figcraft_live: true,
         });
         assert!(all.starts_with("<harness>") && all.ends_with("</harness>"));
         for name in [
@@ -102,12 +122,18 @@ mod tests {
             "`delegate`",
             "harness-computer",
             "graphify: `query_graph`",
+            "figcraft: the user's FigCraft",
         ] {
             assert!(all.contains(name), "{name}");
         }
         let bare = block(Attached::default());
         assert!(bare.contains("harness-memory"));
-        for name in ["harness-delegate", "harness-computer", "graphify"] {
+        for name in [
+            "harness-delegate",
+            "harness-computer",
+            "graphify",
+            "figcraft",
+        ] {
             assert!(!bare.contains(name), "{name}");
         }
         let child = block(Attached {

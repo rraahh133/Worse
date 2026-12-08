@@ -164,4 +164,15 @@ export global PluginsUi {
     callback cancel-client();
     // "Add custom connector": (name, https URL).
     callback add-connector(string, string);
+
+    // FigCraft plugin setup dialog, opened by Rust when FigCraft is not found in its usual folders, or from the
+    // row's Settings item. `figcraft-path` / `figcraft-headless` prefill it; `figcraft-error` explains a bad path.
+    in-out property <bool> figcraft-open;
+    in property <string> figcraft-path;
+    in property <bool> figcraft-headless;
+    in property <string> figcraft-error;
+    // (folder or figcraft-cli path, headless)
+    callback figcraft-save(string, bool);
+    callback figcraft-settings();
+    callback figcraft-download();
 }

@@ -17,6 +17,7 @@ use crate::ui::{AppWindow, PluginsUi};
 mod actions;
 mod connector_rows;
 mod connectors;
+mod figcraft;
 mod icons;
 mod load;
 mod rows;
@@ -26,7 +27,7 @@ const PAGE: usize = 30;
 /// Key prefix of the plugins shipped inside Harness.
 const BUILTIN: &str = "builtin";
 /// Built-in plugins: (server, title, description).
-const BUILTINS: [(&str, &str, &str); 3] = [
+const BUILTINS: [(&str, &str, &str); 4] = [
     (
         harness_agent_config::overlay::WORK_SERVER,
         "Office documents",
@@ -41,6 +42,11 @@ const BUILTINS: [(&str, &str, &str); 3] = [
         harness_agent_config::overlay::BROWSER_SERVER,
         "Browser",
         "A browser of Harness's own for agents, shown live in the Browser widget. Never moves your mouse.",
+    ),
+    (
+        harness_agent_config::overlay::FIGCRAFT_SERVER,
+        "FigCraft",
+        "Agents design in your FigCraft app while you watch the window live (or headless). Needs FigCraft installed.",
     ),
 ];
 
@@ -58,6 +64,8 @@ struct State {
     markets: Vec<Market>,
     installed: Installed,
     disabled_builtins: Vec<String>,
+    /// FigCraft setup (None = not set up).
+    figcraft: Option<harness_agent_hub::figcraft::Setup>,
     /// "connectors" | "plugins".
     section: String,
     connectors: connectors::Connectors,
@@ -92,6 +100,7 @@ pub fn install(window: &AppWindow, req: UnboundedSender<Req>, data_dir: &std::pa
             markets: Vec::new(),
             installed: Installed::default(),
             disabled_builtins: Vec::new(),
+            figcraft: None,
             section: "connectors".to_owned(),
             connectors: connectors::Connectors::new(),
             tab: String::new(),
@@ -180,6 +189,9 @@ pub fn install(window: &AppWindow, req: UnboundedSender<Req>, data_dir: &std::pa
     ui.on_add_market(|source| actions::add_market(&source));
     ui.on_remove_market(|source| actions::remove_market(&source));
     ui.on_open_url(|url| crate::remote::open_url(&url));
+    ui.on_figcraft_save(|path, headless| figcraft::save(&path, headless));
+    ui.on_figcraft_settings(figcraft::settings);
+    ui.on_figcraft_download(figcraft::download);
 }
 
 /// The Plugins page was opened: show what is cached, refresh marketplaces at most once a day.

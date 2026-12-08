@@ -100,26 +100,30 @@ pub(super) fn spawn_markets(force: bool) {
                 .into_iter()
                 .map(|source| read_market(&data_dir, source, force))
                 .collect();
-            let (installed, disabled) = read_state(&data_dir);
-            (markets, installed, disabled)
+            let (installed, disabled, figcraft) = read_state(&data_dir);
+            (markets, installed, disabled, figcraft)
         },
-        |(markets, installed, disabled)| {
+        |(markets, installed, disabled, figcraft)| {
             with(|s| {
                 s.loading = false;
                 s.markets = markets;
                 s.installed = installed;
                 s.disabled_builtins = disabled;
+                s.figcraft = figcraft;
             });
             rows::push();
         },
     );
 }
 
-fn read_state(data_dir: &Path) -> (Installed, Vec<String>) {
+type Figcraft = Option<harness_agent_hub::figcraft::Setup>;
+
+fn read_state(data_dir: &Path) -> (Installed, Vec<String>, Figcraft) {
     block_on(async {
         (
             Installed::load(data_dir).await,
             harness_agent_config::overlay::disabled_builtins(data_dir).await,
+            harness_agent_hub::figcraft::load(data_dir).await,
         )
     })
     .unwrap_or_default()
@@ -132,10 +136,11 @@ pub(super) fn spawn_state() {
     };
     run(
         move || read_state(&data_dir),
-        |(installed, disabled)| {
+        |(installed, disabled, figcraft)| {
             with(|s| {
                 s.installed = installed;
                 s.disabled_builtins = disabled;
+                s.figcraft = figcraft;
             });
             rows::push();
         },

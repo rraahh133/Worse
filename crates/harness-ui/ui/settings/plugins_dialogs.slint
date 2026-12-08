@@ -84,6 +84,56 @@ export component ClientDialog inherits Dialog {
     }
 }
 
+// FigCraft setup: where figcraft-cli is, and live (window) or headless mode.
+export component FigCraftDialog inherits Dialog {
+    callback cancel();
+    callback submit(string, bool);
+    in-out property <bool> headless: PluginsUi.figcraft-headless;
+    dialog-width: 500px;
+    title: "Set up FigCraft";
+    Text {
+        text: "Folder of FigCraft (with figcraft-cli and figcraft next to each other). Every agent then gets FigCraft's design tools.";
+        font-size: Theme.ui-sm; color: Theme.muted; wrap: word-wrap;
+    }
+    path-field := TextField {
+        label: "FigCraft folder"; placeholder: "C:\\Program Files\\ArtCraft\\FigCraft"; mono: true;
+        text: PluginsUi.figcraft-path;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            horizontal-stretch: 1; spacing: 2px;
+            Text { text: "Headless (no window)"; font-size: Theme.ui-sm; color: Theme.foreground; }
+            Text {
+                text: root.headless
+                    ? "Agents design without a window, only inside the session's project folder."
+                    : "Live: Harness opens the FigCraft window (figcraft --control 7979) and agents attach to it, so you watch them design.";
+                font-size: Theme.ui-xs; color: Theme.muted; wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch { label: "Headless (no window)"; checked: root.headless; toggled(on) => { root.headless = on; } }
+        }
+    }
+    if PluginsUi.figcraft-error != "": Text {
+        text: PluginsUi.figcraft-error; font-size: Theme.ui-sm; color: Theme.destructive; wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Button {
+            text: "Download FigCraft"; size: "sm"; variant: "ghost"; has-icon: true; icon: Icons.external-link;
+            clicked => { PluginsUi.figcraft-download(); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Button { text: @tr("Cancel"); size: "sm"; clicked => { root.cancel(); } }
+        Button {
+            text: @tr("Save"); size: "sm"; variant: "primary"; enabled: path-field.text != "";
+            clicked => { root.submit(path-field.text, root.headless); }
+        }
+    }
+}
+
 // Plugin detail: avatar header with the same actions, description, components, notes.
 export component PluginDetailView inherits VerticalLayout {
     pure function meta(a: string, b: string, c: string) -> string {

@@ -125,6 +125,9 @@ fn builtin_rows(s: &State) -> Vec<PluginRow> {
         .map(|(server, title, description)| {
             let key = format!("{BUILTIN}/{server}");
             let on = !s.disabled_builtins.iter().any(|d| d == server);
+            if *server == harness_agent_config::overlay::FIGCRAFT_SERVER {
+                return figcraft_row(s, &key, title, description, on);
+            }
             PluginRow {
                 busy: s.busy.as_deref() == Some(key.as_str()),
                 key: sv(&key),
@@ -144,6 +147,40 @@ fn builtin_rows(s: &State) -> Vec<PluginRow> {
             }
         })
         .collect()
+}
+
+/// FigCraft is installed once it is set up (path of figcraft-cli saved).
+fn figcraft_row(s: &State, key: &str, title: &str, description: &str, on: bool) -> PluginRow {
+    let setup = s.figcraft.as_ref();
+    let mode = setup.map_or("", |f| {
+        if f.headless {
+            " · headless"
+        } else {
+            " · live window"
+        }
+    });
+    let note = setup
+        .filter(|f| !f.cli.is_file())
+        .map(|f| format!("figcraft-cli is no longer at {}", f.cli.display()))
+        .unwrap_or_default();
+    PluginRow {
+        busy: s.busy.as_deref() == Some(key),
+        key: sv(key),
+        name: sv(harness_agent_config::overlay::FIGCRAFT_SERVER),
+        title: sv(title),
+        description: sv(description),
+        category: sv("design"),
+        author: sv("ArtCraft"),
+        marketplace: sv(BUILTIN),
+        installed: setup.is_some(),
+        enabled: setup.is_some() && on,
+        installable: true,
+        builtin: true,
+        verified: true,
+        reach: sv(&format!("all agents (MCP){mode}")),
+        note: sv(&note),
+        ..PluginRow::default()
+    }
 }
 
 fn matches(row: &PluginRow, query: &str, category: &str) -> bool {

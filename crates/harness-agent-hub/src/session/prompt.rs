@@ -235,11 +235,14 @@ impl SessionActor {
         })
         .await
         .unwrap_or((false, true));
+        let figcraft = crate::figcraft::active(&self.ctx.config.home).await;
         let mut text = crate::about::block(crate::about::Attached {
             delegate: delegate && !child,
             child: delegate && child,
             computer,
             graph,
+            figcraft: figcraft.is_some(),
+            figcraft_live: figcraft.is_some_and(|s| !s.headless),
         });
         if concise {
             text.push('\n');

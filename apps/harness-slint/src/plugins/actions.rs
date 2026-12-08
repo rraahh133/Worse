@@ -117,6 +117,13 @@ fn plan_install(key: &str, title: &'static str) {
 }
 
 pub(super) fn install(key: &str) {
+    // FigCraft 需要先找到安装位置（或让用户选），不能直接打开开关。
+    if key == super::figcraft::KEY {
+        if with(|s| s.busy.is_none()).unwrap_or(false) {
+            super::figcraft::install();
+        }
+        return;
+    }
     if !start(key) {
         return;
     }
@@ -128,6 +135,12 @@ pub(super) fn install(key: &str) {
 }
 
 pub(super) fn uninstall(key: &str) {
+    if key == super::figcraft::KEY {
+        if with(|s| s.busy.is_none()).unwrap_or(false) {
+            super::figcraft::remove();
+        }
+        return;
+    }
     let Some((_, name)) = split(key) else { return };
     if builtin(key).is_some() || !start(key) {
         return;
@@ -165,7 +178,7 @@ pub(super) fn set_enabled(key: &str, on: bool) {
     }
 }
 
-fn send_builtin(name: &str, on: bool) {
+pub(super) fn send_builtin(name: &str, on: bool) {
     let sent = with(|s| {
         s.req
             .send(Req::PluginBuiltin {

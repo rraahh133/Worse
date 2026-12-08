@@ -20,6 +20,7 @@ impl Hub {
         crate::agy_agents::apply(&mut config).await;
         // 自定义 API provider（§9.7）同样在启动时变成 agent，排在默认顺序末尾。
         crate::providers::apply(&mut config).await;
+        crate::agent_store::apply(&mut config).await;
         crate::debug_log::set_dir(config.home.join("logs"));
         let db_path = config.db_path();
         let store = tokio::task::spawn_blocking(move || Store::open(&db_path))

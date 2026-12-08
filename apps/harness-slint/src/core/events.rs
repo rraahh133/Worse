@@ -32,6 +32,8 @@ pub enum Event {
         sign_in: Option<String>,
         result: Result<api::AgyAccounts, String>,
     },
+    /// Agent store listing after `Command::AgentStore`, or an install progress line.
+    AgentStore(StoreEvent),
     /// First-run setup rows after `Command::Setup(Status)` or an install, or the error of the call (§9.10).
     SetupStatus(Result<api::SetupStatus, String>),
     /// Progress of an adapter install: `Running` carries one output line, the final status a message.
@@ -233,4 +235,21 @@ pub struct PermissionChoice {
     pub id: String,
     pub name: String,
     pub kind: api::PermissionOptionKind,
+}
+
+/// `failed` id of a failed `AddCustom` (the form, not a card).
+pub const STORE_CUSTOM: &str = "+custom";
+
+/// Agent store traffic for the Store tab (`crate::settings::agent_store`).
+#[derive(Clone, Debug)]
+pub enum StoreEvent {
+    /// Fresh listing after an op; `failed` is `(id, error)` when an install or removal failed.
+    Listing {
+        result: Result<api::AgentStore, String>,
+        failed: Option<(String, String)>,
+    },
+    Progress {
+        id: String,
+        line: String,
+    },
 }

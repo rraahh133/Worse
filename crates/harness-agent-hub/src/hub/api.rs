@@ -410,6 +410,16 @@ impl HarnessCore for Hub {
         })
     }
 
+    fn agent_store(
+        &self,
+        op: harness_core_api::AgentStoreOp,
+    ) -> BoxFuture<'_, ApiResult<harness_core_api::AgentStore>> {
+        Box::pin(async move {
+            self.check_open()?;
+            crate::agent_store::run(self, op).await
+        })
+    }
+
     fn list_providers(&self) -> BoxFuture<'_, ApiResult<Vec<ProviderInfo>>> {
         Box::pin(async move {
             self.check_open()?;

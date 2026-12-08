@@ -16,7 +16,7 @@ mod types;
 pub use commands::{
     AccountsCall, ChatCall, Command, FindMatch, ProvidersCall, Reply, SettingsCall, SetupCall,
 };
-pub use events::{Event, PermissionChoice};
+pub use events::{Event, PermissionChoice, StoreEvent, STORE_CUSTOM};
 pub use fleet::FleetSession;
 pub use types::{
     AgentId, AgentState, AgentStatus, Item, ItemId, Notice, QueuedMessage, SessionId,

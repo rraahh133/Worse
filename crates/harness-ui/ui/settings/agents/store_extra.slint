@@ -1,0 +1,205 @@
+// Agent store extras: the "Add custom agent" form, the per-agent environment editor and the sign-in box.
+import { Theme } from "../../theme/tokens.slint";
+import { TextField } from "../parts.slint";
+import { StoreUi, StoreRow } from "./store_ui.slint";
+import { DButton, LabeledField } from "./parts.slint";
+
+export component CustomForm inherits Rectangle {
+    background: Theme.surface;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        Text {
+            text: "Add a custom agent: any program that speaks ACP on stdio.";
+            font-size: 11.5px;
+            font-weight: Theme.weight-semibold;
+            color: Theme.foreground;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            LabeledField {
+                title: "Id";
+                hint: "lowercase, e.g. my-agent";
+                TextField {
+                    text <=> StoreUi.custom-id;
+                    placeholder: "my-agent";
+                    mono: true;
+                }
+            }
+            LabeledField {
+                title: "Name";
+                TextField {
+                    text <=> StoreUi.custom-name;
+                    placeholder: "My agent";
+                }
+            }
+        }
+        LabeledField {
+            title: "Program";
+            hint: "full path or a command on PATH";
+            TextField {
+                text <=> StoreUi.custom-program;
+                placeholder: "C:\\tools\\agent.exe";
+                mono: true;
+            }
+        }
+        LabeledField {
+            title: "Arguments";
+            hint: "separated by spaces";
+            TextField {
+                text <=> StoreUi.custom-args;
+                placeholder: "--acp";
+                mono: true;
+            }
+        }
+        if StoreUi.custom-error != "": Text {
+            text: StoreUi.custom-error;
+            font-size: 10.5px;
+            color: Theme.destructive;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            DButton {
+                text: @tr("Cancel");
+                h: 26px;
+                size: 11.5px;
+                clicked => {
+                    StoreUi.custom-open = false;
+                }
+            }
+            DButton {
+                text: "Add agent";
+                primary: true;
+                h: 26px;
+                size: 11.5px;
+                enabled: StoreUi.custom-id != "" && StoreUi.custom-name != "" && StoreUi.custom-program != "";
+                clicked => {
+                    StoreUi.add-custom();
+                }
+            }
+        }
+    }
+}
+
+export component EnvEditor inherits Rectangle {
+    in property <StoreRow> r;
+    property <string> key;
+    property <string> value;
+    background: Theme.raised;
+    border-radius: 8px;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        Text {
+            text: "Environment variables for " + root.r.name + ". Values are stored in the Harness folder and are never shown again; they apply when the agent next starts.";
+            font-size: 10.5px;
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+        for k in root.r.env-keys: HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: k;
+                font-size: 11px;
+                font-family: Theme.mono-font;
+                color: Theme.foreground;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            Text {
+                text: "••••••";
+                font-size: 11px;
+                color: Theme.icon-subtlest;
+                vertical-alignment: center;
+            }
+            DButton {
+                text: @tr("Remove");
+                h: 24px;
+                size: 11px;
+                clicked => {
+                    StoreUi.remove-env(root.r.id, k);
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            TextField {
+                text <=> root.key;
+                placeholder: "NAME";
+                mono: true;
+                height: 30px;
+            }
+            TextField {
+                text <=> root.value;
+                placeholder: "value";
+                password: true;
+                height: 30px;
+            }
+            DButton {
+                text: "Set";
+                primary: true;
+                h: 30px;
+                size: 11.5px;
+                enabled: root.key != "";
+                clicked => {
+                    StoreUi.set-env(root.r.id, root.key, root.value);
+                    root.key = "";
+                    root.value = "";
+                }
+            }
+        }
+    }
+}
+
+export component SignInBox inherits Rectangle {
+    in property <StoreRow> r;
+    background: Theme.raised;
+    border-radius: 8px;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        if StoreUi.sign-in-message != "": Text {
+            text: StoreUi.sign-in-message;
+            font-size: 11px;
+            color: Theme.foreground;
+            wrap: word-wrap;
+        }
+        for m in StoreUi.sign-in-methods: HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: m.name;
+                    font-size: 11.5px;
+                    font-weight: Theme.weight-medium;
+                    color: Theme.foreground;
+                    overflow: elide;
+                }
+                if m.description != "": Text {
+                    text: m.description;
+                    font-size: 10.5px;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+            }
+            DButton {
+                text: m.terminal ? "Open console" : "Sign in";
+                primary: true;
+                h: 26px;
+                size: 11.5px;
+                enabled: StoreUi.busy-id == "";
+                clicked => {
+                    StoreUi.sign-in(root.r.id, m.id);
+                }
+            }
+        }
+    }
+}

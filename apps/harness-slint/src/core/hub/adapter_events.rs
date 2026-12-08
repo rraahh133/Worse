@@ -25,6 +25,7 @@ impl Adapter {
                 workspace_key: workspace_key.clone(),
             }),
             EventKind::InboxChanged => self.emit(Event::Inbox),
+            EventKind::AgentStoreProgress { id, line } => self.store_progress(id, line),
             EventKind::AdapterInstall {
                 agent,
                 status,
@@ -106,6 +107,13 @@ impl Adapter {
         if meta {
             self.session_meta(&id).await;
         }
+    }
+
+    fn store_progress(&self, id: &str, line: &str) {
+        self.emit(Event::AgentStore(crate::core::StoreEvent::Progress {
+            id: id.to_owned(),
+            line: line.to_owned(),
+        }));
     }
 
     /// Emits `Event::SessionOptions` of `session` (R13). Reads the hub's session lists (cached, no agent start).

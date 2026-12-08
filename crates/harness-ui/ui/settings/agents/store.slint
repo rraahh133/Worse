@@ -1,0 +1,360 @@
+// "Agent store" tab of Settings › Agents: install ACP agents from the public ACP Registry.
+import { Theme } from "../../theme/tokens.slint";
+import { Spinner } from "../../components/controls.slint";
+import { Switch, SearchField } from "../parts.slint";
+import { StoreUi, StoreRow } from "./store_ui.slint";
+import { AgentsLook, Pill, Caps, SegBox, Seg, DButton, Tile, LinkText } from "./parts.slint";
+import { CustomForm, EnvEditor, SignInBox } from "./store_extra.slint";
+
+component Detail inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> link;
+    spacing: 8px;
+    Text {
+        text: root.label;
+        min-width: 86px;
+        font-size: 11px;
+        color: Theme.icon-subtlest;
+    }
+    if !root.link: Text {
+        text: root.value;
+        font-size: 11px;
+        color: Theme.foreground;
+        horizontal-stretch: 1;
+        overflow: elide;
+    }
+    if root.link: LinkText {
+        text: root.value;
+        font-size: 11px;
+        horizontal-stretch: 1;
+        overflow: elide;
+        clicked => {
+            StoreUi.open-url(root.value);
+        }
+    }
+}
+
+component StoreCard inherits Rectangle {
+    in property <StoreRow> r;
+    property <bool> busy: StoreUi.busy-id == root.r.id;
+    property <bool> confirming: StoreUi.confirm-id == root.r.id;
+    background: Theme.surface;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: root.confirming ? Theme.border-hover : Theme.border;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 11px;
+            VerticalLayout {
+                alignment: start;
+                Tile {
+                    size: 30px;
+                    initial: root.r.initial;
+                    tone: AgentsLook.color-of(root.r.id);
+                    dim: !root.r.available && root.r.state == 0;
+                }
+            }
+            VerticalLayout {
+                spacing: 3px;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    Text {
+                        text: root.r.name;
+                        font-size: 12.5px;
+                        font-weight: Theme.weight-semibold;
+                        color: Theme.foreground;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    for p in [root.r.state > 0 ? root.r.installed-version : root.r.version, root.r.kind, root.r.license]: VerticalLayout {
+                        alignment: center;
+                        if p != "": Pill {
+                            text: p;
+                            size: 9px;
+                            pad-v: 1px;
+                            pad-h: 6px;
+                        }
+                    }
+                }
+                Text {
+                    text: root.r.description;
+                    font-size: 11px;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+                if root.r.authors != "": Text {
+                    text: "by " + root.r.authors;
+                    font-size: 10px;
+                    color: Theme.icon-subtlest;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                HorizontalLayout {
+                    spacing: 6px;
+                    if root.busy: HorizontalLayout {
+                        spacing: 6px;
+                        Spinner {
+                            size: 12px;
+                        }
+                        Text {
+                            text: StoreUi.progress;
+                            max-width: 180px;
+                            font-size: 10.5px;
+                            color: Theme.muted;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    if !root.busy && root.r.configured-as != "": Pill {
+                        text: "Already in Harness";
+                        size: 9.5px;
+                    }
+                    if !root.busy && root.r.configured-as == "" && root.r.state == 0 && !root.r.available: Pill {
+                        text: "Not available";
+                        tone: Theme.warning;
+                        size: 9.5px;
+                    }
+                    if !root.busy && root.r.state == 0 && root.r.available && !root.confirming: DButton {
+                        text: "Install";
+                        primary: true;
+                        h: 26px;
+                        size: 11.5px;
+                        clicked => {
+                            StoreUi.confirm-id = root.r.id;
+                        }
+                    }
+                    if !root.busy && root.r.state == 2: Pill {
+                        text: @tr("Restart to activate");
+                        size: 9.5px;
+                    }
+                    if !root.busy && root.r.state > 0 && root.r.update != "": DButton {
+                        text: "Update to " + root.r.update;
+                        primary: true;
+                        h: 26px;
+                        size: 11.5px;
+                        clicked => {
+                            StoreUi.install(root.r.id);
+                        }
+                    }
+                    if !root.busy && root.r.state > 0: DButton {
+                        text: @tr("Remove");
+                        h: 26px;
+                        size: 11.5px;
+                        clicked => {
+                            StoreUi.uninstall(root.r.id);
+                        }
+                    }
+                }
+            }
+        }
+        if root.r.state == 0 && !root.r.available && root.r.reason != "": Text {
+            text: root.r.reason;
+            font-size: 10.5px;
+            color: Theme.icon-subtlest;
+            wrap: word-wrap;
+        }
+        if root.r.state > 0: Switch {
+            label: "Use for failover when another agent hits its limit";
+            checked: root.r.failover;
+            toggled(on) => {
+                StoreUi.set-failover(root.r.id, on);
+            }
+        }
+        if root.r.state > 0: HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.r.command;
+                font-size: 10.5px;
+                font-family: Theme.mono-font;
+                color: Theme.icon-subtlest;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            DButton {
+                text: root.r.env-keys.length > 0 ? "Environment (" + root.r.env-keys.length + ")" : "Environment";
+                h: 24px;
+                size: 11px;
+                clicked => {
+                    StoreUi.env-id = StoreUi.env-id == root.r.id ? "" : root.r.id;
+                }
+            }
+            DButton {
+                text: "Sign in";
+                h: 24px;
+                size: 11px;
+                enabled: !root.busy;
+                clicked => {
+                    StoreUi.sign-in(root.r.id, "");
+                }
+            }
+        }
+        if StoreUi.env-id == root.r.id && root.r.state > 0: EnvEditor {
+            r: root.r;
+        }
+        if StoreUi.sign-in-id == root.r.id && !root.busy: SignInBox {
+            r: root.r;
+        }
+        if StoreUi.failure-id == root.r.id && StoreUi.failure != "": Text {
+            text: StoreUi.failure;
+            font-size: 10.5px;
+            color: Theme.destructive;
+            wrap: word-wrap;
+        }
+        if root.confirming: Rectangle {
+            background: Theme.raised;
+            border-radius: 8px;
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                Text {
+                    text: "Install " + root.r.name + "? Harness will download and run third-party code.";
+                    font-size: 11.5px;
+                    font-weight: Theme.weight-semibold;
+                    color: Theme.foreground;
+                    wrap: word-wrap;
+                }
+                Detail {
+                    label: "Downloads from";
+                    value: root.r.host;
+                }
+                if root.r.repository != "": Detail {
+                    label: "Repository";
+                    value: root.r.repository;
+                    link: true;
+                }
+                Detail {
+                    label: "License";
+                    value: root.r.license == "" ? "not stated" : root.r.license;
+                }
+                Detail {
+                    label: "Checksum";
+                    value: root.r.kind == "Binary" ? (root.r.checksum ? "sha256 published, checked after download" : "none published: the download cannot be verified") : "checked by " + root.r.kind;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    DButton {
+                        text: @tr("Cancel");
+                        h: 26px;
+                        size: 11.5px;
+                        clicked => {
+                            StoreUi.confirm-id = "";
+                        }
+                    }
+                    DButton {
+                        text: root.r.kind == "Binary" && !root.r.checksum ? "Install without checksum" : "Install";
+                        primary: true;
+                        h: 26px;
+                        size: 11.5px;
+                        clicked => {
+                            StoreUi.confirm-id = "";
+                            StoreUi.install(root.r.id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component StorePage inherits VerticalLayout {
+    spacing: 10px;
+    HorizontalLayout {
+        height: 30px;
+        spacing: 10px;
+        Caps {
+            text: StoreUi.total + " AGENTS";
+            vertical-alignment: center;
+        }
+        if StoreUi.installed > 0: VerticalLayout {
+            alignment: center;
+            Pill {
+                text: StoreUi.installed + " installed";
+                tone: Theme.success;
+                size: 10px;
+                pad-h: 8px;
+            }
+        }
+        SearchField {
+            horizontal-stretch: 1;
+            placeholder: "Search agents";
+            text <=> StoreUi.query;
+            edited => {
+                StoreUi.apply-filter();
+            }
+        }
+        SegBox {
+            for t[i] in ["All", "Installed", StoreUi.updates > 0 ? "Updates (" + StoreUi.updates + ")" : "Updates"]: Seg {
+                text: t;
+                active: StoreUi.filter == i;
+                clicked => {
+                    StoreUi.filter = i;
+                    StoreUi.apply-filter();
+                }
+            }
+        }
+        DButton {
+            text: "Add custom";
+            h: 28px;
+            size: 11.5px;
+            clicked => {
+                StoreUi.custom-open = !StoreUi.custom-open;
+            }
+        }
+        DButton {
+            text: StoreUi.loading ? "Loading…" : "Refresh";
+            h: 28px;
+            size: 11.5px;
+            enabled: !StoreUi.loading;
+            clicked => {
+                StoreUi.refresh();
+            }
+        }
+    }
+    if StoreUi.custom-open: CustomForm { }
+    if StoreUi.restart-needed: Text {
+        text: "New agents join the agent picker after Harness restarts.";
+        font-size: 11px;
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if StoreUi.error != "": Text {
+        text: StoreUi.error;
+        font-size: 11px;
+        color: Theme.destructive;
+        wrap: word-wrap;
+    }
+    VerticalLayout {
+        spacing: 8px;
+        for r in StoreUi.rows: StoreCard {
+            r: r;
+        }
+        if StoreUi.rows.length == 0: Rectangle {
+            height: 50px;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            Text {
+                text: StoreUi.loading ? "Loading the ACP Registry…" : StoreUi.total == 0 ? "The ACP Registry could not be loaded. Press Refresh." : "No agent matches.";
+                font-size: 11px;
+                color: Theme.icon-subtlest;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+    Text {
+        text: "Agents from the ACP Registry (agentclientprotocol.com), " + StoreUi.platform + ". " + StoreUi.fetched + ". Installed agents live in the Harness folder (agent-store) and never update by themselves.";
+        font-size: 11px;
+        color: Theme.icon-subtlest;
+        wrap: word-wrap;
+    }
+}

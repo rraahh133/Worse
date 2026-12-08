@@ -10,6 +10,7 @@
 //! uses. Each page is a submodule holding its own `impl State` block and its own Slint callbacks (`wire`).
 
 mod accounts;
+pub mod agent_store;
 mod agents;
 pub mod agy;
 mod archive;
@@ -225,6 +226,7 @@ fn wire(window: &AppWindow) {
     agents::wire(window);
     accounts::wire(window);
     agy::wire(window);
+    agent_store::wire(window);
     presets::install(window);
     config::wire(window);
     form::wire(window);

@@ -21,7 +21,7 @@ fn arm() -> bool {
     cfg!(target_arch = "aarch64")
 }
 
-fn musl() -> bool {
+pub(crate) fn musl() -> bool {
     cfg!(target_os = "linux")
         && (Path::new("/lib/libc.musl-x86_64.so.1").exists()
             || Path::new("/lib/libc.musl-aarch64.so.1").exists())

@@ -7,9 +7,9 @@ use std::time::Duration;
 use base64::Engine as _;
 use sha2::Digest as _;
 
-pub(super) type Progress<'a> = &'a (dyn Fn(String) + Send + Sync);
+pub(crate) type Progress<'a> = &'a (dyn Fn(String) + Send + Sync);
 
-pub(super) fn client() -> Result<reqwest::Client, String> {
+pub(crate) fn client() -> Result<reqwest::Client, String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     reqwest::Client::builder()
         .user_agent(concat!("harness/", env!("CARGO_PKG_VERSION")))
@@ -18,7 +18,7 @@ pub(super) fn client() -> Result<reqwest::Client, String> {
         .map_err(|e| format!("cannot start download: {e}"))
 }
 
-pub(super) async fn text(client: &reqwest::Client, url: &str) -> Result<String, String> {
+pub(crate) async fn text(client: &reqwest::Client, url: &str) -> Result<String, String> {
     let response = client
         .get(url)
         .send()
@@ -30,13 +30,13 @@ pub(super) async fn text(client: &reqwest::Client, url: &str) -> Result<String, 
     response.text().await.map_err(|e| format!("{url}: {e}"))
 }
 
-pub(super) async fn json(client: &reqwest::Client, url: &str) -> Result<serde_json::Value, String> {
+pub(crate) async fn json(client: &reqwest::Client, url: &str) -> Result<serde_json::Value, String> {
     serde_json::from_str(&text(client, url).await?)
         .map_err(|e| format!("{url}: unexpected data: {e}"))
 }
 
 /// Downloads `url`, reporting progress every 10 %.
-pub(super) async fn bytes(
+pub(crate) async fn bytes(
     client: &reqwest::Client,
     url: &str,
     label: &str,
@@ -81,16 +81,16 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-pub(super) fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     hex(&sha2::Sha256::digest(bytes))
 }
 
-pub(super) fn sha512_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha512_hex(bytes: &[u8]) -> String {
     hex(&sha2::Sha512::digest(bytes))
 }
 
 /// Checks an npm `dist.integrity` (`sha512-<base64>`).
-pub(super) fn npm_integrity_ok(bytes: &[u8], integrity: &str) -> bool {
+pub(crate) fn npm_integrity_ok(bytes: &[u8], integrity: &str) -> bool {
     integrity
         .split_whitespace()
         .filter_map(|part| part.strip_prefix("sha512-"))
@@ -98,7 +98,7 @@ pub(super) fn npm_integrity_ok(bytes: &[u8], integrity: &str) -> bool {
         .any(|want| want == sha2::Sha512::digest(bytes).as_slice())
 }
 
-pub(super) fn verify(label: &str, actual: &str, expected: &str) -> Result<(), String> {
+pub(crate) fn verify(label: &str, actual: &str, expected: &str) -> Result<(), String> {
     if expected.is_empty() || !actual.eq_ignore_ascii_case(expected.trim()) {
         return Err(format!(
             "checksum mismatch for {label}; nothing was installed"
@@ -121,7 +121,7 @@ fn safe(path: &Path) -> Option<PathBuf> {
 }
 
 /// Unpacks the `.tar.gz` entries `map` keeps (archive path → path inside `dest`).
-pub(super) fn untar_gz(
+pub(crate) fn untar_gz(
     bytes: &[u8],
     dest: &Path,
     map: &dyn Fn(&Path) -> Option<PathBuf>,
@@ -158,7 +158,7 @@ pub(super) fn untar_gz(
 }
 
 /// Unpacks a `.zip`, mapping paths like [`untar_gz`].
-pub(super) fn unzip(
+pub(crate) fn unzip(
     bytes: &[u8],
     dest: &Path,
     map: &dyn Fn(&Path) -> Option<PathBuf>,
@@ -197,13 +197,13 @@ pub(super) fn unzip(
 }
 
 /// Archive path without its first `n` components.
-pub(super) fn strip(path: &Path, n: usize) -> Option<PathBuf> {
+pub(crate) fn strip(path: &Path, n: usize) -> Option<PathBuf> {
     let rest: PathBuf = path.components().skip(n).collect();
     (!rest.as_os_str().is_empty()).then_some(rest)
 }
 
 #[cfg_attr(not(unix), allow(clippy::unnecessary_wraps))]
-pub(super) fn make_executable(path: &Path) -> Result<(), String> {
+pub(crate) fn make_executable(path: &Path) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -215,7 +215,7 @@ pub(super) fn make_executable(path: &Path) -> Result<(), String> {
 }
 
 /// Fills `<tools>/<name>.tmp` with `fill`, then replaces `<tools>/<name>` with it.
-pub(super) fn place(
+pub(crate) fn place(
     tools: &Path,
     name: &str,
     fill: impl FnOnce(&Path) -> Result<(), String>,

@@ -29,6 +29,7 @@ impl UiState {
                 crate::settings::accounts(result);
             }
             Event::Providers(result) => crate::settings::providers(result),
+            Event::AgentStore(event) => crate::settings::agent_store::event(event),
             Event::AgyAccounts { sign_in, result } => {
                 crate::plan_usage::agy_accounts(&result);
                 crate::settings::agy::accounts(sign_in.as_deref(), result);

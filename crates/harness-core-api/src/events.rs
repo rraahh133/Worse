@@ -224,6 +224,11 @@ pub enum EventKind {
         line: Option<String>,
         message: Option<String>,
     },
+    /// Progress of an agent store install (global, API 0.30.0): one human-readable `line` per step.
+    AgentStoreProgress {
+        id: String,
+        line: String,
+    },
     #[serde(rename_all = "camelCase")]
     BoardChanged {
         workspace_key: String,

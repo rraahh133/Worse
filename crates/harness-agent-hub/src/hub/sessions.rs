@@ -248,7 +248,7 @@ impl Hub {
         Ok(summary)
     }
 
-    pub(super) async fn do_set_fallback(&self, order: Vec<AgentId>) -> ApiResult<()> {
+    pub(crate) async fn do_set_fallback(&self, order: Vec<AgentId>) -> ApiResult<()> {
         if order.is_empty() {
             return Err(ApiError::InvalidArgument("fallback order is empty".into()));
         }

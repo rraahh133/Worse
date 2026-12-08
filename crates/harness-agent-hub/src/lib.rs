@@ -9,6 +9,7 @@ mod accounts;
 pub mod acp;
 mod adapter_update;
 mod admin;
+mod agent_store;
 pub mod agents;
 mod agy_accounts;
 mod agy_agents;

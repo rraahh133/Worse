@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 mod cli;
-mod fetch;
+pub(crate) mod fetch;
 
-pub(crate) use cli::{download_cli, download_node, downloadable};
+pub(crate) use cli::{download_cli, download_node, downloadable, musl};
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 

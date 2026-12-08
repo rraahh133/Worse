@@ -5,6 +5,7 @@
 //! API only grows additively; changes are logged in the spec (§4.1).
 
 mod admin;
+mod agent_store;
 mod board;
 pub mod chat;
 pub mod diff;
@@ -27,6 +28,10 @@ pub use admin::{
     AuthPresence, GhSetup, ListArchived, ListProjects, MemoryDoc, MemoryFileInfo, MemoryPlan,
     ProjectInfo, ProviderInfo, SessionSelection, SetupAgent, SetupState, SetupStatus,
     UpdateProvider,
+};
+pub use agent_store::{
+    AgentStore, AgentStoreOp, AuthMethod, InstalledAgent, SignInState, StoreEntry, StoreKind,
+    StoreSource,
 };
 pub use board::{
     Board, BoardLane, BoardSync, CardState, CardView, NewCard, UpdateCard, MAX_BOARD_CARDS,
@@ -72,7 +77,7 @@ pub use types::{
 };
 
 /// API version string; bumped (minor) on every additive change.
-pub const API_VERSION: &str = "0.29.0";
+pub const API_VERSION: &str = "0.30.0";
 
 /// Default body of the methods added in 0.4.0 and later.
 fn unsupported<T: Send + 'static>(name: &'static str) -> BoxFuture<'static, ApiResult<T>> {
@@ -325,6 +330,12 @@ pub trait HarnessCore: Send + Sync {
     fn agy_accounts(&self, op: AgyAccountOp) -> BoxFuture<'_, ApiResult<AgyAccounts>> {
         let _ = op;
         unsupported("agy_accounts")
+    }
+
+    /// ACP agent store (API 0.30.0, docs/plans/agent-store.md); every op answers with the fresh listing.
+    fn agent_store(&self, op: AgentStoreOp) -> BoxFuture<'_, ApiResult<AgentStore>> {
+        let _ = op;
+        unsupported("agent_store")
     }
 
     /// Custom OpenAI-compatible providers (API 0.7.0, phase-9-parity.md §9.7). Never returns keys.

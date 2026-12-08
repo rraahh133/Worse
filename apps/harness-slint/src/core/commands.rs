@@ -139,6 +139,8 @@ pub enum Command {
     Providers(ProvidersCall),
     /// Antigravity accounts; every call is answered by `Event::AgyAccounts`.
     AgyAccounts(api::AgyAccountOp),
+    /// ACP agent store (docs/plans/agent-store.md); every call is answered by `Event::AgentStore`.
+    AgentStore(api::AgentStoreOp),
     /// First-run setup (phase-9-parity.md §9.10): `Status` is answered by `Event::SetupStatus`; `Install` streams
     /// `Event::AdapterInstall` and ends with fresh agents, overview and setup status.
     Setup(SetupCall),

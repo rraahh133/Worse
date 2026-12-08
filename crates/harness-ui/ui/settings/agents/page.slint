@@ -9,12 +9,14 @@ import { AgentsLook, Pill, Caps, SegBox, Seg, DButton, Glyph, Tile, Hint, Sectio
 import { AgentCardView } from "./card.slint";
 import { ClaudeAccounts, AgyAccounts, AgentsFooter } from "./accounts.slint";
 import { ProviderCard, FallbackItem } from "./providers.slint";
+import { StorePage } from "./store.slint";
+import { StoreUi } from "./store_ui.slint";
 
 export component AgentsPage inherits VerticalLayout {
     in property <bool> stacked;
     in property <[FallbackRow]> fallback;
     callback move-fallback(int, int);
-    // 0 Agents, 1 API Providers (design sub-tabs).
+    // 0 Agents, 1 API Providers, 2 Agent store (design sub-tabs).
     property <int> tab: 0;
     // Agents filter: 0 All, 1 Enabled, 2 Installed.
     property <int> filter: 0;
@@ -38,7 +40,7 @@ export component AgentsPage inherits VerticalLayout {
         padding-bottom: 16px;
         spacing: 5px;
         Text {
-            text: root.tab == 0 ? @tr("Agents") : "API Providers";
+            text: root.tab == 0 ? @tr("Agents") : root.tab == 1 ? "API Providers" : "Agent store";
             font-family: Theme.display-font;
             font-size: 22px;
             font-weight: 700;
@@ -46,7 +48,7 @@ export component AgentsPage inherits VerticalLayout {
             accessible-role: AccessibleRole.text;
         }
         Text {
-            text: root.tab == 0 ? @tr("Choose which agents Harness can run, the permission mode they start in, and which model each one uses by default. Applies to new sessions.") : "Bring your own OpenAI-compatible endpoints. Harness fails over down this list when a provider is rate limited or out of quota.";
+            text: root.tab == 0 ? @tr("Choose which agents Harness can run, the permission mode they start in, and which model each one uses by default. Applies to new sessions.") : root.tab == 1 ? "Bring your own OpenAI-compatible endpoints. Harness fails over down this list when a provider is rate limited or out of quota." : "Install more coding agents (OpenCode, Gemini CLI, GitHub Copilot, goose, Cline, …) from the public ACP Registry. They work like the built-in agents.";
             font-size: 12.5px;
             color: Theme.muted;
             wrap: word-wrap;
@@ -67,7 +69,7 @@ export component AgentsPage inherits VerticalLayout {
             height: 34px;
             spacing: 4px;
             alignment: start;
-            for t[i] in [@tr("Agents"), "API Providers"]: Rectangle {
+            for t[i] in [@tr("Agents"), "API Providers", "Agent store"]: Rectangle {
                 height: 30px;
                 border-radius: 8px;
                 background: root.tab == i ? Theme.raised : (tta.has-hover ? Theme.hover : Theme.hover.with-alpha(0));
@@ -78,6 +80,9 @@ export component AgentsPage inherits VerticalLayout {
                 accessible-item-selected: root.tab == i;
                 accessible-action-default => {
                     root.tab = i;
+                    if i == 2 {
+                        StoreUi.open();
+                    }
                 }
                 HorizontalLayout {
                     padding-left: 11px;
@@ -95,6 +100,9 @@ export component AgentsPage inherits VerticalLayout {
                     mouse-cursor: pointer;
                     clicked => {
                         root.tab = i;
+                        if i == 2 {
+                            StoreUi.open();
+                        }
                     }
                 }
             }
@@ -172,6 +180,8 @@ export component AgentsPage inherits VerticalLayout {
             if AgentsUi.accounts.length > 0 || AgentsUi.account-error != "": ClaudeAccounts { }
             if AgentsUi.agy-available: AgyAccounts { }
         }
+        // ---------------- Agent store ----------------
+        if root.tab == 2: StorePage { }
         // ---------------- API Providers ----------------
         if root.tab == 1: VerticalLayout {
             spacing: 12px;

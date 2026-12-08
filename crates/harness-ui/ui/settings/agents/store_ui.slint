@@ -1,0 +1,99 @@
+// Agent store state (docs/plans/agent-store.md). Rust (apps/harness-slint/src/settings/agent_store.rs) owns it:
+// it filters the registry listing by `query` / `filter` and fills `rows`.
+
+export struct StoreRow {
+    id: string,
+    name: string,
+    // first letter of the name (tile)
+    initial: string,
+    version: string,
+    description: string,
+    authors: string,
+    license: string,
+    repository: string,
+    website: string,
+    // "Binary" | "npm" | "uv" | ""
+    kind: string,
+    // Harness can install it here
+    available: bool,
+    // why not (no build for this platform, needs uv, …)
+    reason: string,
+    // the download has a published sha256
+    checksum: bool,
+    // host the files come from
+    host: string,
+    // set when it is already a Harness agent (built in, agents.json, provider)
+    configured-as: string,
+    // 0 not installed, 1 installed and active, 2 installed (restart to activate)
+    state: int,
+    installed-version: string,
+    // newer registry version, "" = none
+    update: string,
+    failover: bool,
+    // added by hand (not from the registry)
+    custom: bool,
+    // program and arguments of an installed agent
+    command: string,
+    // names of the agent's own environment variables (values never leave the hub)
+    env-keys: [string],
+}
+
+export struct SignInMethod {
+    id: string,
+    name: string,
+    description: string,
+    // opens a console instead of a browser step
+    terminal: bool,
+}
+
+export global StoreUi {
+    in property <[StoreRow]> rows;
+    in property <int> total;
+    in property <int> installed;
+    in property <int> updates;
+    // last registry error ("" = none)
+    in property <string> error;
+    // "Updated 12:30" / "Never loaded"
+    in property <string> fetched;
+    in property <string> platform;
+    in property <bool> loading;
+    // id being installed / removed ("" = none) and its last progress line
+    in property <string> busy-id;
+    in property <string> progress;
+    // id and message of the last failed install
+    in property <string> failure-id;
+    in property <string> failure;
+    // some installed agent waits for a restart
+    in property <bool> restart-needed;
+    in-out property <string> query;
+    // 0 All, 1 Installed, 2 Updates
+    in-out property <int> filter;
+    // card whose install confirmation is open ("" = none)
+    in-out property <string> confirm-id;
+    // tab opened (cached listing)
+    callback open();
+    callback refresh();
+    callback apply-filter();
+    callback install(string);
+    callback uninstall(string);
+    callback set-failover(string, bool);
+    callback open-url(string);
+    // card whose environment editor is open ("" = none)
+    in-out property <string> env-id;
+    callback set-env(string, string, string);
+    callback remove-env(string, string);
+    // sign-in: agent, offered methods, last message
+    in property <string> sign-in-id;
+    in property <[SignInMethod]> sign-in-methods;
+    in property <string> sign-in-message;
+    callback sign-in(string, string);
+    // "Add custom agent" form
+    in-out property <bool> custom-open;
+    in-out property <string> custom-id;
+    in-out property <string> custom-name;
+    in-out property <string> custom-program;
+    in-out property <string> custom-args;
+    // error of the last add ("" = none)
+    in property <string> custom-error;
+    callback add-custom();
+}

@@ -1,6 +1,7 @@
 // Settings shell (redesign 2026-11, frames S1–S16): full-window page, 220px nav with three groups and glyph icons,
 // content with 32px padding and an 880px column.
 import { ScrollView } from "std-widgets.slint";
+import { ThinScrollbar } from "../components/thin_scrollbar.slint";
 import { Theme } from "../theme/tokens.slint";
 import { Icon, Icons, Button, IconButton, Divider, Dialog } from "../components/controls.slint";
 import { SettingsUi, DiffUi, ConfigUi, DocUi, ShortcutsUi, ProjectsUi, ArchiveUi } from "globals.slint";
@@ -108,15 +109,28 @@ export component SettingsShell inherits Rectangle {
                 Rectangle {
                     height: 14px;
                 }
-                nav-scroll := ScrollView {
+                nav-area := TouchArea {
                     vertical-stretch: 1;
-                    content-height: max(self.visible-height, nav.preferred-height);
-                    nav := Nav {
-                        // When the list scrolls, its rows end short of the scrollbar instead of running under it.
-                        width: parent.width - (self.preferred-height > nav-scroll.visible-height ? 10px : 0px);
-                        height: max(parent.height, self.preferred-height);
-                        rail: root.rail;
-                        list-mode: root.narrow;
+                    nav-scroll := ScrollView {
+                        width: parent.width;
+                        height: parent.height;
+                        vertical-scrollbar-policy: always-off;
+                        content-height: max(self.visible-height, nav.preferred-height);
+                        nav := Nav {
+                            // When the list scrolls, its rows end short of the thin scrollbar.
+                            width: parent.width - (self.preferred-height > nav-scroll.visible-height ? 6px : 0px);
+                            height: max(parent.height, self.preferred-height);
+                            rail: root.rail;
+                            list-mode: root.narrow;
+                        }
+                    }
+                    ThinScrollbar {
+                        x: parent.width - self.width + 4px;
+                        height: parent.height;
+                        content-y <=> nav-scroll.content-y;
+                        content-height: nav-scroll.content-height;
+                        visible-height: nav-scroll.visible-height;
+                        active: nav-area.has-hover;
                     }
                 }
                 // "nav foot": 1px #24272D rule, gap 6, then version / "New build ready" spaceBetween. A little room
@@ -192,14 +206,19 @@ export component SettingsShell inherits Rectangle {
             }
             // Wide: a 44px strip on top holds the close button, so the scrollbar starts below it; the scroll area is
             // inset from the right/bottom edge so its scrollbar never sits on the modal border or rounded corner.
-            content-scroll := ScrollView {
+            // 修复：内容区用细的悬浮滚动条（与聊天、侧栏一致），不再用带轨道的 Fluent 滚动条。
+            content-area := TouchArea {
                 x: 0px;
                 y: 44px;
-                width: parent.width - (root.narrow ? 0px : 6px);
-                height: parent.height - 44px - (root.narrow ? 0px : 6px);
+                width: parent.width;
+                height: parent.height - 44px;
+            content-scroll := ScrollView {
+                width: parent.width;
+                height: parent.height;
+                vertical-scrollbar-policy: always-off;
                 content-width: self.visible-width;
                 scrolled => {
-                    if ConfigUi.hidden > 0 && -self.viewport-y + self.visible-height >= self.viewport-height - 600px {
+                    if ConfigUi.hidden > 0 && -self.content-y + self.visible-height >= self.content-height - 600px {
                         ConfigUi.show-more();
                     }
                 }
@@ -286,6 +305,16 @@ export component SettingsShell inherits Rectangle {
                         stacked: root.stacked;
                     }
                 }
+            }
+            ThinScrollbar {
+                x: parent.width - self.width - 2px;
+                y: 0px;
+                height: parent.height - 10px;
+                content-y <=> content-scroll.content-y;
+                content-height: content-scroll.content-height;
+                visible-height: content-scroll.visible-height;
+                active: content-area.has-hover;
+            }
             }
             // The design has no top bar: the close affordance floats in the content's top-right corner, right of the
             // 880px column (Esc also closes).

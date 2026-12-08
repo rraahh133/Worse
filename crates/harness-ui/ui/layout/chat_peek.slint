@@ -4,6 +4,7 @@
 // 修复：额外的聊天组件只显示几行摘要；现在和主聊天一样显示完整对话、工具调用和权限请求，可以同时开多个。
 import { GridUi, PeekView } from "grid_ui.slint";
 import { Theme } from "../theme/tokens.slint";
+import { ArtClock } from "../components/ascii.slint";
 import { Icon, Icons } from "../components/controls.slint";
 import { ChatTranscript } from "../chat/transcript.slint";
 import { HeadButton } from "chat_peek_parts.slint";
@@ -14,6 +15,15 @@ export component ChatPeek inherits Rectangle {
     property <int> slot: root.view.cell.slot;
     property <bool> stick: true;
     property <string> draft;
+    // 修复：运行中的圆点改用 busy 时钟后，只有额外聊天在运行时那个时钟不走，圆点停住；现在组件自己计时。
+    property <int> pulse;
+    Timer {
+        interval: 90ms;
+        running: root.view.running && ArtClock.visible && !Theme.reduce-motion;
+        triggered => {
+            root.pulse = mod(root.pulse + 1, 1000);
+        }
+    }
     x: GridUi.x(root.view.cell);
     y: GridUi.body-y(root.view.cell);
     width: GridUi.w(root.view.cell);
@@ -48,7 +58,7 @@ export component ChatPeek inherits Rectangle {
                     height: 8px;
                     border-radius: 4px;
                     background: root.view.running ? GridUi.slot-color(root.slot) : Theme.foreground.with-alpha(0.25);
-                    opacity: root.view.running ? 0.45 + 0.55 * abs(sin(animation-tick() / 1ms * 0.2deg)) : 1;
+                    opacity: root.view.running ? 0.45 + 0.55 * abs(sin(root.pulse * 18deg)) : 1;
                 }
                 Text {
                     text: root.view.session == "" ? "" : root.view.paused ? @tr("Paused") : root.view.running ? @tr("Working…") : root.view.agent;

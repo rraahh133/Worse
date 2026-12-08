@@ -4,6 +4,36 @@ use super::{
     KIND_TEXT,
 };
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+
+/// Blocks rendered lately, by kind and source. A streamed answer is rendered again for every batch of
+/// tokens; its finished blocks come from here instead of being parsed and highlighted (twice) again.
+const CACHE_CAP: usize = 256;
+
+thread_local! {
+    static CACHE: RefCell<HashMap<u64, MdBlock>> = RefCell::new(HashMap::new());
+}
+
+fn cached(key: (i32, &str, &str), make: impl FnOnce() -> MdBlock) -> MdBlock {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut hasher);
+    let hash = hasher.finish();
+    if let Some(hit) = CACHE.with(|c| c.borrow().get(&hash).cloned()) {
+        return hit;
+    }
+    let block = make();
+    CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() >= CACHE_CAP {
+            c.clear();
+        }
+        c.insert(hash, block.clone());
+    });
+    block
+}
+
 pub(super) fn block(kind: i32) -> MdBlock {
     MdBlock {
         kind,
@@ -16,17 +46,25 @@ pub(super) fn text_block(source: &str) -> Option<MdBlock> {
     if trimmed.is_empty() {
         return None;
     }
-    let text = styled(trimmed);
-    Some(MdBlock {
-        text: text.light,
-        text_dark: text.dark,
-        plain: text.plain.into(),
-        links: links_model(text.links),
-        ..block(KIND_TEXT)
-    })
+    // 修复：流式输出时每批 token 都把整条回答重新解析一遍（每块解析两次：亮色/暗色），长回答越来越卡；
+    // 已完成的块现在从缓存取。
+    Some(cached((KIND_TEXT, "", trimmed), || {
+        let text = styled(trimmed);
+        MdBlock {
+            text: text.light,
+            text_dark: text.dark,
+            plain: text.plain.into(),
+            links: links_model(text.links),
+            ..block(KIND_TEXT)
+        }
+    }))
 }
 
 pub(super) fn code_block(lang: &str, body: &str) -> MdBlock {
+    cached((KIND_CODE, lang, body), || make_code_block(lang, body))
+}
+
+fn make_code_block(lang: &str, body: &str) -> MdBlock {
     let code = body.trim_end_matches('\n');
     let shown = expand_tabs(code);
     let light = highlight::styled(&shown, lang, false);

@@ -4,10 +4,19 @@
 import { Theme } from "../theme/tokens.slint";
 import { GridUi, PeekView } from "../layout/grid_ui.slint";
 import { SectionHeader } from "./overview_parts.slint";
+import { ArtClock } from "../components/ascii.slint";
 
 component ChatCard inherits Rectangle {
     in property <PeekView> view;
     property <bool> empty: root.view.session == "";
+    property <int> pulse;
+    Timer {
+        interval: 90ms;
+        running: !root.empty && (root.view.running || root.view.procs.lines.length > 0) && ArtClock.visible && !Theme.reduce-motion;
+        triggered => {
+            root.pulse = mod(root.pulse + 1, 1000);
+        }
+    }
     property <float> used: root.view.usage.known ? clamp(root.view.usage.ratio, 0, 1) : 0;
     height: col.preferred-height;
     border-radius: Theme.radius-md;
@@ -45,7 +54,7 @@ component ChatCard inherits Rectangle {
                 height: 8px;
                 border-radius: 4px;
                 background: GridUi.slot-color(root.view.cell.slot);
-                opacity: root.view.running ? 0.45 + 0.55 * abs(sin(animation-tick() / 1ms * 0.2deg)) : 1;
+                opacity: root.view.running ? 0.45 + 0.55 * abs(sin(root.pulse * 18deg)) : 1;
             }
             Text {
                 text: root.view.cell.title;
@@ -90,7 +99,7 @@ component ChatCard inherits Rectangle {
                     height: 5px;
                     border-radius: 2.5px;
                     background: GridUi.slot-color(root.view.cell.slot);
-                    opacity: 0.45 + 0.55 * abs(sin(animation-tick() / 1ms * 0.2deg));
+                    opacity: 0.45 + 0.55 * abs(sin(root.pulse * 18deg));
                 }
                 Text {
                     text: line;

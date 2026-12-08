@@ -92,7 +92,8 @@ export component ChatTranscript inherits Rectangle {
         // 内容列最宽 chat-max-width 并居中：用左右内边距实现，alignment: center 会让子项退回首选宽度。
         for item in root.chat: HorizontalLayout {
             padding-left: root.chat-pad;
-            padding-right: root.chat-pad;
+            // 修复：额外聊天里 chat-pad 只有 2px，右侧滚动条的点击区盖住了气泡/复制按钮/链接；内容让出滚动条宽度。
+            padding-right: max(root.chat-pad, 16px);
             // 查找定位第二步：匹配行实例化（或匹配切换到已存在的行）时按真实 y 精确滚动。
             property <bool> hit: !root.pane && ChatUi.find-open && item.id == ChatUi.find-id;
             property <int> seq: ChatUi.find-seq;
@@ -126,6 +127,10 @@ export component ChatTranscript inherits Rectangle {
             content-height: chat-list.content-height;
             visible-height: chat-list.visible-height;
             active: list-area.has-hover;
+            // 修复：拖动滚动条不会触发 ListView 的 scrolled，stick-bottom 一直为真，内容一增长就跳回底部，也加载不了更早的消息。
+            scrolled => {
+                root.stick-bottom = false;
+            }
         }
     }
     if ChatUi.find-open && !root.pane: FindBar {

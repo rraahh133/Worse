@@ -125,7 +125,7 @@ export component SettingsShell inherits Rectangle {
                         }
                     }
                     ThinScrollbar {
-                        x: parent.width - self.width + 4px;
+                        x: parent.width - self.width;
                         height: parent.height;
                         content-y <=> nav-scroll.content-y;
                         content-height: nav-scroll.content-height;
@@ -313,6 +313,12 @@ export component SettingsShell inherits Rectangle {
                 content-y <=> content-scroll.content-y;
                 content-height: content-scroll.content-height;
                 visible-height: content-scroll.visible-height;
+                // 修复：拖动细滚动条不会触发 ScrollView 的 scrolled，MCP/Skills 等长列表不再"显示更多"。
+                scrolled => {
+                    if ConfigUi.hidden > 0 && -content-scroll.content-y + content-scroll.visible-height >= content-scroll.content-height - 600px {
+                        ConfigUi.show-more();
+                    }
+                }
                 active: content-area.has-hover;
             }
             }

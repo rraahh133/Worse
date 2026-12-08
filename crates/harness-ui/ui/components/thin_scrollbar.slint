@@ -9,6 +9,8 @@ export component ThinScrollbar inherits Rectangle {
     in property <length> visible-height;
     /// The list is hovered: the thumb fades in.
     in property <bool> active;
+    /// The user dragged or clicked the bar (lists use it like a `ListView` / `ScrollView` `scrolled`).
+    callback scrolled();
     property <length> max-scroll: max(1px, root.content-height - root.visible-height);
     property <length> thumb-h: max(32px, root.height * root.visible-height / max(1px, root.content-height));
     property <length> travel: max(1px, root.height - root.thumb-h);
@@ -27,11 +29,13 @@ export component ThinScrollbar inherits Rectangle {
                     root.content-y = -root.max-scroll * max(0, min(1, (self.pressed-y - root.thumb-h / 2) / root.travel));
                 }
                 self.start = root.content-y;
+                root.scrolled();
             }
         }
         moved => {
             if self.pressed {
                 root.content-y = max(-root.max-scroll, min(0px, self.start - (self.mouse-y - self.pressed-y) * root.max-scroll / root.travel));
+                root.scrolled();
             }
         }
     }

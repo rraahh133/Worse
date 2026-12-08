@@ -7,6 +7,16 @@ import { DButton, Glyph, Hint, SectionCard, ManageRow } from "./parts.slint";
 export component ClaudeAccounts inherits SectionCard {
     title: @tr("Claude accounts");
     note: "Extra subscriptions take over when one reaches its limit";
+    // 修复：Sign out / ✕ 一点就删除登录（✕ 还会删掉整个配置文件夹），容易误点；现在第一次点击只“待确认”，3 秒内再点才执行。
+    property <string> armed;
+    disarm := Timer {
+        interval: 3s;
+        running: false;
+        triggered => {
+            root.armed = "";
+            self.running = false;
+        }
+    }
     for acc[i] in AgentsUi.accounts: VerticalLayout {
         if i > 0: Divider { }
         ManageRow {
@@ -29,23 +39,42 @@ export component ClaudeAccounts inherits SectionCard {
             if acc.id == "claude-code" && acc.auth == 0: VerticalLayout {
                 alignment: center;
                 DButton {
-                    text: "Sign out";
+                    text: root.armed == "out:" + acc.id ? "Confirm sign out" : "Sign out";
                     h: 26px;
                     pad: 10px;
                     size: 11.5px;
                     clicked => {
-                        AgentsUi.remove-account(acc.id);
+                        if root.armed == "out:" + acc.id {
+                            root.armed = "";
+                            AgentsUi.remove-account(acc.id);
+                        } else {
+                            root.armed = "out:" + acc.id;
+                            disarm.running = false;
+                            disarm.running = true;
+                        }
                     }
                 }
             }
             if acc.id != "claude-code": VerticalLayout {
                 alignment: center;
-                Glyph {
+                if root.armed == "rm:" + acc.id: DButton {
+                    text: "Confirm remove";
+                    h: 26px;
+                    pad: 10px;
+                    size: 11.5px;
+                    clicked => {
+                        root.armed = "";
+                        AgentsUi.remove-account(acc.id);
+                    }
+                }
+                if root.armed != "rm:" + acc.id: Glyph {
                     text: "✕";
                     size: 10px;
                     label: "Remove " + acc.label + " and its login";
                     clicked => {
-                        AgentsUi.remove-account(acc.id);
+                        root.armed = "rm:" + acc.id;
+                        disarm.running = false;
+                        disarm.running = true;
                     }
                 }
             }
@@ -75,6 +104,15 @@ export component ClaudeAccounts inherits SectionCard {
 export component AgyAccounts inherits SectionCard {
     title: @tr("Antigravity accounts");
     note: "Each account has its own agy profile in the Harness folder";
+    property <string> armed;
+    disarm := Timer {
+        interval: 3s;
+        running: false;
+        triggered => {
+            root.armed = "";
+            self.running = false;
+        }
+    }
     for acc[i] in AgentsUi.agy-accounts: VerticalLayout {
         if i > 0: Divider { }
         ManageRow {
@@ -121,23 +159,42 @@ export component AgyAccounts inherits SectionCard {
             if acc.id == "default" && acc.signed-in: VerticalLayout {
                 alignment: center;
                 DButton {
-                    text: "Sign out";
+                    text: root.armed == "out:" + acc.id ? "Confirm sign out" : "Sign out";
                     h: 26px;
                     pad: 10px;
                     size: 11.5px;
                     clicked => {
-                        AgentsUi.agy-remove(acc.id);
+                        if root.armed == "out:" + acc.id {
+                            root.armed = "";
+                            AgentsUi.agy-remove(acc.id);
+                        } else {
+                            root.armed = "out:" + acc.id;
+                            disarm.running = false;
+                            disarm.running = true;
+                        }
                     }
                 }
             }
             if acc.id != "default": VerticalLayout {
                 alignment: center;
-                Glyph {
+                if root.armed == "rm:" + acc.id: DButton {
+                    text: "Confirm remove";
+                    h: 26px;
+                    pad: 10px;
+                    size: 11.5px;
+                    clicked => {
+                        root.armed = "";
+                        AgentsUi.agy-remove(acc.id);
+                    }
+                }
+                if root.armed != "rm:" + acc.id: Glyph {
                     text: "✕";
                     size: 10px;
                     label: "Remove " + acc.name;
                     clicked => {
-                        AgentsUi.agy-remove(acc.id);
+                        root.armed = "rm:" + acc.id;
+                        disarm.running = false;
+                        disarm.running = true;
                     }
                 }
             }

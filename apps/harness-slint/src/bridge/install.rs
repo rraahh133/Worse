@@ -145,14 +145,15 @@ fn wire_callbacks(window: &AppWindow) {
     });
     window.on_send_draft(|text| {
         with_state(|s| {
+            // 新功能：/btw 旁问不进入对话，也不打断正在运行的回合。
+            // 修复：原来先 prepare_send 清掉了附件 chip，/btw 又不用它们，附件就丢了；现在 /btw 不动 chip。
+            if let Some(question) = super::dock::btw_question(&text) {
+                s.ask_btw(question);
+                return;
+            }
             // 长粘贴并入正文；文件、图片、会话 chip 作为 ACP 上下文（src/chat），并记录提示词历史。
             let (text, mut context) = crate::chat::prepare_send(&text);
             if text.trim().is_empty() && context.is_empty() {
-                return;
-            }
-            // 新功能：/btw 旁问不进入对话，也不打断正在运行的回合。
-            if let Some(question) = super::dock::btw_question(&text) {
-                s.ask_btw(question);
                 return;
             }
             // 正在编辑队列消息：Send 改为 EditQueued（队列由 hub 持有，结果以下一次 Queue 事件为准）。

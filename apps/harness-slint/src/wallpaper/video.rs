@@ -3,10 +3,14 @@
 //! over a two-slot channel and the UI timer takes one per tick. While the window is hidden or unfocused the UI
 //! stops taking frames: the channel fills, the reader blocks and ffmpeg blocks on its pipe, so a paused video
 //! costs nothing. Memory stays at a few frames whatever the length of the video.
+//!
+//! Decoding a 4K source every frame costs ffmpeg hundreds of MB of decoder buffers, so the first play also
+//! writes a small copy (already scaled and slowed) to `<HARNESS_HOME>/cache/wallpaper/`; later plays loop that.
 
 use std::fmt::Write as _;
+use std::hash::{Hash, Hasher};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::mpsc::{sync_channel, Receiver, TryRecvError};
 use std::time::Duration;
@@ -67,6 +71,53 @@ fn filter(fps: u32, (w, h): (u32, u32), blur: u16) -> String {
     chain
 }
 
+/// The small copy of `path` at `(w, h)` and `fps`; changes when the file does.
+fn cached_copy(path: &Path, (w, h): (u32, u32), fps: u32) -> Option<PathBuf> {
+    let meta = std::fs::metadata(path).ok()?;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (path, meta.len(), meta.modified().ok(), w, h, fps).hash(&mut hasher);
+    Some(
+        crate::startup::harness_home()
+            .join("cache")
+            .join("wallpaper")
+            .join(format!("{:016x}.mp4", hasher.finish())),
+    )
+}
+
+/// Writes the small copy in the background (two decoder threads, low memory); a failure leaves no file.
+fn make_copy(
+    ffmpeg: &'static Path,
+    source: PathBuf,
+    target: PathBuf,
+    fps: u32,
+    (w, h): (u32, u32),
+) {
+    std::thread::spawn(move || {
+        let Some(dir) = target.parent() else { return };
+        if std::fs::create_dir_all(dir).is_err() {
+            return;
+        }
+        let tmp = target.with_extension("part.mp4");
+        let ok = probe::command(ffmpeg)
+            .args(["-v", "error", "-y", "-threads", "2", "-i"])
+            .arg(&source)
+            .args(["-an", "-sn", "-vf", &format!("fps={fps},scale={w}:{h}")])
+            .args([
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-threads", "2",
+            ])
+            .args(["-pix_fmt", "yuv420p", "-movflags", "+faststart"])
+            .arg(&tmp)
+            .stdout(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if ok {
+            let _ = std::fs::rename(&tmp, &target);
+        } else {
+            let _ = std::fs::remove_file(&tmp);
+        }
+    });
+}
+
 /// Starts the video; returns its first frame (with the frosted copy) and the stream of the next ones.
 pub(super) fn open(path: &Path, blur: u16) -> Result<(Frame, Stream), String> {
     let ffmpeg = probe::tool("ffmpeg")
@@ -81,9 +132,20 @@ pub(super) fn open(path: &Path, blur: u16) -> Result<(Frame, Stream), String> {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let fps = (info.fps.round() as u32).clamp(1, max_fps);
     let (w, h) = out_size(info.width, info.height, max_w);
+    // 修复：每帧都解码 4K 原片，ffmpeg 占用约 1 GB（解码线程各持有整帧缓冲）。现在限制为两个解码线程，
+    // 并在后台生成小尺寸副本，之后循环播放副本。
+    let copy = cached_copy(path, (w, h), fps);
+    let source = match &copy {
+        Some(copy) if copy.is_file() => copy.clone(),
+        Some(copy) => {
+            make_copy(ffmpeg, path.to_path_buf(), copy.clone(), fps, (w, h));
+            path.to_path_buf()
+        }
+        None => path.to_path_buf(),
+    };
     let mut child = probe::command(ffmpeg)
-        .args(["-v", "error", "-stream_loop", "-1", "-i"])
-        .arg(path)
+        .args(["-v", "error", "-threads", "2", "-stream_loop", "-1", "-i"])
+        .arg(&source)
         .args(["-an", "-sn", "-vf", &filter(fps, (w, h), blur)])
         .args(["-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"])
         .stdout(Stdio::piped())

@@ -174,10 +174,12 @@ fn install_drop(window: &AppWindow) {
             // next (`select`).
             WindowEvent::CursorMoved { position, .. } => {
                 if let Some(window) = weak.upgrade() {
+                    let scale = f64::from(shell.scale_factor());
                     #[allow(clippy::cast_possible_truncation)]
                     select::moved(
                         &window,
-                        (position.y / f64::from(shell.scale_factor())) as f32,
+                        (position.x / scale) as f32,
+                        (position.y / scale) as f32,
                     );
                 }
             }

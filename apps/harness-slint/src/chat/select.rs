@@ -18,6 +18,7 @@ use crate::ui::{AppWindow, ChatUi};
 struct Drag {
     /// The left button is down, and where the pointer is (logical pixels from the window's top).
     down: bool,
+    x: f32,
     y: f32,
     /// The field the selection began in: its top and bottom. `None` until it has a selection.
     origin: Option<(f32, f32)>,
@@ -66,9 +67,10 @@ fn show(ui: &ChatUi<'_>, drag: &mut Drag) {
 }
 
 /// The pointer moved; `y` in logical pixels.
-pub fn moved(window: &AppWindow, y: f32) {
+pub fn moved(window: &AppWindow, x: f32, y: f32) {
     DRAG.with(|cell| {
         let mut drag = cell.borrow_mut();
+        drag.x = x;
         drag.y = y;
         if drag.down && drag.origin.is_some() {
             show(&window.global::<ChatUi>(), &mut drag);
@@ -81,6 +83,11 @@ pub fn button(window: &AppWindow, down: bool) {
     DRAG.with(|cell| {
         let mut drag = cell.borrow_mut();
         drag.down = down;
+        if down {
+            // 修复：链接只在按下点落在该段落里时才打开（拖滚动条松开时曾打开段首的链接）。
+            window.global::<ChatUi>().set_press_x(drag.x);
+            window.global::<ChatUi>().set_press_y(drag.y);
+        }
         window.global::<ChatUi>().set_drag_held(down);
         if down {
             // 修复：新的按下总是丢掉上一轮登记的段落，不再只在有起点时才清，避免残留文字混进下一次复制。

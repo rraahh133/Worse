@@ -53,7 +53,9 @@ export component RichSelect inherits Rectangle {
         accessible-role: none;
         cursor-position-changed(p) => {
             // A plain click (caret, no selection) on a link arms it; the release opens it (see `drag-held`).
-            root.armed = root.links.length > 0 && self.anchor-position-byte-offset == self.cursor-position-byte-offset ? root.link-under(self.cursor-position-byte-offset) : "";
+            // 修复：拖动聊天滚动条时，列表复用的段落换了文字，光标回到 0 也会触发这里；段首是链接时被“预备”，
+            // 松开滚动条就打开了链接。现在只有本段真的被按下（已获得焦点且按键按住）时才预备链接。
+            root.armed = root.links.length > 0 && root.pressed-here && self.anchor-position-byte-offset == self.cursor-position-byte-offset ? root.link-under(self.cursor-position-byte-offset) : "";
             // A selection began here: blocks the pointer is dragged over from now on join it.
             if self.has-focus && self.anchor-position-byte-offset != self.cursor-position-byte-offset {
                 ChatUi.drag-begin(root.top, root.top + root.height, root.box-top, root.box-bottom);
@@ -120,6 +122,10 @@ export component RichSelect inherits Rectangle {
     }
     // Link under a plain click, opened on release unless the press turned into a drag selection.
     property <string> armed;
+    // The held button went down inside this block (not on the scrollbar or anywhere else).
+    property <bool> pressed-here: field.has-focus && ChatUi.drag-held
+        && ChatUi.press-x >= root.absolute-position.x && ChatUi.press-x < root.absolute-position.x + root.width
+        && ChatUi.press-y >= root.absolute-position.y && ChatUi.press-y < root.absolute-position.y + root.height;
     // The caret lands on the link's first byte (left half of a glyph) or just past its last (right half).
     pure function link-under(offset: int) -> string {
         ChatUi.link-at(root.links, offset) != "" ? ChatUi.link-at(root.links, offset) : ChatUi.link-at(root.links, offset - 1)
@@ -180,6 +186,7 @@ export component RichSelect inherits Rectangle {
         root.reenroll();
     }
     changed plain => {
+        root.armed = "";
         root.reenroll();
     }
     link-overlay := StyledText {

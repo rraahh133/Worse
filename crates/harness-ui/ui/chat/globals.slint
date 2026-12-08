@@ -214,6 +214,9 @@ export global ChatUi {
     callback drag-begin(length, length, length, length);
     // the left button is held (the span follows the pointer only then; afterwards the selection stands)
     in property <bool> drag-held;
+    // Where the left button last went down (window coordinates): a link opens only in the block pressed.
+    in property <length> press-x;
+    in property <length> press-y;
     // a block joined or left the selection: its message id, block index and list row, and its text
     callback drag-join(int, int, int, string);
     callback drag-part(int, int, int);

@@ -1,7 +1,7 @@
 //! Window wallpaper (Settings › Appearance › Background).
 //!
 //! A still image (PNG, JPEG, BMP, WebP), an animation (GIF, animated WebP) or a looping video (MP4, `WebM`, MOV,
-//! MKV, AVI, M4V; decoded by the user's ffmpeg, see `video.rs`) drawn behind the UI. Decoding,
+//! MKV, AVI, M4V; turned into a frame pack once by the user's ffmpeg, see `video.rs`) drawn behind the UI. Decoding,
 //! scaling and blurring run on a worker thread; the UI thread only swaps finished pixel buffers into `Look`.
 //! Every frame is kept twice: the wallpaper itself, blurred as configured, and a small, heavily blurred copy
 //! that glass panels show ("frost"). The dim is not baked in: Slint draws it as a veil of the canvas colour, so
@@ -34,6 +34,7 @@ use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, Timer, TimerM
 use crate::ui::{AppWindow, ArtClock, Look, Theme};
 
 mod decode;
+mod pack;
 mod video;
 
 use decode::load;
@@ -85,7 +86,7 @@ struct State {
     shown: usize,
     started: Option<Instant>,
     timer: Timer,
-    /// The running video wallpaper (dropping it stops ffmpeg).
+    /// The playing video wallpaper (its open frame pack).
     video: Option<video::Stream>,
 }
 
@@ -164,7 +165,7 @@ pub(crate) fn apply(window: &AppWindow, appearance: &AppearanceSettings) {
             load(&path, spec.blur).map(Loaded::Frames)
         };
         let _ = slint::invoke_from_event_loop(move || {
-            // An outdated result is dropped here (a video stops its ffmpeg).
+            // An outdated result is dropped here.
             if GENERATION.load(Ordering::SeqCst) != generation {
                 return;
             }

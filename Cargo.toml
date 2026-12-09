@@ -76,3 +76,16 @@ opt-level = 3
 
 [profile.quick.package.harness-graph-view]
 opt-level = 3
+
+# Release builds rebuild in minutes, not a quarter hour: incremental, many codegen units, and Harness's two
+# biggest crates (the generated Slint UI and the app) at opt-level 1. Dependencies (Slint's renderer, image
+# codecs, tokio, …) keep opt-level 3 and are built once.
+[profile.release]
+incremental = true
+codegen-units = 256
+
+[profile.release.package.harness-ui]
+opt-level = 1
+
+[profile.release.package.harness-slint]
+opt-level = 1

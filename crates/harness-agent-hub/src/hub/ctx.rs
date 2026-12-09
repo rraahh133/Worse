@@ -298,8 +298,8 @@ impl HubCtx {
         Value::Array(servers)
     }
 
-    /// Overlay servers in ACP shape. Stdio servers go behind one `harness-tools` gateway (`find_tools` /
-    /// `call_tool`) for every agent: they start only when a tool is called; remote ones stay direct.
+    /// Overlay servers in ACP shape. Stdio and http servers go behind one `harness-tools` gateway (`find_tools` /
+    /// `call_tool`) for every agent: they start or connect only when a tool is called; sse ones stay direct.
     // 修复：overlay 里的 dokploy 等服务器有数百个工具，agy 只加载了一部分，连 harness-delegate 的工具也被挤掉。
     fn overlay_entries(
         &self,
@@ -310,15 +310,21 @@ impl HubCtx {
         // 修复：每个会话都直接拉起全部 stdio MCP 服务器（autocad、ssh 等每会话一份，几百 MB），没人用也一直跑。
         // 现在所有 agent 都经 harness-tools 网关：服务器在第一次 call_tool 时才启动。
         let gated = true;
-        let stdio = |s: &&harness_agent_config::McpServer| {
-            s.transport == harness_agent_config::McpTransport::Stdio
+        // 修复：http 服务器（如 ida-pro-mcp）以前直接交给 agent，每个会话都去连接，服务没开就报错。
+        // 现在也走网关：第一次 call_tool 才连接。
+        let gated_kind = |s: &&harness_agent_config::McpServer| {
+            matches!(
+                s.transport,
+                harness_agent_config::McpTransport::Stdio
+                    | harness_agent_config::McpTransport::Http
+            )
         };
         let mut out: Vec<Value> = servers
             .iter()
-            .filter(|s| !(gated && stdio(s)))
+            .filter(|s| !(gated && gated_kind(s)))
             .filter_map(|s| harness_agent_config::overlay::to_acp(s, caps))
             .collect();
-        if gated && servers.iter().any(|s| stdio(&s)) {
+        if gated && servers.iter().any(|s| gated_kind(&s)) {
             let helper = crate::helpers::Helper::ToolGateway;
             out.push(json!({
                 "name": harness_agent_config::overlay::GATEWAY_SERVER,

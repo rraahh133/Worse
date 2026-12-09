@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::path::Path;
 
-use harness_agent_config::McpServer;
+use harness_agent_config::{McpServer, McpTransport};
 use serde_json::{json, Value};
 
 use cache::ToolCache;
@@ -34,12 +34,17 @@ pub struct Gateway {
 }
 
 impl Gateway {
-    /// Fronts `servers` (stdio entries; others are ignored).
+    /// Fronts `servers` (stdio entries with a command and http entries with a url; others are ignored).
     #[must_use]
     pub fn new(servers: Vec<McpServer>) -> Self {
+        let filled = |v: Option<&str>| v.is_some_and(|c| !c.trim().is_empty());
         let servers = servers
             .into_iter()
-            .filter(|s| s.command.as_deref().is_some_and(|c| !c.trim().is_empty()))
+            .filter(|s| match s.transport {
+                McpTransport::Stdio => filled(s.command.as_deref()),
+                McpTransport::Http => filled(s.url.as_deref()),
+                McpTransport::Sse => false,
+            })
             .collect();
         Self {
             servers,

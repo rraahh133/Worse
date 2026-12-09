@@ -1,5 +1,5 @@
 //! Tool lists of the fronted servers, kept in `<home>/cache/mcp-tools.json` so `find_tools` answers without
-//! starting a server. An entry is valid while the server's command and args are unchanged; env (keys) is never
+//! starting a server. An entry is valid while the server's command and args (or url) are unchanged; env (keys) is never
 //! written.
 
 use std::collections::HashMap;
@@ -14,7 +14,10 @@ pub(super) struct ToolCache {
 }
 
 fn fingerprint(server: &McpServer) -> String {
-    json!([server.command, server.args]).to_string()
+    match &server.url {
+        Some(url) if server.command.is_none() => json!([url]).to_string(),
+        _ => json!([server.command, server.args]).to_string(),
+    }
 }
 
 impl ToolCache {

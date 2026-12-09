@@ -17,6 +17,26 @@ async fn websocket_sends_hello_then_event_frames() {
 }
 
 #[tokio::test]
+async fn a_text_ping_gets_a_pong_and_keeps_the_socket_open() {
+    use tokio::io::AsyncWriteExt;
+    let server = Server::start().await;
+    let (_device_id, cookie) = server.pair("Pixel").await;
+    let mut stream = ws_connect(server.addr, &server.host(), &cookie).await;
+    assert_eq!(ws_json(&mut stream).await["type"], json!("hello"));
+
+    // Masked single-frame text "ping", as a browser sends it.
+    let mask = [1_u8, 2, 3, 4];
+    let mut frame = vec![0x81, 0x80 | 4];
+    frame.extend_from_slice(&mask);
+    frame.extend(b"ping".iter().enumerate().map(|(i, b)| b ^ mask[i % 4]));
+    stream.write_all(&frame).await.unwrap();
+    assert_eq!(ws_json(&mut stream).await["type"], json!("pong"));
+
+    server.core.publish(EventKind::SessionsChanged);
+    assert_eq!(ws_json(&mut stream).await["type"], json!("event"));
+}
+
+#[tokio::test]
 async fn revoke_drops_access_and_closes_the_socket() {
     let server = Server::start().await;
     let (device_id, cookie) = server.pair("Pixel").await;

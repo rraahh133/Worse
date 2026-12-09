@@ -38,6 +38,9 @@ const OP_PONG: u8 = 0xA;
 const CLOSE_POLICY: [u8; 2] = 1_008_u16.to_be_bytes();
 /// Close code 1000 "normal closure".
 const CLOSE_NORMAL: [u8; 2] = 1_000_u16.to_be_bytes();
+/// A `{"type":"ping"}` heartbeat goes out this often: it keeps tunnels and NATs from dropping an idle socket and lets
+/// the phone notice a dead one.
+const HEARTBEAT: std::time::Duration = std::time::Duration::from_secs(25);
 
 /// True when the request asks for a WebSocket upgrade.
 pub(crate) fn is_upgrade(headers: &http::HeaderMap) -> bool {
@@ -98,8 +101,16 @@ pub(crate) async fn serve(
     {
         return;
     }
+    let mut heartbeat =
+        tokio::time::interval_at(tokio::time::Instant::now() + HEARTBEAT, HEARTBEAT);
+    heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
+            _ = heartbeat.tick() => {
+                if send_json(&mut writer, &json!({ "type": "ping" })).await.is_err() {
+                    break;
+                }
+            }
             _ = closing.changed() => {
                 break;
             }
@@ -120,7 +131,16 @@ pub(crate) async fn serve(
                             break;
                         }
                     }
-                    Ok(Some(ClientFrame::Close | ClientFrame::Other) | None) | Err(_) => {
+                    // 修复：手机切到别的 app 再回来时，客户端发 "ping" 文本探测连接；以前任何文本帧都会让服务器关闭连接。
+                    Ok(Some(ClientFrame::Text(text))) => {
+                        if text == "ping"
+                            && send_json(&mut writer, &json!({ "type": "pong" })).await.is_err()
+                        {
+                            break;
+                        }
+                    }
+                    Ok(Some(ClientFrame::Other)) => {}
+                    Ok(Some(ClientFrame::Close) | None) | Err(_) => {
                         let _ = write_frame(&mut writer, OP_CLOSE, &CLOSE_NORMAL).await;
                         break;
                     }
@@ -195,7 +215,9 @@ where
 enum ClientFrame {
     Ping(Vec<u8>),
     Close,
-    /// Text/binary/continuation frames are ignored: the server is the only sender of data.
+    /// A single-frame text message (the client's `"ping"` probe).
+    Text(String),
+    /// Binary/continuation/pong frames are ignored: the server is the only sender of data.
     Other,
 }
 
@@ -247,6 +269,9 @@ where
     Ok(Some(match opcode {
         OP_PING => ClientFrame::Ping(payload),
         OP_CLOSE => ClientFrame::Close,
+        OP_TEXT if head[0] & 0x80 != 0 => {
+            ClientFrame::Text(String::from_utf8_lossy(&payload).into_owned())
+        }
         _ => ClientFrame::Other,
     }))
 }

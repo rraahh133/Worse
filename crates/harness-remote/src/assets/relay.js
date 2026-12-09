@@ -25,6 +25,8 @@ const BACKOFF_MAX = 30000;
 /** The relay answers "ping" with "pong" without waking up; a socket silent for STALE_MS is treated as dead. */
 const PING_EVERY_MS = 20000;
 const STALE_MS = 50000;
+/** After returning to the app, the relay must answer a "ping" within this long. */
+const PROBE_TIMEOUT_MS = 4000;
 const COOKIE = 'harness_remote=';
 
 const match = ID_RE.exec(location.pathname);
@@ -530,4 +532,27 @@ class RelaySocket extends EventTarget {
 
 export function relaySocket(path) {
   return new RelaySocket(path);
+}
+
+// 修复：回到前台时中继连接可能已静默断开（seen 还不到 STALE_MS），先 ping 一下，4 秒没回应就丢弃重连。
+if (relayActive) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const ws = conn.ws;
+    if (!ws) return;
+    if (Date.now() - conn.seen > STALE_MS) {
+      abandon('connection to the relay timed out');
+      return;
+    }
+    const asked = Date.now();
+    try {
+      ws.send('ping');
+    } catch (err) {
+      abandon('connection to the relay closed');
+      return;
+    }
+    setTimeout(() => {
+      if (conn.ws === ws && conn.seen < asked) abandon('connection to the relay timed out');
+    }, PROBE_TIMEOUT_MS);
+  });
 }

@@ -85,6 +85,10 @@ function apiSocket(path) {
 
 const BACKOFF_MIN = 500;
 const BACKOFF_MAX = 15000;
+/** The desktop sends {type:"ping"} every 25 s; a socket silent for longer than this is dead. */
+const SILENT_MS = 70000;
+/** After returning to the app, a "ping" probe must be answered within this long. */
+const PROBE_MS = 6000;
 const BUSY = new Set(['running', 'paused']);
 // 修复：中继页面在 /<device-id> 下，回到 "/" 会丢掉设备路径，刷新后变成中继首页、连不上桌面。
 const HOME = relayActive ? location.pathname : '/';
@@ -110,6 +114,7 @@ const state = {
   optimistic: [],
   stack: [],
   socket: null,
+  seen: 0,
   backoff: BACKOFF_MIN,
   retryTimer: 0,
   stale: false,
@@ -1853,7 +1858,9 @@ function connect() {
     return;
   }
   state.socket = ws;
+  state.seen = Date.now();
   ws.addEventListener('open', () => {
+    state.seen = Date.now();
     state.backoff = BACKOFF_MIN;
     setConn(true);
     setOffline(false);
@@ -1863,6 +1870,7 @@ function connect() {
     }
   });
   ws.addEventListener('message', (msg) => {
+    if (state.socket === ws) state.seen = Date.now();
     let frame;
     try {
       frame = JSON.parse(msg.data);
@@ -1886,6 +1894,46 @@ function connect() {
       /* closed */
     }
   });
+}
+
+/** Forgets a socket that stopped answering (its close event may never come) and opens a new one now. */
+function dropSocket() {
+  const ws = state.socket;
+  if (!ws) return;
+  state.socket = null;
+  state.stale = true;
+  setConn(false);
+  try {
+    ws.close();
+  } catch (err) {
+    /* closed */
+  }
+  state.backoff = BACKOFF_MIN;
+  connect();
+}
+
+/** Checks a socket that looks open after the app was in the background; Android often kills it silently. */
+function probeSocket() {
+  const ws = state.socket;
+  if (!wsLive()) {
+    state.backoff = BACKOFF_MIN;
+    connect();
+    return;
+  }
+  if (Date.now() - state.seen > SILENT_MS) {
+    dropSocket();
+    return;
+  }
+  const asked = Date.now();
+  try {
+    ws.send('ping');
+  } catch (err) {
+    dropSocket();
+    return;
+  }
+  setTimeout(() => {
+    if (state.socket === ws && state.seen < asked) dropSocket();
+  }, PROBE_MS);
 }
 
 function scheduleReconnect() {
@@ -2192,13 +2240,15 @@ function bindUi() {
     setOffline(true);
     setConn(false);
   });
+  // 修复：切到别的 app 再回来时 WebSocket 常被 Android/隧道静默断开但 readyState 仍是 OPEN，
+  // 以前只在 !wsLive() 时重连，于是一直停在死连接上。现在回到前台先发 ping 探测，没回应就立刻重连。
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !state.authed) return;
-    if (!wsLive()) {
-      state.backoff = BACKOFF_MIN;
-      connect();
-    }
+    probeSocket();
   });
+  setInterval(() => {
+    if (state.authed && wsLive() && Date.now() - state.seen > SILENT_MS) dropSocket();
+  }, 10000);
   const turnsBox = $('#turns');
   turnsBox.addEventListener(
     'scroll',

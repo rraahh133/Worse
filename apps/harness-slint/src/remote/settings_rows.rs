@@ -47,7 +47,7 @@ const RANGES: &[(&str, i64, i64, i64)] = &[
     ("appearance.uiFontSize", 12, 15, 1),
     ("appearance.zoomPercent", 80, 150, 10),
     ("appearance.codeFontSize", 10, 20, 1),
-    ("orchestra.maxConcurrent", 1, 32, 1),
+    ("orchestra.maxConcurrent", 1, 65535, 1),
 ];
 
 static LIMITS: RwLock<Value> = RwLock::new(Value::Null);

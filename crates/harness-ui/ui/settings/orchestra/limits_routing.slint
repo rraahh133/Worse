@@ -5,7 +5,7 @@ import { SettingsUi, DecisionUi } from "../globals.slint";
 import { OrchestraUi } from "./ui.slint";
 import { OAgentSelect, AddConnectionButton, InstructionsBox } from "./parts.slint";
 import { OrLook, OrButton, OrIconButton, OrChip } from "./look.slint";
-import { OrSwitch, OrSlider } from "./controls.slint";
+import { OrSwitch, OrStepper, OrLimit } from "./controls.slint";
 
 component OrHairline inherits Rectangle {
     height: 1px;
@@ -95,15 +95,15 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
         spacing: 0px;
         UnboxedRow {
             headline: @tr("Helpers running at once");
-            supporting: @tr("Maximum helper tasks your main agent can run in parallel.");
+            supporting: root.max-conc >= OrLimit.unlimited
+                ? @tr("Your main agent can run any number of helper tasks in parallel.")
+                : @tr("Maximum helper tasks your main agent can run in parallel.");
             VerticalLayout {
                 alignment: center;
-                OrSlider {
-                    label: @tr("Helpers running at once");
+                OrStepper {
+                    label: @tr("helpers running at once");
                     value: root.max-conc;
-                    min-value: 1;
-                    max-value: 6;
-                    value-changed(v) => {
+                    changed(v) => {
                         SettingsUi.set-int("orchestra.maxConcurrent", max(1, v));
                     }
                 }
@@ -112,36 +112,20 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
         OrHairline { }
         UnboxedRow {
             headline: @tr("Let helpers start their own helpers");
-            supporting: root.nested-on
-                ? @tr("Allows a helper to split large work further, up to {0} sub-helpers each.", root.max-nested)
-                : @tr("Allows a helper to delegate subtasks to its own sub-helpers.");
-            if root.nested-on: HorizontalLayout {
-                spacing: 4px;
+            supporting: !root.nested-on
+                ? @tr("Allows a helper to delegate subtasks to its own sub-helpers.")
+                : root.max-nested >= OrLimit.unlimited
+                ? @tr("Each helper can split large work into any number of sub-helpers.")
+                : @tr("Allows a helper to split large work further, up to {0} sub-helpers each.", root.max-nested);
+            if root.nested-on: VerticalLayout {
                 alignment: center;
-                OrIconButton {
-                    icon: Icons.minus;
-                    label: @tr("Decrease max sub-helpers per helper");
-                    size: 28px;
-                    icon-size: 14px;
-                    tonal: true;
-                    enabled: root.max-nested > 1;
-                    clicked => { SettingsUi.set-int("orchestra.maxNestedPerSubagent", max(1, root.max-nested - 1)); }
-                }
-                Text {
-                    text: @tr("Max {0} each", root.max-nested);
-                    font-family: OrLook.font;
-                    font-size: 12px;
-                    font-weight: 600;
-                    color: OrLook.on-surface-variant;
-                    vertical-alignment: center;
-                }
-                OrIconButton {
-                    icon: Icons.plus;
-                    label: @tr("Increase max sub-helpers per helper");
-                    size: 28px;
-                    icon-size: 14px;
-                    tonal: true;
-                    clicked => { SettingsUi.set-int("orchestra.maxNestedPerSubagent", root.max-nested + 1); }
+                OrStepper {
+                    label: @tr("sub-helpers per helper");
+                    unit: @tr("each");
+                    value: root.max-nested;
+                    changed(v) => {
+                        SettingsUi.set-int("orchestra.maxNestedPerSubagent", max(1, v));
+                    }
                 }
             }
             VerticalLayout {

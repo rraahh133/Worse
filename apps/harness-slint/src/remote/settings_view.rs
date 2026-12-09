@@ -234,7 +234,7 @@ impl SettingsView for DesktopSettings {
                         row("Default agent", agent_name(&s.orchestra.default_agent)),
                         choice("Default mode", "orchestra.defaultMode", &json!(s.orchestra.default_mode), &[(json!("ask"), "Ask"), (json!("acceptEdits"), "Accept edits"), (json!("machine"), "Machine")]),
                         number("Max concurrent", "orchestra.maxConcurrent", i64::from(s.orchestra.max_concurrent), ""),
-                        row("Max per subagent", s.orchestra.max_nested_per_subagent.to_string()),
+                        row("Max per subagent", if s.orchestra.max_nested_per_subagent == u16::MAX { "No limit".to_owned() } else { s.orchestra.max_nested_per_subagent.to_string() }),
                         edit("Auto claim", "orchestra.autoClaim", s.orchestra.auto_claim),
                         edit("Snap to grid", "orchestra.snapToGrid", s.orchestra.snap_to_grid),
                     ],

@@ -73,7 +73,7 @@ export component ConfigPage inherits VerticalLayout {
                 if root.concept == "subagent": VerticalLayout {
                     alignment: center;
                     Pill {
-                        text: "max " + SettingsUi.get-int("orchestra.maxConcurrent", SettingsUi.rev) + " concurrent";
+                        text: SettingsUi.get-int("orchestra.maxConcurrent", SettingsUi.rev) >= 65535 ? "no concurrency limit" : "max " + SettingsUi.get-int("orchestra.maxConcurrent", SettingsUi.rev) + " concurrent";
                         tint: Theme.warning;
                     }
                 }

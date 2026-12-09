@@ -201,7 +201,7 @@ export component OrchestraLive inherits Rectangle {
                                 }
                             }
                             Text {
-                                text: @tr("max {0} concurrent", root.max-conc);
+                                text: root.max-conc >= 65535 ? @tr("no concurrency limit") : @tr("max {0} concurrent", root.max-conc);
                                 font-size: 11px;
                                 color: Theme.muted;
                                 vertical-alignment: center;

@@ -10,6 +10,8 @@ build = "build.rs"
 [features]
 default = []
 automation = ["slint/mcp"]
+# Dev only: the UI is loaded from the .slint files at run time and reloads when one is saved (no Rust rebuild).
+live-preview = ["slint/live-preview"]
 
 [dependencies]
 slint = { version = "=1.18.1", default-features = false, features = [

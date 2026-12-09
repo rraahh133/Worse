@@ -1,5 +1,9 @@
 fn main() {
     let automation = std::env::var_os("CARGO_FEATURE_AUTOMATION").is_some();
+    // `live-preview` feature: the generated code loads ui/app.slint at run time and reloads it on save.
+    if std::env::var_os("CARGO_FEATURE_LIVE_PREVIEW").is_some() {
+        std::env::set_var("SLINT_LIVE_PREVIEW", "1");
+    }
     println!("cargo:rerun-if-changed=lang");
     println!("cargo:rerun-if-changed=ui");
     let config = slint_build::CompilerConfiguration::new()

@@ -19,6 +19,8 @@ path = "src/main.rs"
 default = []
 # Test-only: embedded Slint MCP introspection server (starts only when SLINT_MCP_PORT is set) + element ids.
 automation = ["slint/mcp", "harness-ui/automation"]
+# Dev only: edit .slint files and see them live in the running app (see crates/harness-ui/build.rs).
+live-preview = ["harness-ui/live-preview"]
 
 [dependencies]
 slint = { version = "=1.18.1", default-features = false, features = [

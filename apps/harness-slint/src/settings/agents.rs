@@ -28,7 +28,42 @@ fn restart_needed(id: &str, wanted: &str) -> bool {
         .is_some_and(|map| map.get(id).map_or("", String::as_str) != wanted)
 }
 
+/// Agent id behind an agy account row: the default account is the base `agy`.
+pub(super) fn agy_agent_id(account: &str) -> String {
+    if account == "default" {
+        "agy".to_owned()
+    } else {
+        format!("agy-account-{account}")
+    }
+}
+
 impl State {
+    /// Mirrors `agents.<id>.enabled` into the account rows after a settings change.
+    fn sync_account_switches(&self) {
+        use slint::Model;
+        let ui = self.window.global::<AgentsUi>();
+        let claude = ui.get_accounts();
+        for i in 0..claude.row_count() {
+            if let Some(mut row) = claude.row_data(i) {
+                let on = self.settings.agent(row.id.as_str()).enabled;
+                if row.enabled != on {
+                    row.enabled = on;
+                    claude.set_row_data(i, row);
+                }
+            }
+        }
+        let agy = ui.get_agy_accounts();
+        for i in 0..agy.row_count() {
+            if let Some(mut row) = agy.row_data(i) {
+                let on = self.settings.agent(&agy_agent_id(row.id.as_str())).enabled;
+                if row.enabled != on {
+                    row.enabled = on;
+                    agy.set_row_data(i, row);
+                }
+            }
+        }
+    }
+
     // ---- agents ------------------------------------------------------------------------------------------
 
     pub(super) fn refresh_agents_data(&self) {
@@ -153,6 +188,7 @@ impl State {
         let ui = self.window.global::<AgentsUi>();
         ui.set_first_installed_id(first_installed);
         ui.set_cards(model(cards));
+        self.sync_account_switches();
         let disabled: Vec<String> = self
             .agents
             .iter()

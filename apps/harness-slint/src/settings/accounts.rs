@@ -29,6 +29,7 @@ pub fn accounts(result: Result<Vec<api::AccountInfo>, String>) {
                     api::AuthPresence::Unknown => 2,
                 },
                 loaded: a.loaded,
+                enabled: s.settings.agent(&a.id.0).enabled,
             })
             .collect();
         ui.set_accounts(model(rows));

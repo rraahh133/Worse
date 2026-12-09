@@ -1,26 +1,32 @@
 // Priority account rows for Antigravity (agy) and Claude Code inside DetailAccountsCard.
 import { AgentsUi, AccountRow, AgyAccountRow } from "../globals.slint";
-import { AgLook, AgButton, AgStatus } from "./ui_parts.slint";
+import { AgLook, AgButton, AgStatus, AgSwitch } from "./ui_parts.slint";
 
-component RankCircle inherits Rectangle {
+// 修复：编号原来是带边框的圆圈，看起来很突兀；改成一列安静的序号，正在使用的账号前面加一条细的强调线。
+component RankMark inherits Rectangle {
     in property <int> rank;
     in property <bool> active;
-    width: 26px;
-    height: 26px;
-    border-radius: 13px;
-    background: root.active ? AgLook.tag-bg : AgLook.surface-hi;
-    border-width: 1px;
-    border-color: root.active ? AgLook.accent-line : #353a45;
+    width: 18px;
     Text {
         text: root.rank;
-        font-family: AgLook.font;
-        font-size: 12px;
-        font-weight: root.active ? 700 : 600;
-        color: root.active ? AgLook.accent : AgLook.fg-sub;
-        horizontal-alignment: center;
+        font-family: AgLook.mono;
+        font-size: 13px;
+        font-weight: root.active ? 700 : 400;
+        color: root.active ? AgLook.accent : AgLook.muted;
+        horizontal-alignment: left;
         vertical-alignment: center;
         accessible-role: none;
     }
+}
+
+// Lime edge of the account in use.
+component ActiveEdge inherits Rectangle {
+    x: 0px;
+    y: 14px;
+    width: 3px;
+    height: 36px;
+    border-radius: 2px;
+    background: AgLook.accent;
 }
 
 export component AgyAccountItem inherits VerticalLayout {
@@ -36,13 +42,14 @@ export component AgyAccountItem inherits VerticalLayout {
     Rectangle {
         height: 64px;
         background: root.acc.active ? AgLook.row-active : transparent;
+        if root.acc.active: ActiveEdge { }
         HorizontalLayout {
             padding-left: 20px;
             padding-right: 20px;
             spacing: 12px;
             VerticalLayout {
                 alignment: center;
-                RankCircle {
+                RankMark {
                     rank: root.index + 1;
                     active: root.acc.active;
                 }
@@ -56,7 +63,7 @@ export component AgyAccountItem inherits VerticalLayout {
                     font-family: AgLook.font;
                     font-size: 14px;
                     font-weight: root.acc.active ? 600 : 500;
-                    color: AgLook.fg;
+                    color: root.acc.enabled ? AgLook.fg : AgLook.muted;
                     overflow: elide;
                 }
                 if AgentsUi.agy-pending == root.acc.id: AgStatus {
@@ -75,7 +82,7 @@ export component AgyAccountItem inherits VerticalLayout {
                     size: 12px;
                 }
                 if AgentsUi.agy-pending != root.acc.id && !root.acc.exhausted && !root.acc.active: Text {
-                    text: root.acc.signed-in ? @tr("Next backup · Signed in") : @tr("Not signed in");
+                    text: !root.acc.enabled ? @tr("Off · Skipped by failover") : root.acc.signed-in ? @tr("Next backup · Signed in") : @tr("Not signed in");
                     font-family: AgLook.font;
                     font-size: 12px;
                     color: AgLook.muted;
@@ -160,6 +167,17 @@ export component AgyAccountItem inherits VerticalLayout {
                         }
                     }
                 }
+                // 新功能：每个额外账号可单独开关；关闭后故障切换会跳过它（默认账号用上方的 “Use in Harness”）。
+                if root.acc.id != "default": VerticalLayout {
+                    alignment: center;
+                    AgSwitch {
+                        label: @tr("Use {0}", root.acc.name);
+                        checked: root.acc.enabled;
+                        toggled(on) => {
+                            AgentsUi.set-enabled("agy-account-" + root.acc.id, on);
+                        }
+                    }
+                }
             }
         }
     }
@@ -178,13 +196,14 @@ export component ClaudeAccountItem inherits VerticalLayout {
     Rectangle {
         height: 64px;
         background: root.index == 0 && root.acc.auth == 0 ? AgLook.row-active : transparent;
+        if root.index == 0 && root.acc.auth == 0: ActiveEdge { }
         HorizontalLayout {
             padding-left: 20px;
             padding-right: 20px;
             spacing: 12px;
             VerticalLayout {
                 alignment: center;
-                RankCircle {
+                RankMark {
                     rank: root.index + 1;
                     active: root.index == 0 && root.acc.auth == 0;
                 }
@@ -198,7 +217,7 @@ export component ClaudeAccountItem inherits VerticalLayout {
                     font-family: AgLook.font;
                     font-size: 14px;
                     font-weight: root.index == 0 ? 600 : 500;
-                    color: AgLook.fg;
+                    color: root.acc.enabled ? AgLook.fg : AgLook.muted;
                     overflow: elide;
                 }
                 if root.index == 0 && root.acc.auth == 0: AgStatus {
@@ -212,7 +231,7 @@ export component ClaudeAccountItem inherits VerticalLayout {
                     size: 12px;
                 }
                 if !(root.index == 0 && root.acc.auth == 0) && root.acc.auth != 1: Text {
-                    text: root.acc.auth == 0 ? (root.acc.loaded ? @tr("Next backup · Signed in") : @tr("Signed in · Restart to activate")) : @tr("Sign-in status unknown");
+                    text: !root.acc.enabled ? @tr("Off · Skipped by failover") : root.acc.auth == 0 ? (root.acc.loaded ? @tr("Next backup · Signed in") : @tr("Signed in · Restart to activate")) : @tr("Sign-in status unknown");
                     font-family: AgLook.font;
                     font-size: 12px;
                     color: AgLook.muted;
@@ -266,6 +285,16 @@ export component ClaudeAccountItem inherits VerticalLayout {
                             } else {
                                 root.arm-remove("rm:" + root.acc.id);
                             }
+                        }
+                    }
+                }
+                if root.acc.id != "claude-code": VerticalLayout {
+                    alignment: center;
+                    AgSwitch {
+                        label: @tr("Use {0}", root.acc.label);
+                        checked: root.acc.enabled;
+                        toggled(on) => {
+                            AgentsUi.set-enabled(root.acc.id, on);
                         }
                     }
                 }

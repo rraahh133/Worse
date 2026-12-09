@@ -41,6 +41,10 @@ pub fn accounts(_sign_in: Option<&str>, result: Result<api::AgyAccounts, String>
                         signed_in: a.signed_in,
                         active: a.active,
                         exhausted: a.exhausted,
+                        enabled: s
+                            .settings
+                            .agent(&super::agents::agy_agent_id(&a.id))
+                            .enabled,
                     })
                     .collect();
                 ORDER.with(|o| *o.borrow_mut() = list.order);

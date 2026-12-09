@@ -154,6 +154,8 @@ export struct AccountRow {
     auth: int,
     // false until Harness restarts
     loaded: bool,
+    // The account may be used (settings `agents.<id>.enabled`); off = skipped by failover.
+    enabled: bool,
 }
 
 // Antigravity (agy) login slot; the login itself stays in Windows Credential Manager.
@@ -163,6 +165,8 @@ export struct AgyAccountRow {
     signed-in: bool,
     active: bool,
     exhausted: bool,
+    // The account may be used (settings `agents.<agent id>.enabled`); off = skipped by failover.
+    enabled: bool,
 }
 
 // Custom OpenAI-compatible provider (phase-9-parity.md §9.7). The key never reaches the UI.

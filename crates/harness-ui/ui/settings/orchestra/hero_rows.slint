@@ -103,7 +103,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         Text {
                             text: root.item.model-label != "" ? root.item.name + " · " + root.item.model-label : root.item.name;
                             font-family: OrLook.font;
-                            font-size: 14px;
+                            font-size: 15px;
                             color: OrLook.on-surface-variant;
                             overflow: elide;
                             accessible-role: none;
@@ -111,7 +111,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         if root.item.role == 2: Text {
                             text: "· " + @tr("Reviewer");
                             font-family: OrLook.font;
-                            font-size: 14px;
+                            font-size: 15px;
                             font-weight: 600;
                             color: OrLook.success;
                             accessible-role: none;
@@ -119,7 +119,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         if root.item.role == 3: Text {
                             text: "· " + @tr("Planner");
                             font-family: OrLook.font;
-                            font-size: 14px;
+                            font-size: 15px;
                             font-weight: 600;
                             color: OrLook.on-secondary-container;
                             accessible-role: none;
@@ -127,7 +127,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         if root.item.depth >= 2 && root.item.parent-name != "": Text {
                             text: "· " + @tr("under {0}", root.item.parent-name);
                             font-family: OrLook.font;
-                            font-size: 14px;
+                            font-size: 15px;
                             color: OrLook.on-surface-variant;
                             accessible-role: none;
                         }
@@ -151,7 +151,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         Text {
                             text: @tr("{0} running", root.item.running);
                             font-family: OrLook.font;
-                            font-size: 12px;
+                            font-size: 13px;
                             font-weight: 600;
                             color: OrLook.success;
                             vertical-alignment: center;
@@ -161,7 +161,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                     if root.item.running == 0: Text {
                         text: root.item.muted ? @tr("Disabled") : @tr("Idle");
                         font-family: OrLook.font;
-                        font-size: 12px;
+                        font-size: 13px;
                         color: OrLook.on-surface-variant;
                         vertical-alignment: center;
                         accessible-role: none;
@@ -255,7 +255,7 @@ export component GhostHelperRow inherits HorizontalLayout {
                     Text {
                         text: root.description;
                         font-family: OrLook.font;
-                        font-size: 14px;
+                        font-size: 15px;
                         color: OrLook.on-surface-variant;
                         overflow: elide;
                     }

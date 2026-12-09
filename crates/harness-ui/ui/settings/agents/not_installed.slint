@@ -87,7 +87,7 @@ export component AgentNotInstalledView inherits VerticalLayout {
                         ? @tr("Harness found the CLI, but its ACP adapter is missing. Install the adapter automatically or point Harness to an existing executable.")
                         : @tr("Harness checked your system PATH and could not find the {0} CLI. Install it automatically, or point Harness to an executable you already have.", root.card.name);
                     font-family: AgLook.font;
-                    font-size: 13px;
+                    font-size: 14px;
                     color: AgLook.fg-sub;
                     wrap: word-wrap;
                 }
@@ -131,7 +131,7 @@ export component AgentNotInstalledView inherits VerticalLayout {
             if root.card.restart: Text {
                 text: @tr("Restart Harness to launch this agent from the selected executable.");
                 font-family: AgLook.font;
-                font-size: 12px;
+                font-size: 13px;
                 color: Theme.warning;
                 wrap: word-wrap;
             }
@@ -142,7 +142,7 @@ export component AgentNotInstalledView inherits VerticalLayout {
             Text {
                 text: @tr("Once installed, Harness unlocks default model, approval mode, and connection checks on this page.");
                 font-family: AgLook.font;
-                font-size: 13px;
+                font-size: 14px;
                 color: AgLook.muted;
                 wrap: word-wrap;
             }
@@ -165,7 +165,7 @@ export component AgentNotInstalledView inherits VerticalLayout {
                 Text {
                     text: @tr("Install manually from a terminal");
                     font-family: AgLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     font-weight: 600;
                     color: AgLook.fg;
                 }
@@ -174,7 +174,7 @@ export component AgentNotInstalledView inherits VerticalLayout {
                         ? @tr("Prefer managing CLI packages yourself? Run the command below, then click Check again above.")
                         : root.card.install-hint;
                     font-family: AgLook.font;
-                    font-size: 13px;
+                    font-size: 14px;
                     color: AgLook.muted;
                     wrap: word-wrap;
                 }
@@ -192,7 +192,7 @@ export component AgentNotInstalledView inherits VerticalLayout {
                     Text {
                         text: root.card.install-cmd;
                         font-family: AgLook.mono;
-                        font-size: 13px;
+                        font-size: 14px;
                         color: AgLook.fg;
                         vertical-alignment: center;
                         horizontal-stretch: 1;

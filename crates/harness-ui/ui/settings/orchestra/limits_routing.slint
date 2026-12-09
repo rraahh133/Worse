@@ -25,14 +25,14 @@ component UnboxedRow inherits HorizontalLayout {
         Text {
             text: root.headline;
             font-family: OrLook.font;
-            font-size: 14px;
+            font-size: 15px;
             font-weight: 600;
             color: OrLook.on-surface;
         }
         if root.supporting != "": Text {
             text: root.supporting;
             font-family: OrLook.font;
-            font-size: 14px;
+            font-size: 15px;
             color: OrLook.on-surface-variant;
             wrap: word-wrap;
         }
@@ -60,7 +60,7 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
         Text {
             text: OrchestraUi.has-helpers ? @tr("Limits") : @tr("Defaults");
             font-family: OrLook.font;
-            font-size: 12px;
+            font-size: 13px;
             font-weight: 600;
             color: OrLook.on-surface-variant;
         }
@@ -265,7 +265,7 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
             Text {
                 text: DecisionUi.note;
                 font-family: OrLook.font;
-                font-size: 12px;
+                font-size: 13px;
                 color: OrLook.on-surface-variant;
                 wrap: word-wrap;
             }
@@ -278,21 +278,21 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
             Text {
                 text: @tr("Shared helper instructions");
                 font-family: OrLook.font;
-                font-size: 14px;
+                font-size: 15px;
                 font-weight: 600;
                 color: OrLook.on-surface;
             }
             Text {
                 text: @tr("Appended to every delegated task across the team (Markdown).");
                 font-family: OrLook.font;
-                font-size: 14px;
+                font-size: 15px;
                 color: OrLook.on-surface-variant;
             }
             InstructionsBox { text: root.instr; }
             Text {
                 text: @tr("{0} lines · Markdown", OrchestraUi.line-count(root.instr));
                 font-family: OrLook.font;
-                font-size: 12px;
+                font-size: 13px;
                 color: OrLook.on-surface-variant;
             }
         }
@@ -307,7 +307,7 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
                 Text {
                     text: @tr("Delegation routes ({0})", OrchestraUi.connections.length);
                     font-family: OrLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     font-weight: 600;
                     color: OrLook.on-surface;
                     vertical-alignment: center;
@@ -320,7 +320,7 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
                 Text {
                     text: c.from-name;
                     font-family: OrLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     color: OrLook.on-surface;
                     vertical-alignment: center;
                 }
@@ -335,14 +335,14 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
                 Text {
                     text: c.to-name;
                     font-family: OrLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     color: OrLook.on-surface;
                     vertical-alignment: center;
                 }
                 Text {
                     text: "· " + OrchestraUi.route-label(c.role);
                     font-family: OrLook.mono;
-                    font-size: 12px;
+                    font-size: 13px;
                     color: OrLook.on-surface-variant;
                     vertical-alignment: center;
                     horizontal-stretch: 1;

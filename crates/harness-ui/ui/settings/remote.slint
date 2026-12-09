@@ -32,14 +32,14 @@ export component RemotePage inherits VerticalLayout {
         }
         Text {
             text: "Continue your work from your phone or another computer.";
-            font-size: 13px;
+            font-size: 14px;
             color: Theme.muted;
             wrap: word-wrap;
         }
     }
     if RemoteUi.note != "": Text {
         text: RemoteUi.note;
-        font-size: 12px;
+        font-size: 13px;
         color: Theme.destructive-surface-foreground;
         wrap: word-wrap;
     }
@@ -52,7 +52,7 @@ export component RemotePage inherits VerticalLayout {
         alignment: start;
         Text {
             text: (RemoteUi.advanced-open ? "▾ " : "▸ ") + "Advanced";
-            font-size: 12px;
+            font-size: 13px;
             font-weight: Theme.weight-medium;
             color: Theme.muted;
             TouchArea {

@@ -15,13 +15,13 @@ export component TableHead inherits HorizontalLayout {
         spacing: 2px;
         Text {
             text: root.title;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: Theme.weight-semibold;
             color: Theme.foreground;
         }
         Text {
             text: root.sub;
-            font-size: 11px;
+            font-size: 12px;
             color: Theme.icon-subtlest;
         }
     }
@@ -48,7 +48,7 @@ export component ActionBar inherits Rectangle {
         spacing: 12px;
         Text {
             text: root.text;
-            font-size: 12px;
+            font-size: 13px;
             color: Theme.foreground-subtle;
             vertical-alignment: center;
             horizontal-stretch: 1;
@@ -62,7 +62,7 @@ export component ActionBar inherits Rectangle {
 export component LinkText inherits Text {
     in property <color> tint: Theme.accent-fg;
     callback clicked();
-    font-size: 11px;
+    font-size: 12px;
     color: lta.has-hover ? root.tint.brighter(0.2) : root.tint;
     vertical-alignment: center;
     accessible-role: button;
@@ -96,13 +96,13 @@ export component EmptyBody inherits VerticalLayout {
     }
     Text {
         text: root.title;
-        font-size: 13px;
+        font-size: 14px;
         color: Theme.foreground-subtle;
         horizontal-alignment: center;
     }
     Text {
         text: root.hint;
-        font-size: 12px;
+        font-size: 13px;
         color: Theme.icon-subtlest;
         horizontal-alignment: center;
     }

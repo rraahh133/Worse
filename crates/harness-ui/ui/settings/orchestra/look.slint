@@ -126,7 +126,7 @@ export component OrButton inherits Rectangle {
         Text {
             text: root.text;
             font-family: OrLook.font;
-            font-size: 14px;
+            font-size: 15px;
             font-weight: root.variant == "filled" ? 700 : 600;
             color: !root.enabled ? OrLook.on-surface-variant
                 : root.variant == "filled" ? OrLook.on-primary
@@ -206,7 +206,7 @@ export component OrFab inherits Rectangle {
         Text {
             text: root.text;
             font-family: OrLook.font;
-            font-size: 14px;
+            font-size: 15px;
             font-weight: 700;
             color: root.enabled ? OrLook.on-primary : OrLook.on-surface-variant;
             vertical-alignment: center;
@@ -311,7 +311,7 @@ export component OrChip inherits Rectangle {
         Text {
             text: root.text;
             font-family: OrLook.font;
-            font-size: 12px;
+            font-size: 13px;
             font-weight: 600;
             color: root.selected ? OrLook.on-secondary-container : OrLook.on-surface;
             vertical-alignment: center;

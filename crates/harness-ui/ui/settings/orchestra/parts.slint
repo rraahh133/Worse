@@ -26,7 +26,7 @@ export component OCard inherits Rectangle {
             padding-right: 16px;
             Text {
                 text: root.title;
-                font-size: 13px;
+                font-size: 14px;
                 font-weight: Theme.weight-semibold;
                 color: Theme.foreground;
                 vertical-alignment: center;
@@ -36,7 +36,7 @@ export component OCard inherits Rectangle {
             }
             Text {
                 text: root.note;
-                font-size: 11px;
+                font-size: 12px;
                 color: Theme.icon-subtlest;
                 vertical-alignment: center;
             }
@@ -60,12 +60,12 @@ export component ORow inherits HorizontalLayout {
         spacing: 3px;
         Text {
             text: root.label;
-            font-size: 13px;
+            font-size: 14px;
             color: Theme.foreground;
         }
         if root.description != "": Text {
             text: root.description;
-            font-size: 12px;
+            font-size: 13px;
             color: Theme.muted;
             wrap: word-wrap;
         }
@@ -103,7 +103,7 @@ export component OStepper inherits Rectangle {
             background: dta.has-hover && root.can-dec ? Theme.surface-hover : transparent;
             Text {
                 text: "–"; font-family: "Segoe UI Symbol";
-                font-size: 13px;
+                font-size: 14px;
                 color: root.can-dec ? Theme.muted : Theme.icon-subtlest;
             }
             dta := TouchArea {
@@ -115,7 +115,7 @@ export component OStepper inherits Rectangle {
         Text {
             width: 40px;
             text: root.text;
-            font-size: 13px;
+            font-size: 14px;
             color: Theme.foreground;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -127,7 +127,7 @@ export component OStepper inherits Rectangle {
             background: ita.has-hover && root.can-inc ? Theme.surface-hover : transparent;
             Text {
                 text: "+";
-                font-size: 13px;
+                font-size: 14px;
                 color: root.can-inc ? Theme.muted : Theme.icon-subtlest;
             }
             ita := TouchArea {
@@ -155,7 +155,7 @@ export component OButton inherits Rectangle {
     accessible-action-default => { if root.enabled { root.clicked(); } }
     bl := Text {
         text: root.text;
-        font-size: 12px;
+        font-size: 13px;
         font-weight: Theme.weight-semibold;
         color: Theme.foreground;
         accessible-role: none;
@@ -176,7 +176,7 @@ export component OPill inherits Rectangle {
     background: root.tint.with-alpha(0.12);
     pl := Text {
         text: root.text;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: Theme.weight-semibold;
         color: root.tint;
     }
@@ -218,7 +218,7 @@ export component OSegmented inherits Rectangle {
             accessible-action-default => { root.select(o.id); }
             st := Text {
                 text: o.label;
-                font-size: 12px;
+                font-size: 13px;
                 color: o.id == root.current ? Theme.foreground : Theme.muted;
                 accessible-role: none;
             }
@@ -253,13 +253,13 @@ export component OAgentSelect inherits Rectangle {
         }
         Text {
             text: root.current == "" ? @tr("Auto (first connected)") : OrchestraUi.agent-name(root.current);
-            font-size: 12px;
+            font-size: 13px;
             color: Theme.foreground;
             vertical-alignment: center;
         }
         Text {
             text: "▾"; font-family: "Segoe UI Symbol";
-            font-size: 11px;
+            font-size: 12px;
             color: Theme.muted;
             vertical-alignment: center;
         }
@@ -336,7 +336,7 @@ export component InstructionsBox inherits Rectangle {
         y: 12px;
         width: parent.width - 24px;
         text: "Claim paths before editing.\nReport frame ids or files changed when you finish.\nNever run cargo clean. Ask before pushing to main.";
-        font-size: 12px;
+        font-size: 13px;
         color: Theme.icon-subtlest;
         wrap: word-wrap;
         accessible-role: none;
@@ -348,7 +348,7 @@ export component InstructionsBox inherits Rectangle {
         text: root.text;
         single-line: false;
         wrap: word-wrap;
-        font-size: 12px;
+        font-size: 13px;
         color: Theme.foreground-subtle;
         accessible-label: @tr("Subagent instructions");
         edited => {

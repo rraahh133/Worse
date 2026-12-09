@@ -55,7 +55,7 @@ component RecordRow inherits Rectangle {
         Text {
             text: root.item.time;
             width: 62px;
-            font-size: 11px;
+            font-size: 12px;
             font-family: Theme.mono-font;
             color: Theme.icon-subtlest;
             vertical-alignment: center;
@@ -63,7 +63,7 @@ component RecordRow inherits Rectangle {
         Text {
             text: root.item.kind;
             width: 54px;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: Theme.weight-semibold;
             color: root.item.kind == "prompt" ? Theme.accent : Theme.foreground-subtle;
             vertical-alignment: center;
@@ -71,7 +71,7 @@ component RecordRow inherits Rectangle {
         Text {
             text: root.item.agent;
             width: 110px;
-            font-size: 12px;
+            font-size: 13px;
             color: Theme.foreground-subtle;
             vertical-alignment: center;
             overflow: elide;
@@ -79,14 +79,14 @@ component RecordRow inherits Rectangle {
         Text {
             text: root.item.title;
             horizontal-stretch: 1;
-            font-size: 12px;
+            font-size: 13px;
             color: Theme.foreground;
             vertical-alignment: center;
             overflow: elide;
         }
         Text {
             text: root.item.size;
-            font-size: 11px;
+            font-size: 12px;
             font-family: Theme.mono-font;
             color: root.item.warn ? Theme.destructive : Theme.muted;
             vertical-alignment: center;
@@ -169,7 +169,7 @@ export component DebugPage inherits VerticalLayout {
             }
             if DebugUi.summary != "": Text {
                 text: DebugUi.summary;
-                font-size: 12px;
+                font-size: 13px;
                 font-family: Theme.mono-font;
                 color: Theme.foreground;
                 wrap: word-wrap;
@@ -184,7 +184,7 @@ export component DebugPage inherits VerticalLayout {
                 border-color: Theme.border;
                 if DebugUi.rows.length == 0: Text {
                     text: @tr("Nothing recorded yet. Turn on debug mode, send a message, then Refresh.");
-                    font-size: 12px;
+                    font-size: 13px;
                     color: Theme.muted;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -217,7 +217,7 @@ export component DebugPage inherits VerticalLayout {
                         read-only: true;
                         wrap: word-wrap;
                         single-line: false;
-                        font-size: 12px;
+                        font-size: 13px;
                         font-family: Theme.mono-font;
                         color: Theme.foreground;
                         selection-background-color: Theme.accent.with-alpha(0.35);
@@ -226,7 +226,7 @@ export component DebugPage inherits VerticalLayout {
             }
             if DebugUi.path != "": Text {
                 text: DebugUi.path;
-                font-size: 11px;
+                font-size: 12px;
                 font-family: Theme.mono-font;
                 color: Theme.icon-subtlest;
                 overflow: elide;

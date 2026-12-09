@@ -59,7 +59,7 @@ export component OrchestraHelperSheet inherits Rectangle {
                                 ? @tr("Reports to {0}", OrchestraUi.sheet-parent-name)
                                 : @tr("Helper agent in this workspace");
                         font-family: OrLook.font;
-                        font-size: 14px;
+                        font-size: 15px;
                         color: OrLook.on-surface-variant;
                     }
                 }
@@ -105,7 +105,7 @@ export component OrchestraHelperSheet inherits Rectangle {
                                 Text {
                                     text: @tr("Model");
                                     font-family: OrLook.font;
-                                    font-size: 12px;
+                                    font-size: 13px;
                                     font-weight: 600;
                                     color: OrLook.on-surface-variant;
                                 }
@@ -114,7 +114,7 @@ export component OrchestraHelperSheet inherits Rectangle {
                                         ? @tr("Uses {0}'s default: {1}", OrchestraUi.sheet-agent-name, OrchestraUi.sheet-agent-model)
                                         : @tr("Uses {0}'s default model", OrchestraUi.sheet-agent-name);
                                     font-family: OrLook.font;
-                                    font-size: 14px;
+                                    font-size: 15px;
                                     color: OrLook.on-surface;
                                     wrap: word-wrap;
                                 }
@@ -138,7 +138,7 @@ export component OrchestraHelperSheet inherits Rectangle {
                                 ? @tr("What should {0} use it for?", OrchestraUi.sheet-parent-name)
                                 : @tr("What should your main agent use it for?");
                             font-family: OrLook.font;
-                            font-size: 12px;
+                            font-size: 13px;
                             font-weight: 600;
                             color: OrLook.primary;
                         }
@@ -154,7 +154,7 @@ export component OrchestraHelperSheet inherits Rectangle {
                                 ? @tr("Shown to {0} when deciding who gets a task.", OrchestraUi.sheet-parent-name)
                                 : @tr("Shown to the leader when deciding who gets a task.");
                             font-family: OrLook.font;
-                            font-size: 12px;
+                            font-size: 13px;
                             color: OrLook.on-surface-variant;
                         }
                     }
@@ -165,7 +165,7 @@ export component OrchestraHelperSheet inherits Rectangle {
                         Text {
                             text: @tr("Role");
                             font-family: OrLook.font;
-                            font-size: 12px;
+                            font-size: 13px;
                             font-weight: 600;
                             color: OrLook.on-surface-variant;
                         }
@@ -199,7 +199,7 @@ export component OrchestraHelperSheet inherits Rectangle {
                                 ? @tr("Preview: how {0} sees this helper", OrchestraUi.sheet-parent-name)
                                 : @tr("Preview: how your leader sees this helper");
                             font-family: OrLook.font;
-                            font-size: 12px;
+                            font-size: 13px;
                             font-weight: 600;
                             color: OrLook.on-surface-variant;
                         }
@@ -221,7 +221,7 @@ export component OrchestraHelperSheet inherits Rectangle {
                                         text: OrchestraUi.sheet-agent + " (" + OrchestraUi.role-tech-id(OrchestraUi.sheet-role)
                                             + (OrchestraUi.sheet-agent-model != "" ? " · " + OrchestraUi.sheet-agent-model : "") + ")";
                                         font-family: OrLook.mono;
-                                        font-size: 12px;
+                                        font-size: 13px;
                                         font-weight: 600;
                                         color: OrLook.on-surface;
                                         wrap: word-wrap;
@@ -231,7 +231,7 @@ export component OrchestraHelperSheet inherits Rectangle {
                                             ? "\"" + OrchestraUi.sheet-instructions + "\""
                                             : @tr("\"General delegated tasks\"");
                                         font-family: OrLook.mono;
-                                        font-size: 12px;
+                                        font-size: 13px;
                                         color: OrLook.on-surface-variant;
                                         wrap: word-wrap;
                                     }

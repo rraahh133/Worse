@@ -88,7 +88,7 @@ export component ArchivePage inherits VerticalLayout {
                             max-width: root.stacked ? 100000px : 250px;
                             horizontal-stretch: root.stacked ? 1 : 0;
                             text: a.title;
-                            font-size: 12px;
+                            font-size: 13px;
                             color: Theme.foreground-subtle;
                             vertical-alignment: center;
                             overflow: elide;
@@ -96,7 +96,7 @@ export component ArchivePage inherits VerticalLayout {
                         if !root.stacked: Text {
                             width: 150px;
                             text: a.project;
-                            font-size: 11px;
+                            font-size: 12px;
                             color: Theme.muted;
                             vertical-alignment: center;
                             overflow: elide;
@@ -114,7 +114,7 @@ export component ArchivePage inherits VerticalLayout {
                             }
                             Text {
                                 text: a.agent;
-                                font-size: 11px;
+                                font-size: 12px;
                                 color: Theme.foreground-subtle;
                                 vertical-alignment: center;
                                 overflow: elide;
@@ -123,7 +123,7 @@ export component ArchivePage inherits VerticalLayout {
                         Text {
                             width: 130px;
                             text: a.updated;
-                            font-size: 11px;
+                            font-size: 12px;
                             color: Theme.icon-subtlest;
                             vertical-alignment: center;
                             overflow: elide;

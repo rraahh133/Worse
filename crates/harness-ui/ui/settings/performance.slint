@@ -38,13 +38,13 @@ component TableHead inherits HorizontalLayout {
         horizontal-stretch: 1;
         Text {
             text: root.title;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: Theme.weight-semibold;
             color: Theme.foreground;
         }
         Text {
             text: root.sub;
-            font-size: 11px;
+            font-size: 12px;
             color: Theme.icon-subtlest;
         }
     }
@@ -61,7 +61,7 @@ component TrackRow inherits HorizontalLayout {
     spacing: 12px;
     Text {
         text: root.name;
-        font-size: 12px;
+        font-size: 13px;
         font-family: Theme.mono-font;
         color: Theme.foreground;
         width: 210px;
@@ -70,7 +70,7 @@ component TrackRow inherits HorizontalLayout {
     }
     Text {
         text: root.detail;
-        font-size: 12px;
+        font-size: 13px;
         color: Theme.foreground-subtle;
         horizontal-stretch: 1;
         vertical-alignment: center;
@@ -78,7 +78,7 @@ component TrackRow inherits HorizontalLayout {
     }
     Text {
         text: root.kind;
-        font-size: 11px;
+        font-size: 12px;
         color: Theme.icon-subtlest;
         vertical-alignment: center;
         horizontal-alignment: right;
@@ -152,7 +152,7 @@ export component PerformancePage inherits VerticalLayout {
                     spacing: 8px;
                     Text {
                         text: PerformanceUi.recording ? PerformanceUi.elapsed : @tr("{0} slices captured", PerformanceUi.slices);
-                        font-size: 11px;
+                        font-size: 12px;
                         color: Theme.muted;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
@@ -174,7 +174,7 @@ export component PerformancePage inherits VerticalLayout {
                 }
                 if PerformanceUi.last-path != "": Text {
                     text: PerformanceUi.last-path;
-                    font-size: 11px;
+                    font-size: 12px;
                     font-family: Theme.mono-font;
                     color: Theme.foreground-subtle;
                     wrap: word-wrap;
@@ -190,7 +190,7 @@ export component PerformancePage inherits VerticalLayout {
                 }
                 Text {
                     text: @tr("Then drag the file onto ui.perfetto.dev. Nothing leaves this machine.");
-                    font-size: 11px;
+                    font-size: 12px;
                     color: Theme.icon-subtlest;
                     wrap: word-wrap;
                 }

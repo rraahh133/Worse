@@ -84,7 +84,7 @@ export component ModeOptionCard inherits Rectangle {
                 Text {
                     text: root.choice.title;
                     font-family: AgLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     font-weight: root.selected ? 600 : 500;
                     color: !root.enabled ? AgLook.muted : AgLook.fg;
                     vertical-alignment: center;
@@ -103,7 +103,7 @@ export component ModeOptionCard inherits Rectangle {
                             Text {
                                 text: @tr("Recommended");
                                 font-family: AgLook.font;
-                                font-size: 12px;
+                                font-size: 13px;
                                 font-weight: 600;
                                 color: AgLook.accent;
                                 vertical-alignment: center;
@@ -116,7 +116,7 @@ export component ModeOptionCard inherits Rectangle {
             Text {
                 text: root.choice.description;
                 font-family: AgLook.font;
-                font-size: 13px;
+                font-size: 14px;
                 color: !root.enabled ? AgLook.muted : (root.selected || ta.has-hover ? AgLook.fg-sub : AgLook.muted);
                 wrap: word-wrap;
                 accessible-role: none;
@@ -127,7 +127,7 @@ export component ModeOptionCard inherits Rectangle {
             Text {
                 text: root.choice.code;
                 font-family: AgLook.mono;
-                font-size: 12px;
+                font-size: 13px;
                 color: ta.has-hover && root.enabled ? AgLook.fg-sub : AgLook.muted;
                 vertical-alignment: center;
                 accessible-role: none;
@@ -154,14 +154,14 @@ export component DefaultsCard inherits Rectangle {
                 Text {
                     text: @tr("Default model");
                     font-family: AgLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     font-weight: 600;
                     color: AgLook.fg;
                 }
                 Text {
                     text: @tr("Used when you start a new chat with {0}.", root.card.name);
                     font-family: AgLook.font;
-                    font-size: 13px;
+                    font-size: 14px;
                     color: AgLook.muted;
                     wrap: word-wrap;
                 }
@@ -188,14 +188,14 @@ export component DefaultsCard inherits Rectangle {
                 Text {
                     text: @tr("Approval mode");
                     font-family: AgLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     font-weight: 600;
                     color: AgLook.fg;
                 }
                 Text {
                     text: @tr("Choose what {0} can do before asking you. Applies to new sessions.", root.card.name);
                     font-family: AgLook.font;
-                    font-size: 13px;
+                    font-size: 14px;
                     color: AgLook.muted;
                     wrap: word-wrap;
                 }
@@ -203,7 +203,7 @@ export component DefaultsCard inherits Rectangle {
             if root.card.mode-choices.length == 0: Text {
                 text: @tr("Approval modes appear after {0} starts once.", root.card.name);
                 font-family: AgLook.font;
-                font-size: 13px;
+                font-size: 14px;
                 color: AgLook.muted;
             }
             VerticalLayout {

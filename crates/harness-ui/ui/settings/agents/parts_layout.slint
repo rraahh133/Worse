@@ -68,7 +68,7 @@ export component AccountChip inherits Rectangle {
         }
         Text {
             text: root.text;
-            font-size: 11px;
+            font-size: 12px;
             color: Theme.foreground-subtle;
             vertical-alignment: center;
             accessible-role: none;
@@ -93,7 +93,7 @@ export component AccountChip inherits Rectangle {
 }
 
 export component Hint inherits Text {
-    font-size: 11px;
+    font-size: 12px;
     color: Theme.icon-subtlest;
     wrap: word-wrap;
 }
@@ -123,7 +123,7 @@ export component SectionHead inherits HorizontalLayout {
     spacing: 7px;
     Text {
         text: root.title;
-        font-size: 12.5px;
+        font-size: 13.5px;
         font-weight: Theme.weight-semibold;
         color: Theme.foreground;
         vertical-alignment: center;
@@ -167,7 +167,7 @@ export component SectionCard inherits Rectangle {
             padding-right: 16px;
             Text {
                 text: root.title;
-                font-size: 13px;
+                font-size: 14px;
                 font-weight: Theme.weight-semibold;
                 color: Theme.foreground;
                 vertical-alignment: center;
@@ -175,7 +175,7 @@ export component SectionCard inherits Rectangle {
             }
             Text {
                 text: root.note;
-                font-size: 11px;
+                font-size: 12px;
                 color: Theme.icon-subtlest;
                 vertical-alignment: center;
                 overflow: elide;
@@ -202,7 +202,7 @@ export component ManageRow inherits HorizontalLayout {
         horizontal-stretch: 1;
         Text {
             text: root.name;
-            font-size: 13px;
+            font-size: 14px;
             color: Theme.foreground;
             overflow: elide;
         }
@@ -212,7 +212,7 @@ export component ManageRow inherits HorizontalLayout {
             Text {
                 text: root.sub;
                 font-family: Theme.mono-font;
-                font-size: 11px;
+                font-size: 12px;
                 color: Theme.icon-subtlest;
                 vertical-alignment: center;
                 overflow: elide;
@@ -228,7 +228,7 @@ export component ManageRow inherits HorizontalLayout {
             }
             Text {
                 text: root.state;
-                font-size: 11px;
+                font-size: 12px;
                 color: Theme.muted;
                 vertical-alignment: center;
             }
@@ -246,14 +246,14 @@ export component LabeledField inherits VerticalLayout {
         alignment: start;
         Text {
             text: root.title;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: Theme.weight-medium;
             color: Theme.foreground-subtle;
             vertical-alignment: center;
         }
         if root.hint != "": Text {
             text: root.hint;
-            font-size: 10px;
+            font-size: 11px;
             color: Theme.icon-subtlest;
             vertical-alignment: center;
         }
@@ -297,14 +297,14 @@ export component PresetTile inherits Rectangle {
             spacing: 1px;
             Text {
                 text: root.name;
-                font-size: 11.5px;
+                font-size: 12.5px;
                 font-weight: Theme.weight-medium;
                 color: Theme.foreground;
                 overflow: elide;
             }
             Text {
                 text: root.tag;
-                font-size: 9.5px;
+                font-size: 10.5px;
                 color: Theme.icon-subtlest;
                 overflow: elide;
             }
@@ -314,7 +314,7 @@ export component PresetTile inherits Rectangle {
 
 export component LinkText inherits Text {
     callback clicked;
-    font-size: 11px;
+    font-size: 12px;
     color: lta.has-hover ? Theme.foreground : Theme.primary;
     vertical-alignment: center;
     accessible-role: button;

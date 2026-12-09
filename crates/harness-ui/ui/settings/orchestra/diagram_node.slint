@@ -55,7 +55,7 @@ export component DiagramNodeCard inherits Rectangle {
                 Text {
                     text: root.node.name;
                     font-family: OrLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     font-weight: 600;
                     color: root.selected ? OrLook.on-secondary-container : OrLook.on-surface;
                     overflow: elide;
@@ -64,7 +64,7 @@ export component DiagramNodeCard inherits Rectangle {
                 if root.node.model-label != "": Text {
                     text: root.node.model-label;
                     font-family: OrLook.font;
-                    font-size: 12px;
+                    font-size: 13px;
                     color: OrLook.on-surface-variant;
                     overflow: elide;
                     accessible-role: none;
@@ -101,7 +101,7 @@ export component DiagramNodeCard inherits Rectangle {
                 Text {
                     text: @tr("{0} running", root.node.running);
                     font-family: OrLook.font;
-                    font-size: 12px;
+                    font-size: 13px;
                     font-weight: 600;
                     color: OrLook.success;
                     accessible-role: none;
@@ -113,7 +113,7 @@ export component DiagramNodeCard inherits Rectangle {
                     : root.node.role == 3 ? @tr("Planner")
                     : root.node.muted ? @tr("Disabled") : @tr("Idle");
                 font-family: OrLook.font;
-                font-size: 12px;
+                font-size: 13px;
                 font-weight: root.node.role == 2 ? 600 : 400;
                 color: root.node.role == 2 ? OrLook.success : OrLook.on-surface-variant;
                 accessible-role: none;
@@ -123,7 +123,7 @@ export component DiagramNodeCard inherits Rectangle {
                     ? (root.node.sub-count == 1 ? @tr("1 sub-helper") : @tr("{0} sub-helpers", root.node.sub-count))
                     : root.node.depth >= 2 ? @tr("depth {0}", root.node.depth) : "";
                 font-family: root.node.depth >= 2 && root.node.sub-count == 0 ? OrLook.mono : OrLook.font;
-                font-size: 12px;
+                font-size: 13px;
                 color: OrLook.on-surface-variant;
                 accessible-role: none;
             }

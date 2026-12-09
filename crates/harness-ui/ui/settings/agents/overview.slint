@@ -56,7 +56,7 @@ component AgentListRow inherits Rectangle {
             Text {
                 text: root.card.name;
                 font-family: AgLook.font;
-                font-size: 14px;
+                font-size: 15px;
                 font-weight: 600;
                 color: root.card.status-kind == 2 ? AgLook.fg-sub : AgLook.fg;
                 overflow: elide;
@@ -65,7 +65,7 @@ component AgentListRow inherits Rectangle {
             Text {
                 text: root.subtitle;
                 font-family: AgLook.font;
-                font-size: 13px;
+                font-size: 14px;
                 color: AgLook.muted;
                 overflow: elide;
                 accessible-role: none;
@@ -113,7 +113,7 @@ component UninstalledRow inherits Rectangle {
             Text {
                 text: root.card.name;
                 font-family: AgLook.font;
-                font-size: 14px;
+                font-size: 15px;
                 font-weight: 600;
                 color: AgLook.fg;
                 overflow: elide;
@@ -121,7 +121,7 @@ component UninstalledRow inherits Rectangle {
             Text {
                 text: root.card.summary;
                 font-family: AgLook.font;
-                font-size: 13px;
+                font-size: 14px;
                 color: AgLook.muted;
                 overflow: elide;
             }
@@ -207,7 +207,7 @@ component ActionCardRow inherits Rectangle {
             Text {
                 text: root.title;
                 font-family: AgLook.font;
-                font-size: 14px;
+                font-size: 15px;
                 font-weight: 600;
                 color: AgLook.fg;
                 overflow: elide;
@@ -216,7 +216,7 @@ component ActionCardRow inherits Rectangle {
             Text {
                 text: root.subtitle;
                 font-family: AgLook.font;
-                font-size: 13px;
+                font-size: 14px;
                 color: AgLook.muted;
                 overflow: elide;
                 accessible-role: none;
@@ -225,7 +225,7 @@ component ActionCardRow inherits Rectangle {
         Text {
             text: root.action-text;
             font-family: AgLook.font;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 600;
             color: ta.has-hover ? AgLook.fg : AgLook.fg-sub;
             vertical-alignment: center;
@@ -256,7 +256,7 @@ export component AgentsOverview inherits VerticalLayout {
             Text {
                 text: @tr("Choose which coding agents Harness can use and how each one starts new sessions.");
                 font-family: AgLook.font;
-                font-size: 13px;
+                font-size: 14px;
                 color: AgLook.muted;
                 wrap: word-wrap;
             }
@@ -293,7 +293,7 @@ export component AgentsOverview inherits VerticalLayout {
         Text {
             text: @tr("Your agents");
             font-family: AgLook.font;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 600;
             color: AgLook.fg-sub;
         }
@@ -325,7 +325,7 @@ export component AgentsOverview inherits VerticalLayout {
                     Text {
                         text: @tr("No coding agents installed yet. Click + Add agent or set one up below.");
                         font-family: AgLook.font;
-                        font-size: 13px;
+                        font-size: 14px;
                         color: AgLook.muted;
                         horizontal-alignment: center;
                         vertical-alignment: center;
@@ -340,7 +340,7 @@ export component AgentsOverview inherits VerticalLayout {
         Text {
             text: @tr("More agents");
             font-family: AgLook.font;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 600;
             color: AgLook.fg-sub;
         }

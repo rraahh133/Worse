@@ -58,7 +58,7 @@ export component OrchestraHeroTree inherits Rectangle {
                     if OrchestraUi.primary-leader-model != "": Text {
                         text: "· " + OrchestraUi.primary-leader-model;
                         font-family: OrLook.font;
-                        font-size: 14px;
+                        font-size: 15px;
                         color: OrLook.on-surface-variant;
                         vertical-alignment: center;
                     }
@@ -72,7 +72,7 @@ export component OrchestraHeroTree inherits Rectangle {
                                 ? @tr("Leads your chats ({0} leaders total) and hands tasks to {1} helpers below", OrchestraUi.leader-count, OrchestraUi.helper-count)
                                 : @tr("Leads your chats and hands tasks to {0} helpers below", OrchestraUi.helper-count);
                     font-family: OrLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     color: OrLook.on-surface-variant;
                     wrap: word-wrap;
                 }
@@ -146,7 +146,7 @@ export component OrchestraHeroTree inherits Rectangle {
                 Text {
                     text: @tr("Pick any enabled agent from Settings › Agents");
                     font-family: OrLook.font;
-                    font-size: 14px;
+                    font-size: 15px;
                     color: OrLook.on-surface-variant;
                     vertical-alignment: center;
                 }

@@ -155,7 +155,7 @@ export component Canvas inherits Rectangle {
                     background: OrchestraUi.role-color(n.role).with-alpha(0.18);
                     Text {
                         text: n.initial;
-                        font-size: 13px * root.zoom;
+                        font-size: 14px * root.zoom;
                         font-weight: Theme.weight-semibold;
                         color: OrchestraUi.role-color(n.role);
                         horizontal-alignment: center;
@@ -168,14 +168,14 @@ export component Canvas inherits Rectangle {
                 spacing: 1px;
                 Text {
                     text: n.name;
-                    font-size: 13px * root.zoom;
+                    font-size: 14px * root.zoom;
                     font-weight: Theme.weight-semibold;
                     color: Theme.foreground;
                     overflow: elide;
                 }
                 Text {
                     text: OrchestraUi.role-label(n.role);
-                    font-size: 11px * root.zoom;
+                    font-size: 12px * root.zoom;
                     color: OrchestraUi.role-color(n.role);
                     overflow: elide;
                 }

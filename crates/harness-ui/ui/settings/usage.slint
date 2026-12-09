@@ -23,7 +23,7 @@ export component UsagePage inherits VerticalLayout {
             }
             Text {
                 text: "Plan limits of every subscription signed in to Harness. API providers are not listed.";
-                font-size: 13px;
+                font-size: 14px;
                 color: Theme.muted;
                 wrap: word-wrap;
             }
@@ -38,7 +38,7 @@ export component UsagePage inherits VerticalLayout {
     }
     if ChatUi.plan-simple.length == 0: Text {
         text: "Checking plan usage…";
-        font-size: 13px;
+        font-size: 14px;
         color: Theme.foreground-subtle;
     }
     for p in ChatUi.plan-limits: RCard {
@@ -51,13 +51,13 @@ export component UsagePage inherits VerticalLayout {
             spacing: 14px;
             if p.error != "": Text {
                 text: p.error;
-                font-size: 12px;
+                font-size: 13px;
                 color: Theme.warning-surface-foreground;
                 wrap: word-wrap;
             }
             if p.id == "codex" && p.summary != "": Text {
                 text: p.summary;
-                font-size: 12px;
+                font-size: 13px;
                 color: Theme.foreground-subtle;
                 wrap: word-wrap;
             }
@@ -65,7 +65,7 @@ export component UsagePage inherits VerticalLayout {
                 spacing: 10px;
                 Text {
                     text: p.reset_text;
-                    font-size: 12px;
+                    font-size: 13px;
                     color: Theme.foreground-subtle;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
@@ -86,13 +86,13 @@ export component UsagePage inherits VerticalLayout {
             }
             if p.id == "codex" && p.reset_count > 0 && !p.reset_eligible: Text {
                 text: @tr("Sign in to Codex and refresh usage to verify your account.");
-                font-size: 12px;
+                font-size: 13px;
                 color: Theme.foreground-subtle;
                 wrap: word-wrap;
             }
             if p.id == "codex" && ChatUi.codex-reset-message != "": Text {
                 text: ChatUi.codex-reset-message;
-                font-size: 12px;
+                font-size: 13px;
                 color: ChatUi.codex-reset-error ? Theme.warning-surface-foreground : Theme.foreground-subtle;
                 wrap: word-wrap;
             }
@@ -132,7 +132,7 @@ export component UsagePage inherits VerticalLayout {
                 spacing: 8px;
                 Text {
                     text: s.label;
-                    font-size: 13px;
+                    font-size: 14px;
                     color: Theme.foreground;
                     vertical-alignment: center;
                     overflow: elide;
@@ -140,7 +140,7 @@ export component UsagePage inherits VerticalLayout {
                 }
                 Text {
                     text: s.detail;
-                    font-size: 12px;
+                    font-size: 13px;
                     vertical-alignment: center;
                     color: s.warn ? Theme.warning-surface-foreground : Theme.foreground-subtle;
                 }

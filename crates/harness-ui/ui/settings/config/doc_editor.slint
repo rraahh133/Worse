@@ -21,7 +21,7 @@ export component CodeEditor inherits Rectangle {
     probe := Text {
         visible: false;
         text: "0";
-        font-size: 12px;
+        font-size: 13px;
         font-family: Theme.mono-font;
     }
     sv := ScrollView {
@@ -41,7 +41,7 @@ export component CodeEditor inherits Rectangle {
             width: 34px;
             height: root.line-h;
             text: i + 1;
-            font-size: 12px;
+            font-size: 13px;
             font-family: Theme.mono-font;
             color: Theme.icon-subtlest;
             horizontal-alignment: right;
@@ -55,7 +55,7 @@ export component CodeEditor inherits Rectangle {
             single-line: false;
             wrap: no-wrap;
             color: Theme.foreground-subtle;
-            font-size: 12px;
+            font-size: 13px;
             font-family: Theme.mono-font;
             selection-background-color: Theme.text-selection;
             accessible-label: root.label;
@@ -81,7 +81,7 @@ export component ScopeTab inherits Rectangle {
     }
     t := Text {
         text: root.text;
-        font-size: 13px;
+        font-size: 14px;
         color: root.active || ta.has-hover ? Theme.foreground : Theme.foreground-subtlest;
         vertical-alignment: center;
     }

@@ -27,7 +27,7 @@ component QrBox inherits Rectangle {
     if !RemoteUi.has-relay-qr: Text {
         text: RemoteUi.relay-state == 1 ? "…" : "QR";
         color: Theme.icon-subtlest;
-        font-size: 12px;
+        font-size: 13px;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -60,7 +60,7 @@ export component ControlCard inherits RCard {
             alignment: center;
             Text {
                 text: "Device Name";
-                font-size: 13px;
+                font-size: 14px;
                 color: Theme.foreground;
             }
             name := TextField {
@@ -77,13 +77,13 @@ export component ControlCard inherits RCard {
                 alignment: start;
                 Text {
                     text: RemoteUi.relay-link != "" ? "Scan the code to open this device in Remote Control, or" : root.running ? RemoteUi.relay-text : "Turn on Remote Control to get a code for your phone.";
-                    font-size: 12px;
+                    font-size: 13px;
                     color: RemoteUi.relay-state == 3 ? RemoteLook.danger : Theme.muted;
                     wrap: word-wrap;
                 }
                 if RemoteUi.relay-link != "": Text {
                     text: copy-ta.pressed ? "copied" : "copy link";
-                    font-size: 12px;
+                    font-size: 13px;
                     color: Theme.accent;
                     copy-ta := TouchArea {
                         mouse-cursor: pointer;
@@ -98,13 +98,13 @@ export component ControlCard inherits RCard {
                 alignment: start;
                 Text {
                     text: "Pairing code";
-                    font-size: 12px;
+                    font-size: 13px;
                     color: Theme.muted;
                     vertical-alignment: center;
                 }
                 Text {
                     text: RemoteUi.relay-code;
-                    font-size: 14px;
+                    font-size: 15px;
                     font-weight: 600;
                     letter-spacing: 2px;
                     color: Theme.foreground;
@@ -112,7 +112,7 @@ export component ControlCard inherits RCard {
                 }
                 Text {
                     text: code-ta.pressed ? "copied" : "copy";
-                    font-size: 12px;
+                    font-size: 13px;
                     color: Theme.accent;
                     vertical-alignment: center;
                     code-ta := TouchArea {
@@ -181,7 +181,7 @@ export component ControlCard inherits RCard {
                     }
                     Text {
                         text: "Continue your work from another device. Scan the QR code or open the link below; the code also pairs the device and is valid for 10 minutes.";
-                        font-size: 12px;
+                        font-size: 13px;
                         color: Theme.muted;
                         wrap: word-wrap;
                     }
@@ -198,7 +198,7 @@ export component ControlCard inherits RCard {
                             Text {
                                 text: RemoteUi.relay-link;
                                 font-family: Theme.mono-font;
-                                font-size: 11px;
+                                font-size: 12px;
                                 color: Theme.muted;
                                 vertical-alignment: center;
                                 overflow: elide;
@@ -217,7 +217,7 @@ export component ControlCard inherits RCard {
                         spacing: 10px;
                         Text {
                             text: "Reset the link if it was shared by mistake: every device has to scan again.";
-                            font-size: 11px;
+                            font-size: 12px;
                             color: Theme.icon-subtlest;
                             wrap: word-wrap;
                             vertical-alignment: center;

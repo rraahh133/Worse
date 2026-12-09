@@ -42,7 +42,7 @@ export component AgentCardView inherits Rectangle {
                 horizontal-stretch: 1;
                 Text {
                     text: root.card.name;
-                    font-size: 13.5px;
+                    font-size: 14.5px;
                     font-weight: Theme.weight-semibold;
                     color: root.card.installed ? Theme.foreground : Theme.foreground-subtle;
                     overflow: elide;
@@ -50,7 +50,7 @@ export component AgentCardView inherits Rectangle {
                 Text {
                     property <string> model: root.card.model-label != "" ? root.card.model-label : root.card.model;
                     text: !root.card.installed ? (self.model != "" ? self.model + " · " : "") + (root.card.adapter-missing ? "ACP adapter missing" : "not found on PATH") : (self.model != "" ? self.model + " · " : "") + (root.card.version != "" ? "v" + root.card.version : "installed");
-                    font-size: 11px;
+                    font-size: 12px;
                     color: Theme.icon-subtlest;
                     overflow: elide;
                 }
@@ -129,7 +129,7 @@ export component AgentCardView inherits Rectangle {
             }
             if root.card.modes.length == 0: Text {
                 text: root.card.installed ? @tr("Modes appear after the agent starts once") : "";
-                font-size: 11px;
+                font-size: 12px;
                 color: Theme.icon-subtlest;
                 vertical-alignment: center;
             }
@@ -269,14 +269,14 @@ export component AgentCardView inherits Rectangle {
                         Text {
                             text: root.card.program != "" ? root.card.program : @tr("Found on PATH");
                             font-family: root.card.program != "" ? Theme.mono-font : "";
-                            font-size: 11.5px;
+                            font-size: 12.5px;
                             color: Theme.foreground-subtle;
                             overflow: elide;
                         }
                         Text {
                             text: (root.card.args != "" ? root.card.args : @tr("No extra arguments")) + (root.card.env != "" ? "  ·  " + root.card.env : "");
                             font-family: root.card.args != "" ? Theme.mono-font : "";
-                            font-size: 11px;
+                            font-size: 12px;
                             color: Theme.icon-subtlest;
                             overflow: elide;
                         }
@@ -290,7 +290,7 @@ export component AgentCardView inherits Rectangle {
                     }
                     if root.card.test-state == 1 || root.card.test-state == 2: Text {
                         text: root.card.test-state == 1 ? @tr("Testing…") : @tr("{0}ms latency", root.card.test-latency);
-                        font-size: 11px;
+                        font-size: 12px;
                         color: root.card.test-state == 2 ? Theme.success : Theme.muted;
                         vertical-alignment: center;
                     }
@@ -335,13 +335,13 @@ export component AgentCardView inherits Rectangle {
             }
             if root.card.restart: Text {
                 text: "Restart Harness to launch this agent from the new path.";
-                font-size: 11px;
+                font-size: 12px;
                 color: Theme.warning-surface-foreground;
                 wrap: word-wrap;
             }
             if root.card.test-state == 3: Text {
                 text: root.card.test-error != "" ? root.card.test-error : @tr("Connection test failed.");
-                font-size: 11px;
+                font-size: 12px;
                 color: Theme.destructive-surface-foreground;
                 wrap: word-wrap;
             }

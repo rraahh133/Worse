@@ -58,7 +58,7 @@ export component ImportPage inherits VerticalLayout {
                             }
                             Text {
                                 text: "~/.claude/projects  ·  ~/.codex/sessions  ·  ZCode history";
-                                font-size: 12px;
+                                font-size: 13px;
                                 color: Theme.foreground-subtle;
                                 vertical-alignment: center;
                                 overflow: elide;
@@ -82,7 +82,7 @@ export component ImportPage inherits VerticalLayout {
                     spacing: 8px;
                     Text {
                         text: ImportUi.busy != "" ? ImportUi.busy : @tr("Found {0} sessions", ImportUi.count-all);
-                        font-size: 11px;
+                        font-size: 12px;
                         color: Theme.muted;
                         vertical-alignment: center;
                     }
@@ -132,7 +132,7 @@ export component ImportPage inherits VerticalLayout {
                 sub: ImportUi.query != "" ? @tr("{0} matching · {1} selected", ImportUi.rows.length, ImportUi.selected) : @tr("{0} sessions · {1} selected", ImportUi.rows.length, ImportUi.selected);
                 Text {
                     text: @tr("Select all");
-                    font-size: 11px;
+                    font-size: 12px;
                     color: Theme.accent-fg;
                     vertical-alignment: center;
                 }
@@ -246,7 +246,7 @@ export component ImportPage inherits VerticalLayout {
                             max-width: root.stacked ? 100000px : 300px;
                             horizontal-stretch: root.stacked ? 1 : 0;
                             text: r.title;
-                            font-size: 12px;
+                            font-size: 13px;
                             color: r.imported ? Theme.icon-subtlest : Theme.foreground-subtle;
                             vertical-alignment: center;
                             overflow: elide;
@@ -254,7 +254,7 @@ export component ImportPage inherits VerticalLayout {
                         if !root.stacked: Text {
                             width: 190px;
                             text: r.project;
-                            font-size: 11px;
+                            font-size: 12px;
                             color: Theme.muted;
                             vertical-alignment: center;
                             overflow: elide;
@@ -262,14 +262,14 @@ export component ImportPage inherits VerticalLayout {
                         if !root.stacked: Text {
                             width: 100px;
                             text: r.turns;
-                            font-size: 11px;
+                            font-size: 12px;
                             color: Theme.muted;
                             vertical-alignment: center;
                         }
                         if !root.stacked: Text {
                             width: 160px;
                             text: r.active;
-                            font-size: 11px;
+                            font-size: 12px;
                             color: Theme.icon-subtlest;
                             vertical-alignment: center;
                             overflow: elide;
@@ -305,13 +305,13 @@ export component ImportPage inherits VerticalLayout {
                     }
                     Text {
                         text: ImportUi.busy != "" ? @tr("Looking for sessions…") : ImportUi.query != "" ? @tr("No sessions match \"{0}\"", ImportUi.query) : @tr("No sessions found");
-                        font-size: 13px;
+                        font-size: 14px;
                         color: Theme.foreground-subtle;
                         horizontal-alignment: center;
                     }
                     Text {
                         text: @tr("Harness looks in ~/.claude, ~/.codex and the ZCode history folders.");
-                        font-size: 12px;
+                        font-size: 13px;
                         color: Theme.icon-subtlest;
                         horizontal-alignment: center;
                     }
@@ -337,13 +337,13 @@ export component ImportPage inherits VerticalLayout {
                 horizontal-stretch: 1;
                 Text {
                     text: @tr("{0} sessions selected · {1} turns", ImportUi.selected, ImportUi.selected-turns);
-                    font-size: 12px;
+                    font-size: 13px;
                     color: Theme.foreground;
                     overflow: elide;
                 }
                 Text {
                     text: @tr("Copied into ~/.harness — the agents' original history files are not modified.");
-                    font-size: 11px;
+                    font-size: 12px;
                     color: Theme.icon-subtlest;
                     overflow: elide;
                 }

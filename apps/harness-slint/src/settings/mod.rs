@@ -12,6 +12,7 @@
 mod accounts;
 pub mod agent_store;
 mod agents;
+mod agents_modes;
 pub mod agy;
 mod archive;
 mod config;
@@ -134,6 +135,8 @@ pub struct State {
     overview: HashMap<String, (String, i32)>,
     /// Agents whose CLI is installed but whose ACP adapter is missing (hub overview, §9.10).
     adapter_missing: HashSet<String>,
+    /// Install hints from hub overview per agent: (`adapter_package`, `install_hint`).
+    install_meta: HashMap<String, (Option<String>, Option<String>)>,
     /// Extra Claude accounts (hub, phase-9-parity.md §9.6).
     accounts: Vec<api::AccountInfo>,
     /// Custom API providers (hub, phase-9-parity.md §9.7; never with the key).

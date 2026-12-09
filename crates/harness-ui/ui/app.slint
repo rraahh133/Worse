@@ -8,6 +8,10 @@ import "fonts/Inter-Regular.ttf";
 import "fonts/Inter-Medium.ttf";
 import "fonts/Inter-SemiBold.ttf";
 import "fonts/Inter-Bold.ttf";
+import "fonts/NunitoSans-Regular.ttf";
+import "fonts/NunitoSans-Medium.ttf";
+import "fonts/NunitoSans-SemiBold.ttf";
+import "fonts/NunitoSans-Bold.ttf";
 import { Sidebar } from "./chat/sidebar.slint";
 import { AgentRow, ChatItem, FileRow, PermOption, QueueRow, SessionRow } from "./models.slint";
 // Brand faces: wide display headings, italic serif taglines, and the mono the glyph art is set in.
@@ -401,6 +405,8 @@ export component AppWindow inherits Window {
                     root.picker-open = false;
                     return accept;
                 }
+                if root.settings-open && AgentsUi.provider-open { AgentsUi.provider-open = false; return accept; }
+                if root.settings-open && SettingsUi.page == "agents" && AgentsUi.view != "" { AgentsUi.close-view(); return accept; }
                 if root.settings-open {
                     root.settings-open = false;
                     return accept;

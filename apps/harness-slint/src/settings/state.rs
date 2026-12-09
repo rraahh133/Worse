@@ -3,7 +3,7 @@
 use super::entry::concept_of;
 use super::util::parse_hex;
 use super::{
-    agy, model, mpsc, snap, sv, values, with_state, After, AppWindow, Arc, ComponentHandle,
+    model, mpsc, snap, sv, values, with_state, After, AgentsUi, AppWindow, Arc, ComponentHandle,
     ConfigUi, DocUi, HashMap, HashSet, Keymap, Language, NavEntry, Path, PathBuf, ProjectsUi, Req,
     Settings, SettingsUi, SharedString, State, Theme, Value, KEYMAP, NAV, ROW_PAGE, SNAP, STATE,
 };
@@ -142,19 +142,10 @@ impl State {
         ui.set_status(SharedString::new());
         match id {
             "agents" => {
-                self.send(Req::Agents(
-                    self.agents.iter().map(|a| a.0.clone()).collect(),
-                ));
-                crate::bridge::request_agent_options();
-                crate::bridge::send(crate::core::Command::AgentsOverview);
-                crate::bridge::send(crate::core::Command::Accounts(
-                    crate::core::AccountsCall::List,
-                ));
-                crate::bridge::send(crate::core::Command::Providers(
-                    crate::core::ProvidersCall::List,
-                ));
-                agy::refresh();
-                self.refresh_cards();
+                let ag = self.window.global::<AgentsUi>();
+                ag.set_view(SharedString::new());
+                ag.set_selected_agent(SharedString::new());
+                self.refresh_agents_data();
             }
             "orchestra" => crate::orchestra::open(),
             "inbox" => crate::inbox::open(),
@@ -295,6 +286,7 @@ pub fn install(
         after: After::Config,
         overview: HashMap::new(),
         adapter_missing: HashSet::new(),
+        install_meta: HashMap::new(),
         accounts: Vec::new(),
         providers: Vec::new(),
         tests: HashMap::new(),

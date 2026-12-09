@@ -1,0 +1,222 @@
+// Defaults card for Agent detail (Frame 02): Default model select + plain-language Approval mode radio cards.
+import { Theme } from "../../theme/tokens.slint";
+import { AgentsUi, AgentCard, ModeChoice } from "../globals.slint";
+import { DefaultSelect } from "./parts.slint";
+import { AgLook } from "./ui_parts.slint";
+
+export component ModeOptionCard inherits Rectangle {
+    in property <ModeChoice> choice;
+    in property <bool> selected;
+    in property <bool> enabled: true;
+    callback picked;
+    border-radius: 12px;
+    background: !root.enabled ? AgLook.surface-disabled
+        : root.selected ? AgLook.surface-sel
+        : ta.has-hover ? AgLook.surface-hi : Theme.dark ? #16191e : AgLook.surface-hi;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? AgLook.accent
+        : !root.enabled ? AgLook.rule
+        : root.selected ? AgLook.accent-line
+        : ta.has-hover ? AgLook.border-ctl : AgLook.border;
+    animate background { duration: AgLook.dur; }
+    animate border-color { duration: AgLook.dur; }
+    accessible-role: checkbox;
+    accessible-label: root.choice.title;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled {
+            root.picked();
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.picked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.picked();
+        }
+    }
+    HorizontalLayout {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                background: transparent;
+                border-width: root.selected ? 2px : 1.5px;
+                border-color: !root.enabled ? #3a3f4b
+                    : root.selected ? AgLook.accent
+                    : ta.has-hover ? AgLook.fg-sub : AgLook.border-ctl;
+                if root.selected: Rectangle {
+                    x: 5px;
+                    y: 5px;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: AgLook.accent;
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text {
+                    text: root.choice.title;
+                    font-family: AgLook.font;
+                    font-size: 14px;
+                    font-weight: root.selected ? 600 : 500;
+                    color: !root.enabled ? AgLook.muted : AgLook.fg;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                if root.choice.recommended: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        border-radius: 7px;
+                        background: AgLook.tag-bg;
+                        HorizontalLayout {
+                            padding-top: 2px;
+                            padding-bottom: 2px;
+                            padding-left: 7px;
+                            padding-right: 7px;
+                            Text {
+                                text: @tr("Recommended");
+                                font-family: AgLook.font;
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: AgLook.accent;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                }
+            }
+            Text {
+                text: root.choice.description;
+                font-family: AgLook.font;
+                font-size: 13px;
+                color: !root.enabled ? AgLook.muted : (root.selected || ta.has-hover ? AgLook.fg-sub : AgLook.muted);
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: root.choice.code;
+                font-family: AgLook.mono;
+                font-size: 12px;
+                color: ta.has-hover && root.enabled ? AgLook.fg-sub : AgLook.muted;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+export component DefaultsCard inherits Rectangle {
+    in property <AgentCard> card;
+    background: AgLook.surface;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: AgLook.border;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 18px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: @tr("Default model");
+                    font-family: AgLook.font;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: AgLook.fg;
+                }
+                Text {
+                    text: @tr("Used when you start a new chat with {0}.", root.card.name);
+                    font-family: AgLook.font;
+                    font-size: 13px;
+                    color: AgLook.muted;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                DefaultSelect {
+                    card: root.card;
+                    kind: "model";
+                    width: 224px;
+                    height: 38px;
+                    horizontal-stretch: 0;
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: AgLook.rule;
+        }
+        VerticalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: @tr("Approval mode");
+                    font-family: AgLook.font;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: AgLook.fg;
+                }
+                Text {
+                    text: @tr("Choose what {0} can do before asking you. Applies to new sessions.", root.card.name);
+                    font-family: AgLook.font;
+                    font-size: 13px;
+                    color: AgLook.muted;
+                    wrap: word-wrap;
+                }
+            }
+            if root.card.mode-choices.length == 0: Text {
+                text: @tr("Approval modes appear after {0} starts once.", root.card.name);
+                font-family: AgLook.font;
+                font-size: 13px;
+                color: AgLook.muted;
+            }
+            VerticalLayout {
+                spacing: 8px;
+                for m in root.card.mode-choices: ModeOptionCard {
+                    choice: m;
+                    enabled: root.card.enabled;
+                    selected: (root.card.mode == "" && m.recommended) || (root.card.mode != "" && (root.card.mode == m.id || root.card.mode == m.code));
+                    picked => {
+                        AgentsUi.set-default(root.card.id, "defaultMode", m.id);
+                    }
+                }
+            }
+        }
+    }
+}

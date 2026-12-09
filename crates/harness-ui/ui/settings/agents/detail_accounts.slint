@@ -1,0 +1,214 @@
+// Frame 02 "Accounts & limit failover" container for Claude Code and Antigravity (agy).
+import { Theme } from "../../theme/tokens.slint";
+import { AgentsUi } from "../globals.slint";
+import { TextField } from "../parts.slint";
+import { AgLook, AgButton } from "./ui_parts.slint";
+import { AgyAccountItem, ClaudeAccountItem } from "./detail_accounts_rows.slint";
+
+export component DetailAccountsCard inherits Rectangle {
+    in property <string> agent-id;
+    property <bool> is-agy: root.agent-id == "agy";
+    property <bool> is-claude: root.agent-id == "claude-code";
+    property <bool> adding: false;
+    // 修复：保留 3 秒二次确认，防止误点登出或删除整个账号配置目录。
+    property <string> armed;
+    disarm := Timer {
+        interval: 3s;
+        running: false;
+        triggered => {
+            root.armed = "";
+            self.running = false;
+        }
+    }
+    background: AgLook.surface;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: AgLook.border;
+    clip: true;
+    VerticalLayout {
+        HorizontalLayout {
+            padding-top: 18px;
+            padding-bottom: 16px;
+            padding-left: 20px;
+            padding-right: 20px;
+            spacing: 16px;
+            VerticalLayout {
+                spacing: 3px;
+                horizontal-stretch: 1;
+                Text {
+                    text: @tr("Accounts & limit failover");
+                    font-family: AgLook.font;
+                    font-size: 16px;
+                    font-weight: 600;
+                    color: AgLook.fg;
+                }
+                Text {
+                    text: @tr("Harness uses #1 first. If it hits a usage limit, Harness switches automatically to the next signed-in account.");
+                    font-family: AgLook.font;
+                    font-size: 13px;
+                    color: AgLook.muted;
+                    wrap: word-wrap;
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                if root.is-agy && AgentsUi.agy-live-signed-in && AgentsUi.agy-accounts.length == 0: VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: @tr("Import login");
+                        variant: "secondary";
+                        h: 34px;
+                        pad-h: 12px;
+                        clicked => {
+                            AgentsUi.agy-import();
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: "↻";
+                        variant: "secondary";
+                        h: 34px;
+                        pad-h: 10px;
+                        accessible-name: @tr("Refresh accounts");
+                        clicked => {
+                            if root.is-agy {
+                                AgentsUi.agy-refresh();
+                            } else {
+                                AgentsUi.refresh-accounts();
+                            }
+                        }
+                    }
+                }
+                if !root.adding: VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: @tr("+ Add account");
+                        variant: "secondary";
+                        h: 34px;
+                        pad-h: 14px;
+                        clicked => {
+                            root.adding = true;
+                        }
+                    }
+                }
+            }
+        }
+        if root.adding: VerticalLayout {
+            Rectangle {
+                height: 1px;
+                background: AgLook.rule;
+            }
+            HorizontalLayout {
+                padding-top: 12px;
+                padding-bottom: 12px;
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 10px;
+                if root.is-agy: TextField {
+                    horizontal-stretch: 1;
+                    text <=> AgentsUi.agy-label;
+                    placeholder: @tr("Account name, e.g. Work");
+                    label: @tr("New Antigravity account name");
+                    accepted(text) => {
+                        AgentsUi.agy-add(text);
+                        root.adding = false;
+                    }
+                }
+                if root.is-claude: TextField {
+                    horizontal-stretch: 1;
+                    text <=> AgentsUi.account-label;
+                    placeholder: @tr("Account name, e.g. Work");
+                    label: @tr("New account name");
+                    accepted(text) => {
+                        AgentsUi.add-account(text);
+                        root.adding = false;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: @tr("Add");
+                        variant: "primary";
+                        h: 34px;
+                        pad-h: 14px;
+                        clicked => {
+                            if root.is-agy {
+                                AgentsUi.agy-add(AgentsUi.agy-label);
+                            } else {
+                                AgentsUi.add-account(AgentsUi.account-label);
+                            }
+                            root.adding = false;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: @tr("Cancel");
+                        variant: "ghost";
+                        h: 34px;
+                        pad-h: 10px;
+                        clicked => {
+                            root.adding = false;
+                        }
+                    }
+                }
+            }
+        }
+        if root.is-agy: VerticalLayout {
+            for acc[i] in AgentsUi.agy-accounts: AgyAccountItem {
+                acc: acc;
+                index: i;
+                armed: root.armed;
+                arm-remove(key) => {
+                    root.armed = key;
+                    disarm.running = false;
+                    disarm.running = true;
+                }
+                confirm-remove(id) => {
+                    root.armed = "";
+                    AgentsUi.agy-remove(id);
+                }
+            }
+        }
+        if root.is-claude: VerticalLayout {
+            for acc[i] in AgentsUi.accounts: ClaudeAccountItem {
+                acc: acc;
+                index: i;
+                armed: root.armed;
+                arm-remove(key) => {
+                    root.armed = key;
+                    disarm.running = false;
+                    disarm.running = true;
+                }
+                confirm-remove(id) => {
+                    root.armed = "";
+                    AgentsUi.remove-account(id);
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: AgLook.rule;
+        }
+        HorizontalLayout {
+            padding-top: 12px;
+            padding-bottom: 12px;
+            padding-left: 20px;
+            padding-right: 20px;
+            Text {
+                text: root.is-agy
+                    ? (AgentsUi.agy-error != "" ? AgentsUi.agy-error : @tr("Sign in opens Google in your browser and keeps each account in its own Harness profile."))
+                    : (AgentsUi.account-error != "" ? AgentsUi.account-error : @tr("After adding an account, click Sign in, run /login in the console, then restart Harness."));
+                font-family: AgLook.font;
+                font-size: 12px;
+                color: (root.is-agy ? AgentsUi.agy-error != "" : AgentsUi.account-error != "") ? Theme.destructive : AgLook.muted;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}

@@ -1,0 +1,275 @@
+// Priority account rows for Antigravity (agy) and Claude Code inside DetailAccountsCard.
+import { AgentsUi, AccountRow, AgyAccountRow } from "../globals.slint";
+import { AgLook, AgButton, AgStatus } from "./ui_parts.slint";
+
+component RankCircle inherits Rectangle {
+    in property <int> rank;
+    in property <bool> active;
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    background: root.active ? AgLook.tag-bg : AgLook.surface-hi;
+    border-width: 1px;
+    border-color: root.active ? AgLook.accent-line : #353a45;
+    Text {
+        text: root.rank;
+        font-family: AgLook.font;
+        font-size: 12px;
+        font-weight: root.active ? 700 : 600;
+        color: root.active ? AgLook.accent : AgLook.fg-sub;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+export component AgyAccountItem inherits VerticalLayout {
+    in property <AgyAccountRow> acc;
+    in property <int> index;
+    in property <string> armed;
+    callback arm-remove(string);
+    callback confirm-remove(string);
+    Rectangle {
+        height: 1px;
+        background: AgLook.rule;
+    }
+    Rectangle {
+        height: 64px;
+        background: root.acc.active ? AgLook.row-active : transparent;
+        HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                RankCircle {
+                    rank: root.index + 1;
+                    active: root.acc.active;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.acc.name;
+                    font-family: AgLook.font;
+                    font-size: 14px;
+                    font-weight: root.acc.active ? 600 : 500;
+                    color: AgLook.fg;
+                    overflow: elide;
+                }
+                if AgentsUi.agy-pending == root.acc.id: AgStatus {
+                    kind: 6;
+                    custom-text: @tr("Signing in…");
+                    size: 12px;
+                }
+                if AgentsUi.agy-pending != root.acc.id && root.acc.exhausted: AgStatus {
+                    kind: 1;
+                    custom-text: @tr("Limit reached · Skipped until reset");
+                    size: 12px;
+                }
+                if AgentsUi.agy-pending != root.acc.id && !root.acc.exhausted && root.acc.active: AgStatus {
+                    kind: 0;
+                    custom-text: @tr("In use now");
+                    size: 12px;
+                }
+                if AgentsUi.agy-pending != root.acc.id && !root.acc.exhausted && !root.acc.active: Text {
+                    text: root.acc.signed-in ? @tr("Next backup · Signed in") : @tr("Not signed in");
+                    font-family: AgLook.font;
+                    font-size: 12px;
+                    color: AgLook.muted;
+                    overflow: elide;
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                if root.index > 0: VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: "↑";
+                        variant: "secondary";
+                        h: 30px;
+                        pad-h: 9px;
+                        size: 12px;
+                        accessible-name: @tr("Move {0} up", root.acc.name);
+                        clicked => {
+                            AgentsUi.agy-move-up(root.acc.id);
+                        }
+                    }
+                }
+                if root.acc.signed-in && !root.acc.active: VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: @tr("Use now");
+                        variant: "secondary";
+                        h: 30px;
+                        pad-h: 11px;
+                        size: 12px;
+                        clicked => {
+                            AgentsUi.agy-use(root.acc.id);
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: AgentsUi.agy-pending == root.acc.id ? @tr("Signing in…") : root.acc.signed-in ? @tr("Re-auth") : @tr("Sign in");
+                        variant: root.acc.signed-in ? "secondary" : "primary";
+                        h: 30px;
+                        pad-h: 11px;
+                        size: 12px;
+                        enabled: AgentsUi.agy-pending == "";
+                        clicked => {
+                            AgentsUi.agy-sign-in(root.acc.id);
+                        }
+                    }
+                }
+                if root.acc.id == "default" && root.acc.signed-in: VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: root.armed == "out:" + root.acc.id ? @tr("Confirm sign out") : @tr("Sign out");
+                        variant: root.armed == "out:" + root.acc.id ? "danger" : "ghost";
+                        h: 30px;
+                        pad-h: 10px;
+                        size: 12px;
+                        clicked => {
+                            if root.armed == "out:" + root.acc.id {
+                                root.confirm-remove(root.acc.id);
+                            } else {
+                                root.arm-remove("out:" + root.acc.id);
+                            }
+                        }
+                    }
+                }
+                if root.acc.id != "default": VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: root.armed == "rm:" + root.acc.id ? @tr("Confirm remove") : @tr("Remove");
+                        variant: "danger";
+                        h: 30px;
+                        pad-h: 10px;
+                        size: 12px;
+                        clicked => {
+                            if root.armed == "rm:" + root.acc.id {
+                                root.confirm-remove(root.acc.id);
+                            } else {
+                                root.arm-remove("rm:" + root.acc.id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ClaudeAccountItem inherits VerticalLayout {
+    in property <AccountRow> acc;
+    in property <int> index;
+    in property <string> armed;
+    callback arm-remove(string);
+    callback confirm-remove(string);
+    Rectangle {
+        height: 1px;
+        background: AgLook.rule;
+    }
+    Rectangle {
+        height: 64px;
+        background: root.index == 0 && root.acc.auth == 0 ? AgLook.row-active : transparent;
+        HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                RankCircle {
+                    rank: root.index + 1;
+                    active: root.index == 0 && root.acc.auth == 0;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.acc.label;
+                    font-family: AgLook.font;
+                    font-size: 14px;
+                    font-weight: root.index == 0 ? 600 : 500;
+                    color: AgLook.fg;
+                    overflow: elide;
+                }
+                if root.index == 0 && root.acc.auth == 0: AgStatus {
+                    kind: 0;
+                    custom-text: root.acc.loaded ? @tr("In use now") : @tr("Signed in · Restart to activate");
+                    size: 12px;
+                }
+                if !(root.index == 0 && root.acc.auth == 0) && root.acc.auth == 1: AgStatus {
+                    kind: 1;
+                    custom-text: @tr("Not signed in");
+                    size: 12px;
+                }
+                if !(root.index == 0 && root.acc.auth == 0) && root.acc.auth != 1: Text {
+                    text: root.acc.auth == 0 ? (root.acc.loaded ? @tr("Next backup · Signed in") : @tr("Signed in · Restart to activate")) : @tr("Sign-in status unknown");
+                    font-family: AgLook.font;
+                    font-size: 12px;
+                    color: AgLook.muted;
+                    overflow: elide;
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: root.acc.auth == 0 ? @tr("Re-auth") : @tr("Sign in");
+                        variant: root.acc.auth == 0 ? "secondary" : "primary";
+                        h: 30px;
+                        pad-h: 11px;
+                        size: 12px;
+                        clicked => {
+                            AgentsUi.login-account(root.acc.id);
+                        }
+                    }
+                }
+                if root.acc.id == "claude-code" && root.acc.auth == 0: VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: root.armed == "out:" + root.acc.id ? @tr("Confirm sign out") : @tr("Sign out");
+                        variant: root.armed == "out:" + root.acc.id ? "danger" : "ghost";
+                        h: 30px;
+                        pad-h: 10px;
+                        size: 12px;
+                        clicked => {
+                            if root.armed == "out:" + root.acc.id {
+                                root.confirm-remove(root.acc.id);
+                            } else {
+                                root.arm-remove("out:" + root.acc.id);
+                            }
+                        }
+                    }
+                }
+                if root.acc.id != "claude-code": VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: root.armed == "rm:" + root.acc.id ? @tr("Confirm remove") : @tr("Remove");
+                        variant: "danger";
+                        h: 30px;
+                        pad-h: 10px;
+                        size: 12px;
+                        clicked => {
+                            if root.armed == "rm:" + root.acc.id {
+                                root.confirm-remove(root.acc.id);
+                            } else {
+                                root.arm-remove("rm:" + root.acc.id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

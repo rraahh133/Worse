@@ -1,0 +1,233 @@
+// Collapsible Advanced settings card for Agent detail: reasoning effort, executable path, and connection test.
+import { Theme } from "../../theme/tokens.slint";
+import { Spinner } from "../../components/controls.slint";
+import { AgentsUi, AgentCard } from "../globals.slint";
+import { DefaultSelect } from "./parts.slint";
+import { AgLook, AgButton, AgStatus } from "./ui_parts.slint";
+
+export component AdvancedSettingsCard inherits Rectangle {
+    in property <AgentCard> card;
+    property <bool> open: false;
+    background: AgLook.surface;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: AgLook.border;
+    clip: true;
+    VerticalLayout {
+        Rectangle {
+            height: 58px;
+            background: adv-ta.has-hover ? AgLook.surface-hi : transparent;
+            border-width: adv-fs.has-focus ? 2px : 0px;
+            border-color: AgLook.accent;
+            animate background { duration: AgLook.dur; }
+            accessible-role: button;
+            accessible-label: @tr("Advanced settings");
+            accessible-action-default => {
+                root.open = !root.open;
+            }
+            adv-fs := FocusScope {
+                key-pressed(event) => {
+                    if event.text == Key.Return || event.text == " " {
+                        root.open = !root.open;
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            adv-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.open = !root.open;
+                }
+            }
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 14px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: @tr("Advanced settings");
+                        font-family: AgLook.font;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: AgLook.fg;
+                        accessible-role: none;
+                    }
+                    Text {
+                        text: @tr("Reasoning effort, custom executable path, and connection test");
+                        font-family: AgLook.font;
+                        font-size: 13px;
+                        color: AgLook.muted;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                }
+                Text {
+                    text: root.open ? "▴" : "▾";
+                    font-family: AgLook.font;
+                    font-size: 14px;
+                    color: AgLook.muted;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+        if root.open: VerticalLayout {
+            Rectangle {
+                height: 1px;
+                background: AgLook.rule;
+            }
+            VerticalLayout {
+                padding: 20px;
+                spacing: 16px;
+                if root.card.auth == 1: Text {
+                    text: @tr("Sign in from a terminal with this agent's login command. Harness never reads or stores agent credentials.");
+                    font-family: AgLook.font;
+                    font-size: 13px;
+                    color: Theme.warning;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        horizontal-stretch: 1;
+                        Text {
+                            text: @tr("Reasoning effort");
+                            font-family: AgLook.font;
+                            font-size: 14px;
+                            font-weight: 600;
+                            color: AgLook.fg;
+                        }
+                        Text {
+                            text: @tr("Controls how deeply the agent thinks when supported by the model.");
+                            font-family: AgLook.font;
+                            font-size: 13px;
+                            color: AgLook.muted;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        DefaultSelect {
+                            card: root.card;
+                            kind: "effort";
+                            width: 224px;
+                            height: 36px;
+                            horizontal-stretch: 0;
+                        }
+                    }
+                }
+                Rectangle {
+                    border-radius: 12px;
+                    background: AgLook.cmd-bg;
+                    border-width: 1px;
+                    border-color: AgLook.border;
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: root.card.program != "" ? root.card.program : @tr("Found on system PATH");
+                                font-family: root.card.program != "" ? AgLook.mono : AgLook.font;
+                                font-size: 13px;
+                                color: AgLook.fg-sub;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: (root.card.args != "" ? root.card.args : @tr("No extra arguments")) + (root.card.env != "" ? " · " + root.card.env : "");
+                                font-family: root.card.args != "" ? AgLook.mono : AgLook.font;
+                                font-size: 12px;
+                                color: AgLook.muted;
+                                overflow: elide;
+                            }
+                        }
+                        if root.card.test-state == 1: HorizontalLayout {
+                            spacing: 6px;
+                            VerticalLayout {
+                                alignment: center;
+                                Spinner {
+                                    size: 14px;
+                                    tint: AgLook.fg-sub;
+                                }
+                            }
+                            Text {
+                                text: @tr("Checking");
+                                font-family: AgLook.font;
+                                font-size: 12px;
+                                color: AgLook.fg-sub;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if root.card.test-state == 2: VerticalLayout {
+                            alignment: center;
+                            AgStatus {
+                                kind: 0;
+                                custom-text: @tr("{0}ms", root.card.test-latency);
+                                size: 12px;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            AgButton {
+                                text: root.card.custom-program ? @tr("Change path") : @tr("Set path");
+                                variant: "secondary";
+                                h: 32px;
+                                pad-h: 12px;
+                                size: 12px;
+                                clicked => {
+                                    AgentsUi.pick-program(root.card.id);
+                                }
+                            }
+                        }
+                        if root.card.custom-program: VerticalLayout {
+                            alignment: center;
+                            AgButton {
+                                text: @tr("Use PATH");
+                                variant: "ghost";
+                                h: 32px;
+                                pad-h: 10px;
+                                size: 12px;
+                                clicked => {
+                                    AgentsUi.clear-program(root.card.id);
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            AgButton {
+                                text: @tr("Test connection");
+                                variant: "secondary";
+                                h: 32px;
+                                pad-h: 12px;
+                                size: 12px;
+                                enabled: root.card.test-state != 1;
+                                clicked => {
+                                    AgentsUi.test(root.card.id);
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.card.restart: Text {
+                    text: @tr("Restart Harness to launch this agent from the new path.");
+                    font-family: AgLook.font;
+                    font-size: 12px;
+                    color: Theme.warning;
+                    wrap: word-wrap;
+                }
+                if root.card.test-state == 3: AgStatus {
+                    kind: 5;
+                    custom-text: root.card.test-error != "" ? root.card.test-error : @tr("Connection test failed.");
+                    size: 12px;
+                }
+            }
+        }
+    }
+}

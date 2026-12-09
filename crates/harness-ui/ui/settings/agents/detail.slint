@@ -1,0 +1,95 @@
+// Frame 02: Agent detail view: header + "Use in Harness" switch, DefaultsCard,
+// DetailAccountsCard (Claude Code / Antigravity), and collapsible AdvancedSettingsCard.
+import { AgentsUi, AgentCard } from "../globals.slint";
+import { AgLook, AgSwitch, AgStatus, AgLogoTile, AgBackLink } from "./ui_parts.slint";
+import { DefaultsCard } from "./detail_mode.slint";
+import { DetailAccountsCard } from "./detail_accounts.slint";
+import { AdvancedSettingsCard } from "./detail_advanced.slint";
+
+export component AgentDetailView inherits VerticalLayout {
+    in property <AgentCard> card;
+    property <bool> has-accounts: root.card.id == "claude-code" || (root.card.id == "agy" && AgentsUi.agy-available);
+    padding-top: 26px;
+    padding-bottom: 36px;
+    padding-left: 44px;
+    padding-right: 44px;
+    spacing: 20px;
+    HorizontalLayout {
+        alignment: start;
+        AgBackLink {
+            clicked => {
+                AgentsUi.close-view();
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            AgLogoTile {
+                agent-id: root.card.id;
+                agent-name: root.card.name;
+                size: 44px;
+                dim: !root.card.enabled;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.card.name;
+                font-family: AgLook.font;
+                font-size: 20px;
+                font-weight: 600;
+                color: AgLook.fg;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                AgStatus {
+                    kind: root.card.status-kind;
+                }
+                if root.card.version != "": Text {
+                    text: "· v" + root.card.version;
+                    font-family: AgLook.font;
+                    font-size: 13px;
+                    color: AgLook.muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            Text {
+                text: @tr("Use in Harness");
+                font-family: AgLook.font;
+                font-size: 13px;
+                font-weight: 600;
+                color: AgLook.fg-sub;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                alignment: center;
+                AgSwitch {
+                    label: @tr("Use {0} in Harness", root.card.name);
+                    checked: root.card.enabled;
+                    toggled(on) => {
+                        AgentsUi.set-enabled(root.card.id, on);
+                    }
+                }
+            }
+        }
+    }
+    DefaultsCard {
+        card: root.card;
+    }
+    if root.has-accounts: DetailAccountsCard {
+        agent-id: root.card.id;
+    }
+    AdvancedSettingsCard {
+        card: root.card;
+    }
+}

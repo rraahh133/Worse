@@ -59,12 +59,24 @@ export struct ShortcutRow {
     custom: bool,
 }
 
+export struct ModeChoice {
+    id: string,
+    title: string,
+    description: string,
+    code: string,
+    recommended: bool,
+}
+
 export struct AgentCard {
     id: string,
     name: string,
     installed: bool,
     // CLI installed, ACP adapter missing (§9.10).
     adapter-missing: bool,
+    // Unified status: 0 Ready, 1 Sign in needed, 2 Paused, 3 Not installed, 4 Adapter missing.
+    status-kind: int,
+    // One-line plain summary for the overview list row.
+    summary: string,
     version: string,
     // 0 present, 1 absent, 2 unknown
     auth: int,
@@ -73,6 +85,7 @@ export struct AgentCard {
     model: string,
     effort: string,
     modes: [SelectOption],
+    mode-choices: [ModeChoice],
     models: [SelectOption],
     efforts: [SelectOption],
     mode-label: string,
@@ -85,6 +98,10 @@ export struct AgentCard {
     restart: bool,
     args: string,
     env: string,
+    // Install guidance for the not-installed view.
+    install-hint: string,
+    install-cmd: string,
+    can-install: bool,
     // Connection test (hub test_agent): 0 not run, 1 running, 2 passed, 3 failed.
     test-state: int,
     test-latency: int,

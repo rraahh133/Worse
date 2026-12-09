@@ -1,10 +1,14 @@
 //! Agents page: cards, connection tests, and the hub overview / option rows behind them.
 
+use super::agents_modes::{
+    build_mode_choices, can_one_click_install, install_command, status_kind, summary_mode_label,
+};
 use super::util::opt;
 use super::{
-    api, model, sv, with_state, AgentCard, AgentOptions, AgentsUi, AppWindow, ComponentHandle,
-    SelectOption, State, Value,
+    agy, api, model, sv, with_state, AgentCard, AgentOptions, AgentsUi, AppWindow, ComponentHandle,
+    Req, SelectOption, State, Value,
 };
+use slint::SharedString;
 
 static APPLIED: std::sync::Mutex<Option<std::collections::HashMap<String, String>>> =
     std::sync::Mutex::new(None);
@@ -27,71 +31,125 @@ fn restart_needed(id: &str, wanted: &str) -> bool {
 impl State {
     // ---- agents ------------------------------------------------------------------------------------------
 
+    pub(super) fn refresh_agents_data(&self) {
+        self.send(Req::Agents(
+            self.agents.iter().map(|a| a.0.clone()).collect(),
+        ));
+        crate::bridge::request_agent_options();
+        crate::bridge::send(crate::core::Command::AgentsOverview);
+        crate::bridge::send(crate::core::Command::Accounts(
+            crate::core::AccountsCall::List,
+        ));
+        crate::bridge::send(crate::core::Command::Providers(
+            crate::core::ProvidersCall::List,
+        ));
+        agy::refresh();
+        self.refresh_cards();
+    }
+
+    fn build_card(&self, id: &str, name: &str, installed: bool) -> AgentCard {
+        let prefs = self.settings.agent(id);
+        let empty = AgentOptions::default();
+        let opts = self.options.get(id).unwrap_or(&empty);
+        let options = |list: &[(String, String)]| {
+            model(
+                list.iter()
+                    .map(|(opt_id, label)| SelectOption {
+                        id: sv(opt_id),
+                        label: sv(label),
+                    })
+                    .collect(),
+            )
+        };
+        let label = |list: &[(String, String)], current: &Option<String>| {
+            current.as_ref().map_or_else(String::new, |c| {
+                list.iter()
+                    .find(|(opt_id, _)| opt_id == c)
+                    .map_or_else(|| c.clone(), |(_, l)| l.clone())
+            })
+        };
+        let (program, args, env) = self.launch.get(id).cloned().unwrap_or_default();
+        let custom = prefs.program.clone().unwrap_or_default().trim().to_owned();
+        let adapter_missing = !installed && self.adapter_missing.contains(id);
+        let auth = self
+            .overview
+            .get(id)
+            .map(|o| o.1)
+            .or_else(|| self.auth.get(id).copied())
+            .unwrap_or(2);
+        let status = status_kind(installed, adapter_missing, prefs.enabled, auth);
+        let model_text = label(&opts.models, &prefs.default_model);
+        let approval_text = summary_mode_label(&opts.modes, prefs.default_mode.as_deref());
+        let summary = if !installed {
+            if adapter_missing {
+                "CLI found · ACP adapter needed".to_string()
+            } else {
+                "Not installed on this computer".to_string()
+            }
+        } else if status == 1 {
+            "Installed · Sign in to start new sessions".to_string()
+        } else if model_text.is_empty() {
+            approval_text
+        } else {
+            format!("{model_text} · {approval_text}")
+        };
+        let (pkg, hint) = self
+            .install_meta
+            .get(id)
+            .map_or((None, None), |(p, h)| (p.as_deref(), h.as_deref()));
+        let install_cmd = install_command(id, pkg, hint);
+        AgentCard {
+            id: sv(id),
+            name: sv(name),
+            installed,
+            adapter_missing,
+            status_kind: status,
+            summary: sv(&summary),
+            version: sv(self.overview.get(id).map_or("", |o| o.0.as_str())),
+            auth,
+            enabled: prefs.enabled,
+            mode: sv(opt(prefs.default_mode.as_ref())),
+            model: sv(opt(prefs.default_model.as_ref())),
+            effort: sv(opt(prefs.default_effort.as_ref())),
+            modes: options(&opts.modes),
+            mode_choices: model(build_mode_choices(&opts.modes)),
+            models: options(&opts.models),
+            efforts: options(&opts.efforts),
+            mode_label: sv(label(&opts.modes, &prefs.default_mode)),
+            model_label: sv(&model_text),
+            effort_label: sv(label(&opts.efforts, &prefs.default_effort)),
+            program: sv(if custom.is_empty() {
+                program
+            } else {
+                custom.clone()
+            }),
+            custom_program: !custom.is_empty(),
+            restart: restart_needed(id, &custom),
+            args: sv(args),
+            env: sv(env),
+            install_hint: sv(hint.unwrap_or_default()),
+            install_cmd: sv(&install_cmd),
+            can_install: can_one_click_install(id, adapter_missing),
+            test_state: self.tests.get(id).map_or(0, |t| t.0),
+            test_latency: self.tests.get(id).map_or(0, |t| t.1),
+            test_error: sv(self.tests.get(id).map_or("", |t| t.2.as_str())),
+        }
+    }
+
     pub(super) fn refresh_cards(&self) {
         let cards: Vec<AgentCard> = self
             .agents
             .iter()
-            .map(|(id, name, installed)| {
-                let prefs = self.settings.agent(id);
-                let empty = AgentOptions::default();
-                let opts = self.options.get(id).unwrap_or(&empty);
-                let options = |list: &[(String, String)]| {
-                    model(
-                        list.iter()
-                            .map(|(id, label)| SelectOption {
-                                id: sv(id),
-                                label: sv(label),
-                            })
-                            .collect(),
-                    )
-                };
-                let label = |list: &[(String, String)], current: &Option<String>| {
-                    current.as_ref().map_or_else(String::new, |c| {
-                        list.iter()
-                            .find(|(id, _)| id == c)
-                            .map_or_else(|| c.clone(), |(_, l)| l.clone())
-                    })
-                };
-                let (program, args, env) = self.launch.get(id).cloned().unwrap_or_default();
-                let custom = prefs.program.clone().unwrap_or_default().trim().to_owned();
-                AgentCard {
-                    id: sv(id),
-                    name: sv(name),
-                    installed: *installed,
-                    adapter_missing: !*installed && self.adapter_missing.contains(id),
-                    version: sv(self.overview.get(id).map_or("", |o| o.0.as_str())),
-                    auth: self
-                        .overview
-                        .get(id)
-                        .map(|o| o.1)
-                        .or_else(|| self.auth.get(id).copied())
-                        .unwrap_or(2),
-                    enabled: prefs.enabled,
-                    mode: sv(opt(prefs.default_mode.as_ref())),
-                    model: sv(opt(prefs.default_model.as_ref())),
-                    effort: sv(opt(prefs.default_effort.as_ref())),
-                    modes: options(&opts.modes),
-                    models: options(&opts.models),
-                    efforts: options(&opts.efforts),
-                    mode_label: sv(label(&opts.modes, &prefs.default_mode)),
-                    model_label: sv(label(&opts.models, &prefs.default_model)),
-                    effort_label: sv(label(&opts.efforts, &prefs.default_effort)),
-                    program: sv(if custom.is_empty() {
-                        program
-                    } else {
-                        custom.clone()
-                    }),
-                    custom_program: !custom.is_empty(),
-                    restart: restart_needed(id, &custom),
-                    args: sv(args),
-                    env: sv(env),
-                    test_state: self.tests.get(id).map_or(0, |t| t.0),
-                    test_latency: self.tests.get(id).map_or(0, |t| t.1),
-                    test_error: sv(self.tests.get(id).map_or("", |t| t.2.as_str())),
-                }
-            })
+            .map(|(id, name, installed)| self.build_card(id, name, *installed))
             .collect();
-        self.window.global::<AgentsUi>().set_cards(model(cards));
+        let first_installed = cards
+            .iter()
+            .find(|c| c.installed)
+            .map(|c| c.id.clone())
+            .unwrap_or_default();
+        let ui = self.window.global::<AgentsUi>();
+        ui.set_first_installed_id(first_installed);
+        ui.set_cards(model(cards));
         let disabled: Vec<String> = self
             .agents
             .iter()
@@ -132,6 +190,15 @@ pub fn agents_overview(rows: Vec<api::AgentOverview>) {
             .iter()
             .filter(|r| r.adapter_missing)
             .map(|r| r.id.0.clone())
+            .collect();
+        s.install_meta = rows
+            .iter()
+            .map(|r| {
+                (
+                    r.id.0.clone(),
+                    (r.adapter_package.clone(), r.install_hint.clone()),
+                )
+            })
             .collect();
         s.overview = rows
             .into_iter()
@@ -196,7 +263,35 @@ pub(super) fn wire(window: &AppWindow) {
         };
         with_state(|s| s.patch(&format!("agents.{id}.{field}"), value));
     });
-    agents.on_refresh(|| with_state(|s| s.open_page("agents")));
+    agents.on_refresh(|| with_state(|s| s.refresh_agents_data()));
+    agents.on_open_agent_detail(|id| {
+        with_state(|s| {
+            let ui = s.window.global::<AgentsUi>();
+            ui.set_selected_agent(id.clone());
+            ui.set_open_agent(id);
+            ui.set_view(sv("detail"));
+        });
+    });
+    agents.on_open_view(|view| {
+        with_state(|s| {
+            let ui = s.window.global::<AgentsUi>();
+            ui.set_selected_agent(SharedString::new());
+            ui.set_view(view);
+        });
+    });
+    agents.on_close_view(|| {
+        with_state(|s| {
+            let ui = s.window.global::<AgentsUi>();
+            ui.set_view(SharedString::new());
+            ui.set_selected_agent(SharedString::new());
+        });
+    });
+    let weak = window.as_weak();
+    agents.on_copy_command(move |text| {
+        if let Some(w) = weak.upgrade() {
+            w.invoke_copy_text(text);
+        }
+    });
     agents.on_pick_program(|id| {
         let id = id.to_string();
         // 文件选择框会阻塞，放到独立线程；选中的路径作为设置写回。

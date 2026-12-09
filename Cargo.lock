@@ -3602,6 +3602,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha2",
  "slint",
  "sys-locale",
  "tokio",

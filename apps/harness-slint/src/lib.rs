@@ -97,6 +97,7 @@ pub fn run() -> ExitCode {
     };
     let core_workspace = workspace_dir.clone();
     let initial = store.snapshot();
+    let update_store = Arc::clone(&store);
     // 窗口框架只读启动时的设置：winit 不能在运行中可靠地增删窗口装饰，所以 app.slint 的 no-frame
     // 绑定 native-frame，设置页提示“重启生效”。
     window.set_native_frame(initial.appearance.native_frame);
@@ -185,7 +186,7 @@ pub fn run() -> ExitCode {
         live_update::cleanup_old_copies();
         install::cleanup_replaced_exe();
     }
-    release_update::watch(window.as_weak());
+    release_update::watch(window.as_weak(), update_store);
     let result = window.run();
     panels::trace("main: event loop returned");
     std::thread::spawn(|| {

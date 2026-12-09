@@ -1,8 +1,11 @@
 //! Release update: checks the newest GitHub release, downloads the build for this platform in the background,
-//! replaces the installed executable and raises `update-ready` so the UI offers a restart.
+//! replaces the installed executable and raises `update-ready` so the UI offers a restart. With the Nightly
+//! channel on (Windows x64 only) the rolling `nightly` prerelease is used instead (`nightly.rs`).
+
+mod nightly;
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const LATEST_URL: &str = "https://api.github.com/repos/rraahh133/Worse/releases/latest";
@@ -78,7 +81,10 @@ fn marker() -> PathBuf {
         .join("release-installed.txt")
 }
 
-pub fn watch(window: slint::Weak<crate::ui::AppWindow>) {
+pub fn watch(
+    window: slint::Weak<crate::ui::AppWindow>,
+    store: Arc<harness_settings::SettingsStore>,
+) {
     if std::env::var_os(NO_UPDATE_ENV).is_some_and(|v| !v.is_empty())
         || std::env::var_os("HARNESS_UI_CORE").is_some_and(|v| !v.is_empty())
         || cfg!(feature = "automation")
@@ -104,7 +110,13 @@ pub fn watch(window: slint::Weak<crate::ui::AppWindow>) {
             };
             std::thread::sleep(FIRST_CHECK);
             loop {
-                match runtime.block_on(check(&package, &target)) {
+                // 设置页的 Nightly 开关：每次检查时读取，切换后下一轮生效。
+                let result = if store.snapshot().updates.preview_channel {
+                    runtime.block_on(nightly::check(&target))
+                } else {
+                    runtime.block_on(check(&package, &target))
+                };
+                match result {
                     Ok(true) => {
                         let weak = window.clone();
                         let _ = slint::invoke_from_event_loop(move || {
@@ -326,8 +338,12 @@ fn install(
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755));
     }
+    let moved = nightly::free_running_exe(target)?;
     if let Err(error) = std::fs::rename(&staged, target) {
         let _ = std::fs::remove_file(&staged);
+        if let Some(old) = moved {
+            let _ = std::fs::rename(old, target);
+        }
         return Err(format!("{}: {error}", target.display()));
     }
     let _ = std::fs::remove_dir_all(&work);

@@ -3,6 +3,8 @@
 import { Theme } from "../../theme/tokens.slint";
 import { AgentsUi, AgentCard } from "../globals.slint";
 import { StoreUi } from "./store_ui.slint";
+import { FallbackRow } from "./types.slint";
+import { CustomApiEntryCard } from "./provider_entry.slint";
 import { AgLook, AgButton, AgStatus, AgLogoTile } from "./ui_parts.slint";
 
 component AgentListRow inherits Rectangle {
@@ -236,6 +238,7 @@ component ActionCardRow inherits Rectangle {
 }
 
 export component AgentsOverview inherits VerticalLayout {
+    in property <[FallbackRow]> fallback;
     padding-top: 32px;
     padding-bottom: 36px;
     padding-left: 44px;
@@ -380,21 +383,11 @@ export component AgentsOverview inherits VerticalLayout {
             }
         }
     }
-    // Section 3: Advanced (API providers + fallback order)
-    Rectangle {
-        background: AgLook.surface;
-        border-radius: 16px;
-        border-width: 1px;
-        border-color: AgLook.border;
-        clip: true;
-        ActionCardRow {
-            title: @tr("Custom API endpoints & fallback order");
-            subtitle: @tr("Connect OpenAI-compatible models or set which agent takes over at a limit.");
-            action-text: @tr("Configure ›");
-            row-height: 66px;
-            clicked => {
-                AgentsUi.open-view("providers");
-            }
+    // Section 3: Advanced (API providers + fallback order, Custom API v1 — Agents entry)
+    CustomApiEntryCard {
+        fallback: root.fallback;
+        open => {
+            AgentsUi.open-view("providers");
         }
     }
 }

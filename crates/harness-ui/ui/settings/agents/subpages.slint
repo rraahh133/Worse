@@ -1,13 +1,17 @@
-// Subviews routed from Agents overview (replacing the old 3-tab strip without losing any feature):
+// Subviews routed from Agents overview:
 // 1) AgentsStoreView ("+ Add agent" / "Browse agent directory")
-// 2) AgentsProvidersView ("Custom API endpoints & fallback order")
+// 2) AgentsProvidersView ("Custom API endpoints & fallback order", Custom API v1)
 import { Theme } from "../../theme/tokens.slint";
-import { AgentsUi } from "../globals.slint";
+import { Icon, Icons } from "../../components/controls.slint";
+import { AgentsUi, ProviderRow } from "../globals.slint";
 import { SetupUi } from "../../setup.slint";
+import { SetLook } from "../look.slint";
+import { SearchField, SegmentedControl } from "../parts.slint";
 import { FallbackRow } from "./types.slint";
 import { ProviderCard, FallbackItem } from "./providers.slint";
+import { ProvidersEmptyCard, FallbackEmptyCard } from "./provider_entry.slint";
 import { StorePage } from "./store.slint";
-import { AgLook, AgButton, AgBackLink } from "./ui_parts.slint";
+import { AgButton, AgBackLink } from "./ui_parts.slint";
 
 export component AgentsStoreView inherits VerticalLayout {
     padding-top: 26px;
@@ -18,9 +22,7 @@ export component AgentsStoreView inherits VerticalLayout {
     HorizontalLayout {
         alignment: start;
         AgBackLink {
-            clicked => {
-                AgentsUi.close-view();
-            }
+            clicked => { AgentsUi.close-view(); }
         }
     }
     HorizontalLayout {
@@ -30,16 +32,16 @@ export component AgentsStoreView inherits VerticalLayout {
             horizontal-stretch: 1;
             Text {
                 text: @tr("Add an agent");
-                font-family: AgLook.font;
-                font-size: 24px + Theme.fs-delta;
+                font-family: SetLook.font;
+                font-size: SetLook.t-title;
                 font-weight: 600;
-                color: AgLook.fg;
+                color: SetLook.fg;
             }
             Text {
                 text: @tr("Install coding agents from the ACP Registry, run guided setup for built-in CLIs, or connect a custom API endpoint.");
-                font-family: AgLook.font;
-                font-size: 14px + Theme.fs-delta;
-                color: AgLook.muted;
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                color: SetLook.muted;
                 wrap: word-wrap;
             }
         }
@@ -51,9 +53,7 @@ export component AgentsStoreView inherits VerticalLayout {
                 AgButton {
                     text: @tr("Guided setup");
                     variant: "secondary";
-                    clicked => {
-                        SetupUi.open-setup();
-                    }
+                    clicked => { SetupUi.open-setup(); }
                 }
             }
             VerticalLayout {
@@ -61,9 +61,7 @@ export component AgentsStoreView inherits VerticalLayout {
                 AgButton {
                     text: @tr("Add API endpoint");
                     variant: "secondary";
-                    clicked => {
-                        AgentsUi.provider-open = true;
-                    }
+                    clicked => { AgentsUi.provider-open = true; }
                 }
             }
         }
@@ -74,143 +72,245 @@ export component AgentsStoreView inherits VerticalLayout {
 export component AgentsProvidersView inherits VerticalLayout {
     in property <[FallbackRow]> fallback;
     callback move-fallback(int, int);
-    property <string> provider-menu: "";
-    padding-top: 26px;
-    padding-bottom: 36px;
+    property <string> ep-filter: "all";
+    property <string> ep-query: "";
+    pure function matches-provider(p: ProviderRow, f: string, q: string) -> bool {
+        if f == "ok" && !(p.has-key && p.loaded) { return false; }
+        if f == "issues" && (p.has-key && p.loaded) { return false; }
+        if q == "" { return true; }
+        return p.label.to-lowercase().starts-with(q.to-lowercase())
+            || p.model.to-lowercase().starts-with(q.to-lowercase())
+            || p.endpoint.to-lowercase().starts-with(q.to-lowercase())
+            || p.id.to-lowercase().starts-with(q.to-lowercase());
+    }
+    padding-top: 24px;
+    padding-bottom: 40px;
     padding-left: 44px;
     padding-right: 44px;
-    spacing: 22px;
+    spacing: 24px;
     HorizontalLayout {
         alignment: start;
         AgBackLink {
-            clicked => {
-                AgentsUi.close-view();
-            }
+            clicked => { AgentsUi.close-view(); }
         }
     }
+    // Page header
     HorizontalLayout {
-        spacing: 16px;
+        spacing: 20px;
         VerticalLayout {
             spacing: 4px;
             horizontal-stretch: 1;
             Text {
                 text: @tr("Custom API endpoints & fallback order");
-                font-family: AgLook.font;
-                font-size: 24px + Theme.fs-delta;
+                font-family: SetLook.font;
+                font-size: SetLook.t-title;
                 font-weight: 600;
-                color: AgLook.fg;
+                color: SetLook.fg;
             }
             Text {
                 text: @tr("Bring OpenAI-compatible endpoints and choose which agent takes over when another hits its usage limit.");
-                font-family: AgLook.font;
-                font-size: 14px + Theme.fs-delta;
-                color: AgLook.muted;
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                color: SetLook.muted;
                 wrap: word-wrap;
             }
         }
         VerticalLayout {
             alignment: center;
-            AgButton {
-                text: @tr("+ Add provider");
-                variant: "primary";
-                clicked => {
-                    AgentsUi.provider-open = true;
+            Rectangle {
+                height: 36px;
+                width: add-row.preferred-width;
+                border-radius: SetLook.r-sm;
+                background: add-ta.pressed ? SetLook.accent-pressed : add-ta.has-hover ? SetLook.accent-hover : SetLook.accent;
+                border-width: add-fs.has-focus ? 2px : 0px;
+                border-color: SetLook.fg;
+                animate background { duration: SetLook.dur; }
+                accessible-role: button;
+                accessible-label: @tr("Add provider");
+                accessible-action-default => { AgentsUi.provider-open = true; }
+                add-fs := FocusScope {
+                    key-pressed(e) => {
+                        if e.text == Key.Return || e.text == " " { AgentsUi.provider-open = true; return accept; }
+                        return reject;
+                    }
+                }
+                add-row := HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 16px;
+                    spacing: 8px;
+                    alignment: center;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { source: Icons.plus; size: 14px; tint: SetLook.on-accent; }
+                    }
+                    Text {
+                        text: @tr("Add provider");
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-sm;
+                        font-weight: 700;
+                        color: SetLook.on-accent;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+                add-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { AgentsUi.provider-open = true; }
                 }
             }
         }
     }
-    // Configured API providers
+    // Section 1: Configured API endpoints
     VerticalLayout {
-        spacing: 10px;
-        Text {
-            text: @tr("Configured API endpoints");
-            font-family: AgLook.font;
-            font-size: 14px + Theme.fs-delta;
-            font-weight: 600;
-            color: AgLook.fg-sub;
-        }
-        VerticalLayout {
-            spacing: 8px;
-            for p in AgentsUi.providers: ProviderCard {
-                p: p;
-                menu <=> root.provider-menu;
-            }
-            if AgentsUi.providers.length == 0: Rectangle {
-                height: 60px;
-                border-radius: 16px;
-                background: AgLook.surface;
-                border-width: 1px;
-                border-color: AgLook.border;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 8px;
+                horizontal-stretch: 1;
+                alignment: start;
                 Text {
-                    text: @tr("No custom endpoints yet. Any OpenAI-compatible API with tool calling works.");
-                    font-family: AgLook.font;
-                    font-size: 14px + Theme.fs-delta;
-                    color: AgLook.muted;
-                    horizontal-alignment: center;
+                    text: @tr("Configured API endpoints");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-md;
+                    font-weight: 600;
+                    color: SetLook.fg;
                     vertical-alignment: center;
                 }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 20px;
+                        border-radius: SetLook.r-sm;
+                        background: SetLook.surface-high;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            Text {
+                                text: AgentsUi.providers.length;
+                                font-family: SetLook.mono;
+                                font-size: SetLook.t-xs;
+                                color: SetLook.muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
             }
-        }
-    }
-    // Fallback order
-    VerticalLayout {
-        spacing: 10px;
-        HorizontalLayout {
-            spacing: 8px;
-            Text {
-                text: @tr("Automatic fallback order");
-                font-family: AgLook.font;
-                font-size: 14px + Theme.fs-delta;
-                font-weight: 600;
-                color: AgLook.fg-sub;
-                horizontal-stretch: 1;
-                vertical-alignment: center;
-            }
-            AgButton {
-                text: @tr("Manage agents");
-                variant: "ghost";
-                h: 28px;
-                pad-h: 10px;
-                size: 12px;
-                clicked => {
-                    AgentsUi.close-view();
+            if AgentsUi.providers.length > 0: HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                SearchField {
+                    width: 200px;
+                    height: 32px;
+                    horizontal-stretch: 0;
+                    placeholder: @tr("Filter endpoints");
+                    text <=> root.ep-query;
+                }
+                SegmentedControl {
+                    label: @tr("Filter endpoints by status");
+                    options: [
+                        { id: "all", label: @tr("All") },
+                        { id: "ok", label: @tr("OK") },
+                        { id: "issues", label: @tr("Issues") },
+                    ];
+                    current: root.ep-filter;
+                    select(id) => { root.ep-filter = id; }
                 }
             }
         }
-        Rectangle {
-            background: AgLook.surface;
-            border-radius: 16px;
+        if AgentsUi.providers.length > 0: Rectangle {
+            border-radius: SetLook.r-md;
+            background: SetLook.surface;
             border-width: 1px;
-            border-color: AgLook.border;
+            border-color: SetLook.hairline;
             clip: true;
             VerticalLayout {
-                padding: 2px;
+                for p[i] in AgentsUi.providers: VerticalLayout {
+                    if root.matches-provider(p, root.ep-filter, root.ep-query): ProviderCard {
+                        p: p;
+                        first: i == 0;
+                    }
+                }
+            }
+        }
+        if AgentsUi.providers.length == 0: ProvidersEmptyCard { }
+    }
+    // Section 2: Automatic fallback order
+    VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: @tr("Automatic fallback order");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-md;
+                    font-weight: 600;
+                    color: SetLook.fg;
+                }
+                Text {
+                    text: @tr("Use arrows to rank which ready agent takes over automatically at a usage limit.");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: SetLook.muted;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 32px;
+                    border-radius: SetLook.r-sm;
+                    background: mng-ta.has-hover ? SetLook.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: @tr("Manage agents");
+                    accessible-action-default => { AgentsUi.close-view(); }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 8px;
+                        spacing: 6px;
+                        alignment: center;
+                        Text {
+                            text: @tr("Manage agents");
+                            font-family: SetLook.font;
+                            font-size: SetLook.t-xs;
+                            font-weight: 600;
+                            color: SetLook.accent;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Icon { source: Icons.chevron-right; size: 13px; tint: SetLook.accent; }
+                        }
+                    }
+                    mng-ta := TouchArea { mouse-cursor: pointer; clicked => { AgentsUi.close-view(); } }
+                }
+            }
+        }
+        if root.fallback.length > 0: Rectangle {
+            background: SetLook.surface;
+            border-radius: SetLook.r-md;
+            border-width: 1px;
+            border-color: SetLook.hairline;
+            clip: true;
+            VerticalLayout {
                 for a[i] in root.fallback: FallbackItem {
                     a: a;
                     index: i;
                     count: root.fallback.length;
-                    move(from, by) => {
-                        root.move-fallback(from, by);
-                    }
-                }
-                if root.fallback.length == 0: Rectangle {
-                    height: 52px;
-                    Text {
-                        text: @tr("No agent is enabled. Turn an agent on from Agents to join automatic fallback.");
-                        font-family: AgLook.font;
-                        font-size: 14px + Theme.fs-delta;
-                        color: AgLook.muted;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
+                    move(from, by) => { root.move-fallback(from, by); }
                 }
             }
         }
+        if root.fallback.length == 0: FallbackEmptyCard { }
         Text {
-            text: @tr("When an agent hits a usage limit, Harness switches automatically to the next ready agent in this order. New or removed API endpoints take effect after Harness restarts.");
-            font-family: AgLook.font;
-            font-size: 13px + Theme.fs-delta;
-            color: AgLook.muted;
+            text: @tr("New or removed API endpoints take effect after Harness restarts.");
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.muted;
             wrap: word-wrap;
         }
     }

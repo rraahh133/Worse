@@ -1,109 +1,175 @@
+// Settings › Agents › Custom API endpoints & fallback order rows and entry card (Custom API v1).
 import { Theme } from "../../theme/tokens.slint";
+import { Icon, Icons, MenuShell } from "../../components/controls.slint";
 import { AgentsUi, ProviderRow } from "../globals.slint";
+import { SetLook } from "../look.slint";
 import { AgentLogo } from "../../components/agent_logo.slint";
 import { FallbackRow } from "./types.slint";
-import { AgentsLook, Pill, DButton, Glyph, Tile } from "./parts.slint";
+import { AgentsLook, Tile } from "./parts.slint";
+import { RowMoveBtn } from "./provider_entry.slint";
 
 export component FallbackItem inherits VerticalLayout {
     in property <FallbackRow> a;
     in property <int> index;
     in property <int> count;
     callback move(int, int);
+    property <bool> ready: root.a.state == 0;
+    property <bool> dim-row: root.a.state != 0;
+    property <color> status-fg: root.a.state == 0 ? SetLook.success
+        : root.a.state == 1 ? SetLook.muted : Theme.warning;
+    property <color> status-bg: root.a.state == 0 ? #4bd9921a
+        : root.a.state == 1 ? SetLook.surface-high : #f5b14c1a;
     if root.index > 0: Rectangle {
         height: 1px;
-        background: AgentsLook.rule;
+        background: SetLook.hairline-soft;
     }
-    Rectangle {
-        height: 40px;
-        background: rta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
+    row := Rectangle {
+        height: 52px;
+        background: rta.has-hover ? SetLook.hover-subtle : transparent;
+        animate background { duration: SetLook.dur; }
         rta := TouchArea { }
         HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            spacing: 10px;
-            Text {
-                text: "⋮⋮";
-                font-size: 12px + Theme.fs-delta;
-                color: root.a.state == 0 ? Theme.icon-subtlest : AgentsLook.drag;
-                vertical-alignment: center;
-                accessible-role: none;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: Icons.grip-vertical;
+                    size: 14px;
+                    tint: rta.has-hover ? SetLook.fg-nav : #5a5e68;
+                }
             }
-            Text {
-                text: root.index + 1;
-                min-width: 7px;
-                font-size: 11.5px + Theme.fs-delta;
-                color: root.a.state == 0 ? Theme.muted : Theme.icon-subtlest;
-                vertical-alignment: center;
+            // Clear rank pill (#1 highlighted in subtle lime tint).
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: SetLook.r-sm;
+                    background: root.index == 0 && root.ready ? (Theme.dark ? #262d1f : #e2ead4) : SetLook.surface-high;
+                    Text {
+                        text: root.index + 1;
+                        font-family: SetLook.mono;
+                        font-size: SetLook.t-xs;
+                        font-weight: 600;
+                        color: root.index == 0 && root.ready ? SetLook.accent : root.dim-row ? SetLook.muted : SetLook.fg-nav;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
             }
             VerticalLayout {
                 alignment: center;
                 Tile {
-                    size: 22px;
-                    font: 9.24px;
+                    size: 28px;
+                    font: 11px + Theme.fs-delta;
                     logo: AgentLogo.key(root.a.id);
-                    dim: root.a.state != 0;
+                    dim: root.dim-row;
                     initial: AgentsLook.initial-of(root.a.id);
-                    tone: root.a.state == 0 ? AgentsLook.color-of(root.a.id) : Theme.border-hover;
-                    ink: root.a.state == 0 ? AgentsLook.ink-of(root.a.id) : #FFFFFF;
+                    tone: root.ready ? AgentsLook.color-of(root.a.id) : Theme.border-hover;
+                    ink: root.ready ? AgentsLook.ink-of(root.a.id) : #ffffff;
                 }
             }
-            VerticalLayout {
-                alignment: center;
-                spacing: 1px;
+            HorizontalLayout {
                 horizontal-stretch: 1;
+                spacing: 8px;
+                alignment: start;
                 Text {
                     text: root.a.name;
-                    font-size: 13px + Theme.fs-delta;
-                    color: root.a.state == 0 ? Theme.foreground : Theme.icon-subtlest;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-sm;
+                    font-weight: 600;
+                    color: root.ready ? SetLook.fg : SetLook.muted;
+                    vertical-alignment: center;
                     overflow: elide;
                 }
-                Text {
+                if AgentsLook.vendor-of(root.a.id) != "": Text {
                     text: AgentsLook.vendor-of(root.a.id);
-                    font-size: 11px + Theme.fs-delta;
-                    color: Theme.icon-subtlest;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: SetLook.muted;
+                    vertical-alignment: center;
                     overflow: elide;
                 }
             }
-            if rta.has-hover && root.index > 0: VerticalLayout {
+            VerticalLayout {
                 alignment: center;
-                Glyph {
-                    text: "▲";
-                    size: 9px;
+                up-btn := RowMoveBtn {
+                    icon: Icons.arrow-up;
                     label: @tr("Move {0} up", root.a.name);
-                    clicked => {
-                        root.move(root.index, -1);
-                    }
+                    active: root.index > 0;
+                    reveal: rta.has-hover || dn-btn.hot;
+                    clicked => { root.move(root.index, -1); }
                 }
             }
-            if rta.has-hover && root.index < root.count - 1: VerticalLayout {
+            VerticalLayout {
                 alignment: center;
-                Glyph {
-                    text: "▼";
-                    size: 9px;
+                dn-btn := RowMoveBtn {
+                    icon: Icons.arrow-down;
                     label: @tr("Move {0} down", root.a.name);
-                    clicked => {
-                        root.move(root.index, 1);
+                    active: root.index < root.count - 1;
+                    reveal: rta.has-hover || up-btn.hot;
+                    clicked => { root.move(root.index, 1); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 24px;
+                    border-radius: SetLook.r-sm;
+                    background: root.status-bg;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 10px;
+                        spacing: 6px;
+                        alignment: center;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle { width: 6px; height: 6px; border-radius: 3px; background: root.status-fg; }
+                        }
+                        Text {
+                            text: root.a.state == 0 ? @tr("Ready")
+                                : root.a.state == 1 ? @tr("Not installed")
+                                : root.a.state == 3 ? @tr("Adapter missing")
+                                : @tr("Limit reached");
+                            font-family: SetLook.font;
+                            font-size: SetLook.t-xs;
+                            font-weight: 600;
+                            color: root.status-fg;
+                            vertical-alignment: center;
+                        }
                     }
                 }
             }
             VerticalLayout {
                 alignment: center;
-                Pill {
-                    text: root.a.state == 0 ? @tr("Ready") : root.a.state == 1 ? @tr("Not installed") : root.a.state == 3 ? "Adapter missing" : @tr("Limit reached");
-                    tone: root.a.state == 0 ? Theme.success : root.a.state == 1 ? Theme.icon-subtlest : Theme.warning;
-                    size: 9px;
-                    pad-v: 1px;
-                    pad-h: 6px;
-                }
-            }
-            VerticalLayout {
-                alignment: center;
-                Glyph {
-                    text: "✕";
-                    size: 10px;
-                    label: @tr("Disable {0}", root.a.name);
-                    clicked => {
-                        AgentsUi.set-enabled(root.a.id, false);
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: SetLook.r-sm;
+                    background: rm-ta.has-hover ? SetLook.hover : transparent;
+                    border-width: rm-fs.has-focus ? 2px : 0px;
+                    border-color: SetLook.accent;
+                    accessible-role: button;
+                    accessible-label: @tr("Disable {0}", root.a.name);
+                    accessible-action-default => { AgentsUi.set-enabled(root.a.id, false); }
+                    rm-fs := FocusScope {
+                        key-pressed(e) => {
+                            if e.text == Key.Return || e.text == " " { AgentsUi.set-enabled(root.a.id, false); return accept; }
+                            return reject;
+                        }
+                    }
+                    Icon {
+                        x: 8px;
+                        y: 8px;
+                        source: Icons.x;
+                        size: 12px;
+                        tint: rm-ta.has-hover ? SetLook.fg : SetLook.muted;
+                    }
+                    rm-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { AgentsUi.set-enabled(root.a.id, false); }
                     }
                 }
             }
@@ -111,116 +177,203 @@ export component FallbackItem inherits VerticalLayout {
     }
 }
 
-export component ProviderCard inherits Rectangle {
+export component ProviderCard inherits VerticalLayout {
     in property <ProviderRow> p;
-    in-out property <string> menu;
-    height: 50px;
-    background: Theme.surface;
-    border-radius: 10px;
-    border-width: 1px;
-    border-color: Theme.border;
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 11px;
-        VerticalLayout {
-            alignment: center;
-            Tile {
-                size: 26px;
-                font: 10.9px;
-                logo: root.p.kind == "command-code" ? "commandcode" : AgentLogo.key(root.p.label);
-                initial: AgentsLook.provider-initial(root.p.label);
-                tone: AgentsLook.provider-color(root.p.label);
-                ink: root.p.label.to-lowercase() == "openai" ? Theme.canvas : #FFFFFF;
+    in property <bool> first: false;
+    property <bool> is-ok: root.p.has-key && root.p.loaded;
+    property <bool> needs-key: !root.p.has-key;
+    property <color> st-fg: root.is-ok ? SetLook.success : Theme.warning;
+    property <color> st-bg: root.is-ok ? #4bd9921a : #f5b14c1a;
+    if !root.first: Rectangle {
+        height: 1px;
+        background: SetLook.hairline-soft;
+    }
+    Rectangle {
+        min-height: 64px;
+        background: rta.has-hover ? SetLook.hover-subtle : transparent;
+        animate background { duration: SetLook.dur; }
+        rta := TouchArea { }
+        HorizontalLayout {
+            padding-top: 12px;
+            padding-bottom: 12px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Tile {
+                    size: 36px;
+                    font: 13px + Theme.fs-delta;
+                    logo: root.p.kind == "command-code" ? "commandcode" : AgentLogo.key(root.p.label);
+                    initial: AgentsLook.provider-initial(root.p.label);
+                    tone: AgentsLook.provider-color(root.p.label);
+                    ink: root.p.label.to-lowercase() == "openai" ? Theme.canvas : #ffffff;
+                }
             }
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: 2px;
-            horizontal-stretch: 1;
-            HorizontalLayout {
-                spacing: 6px;
-                alignment: start;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text {
+                        text: root.p.label;
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-md;
+                        font-weight: 600;
+                        color: SetLook.fg;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if root.p.kind != "command-code" && root.p.model != "": Text {
+                        text: root.p.model;
+                        font-family: SetLook.mono;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.fg-nav;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        height: 20px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: SetLook.r-xs;
+                        background: SetLook.surface-high;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            Text {
+                                text: root.p.kind == "command-code" ? @tr("Command Code key") : @tr("Custom · OpenAI-compatible");
+                                font-family: SetLook.font;
+                                font-size: 11px + Theme.fs-delta;
+                                color: SetLook.muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
                 Text {
-                    text: root.p.label;
-                    font-size: 13.5px + Theme.fs-delta;
-                    font-weight: Theme.weight-semibold;
-                    color: Theme.foreground;
-                    vertical-alignment: center;
+                    text: root.p.kind == "command-code" ? @tr("Round-robin key for command-code acp") : root.p.endpoint;
+                    font-family: SetLook.mono;
+                    font-size: SetLook.t-xs;
+                    color: SetLook.muted;
                     overflow: elide;
                 }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: end;
+                Text {
+                    text: root.p.has-key ? "key ••••" : @tr("no key");
+                    font-family: SetLook.mono;
+                    font-size: SetLook.t-xs;
+                    color: SetLook.muted;
+                    vertical-alignment: center;
+                }
                 VerticalLayout {
                     alignment: center;
-                    Pill {
-                        text: !root.p.has-key ? @tr("No API key") : !root.p.loaded ? @tr("Restart to activate") : "Custom";
-                        tone: !root.p.has-key ? Theme.warning : !root.p.loaded ? Theme.icon-subtlest : Theme.agent-agy;
-                        size: 9px;
-                        pad-v: 1px;
-                        pad-h: 6px;
+                    Rectangle {
+                        width: 116px;
+                        height: 24px;
+                        border-radius: SetLook.r-sm;
+                        background: root.st-bg;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 6px;
+                            alignment: center;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle { width: 6px; height: 6px; border-radius: 3px; background: root.st-fg; }
+                            }
+                            Text {
+                                text: root.needs-key ? @tr("Needs key")
+                                    : !root.p.loaded ? @tr("Restart to load")
+                                    : @tr("OK");
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-xs;
+                                font-weight: 600;
+                                color: root.st-fg;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
                     }
                 }
                 VerticalLayout {
                     alignment: center;
-                    Pill {
-                        text: root.p.kind == "command-code" ? "Command Code key" : "OpenAI-compatible";
-                        size: 9px;
-                        pad-v: 1px;
-                        pad-h: 6px;
+                    ov := Rectangle {
+                        width: 32px;
+                        height: 32px;
+                        border-radius: SetLook.r-sm;
+                        background: ov-ta.has-hover ? SetLook.surface-active : transparent;
+                        border-width: ov-fs.has-focus ? 2px : 0px;
+                        border-color: SetLook.accent;
+                        accessible-role: button;
+                        accessible-label: @tr("More for {0}", root.p.label);
+                        accessible-action-default => { ov-menu.show(); }
+                        ov-fs := FocusScope {
+                            key-pressed(e) => {
+                                if e.text == Key.Return || e.text == " " { ov-menu.show(); return accept; }
+                                return reject;
+                            }
+                        }
+                        Icon {
+                            x: 9px;
+                            y: 9px;
+                            source: Icons.ellipsis;
+                            size: 14px;
+                            tint: ov-ta.has-hover ? SetLook.fg : SetLook.muted;
+                        }
+                        ov-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { ov-menu.show(); }
+                        }
+                        ov-menu := PopupWindow {
+                            x: -136px;
+                            y: 36px;
+                            width: 168px;
+                            MenuShell {
+                                Rectangle {
+                                    height: 34px;
+                                    border-radius: SetLook.r-sm;
+                                    background: del-ta.has-hover ? SetLook.danger-bg : transparent;
+                                    animate background { duration: SetLook.dur; }
+                                    accessible-role: button;
+                                    accessible-label: @tr("Remove");
+                                    accessible-action-default => {
+                                        ov-menu.close();
+                                        AgentsUi.remove-provider(root.p.id);
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        spacing: 8px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Icon { source: Icons.trash-2; size: 14px; tint: SetLook.danger; }
+                                        }
+                                        Text {
+                                            text: @tr("Remove");
+                                            font-family: SetLook.font;
+                                            font-size: SetLook.t-sm;
+                                            font-weight: 500;
+                                            color: SetLook.danger;
+                                            vertical-alignment: center;
+                                            accessible-role: none;
+                                        }
+                                    }
+                                    del-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            ov-menu.close();
+                                            AgentsUi.remove-provider(root.p.id);
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
-            }
-            Text {
-                text: root.p.kind == "command-code" ? "Takes turns with the other Command Code keys (round robin)" : root.p.model;
-                font-size: 11.5px + Theme.fs-delta;
-                color: Theme.icon-subtlest;
-                overflow: elide;
-            }
-        }
-        HorizontalLayout {
-            horizontal-stretch: 1;
-            spacing: 8px;
-            Text {
-                text: root.p.kind == "command-code" ? "command-code acp" : root.p.endpoint;
-                font-size: 11px + Theme.fs-delta;
-                color: Theme.icon-subtlest;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-                overflow: elide;
-            }
-            Text {
-                text: !root.p.has-key ? "needs key" : !root.p.loaded ? "pending restart" : "OK";
-                font-size: 11px + Theme.fs-delta;
-                color: !root.p.has-key ? Theme.warning : Theme.muted;
-                vertical-alignment: center;
-            }
-        }
-        Text {
-            text: root.p.has-key ? "key ••••" : "no key";
-            font-size: 11px + Theme.fs-delta;
-            color: Theme.icon-subtlest;
-            vertical-alignment: center;
-        }
-        if root.menu == root.p.id: VerticalLayout {
-            alignment: center;
-            DButton {
-                text: @tr("Remove");
-                h: 24px;
-                pad: 9px;
-                size: 11px;
-                clicked => {
-                    root.menu = "";
-                    AgentsUi.remove-provider(root.p.id);
-                }
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            Glyph {
-                text: "⋯";
-                label: @tr("More for {0}", root.p.label);
-                active: root.menu == root.p.id;
-                clicked => {
-                    root.menu = root.menu == root.p.id ? "" : root.p.id;
                 }
             }
         }

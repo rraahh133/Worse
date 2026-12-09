@@ -15,7 +15,9 @@ export component AgentsPage inherits Rectangle {
     callback move-fallback(int, int);
     background: AgLook.canvas;
     VerticalLayout {
-        if AgentsUi.view == "": AgentsOverview { }
+        if AgentsUi.view == "": AgentsOverview {
+            fallback: root.fallback;
+        }
         if AgentsUi.view == "detail": VerticalLayout {
             for c in AgentsUi.cards: VerticalLayout {
                 if c.id == AgentsUi.selected-agent && c.installed: AgentDetailView {

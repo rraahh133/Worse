@@ -1,0 +1,296 @@
+// Custom API v1 — Agents entry card, empty states, and preset strip controls.
+import { Theme } from "../../theme/tokens.slint";
+import { Icon, Icons } from "../../components/controls.slint";
+import { AgentsUi } from "../globals.slint";
+import { SetLook } from "../look.slint";
+import { SetButton } from "../parts.slint";
+import { FallbackRow } from "./types.slint";
+
+export component RowMoveBtn inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active: true;
+    in property <bool> reveal: false;
+    out property <bool> hot: ta.has-hover || fs.has-focus;
+    callback clicked;
+    width: 28px;
+    height: 28px;
+    border-radius: SetLook.r-sm;
+    background: root.active && ta.has-hover ? SetLook.surface-active : root.reveal && root.active ? SetLook.surface-high : transparent;
+    border-width: fs.has-focus ? 2px : root.reveal && root.active ? 1px : 0px;
+    border-color: fs.has-focus ? SetLook.accent : SetLook.hairline;
+    opacity: !root.active ? 0.2 : (root.reveal || self.hot ? 1 : 0.45);
+    animate background, opacity { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.active;
+    accessible-action-default => { if root.active { root.clicked(); } }
+    fs := FocusScope {
+        enabled: root.active;
+        key-pressed(e) => {
+            if root.active && (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    Icon { x: 7px; y: 7px; source: root.icon; size: 14px; tint: root.active ? SetLook.fg : SetLook.muted; }
+    ta := TouchArea { enabled: root.active; mouse-cursor: root.active ? pointer : default; clicked => { root.clicked(); } }
+}
+
+export component PresetSegBtn inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked;
+    horizontal-stretch: 1;
+    border-radius: SetLook.r-xs;
+    background: root.active ? SetLook.seg-active : (ta.has-hover ? SetLook.hover-subtle : transparent);
+    border-width: root.active ? 1px : 0px;
+    border-color: SetLook.hairline-strong;
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        text: root.text;
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        font-weight: root.active ? 600 : 400;
+        color: root.active ? SetLook.fg : SetLook.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component QuickPresetBtn inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+    height: 32px;
+    border-radius: SetLook.r-sm;
+    background: ta.has-hover ? SetLook.surface-active : SetLook.surface-high;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? SetLook.accent : SetLook.hairline;
+    animate background, border-color { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            font-weight: 500;
+            color: SetLook.fg;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component ProvidersEmptyCard inherits Rectangle {
+    border-radius: SetLook.r-md;
+    background: SetLook.surface;
+    border-width: 1px;
+    border-color: SetLook.hairline-strong;
+    VerticalLayout {
+        padding: 28px;
+        spacing: 14px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: SetLook.r-sm;
+                background: SetLook.surface-high;
+                border-width: 1px;
+                border-color: SetLook.hairline;
+                Icon { x: 11px; y: 11px; source: Icons.cable; size: 18px; tint: SetLook.accent; }
+            }
+        }
+        VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: @tr("No custom API endpoints yet");
+                font-family: SetLook.font;
+                font-size: SetLook.t-lg;
+                font-weight: 600;
+                color: SetLook.fg;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: @tr("Connect DeepSeek, Cerebras, OpenRouter, or any local OpenAI-compatible server with tool calling.");
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                color: SetLook.muted;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: center;
+            QuickPresetBtn { text: "+ DeepSeek"; clicked => { AgentsUi.pick-preset("deepseek"); AgentsUi.provider-open = true; } }
+            QuickPresetBtn { text: "+ Cerebras"; clicked => { AgentsUi.pick-preset("cerebras"); AgentsUi.provider-open = true; } }
+            QuickPresetBtn { text: "+ OpenRouter"; clicked => { AgentsUi.pick-preset("openrouter"); AgentsUi.provider-open = true; } }
+            QuickPresetBtn { text: "+ Ollama"; clicked => { AgentsUi.pick-preset("ollama"); AgentsUi.provider-open = true; } }
+        }
+    }
+}
+
+export component FallbackEmptyCard inherits Rectangle {
+    border-radius: SetLook.r-md;
+    background: SetLook.surface;
+    border-width: 1px;
+    border-color: SetLook.hairline;
+    HorizontalLayout {
+        padding: 20px;
+        spacing: 14px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text {
+                text: @tr("No fallback agents enabled");
+                font-family: SetLook.font;
+                font-size: SetLook.t-md;
+                font-weight: 600;
+                color: SetLook.fg;
+            }
+            Text {
+                text: @tr("Enable at least two agents so Harness can switch automatically when one hits its usage limit.");
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: SetLook.muted;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            SetButton {
+                text: @tr("Manage agents");
+                clicked => { AgentsUi.close-view(); }
+            }
+        }
+    }
+}
+
+export component CustomApiEntryCard inherits Rectangle {
+    in property <[FallbackRow]> fallback;
+    callback open();
+    property <string> ep-summary: AgentsUi.providers.length == 0 ? @tr("No custom endpoints yet")
+        : AgentsUi.providers.length == 1 ? @tr("1 endpoint")
+        : @tr("{0} endpoints", AgentsUi.providers.length);
+    property <string> fb-summary: root.fallback.length >= 3
+        ? @tr("Fallback: {0} → {1} → {2}", root.fallback[0].name, root.fallback[1].name, root.fallback[2].name)
+        : root.fallback.length == 2 ? @tr("Fallback: {0} → {1}", root.fallback[0].name, root.fallback[1].name)
+        : root.fallback.length == 1 ? @tr("Fallback: {0}", root.fallback[0].name)
+        : @tr("No fallback agents enabled");
+    border-radius: SetLook.r-md;
+    background: ta.has-hover ? SetLook.surface-high : SetLook.surface-mid;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? SetLook.accent : SetLook.hairline-strong;
+    animate background, border-color { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: @tr("Custom API endpoints & fallback order");
+    accessible-action-default => { root.open(); }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.open(); return accept; }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+    HorizontalLayout {
+        padding-top: 16px;
+        padding-bottom: 16px;
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: SetLook.r-sm;
+                background: SetLook.surface-high;
+                border-width: 1px;
+                border-color: SetLook.hairline;
+                Icon { x: 11px; y: 11px; source: Icons.cable; size: 18px; tint: SetLook.accent; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 4px;
+            Text {
+                text: @tr("Custom API endpoints & fallback order");
+                font-family: SetLook.font;
+                font-size: SetLook.t-md;
+                font-weight: 600;
+                color: SetLook.fg;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Text {
+                text: @tr("Connect OpenAI-compatible models or set which agent takes over at a limit.");
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: SetLook.muted;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            HorizontalLayout {
+                padding-top: 4px;
+                spacing: 8px;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: AgentsUi.providers.length > 0 || root.fallback.length > 0 ? SetLook.success : SetLook.muted;
+                    }
+                }
+                Text {
+                    text: root.ep-summary + " · " + root.fb-summary;
+                    font-family: SetLook.mono;
+                    font-size: SetLook.t-xs;
+                    color: SetLook.fg-nav;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: center;
+            Text {
+                text: @tr("Configure");
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                font-weight: 600;
+                color: ta.has-hover ? SetLook.fg : SetLook.fg-nav;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            VerticalLayout {
+                alignment: center;
+                Icon { source: Icons.chevron-right; size: 14px; tint: ta.has-hover ? SetLook.fg : SetLook.muted; }
+            }
+        }
+    }
+}

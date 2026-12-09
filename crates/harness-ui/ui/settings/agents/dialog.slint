@@ -1,301 +1,394 @@
+// Custom API v1 — Add provider right-docked side sheet (reuses every AgentsUi preset/model/key callback).
+import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../../theme/tokens.slint";
-import { Icon, Icons, Button, IconButton, Divider, Dialog, Spinner } from "../../components/controls.slint";
-import { AgentsUi, AgentCard, ProviderPreset } from "../globals.slint";
-import { Select, TextField, TextArea, Switch } from "../parts.slint";
-import { SetupUi } from "../../setup.slint";
-import { AgentLogo, AgentMark } from "../../components/agent_logo.slint";
-import { AgentsLook, DButton, Tile, Hint, LabeledField, PresetTile, LinkText } from "./parts.slint";
+import { Icon, Icons, Spinner } from "../../components/controls.slint";
+import { AgentsUi, ProviderPreset } from "../globals.slint";
+import { SetLook } from "../look.slint";
+import { TextField, TextArea, SetButton } from "../parts.slint";
+import { PresetTile } from "./parts.slint";
+import { PresetSegBtn } from "./provider_entry.slint";
 
-export component ProviderDialog inherits Dialog {
+export component ProviderDialog inherits Rectangle {
     property <string> picked: AgentsUi.provider-preset;
     property <ProviderPreset> preset: AgentsUi.provider-current;
-    // The Command Code CLI preset: a name and one key per line, no endpoint or model.
     property <bool> command-code: AgentsUi.provider-kind == "command-code";
-    // Several keys (one per line) instead of the single masked key field.
     property <bool> many-keys: root.command-code;
-    property <int> cols: 3;
-    property <length> gap: 6px;
-    property <length> tile-h: 40px;
-    title: root.picked == "" ? @tr("Add provider") : root.preset.name;
-    close-label: @tr("Close");
-    dialog-width: 580px;
-    close => {
+    property <bool> show-all-presets: root.picked == "";
+    property <bool> can-save: AgentsUi.provider-label != "" && (root.command-code
+        ? AgentsUi.provider-key != ""
+        : AgentsUi.provider-url != "" && AgentsUi.provider-model != ""
+            && (root.preset.keyless || root.picked == "custom" || AgentsUi.provider-key != ""));
+    function close-sheet() {
         AgentsUi.provider-open = false;
         AgentsUi.provider-kind = "";
         AgentsUi.provider-preset = "";
     }
-    // ---------- step 1: pick a provider ----------
-    if root.picked == "": VerticalLayout {
-        spacing: 12px;
-        Text {
-            text: "Pick a provider: the endpoint and a model are filled in, so only the API key is needed.";
-            font-size: 12.5px + Theme.fs-delta;
-            color: Theme.muted;
-            wrap: word-wrap;
-        }
-        grid := Rectangle {
-            property <int> rows: (AgentsUi.presets.length + root.cols - 1) / root.cols;
-            property <length> tile-w: (self.width - (root.cols - 1) * root.gap) / root.cols;
-            height: self.rows * root.tile-h + (self.rows - 1) * root.gap;
-            for p[i] in AgentsUi.presets: PresetTile {
-                x: mod(i, root.cols) * (grid.tile-w + root.gap);
-                y: floor(i / root.cols) * (root.tile-h + root.gap);
-                width: grid.tile-w;
-                height: root.tile-h;
-                name: p.name;
-                tag: p.tag;
-                letter: p.letter;
-                clicked => {
-                    root.many-keys = p.id == "command-code-cli";
-                    AgentsUi.pick-preset(p.id);
-                }
-            }
-        }
-    }
-    // ---------- step 2: key (and model) ----------
-    if root.picked != "": VerticalLayout {
-        spacing: 14px;
-        HorizontalLayout {
-            spacing: 10px;
-            AgentMark {
-                y: (parent.height - self.height) / 2;
-                name: root.preset.name;
-                letter: root.preset.letter;
-                size: 22px;
-            }
-            Text {
-                text: root.preset.note != "" ? root.preset.note : root.preset.tag;
-                font-size: 12px + Theme.fs-delta;
-                color: Theme.foreground-subtle;
-                wrap: word-wrap;
-                horizontal-stretch: 1;
-                vertical-alignment: center;
-            }
-            LinkText {
-                text: "Change";
-                clicked => {
-                    AgentsUi.provider-preset = "";
-                    AgentsUi.provider-kind = "";
-                }
-            }
-        }
-        LabeledField {
-            title: "Name";
-            hint: root.many-keys ? "several keys are numbered: " + AgentsUi.provider-label + " 1, " + AgentsUi.provider-label + " 2, …" : "";
-            TextField {
-                height: 34px;
-                text <=> AgentsUi.provider-label;
-                placeholder: "My provider";
-                label: "Provider name";
-            }
-        }
+    background: #08090aa6;
+    TouchArea { clicked => { root.close-sheet(); } }
+    sheet := Rectangle {
+        x: parent.width - self.width;
+        y: 0px;
+        width: min(488px, parent.width);
+        height: parent.height;
+        border-top-left-radius: SetLook.r-lg;
+        border-bottom-left-radius: SetLook.r-lg;
+        background: SetLook.surface-mid;
+        border-width: 1px;
+        border-color: SetLook.hairline-strong;
+        drop-shadow-blur: 36px;
+        drop-shadow-offset-x: -12px;
+        drop-shadow-color: #000000b0;
+        clip: true;
+        TouchArea { }
         VerticalLayout {
-            spacing: 6px;
+            spacing: 0px;
+            // Header
             HorizontalLayout {
-                spacing: 8px;
-                Text {
-                    text: root.many-keys ? "API keys" : "API key";
-                    font-size: 12px + Theme.fs-delta;
-                    font-weight: Theme.weight-medium;
-                    color: Theme.foreground-subtle;
-                    vertical-alignment: center;
-                }
-                Text {
-                    text: root.preset.keyless ? "optional for a local server" : root.many-keys ? "one per line; new sessions take them in turn (round robin)" : "stored in Harness's data folder, never shown again";
-                    font-size: 11px + Theme.fs-delta;
-                    color: Theme.icon-subtlest;
-                    vertical-alignment: center;
+                padding-top: 24px;
+                padding-bottom: 16px;
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 12px;
+                VerticalLayout {
                     horizontal-stretch: 1;
-                    overflow: elide;
-                }
-                if !root.command-code: LinkText {
-                    text: root.many-keys ? "One key" : "Several keys";
-                    clicked => {
-                        root.many-keys = !root.many-keys;
+                    spacing: 4px;
+                    Text {
+                        text: root.picked == "" ? @tr("Add API provider") : root.preset.name;
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-lg;
+                        font-weight: 600;
+                        color: SetLook.fg;
+                    }
+                    Text {
+                        text: root.picked == ""
+                            ? @tr("Pick a preset or connect any OpenAI-compatible endpoint with tool calling.")
+                            : (root.preset.note != "" ? root.preset.note : @tr("Connect any OpenAI-compatible endpoint with tool calling."));
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.muted;
+                        wrap: word-wrap;
                     }
                 }
-                if root.preset.key-url != "": LinkText {
-                    text: "Get a key ↗";
-                    clicked => {
-                        AgentsUi.open-key-page(root.preset.key-url);
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: SetLook.r-sm;
+                    background: cl-ta.has-hover ? SetLook.hover : SetLook.surface-high;
+                    border-width: 1px;
+                    border-color: SetLook.hairline;
+                    accessible-role: button;
+                    accessible-label: @tr("Close");
+                    accessible-action-default => { root.close-sheet(); }
+                    Icon { x: 9px; y: 9px; source: Icons.x; size: 14px; tint: SetLook.muted; }
+                    cl-ta := TouchArea { mouse-cursor: pointer; clicked => { root.close-sheet(); } }
+                }
+            }
+            Rectangle { height: 1px; background: SetLook.hairline-soft; }
+            // Scrollable form body
+            ScrollView {
+                vertical-stretch: 1;
+                content-width: self.visible-width;
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 16px;
+                    // Quick preset strip (DeepSeek | Cerebras | OpenRouter | Custom) + All presets toggle
+                    VerticalLayout {
+                        spacing: 8px;
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text {
+                                text: @tr("Preset");
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-xs;
+                                font-weight: 600;
+                                color: SetLook.fg-nav;
+                                vertical-alignment: center;
+                            }
+                            if root.picked != "": Text {
+                                text: root.show-all-presets ? @tr("Hide all presets") : @tr("All presets ({0})", AgentsUi.presets.length);
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-xs;
+                                font-weight: 500;
+                                color: SetLook.accent;
+                                vertical-alignment: center;
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.show-all-presets = !root.show-all-presets; }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            height: 36px;
+                            border-radius: SetLook.r-sm;
+                            background: SetLook.surface-low;
+                            border-width: 1px;
+                            border-color: SetLook.hairline;
+                            HorizontalLayout {
+                                padding: 4px;
+                                spacing: 4px;
+                                PresetSegBtn {
+                                    text: "DeepSeek";
+                                    active: root.picked == "deepseek";
+                                    clicked => { root.many-keys = false; root.show-all-presets = false; AgentsUi.pick-preset("deepseek"); }
+                                }
+                                PresetSegBtn {
+                                    text: "Cerebras";
+                                    active: root.picked == "cerebras";
+                                    clicked => { root.many-keys = false; root.show-all-presets = false; AgentsUi.pick-preset("cerebras"); }
+                                }
+                                PresetSegBtn {
+                                    text: "OpenRouter";
+                                    active: root.picked == "openrouter";
+                                    clicked => { root.many-keys = false; root.show-all-presets = false; AgentsUi.pick-preset("openrouter"); }
+                                }
+                                PresetSegBtn {
+                                    text: @tr("Custom");
+                                    active: root.picked == "custom";
+                                    clicked => { root.many-keys = false; root.show-all-presets = false; AgentsUi.pick-preset("custom"); }
+                                }
+                            }
+                        }
                     }
-                }
-            }
-            if root.many-keys: TextArea {
-                min-height: 72px;
-                max-height: 72px;
-                text <=> AgentsUi.provider-key;
-                label: "API keys";
-            }
-            if !root.many-keys: TextField {
-                height: 34px;
-                text <=> AgentsUi.provider-key;
-                placeholder: root.preset.keyless ? "not needed" : "Paste the key";
-                label: "API key";
-                password: true;
-                accepted(text) => {
-                    if AgentsUi.provider-model == "" {
-                        AgentsUi.fetch-models();
+                    // Full preset catalog grid (step 1 or when toggled open)
+                    if root.show-all-presets || root.picked == "": grid := Rectangle {
+                        property <int> cols: 2;
+                        property <length> gap: 8px;
+                        property <length> tile-h: 44px;
+                        property <int> rows: (AgentsUi.presets.length + self.cols - 1) / self.cols;
+                        property <length> tile-w: (self.width - (self.cols - 1) * self.gap) / self.cols;
+                        height: self.rows * self.tile-h + max(0, self.rows - 1) * self.gap;
+                        for p[i] in AgentsUi.presets: PresetTile {
+                            x: mod(i, grid.cols) * (grid.tile-w + grid.gap);
+                            y: floor(i / grid.cols) * (grid.tile-h + grid.gap);
+                            width: grid.tile-w;
+                            height: grid.tile-h;
+                            name: p.name;
+                            tag: p.tag;
+                            letter: p.letter;
+                            clicked => {
+                                root.many-keys = p.id == "command-code-cli";
+                                root.show-all-presets = false;
+                                AgentsUi.pick-preset(p.id);
+                            }
+                        }
                     }
-                }
-            }
-        }
-        if !root.command-code && !AgentsUi.provider-edit-url: HorizontalLayout {
-            spacing: 8px;
-            Text {
-                text: "Endpoint";
-                font-size: 12px + Theme.fs-delta;
-                color: Theme.foreground-subtle;
-                vertical-alignment: center;
-            }
-            Text {
-                text: AgentsUi.provider-url;
-                font-family: Theme.mono-font;
-                font-size: 11.5px + Theme.fs-delta;
-                color: Theme.muted;
-                vertical-alignment: center;
-                overflow: elide;
-                horizontal-stretch: 1;
-            }
-            LinkText {
-                text: "Edit";
-                clicked => {
-                    AgentsUi.provider-edit-url = true;
-                }
-            }
-        }
-        if !root.command-code && AgentsUi.provider-edit-url: LabeledField {
-            title: "Endpoint (base URL)";
-            hint: "the part before /chat/completions";
-            TextField {
-                height: 34px;
-                text <=> AgentsUi.provider-url;
-                placeholder: "https://example.com/v1";
-                label: "Base URL";
-            }
-        }
-        if !root.command-code: VerticalLayout {
-            spacing: 6px;
-            HorizontalLayout {
-                spacing: 8px;
-                Text {
-                    text: "Model";
-                    font-size: 12px + Theme.fs-delta;
-                    font-weight: Theme.weight-medium;
-                    color: Theme.foreground-subtle;
-                    vertical-alignment: center;
-                }
-                Text {
-                    text: AgentsUi.provider-models-note != "" ? AgentsUi.provider-models-note : root.picked == "hermes" ? "the gateway's model name (hermes-agent unless a profile renames it)" : "must support tool (function) calling";
-                    font-size: 11px + Theme.fs-delta;
-                    color: Theme.icon-subtlest;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    overflow: elide;
-                }
-                if AgentsUi.provider-models-loading: Spinner {
-                    width: 12px;
-                    height: 12px;
-                    y: (parent.height - self.height) / 2;
-                }
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                TextField {
-                    height: 34px;
-                    text <=> AgentsUi.provider-model;
-                    placeholder: "model id, or list the endpoint's models";
-                    label: "Model ID";
-                    edited(text) => {
-                        AgentsUi.filter-models(text);
-                    }
-                    accepted(text) => {
-                        AgentsUi.add-provider();
-                    }
-                }
-                DButton {
-                    text: "List models";
-                    h: 34px;
-                    pad: 12px;
-                    enabled: !AgentsUi.provider-models-loading && AgentsUi.provider-url != "";
-                    clicked => {
-                        AgentsUi.fetch-models();
-                    }
-                }
-            }
-            if AgentsUi.provider-models.length > 0: Rectangle {
-                height: min(132px, AgentsUi.provider-models.length * 24px + 8px);
-                border-radius: 8px;
-                border-width: 1px;
-                border-color: AgentsLook.rule;
-                background: Theme.surface;
-                clip: true;
-                Flickable {
-                    content-height: models-col.preferred-height;
-                    models-col := VerticalLayout {
-                        padding: 4px;
-                        for m in AgentsUi.provider-models: Rectangle {
-                            height: 24px;
-                            border-radius: 6px;
-                            background: m == AgentsUi.provider-model ? Theme.primary.with-alpha(0.18) : mta.has-hover ? Theme.hover : transparent;
-                            mta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    AgentsUi.provider-model = m;
+                    // Form fields once a preset is picked
+                    if root.picked != "": VerticalLayout {
+                        spacing: 16px;
+                        VerticalLayout {
+                            spacing: 6px;
+                            Text {
+                                text: @tr("Display name");
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-xs;
+                                font-weight: 600;
+                                color: SetLook.fg-nav;
+                            }
+                            TextField {
+                                height: 36px;
+                                text <=> AgentsUi.provider-label;
+                                placeholder: @tr("My provider");
+                                label: @tr("Provider name");
+                            }
+                            if root.many-keys: Text {
+                                text: @tr("Several keys are numbered: {0} 1, {0} 2, …", AgentsUi.provider-label);
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-xs;
+                                color: SetLook.muted;
+                            }
+                        }
+                        if !root.command-code: VerticalLayout {
+                            spacing: 6px;
+                            Text {
+                                text: @tr("Base URL");
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-xs;
+                                font-weight: 600;
+                                color: SetLook.fg-nav;
+                            }
+                            TextField {
+                                height: 36px;
+                                mono: true;
+                                text <=> AgentsUi.provider-url;
+                                placeholder: "https://api.example.com/v1";
+                                label: @tr("Base URL");
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: space-between;
+                                Text {
+                                    text: root.many-keys ? @tr("API keys") : @tr("API key");
+                                    font-family: SetLook.font;
+                                    font-size: SetLook.t-xs;
+                                    font-weight: 600;
+                                    color: SetLook.fg-nav;
+                                    vertical-alignment: center;
+                                }
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    if !root.command-code: Text {
+                                        text: root.many-keys ? @tr("One key") : @tr("Several keys");
+                                        font-family: SetLook.font;
+                                        font-size: SetLook.t-xs;
+                                        color: SetLook.muted;
+                                        vertical-alignment: center;
+                                        TouchArea { mouse-cursor: pointer; clicked => { root.many-keys = !root.many-keys; } }
+                                    }
+                                    if root.preset.key-url != "": Text {
+                                        text: @tr("Get key ↗");
+                                        font-family: SetLook.font;
+                                        font-size: SetLook.t-xs;
+                                        font-weight: 500;
+                                        color: SetLook.accent;
+                                        vertical-alignment: center;
+                                        TouchArea { mouse-cursor: pointer; clicked => { AgentsUi.open-key-page(root.preset.key-url); } }
+                                    }
+                                }
+                            }
+                            if root.many-keys: TextArea {
+                                min-height: 76px;
+                                max-height: 96px;
+                                text <=> AgentsUi.provider-key;
+                                label: @tr("API keys");
+                            }
+                            if !root.many-keys: TextField {
+                                height: 36px;
+                                mono: true;
+                                password: true;
+                                text <=> AgentsUi.provider-key;
+                                placeholder: root.preset.keyless ? @tr("Not required for local server") : @tr("Paste API key");
+                                label: @tr("API key");
+                                accepted(_) => {
+                                    if AgentsUi.provider-model == "" { AgentsUi.fetch-models(); }
                                 }
                             }
                             Text {
-                                x: 8px;
-                                width: parent.width - 16px;
-                                text: m;
-                                font-family: Theme.mono-font;
-                                font-size: 12px + Theme.fs-delta;
-                                color: Theme.foreground;
-                                vertical-alignment: center;
-                                overflow: elide;
+                                text: root.preset.keyless ? @tr("Optional for a local server.")
+                                    : root.many-keys ? @tr("One key per line; new sessions rotate through them.")
+                                    : @tr("Stored locally in Harness credentials. Never written to logs.");
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-xs;
+                                color: SetLook.muted;
+                                wrap: word-wrap;
                             }
+                        }
+                        if !root.command-code: VerticalLayout {
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: @tr("Default model");
+                                    font-family: SetLook.font;
+                                    font-size: SetLook.t-xs;
+                                    font-weight: 600;
+                                    color: SetLook.fg-nav;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                }
+                                if AgentsUi.provider-models-loading: Spinner {
+                                    width: 14px;
+                                    height: 14px;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                TextField {
+                                    height: 36px;
+                                    mono: true;
+                                    text <=> AgentsUi.provider-model;
+                                    placeholder: @tr("Model id, or fetch from endpoint");
+                                    label: @tr("Model ID");
+                                    edited(text) => { AgentsUi.filter-models(text); }
+                                    accepted(_) => { if root.can-save { AgentsUi.add-provider(); } }
+                                }
+                                SetButton {
+                                    text: @tr("Fetch models");
+                                    enabled: !AgentsUi.provider-models-loading && AgentsUi.provider-url != "";
+                                    clicked => { AgentsUi.fetch-models(); }
+                                }
+                            }
+                            if AgentsUi.provider-models-note != "": Text {
+                                text: AgentsUi.provider-models-note;
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-xs;
+                                color: SetLook.muted;
+                                wrap: word-wrap;
+                            }
+                            if AgentsUi.provider-models.length > 0: Rectangle {
+                                height: min(140px, AgentsUi.provider-models.length * 28px + 8px);
+                                border-radius: SetLook.r-sm;
+                                border-width: 1px;
+                                border-color: SetLook.hairline;
+                                background: SetLook.surface-low;
+                                clip: true;
+                                Flickable {
+                                    content-height: models-col.preferred-height;
+                                    models-col := VerticalLayout {
+                                        padding: 4px;
+                                        for m in AgentsUi.provider-models: Rectangle {
+                                            height: 28px;
+                                            border-radius: SetLook.r-xs;
+                                            background: m == AgentsUi.provider-model ? SetLook.surface-active : mta.has-hover ? SetLook.hover : transparent;
+                                            mta := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => { AgentsUi.provider-model = m; }
+                                            }
+                                            Text {
+                                                x: 8px;
+                                                width: parent.width - 16px;
+                                                text: m;
+                                                font-family: SetLook.mono;
+                                                font-size: SetLook.t-xs;
+                                                color: m == AgentsUi.provider-model ? SetLook.fg : SetLook.fg-nav;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if AgentsUi.provider-error != "": Text {
+                            text: AgentsUi.provider-error;
+                            font-family: SetLook.font;
+                            font-size: SetLook.t-xs;
+                            color: SetLook.danger;
+                            wrap: word-wrap;
                         }
                     }
                 }
             }
-        }
-        if AgentsUi.provider-error != "": Text {
-            text: AgentsUi.provider-error;
-            font-size: 12px + Theme.fs-delta;
-            color: Theme.destructive-surface-foreground;
-            wrap: word-wrap;
-        }
-        Rectangle {
-            height: 1px;
-            background: AgentsLook.rule;
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            Text {
-                text: "Takes effect after Harness restarts.";
-                font-size: 12px + Theme.fs-delta;
-                color: Theme.muted;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-            }
-            DButton {
-                text: "Cancel";
-                h: 30px;
-                pad: 12px;
-                clicked => {
-                    AgentsUi.provider-open = false;
-                    AgentsUi.provider-kind = "";
-                    AgentsUi.provider-preset = "";
+            Rectangle { height: 1px; background: SetLook.hairline-soft; }
+            // Sticky footer
+            HorizontalLayout {
+                padding-top: 16px;
+                padding-bottom: 16px;
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 10px;
+                Text {
+                    text: @tr("Takes effect after restart.");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: SetLook.muted;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
                 }
-            }
-            DButton {
-                text: root.command-code || root.many-keys ? "Save keys" : "Save provider";
-                h: 30px;
-                pad: 12px;
-                primary: true;
-                enabled: AgentsUi.provider-label != "" && (root.command-code ? AgentsUi.provider-key != "" : AgentsUi.provider-url != "" && AgentsUi.provider-model != "" && (root.preset.keyless || root.picked == "custom" || AgentsUi.provider-key != ""));
-                clicked => {
-                    AgentsUi.add-provider();
+                SetButton {
+                    text: @tr("Cancel");
+                    variant: "ghost";
+                    clicked => { root.close-sheet(); }
+                }
+                if root.picked != "": SetButton {
+                    text: root.command-code || root.many-keys ? @tr("Save keys") : @tr("Save provider");
+                    variant: "primary";
+                    enabled: root.can-save;
+                    clicked => { AgentsUi.add-provider(); }
                 }
             }
         }

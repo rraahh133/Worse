@@ -305,7 +305,8 @@ export component AgentsOverview inherits VerticalLayout {
             clip: true;
             VerticalLayout {
                 for c in AgentsUi.cards: VerticalLayout {
-                    if c.installed: VerticalLayout {
+                    // 修复：额外账号（Claude Code · Main、agy · rkp）被当成单独的 agent 列出；账号只在所属 agent 的详情里显示。
+                    if c.installed && !c.account: VerticalLayout {
                         if c.id != AgentsUi.first-installed-id: Rectangle {
                             height: 1px;
                             background: AgLook.rule;
@@ -351,7 +352,7 @@ export component AgentsOverview inherits VerticalLayout {
             clip: true;
             VerticalLayout {
                 for c in AgentsUi.cards: VerticalLayout {
-                    if !c.installed: VerticalLayout {
+                    if !c.installed && !c.account: VerticalLayout {
                         UninstalledRow {
                             card: c;
                             setup => {

@@ -98,11 +98,14 @@ impl State {
             .get(id)
             .map_or((None, None), |(p, h)| (p.as_deref(), h.as_deref()));
         let install_cmd = install_command(id, pkg, hint);
+        let account = id.starts_with("agy-account-")
+            || (id != "claude-code" && self.accounts.iter().any(|a| a.id.0 == id));
         AgentCard {
             id: sv(id),
             name: sv(name),
             installed,
             adapter_missing,
+            account,
             status_kind: status,
             summary: sv(&summary),
             version: sv(self.overview.get(id).map_or("", |o| o.0.as_str())),
@@ -144,7 +147,7 @@ impl State {
             .collect();
         let first_installed = cards
             .iter()
-            .find(|c| c.installed)
+            .find(|c| c.installed && !c.account)
             .map(|c| c.id.clone())
             .unwrap_or_default();
         let ui = self.window.global::<AgentsUi>();

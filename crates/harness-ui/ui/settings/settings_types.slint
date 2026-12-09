@@ -73,6 +73,8 @@ export struct AgentCard {
     installed: bool,
     // CLI installed, ACP adapter missing (§9.10).
     adapter-missing: bool,
+    // An extra account of Claude Code or agy (its own agent id in the hub): shown inside the base agent, not as a row.
+    account: bool,
     // Unified status: 0 Ready, 1 Sign in needed, 2 Paused, 3 Not installed, 4 Adapter missing.
     status-kind: int,
     // One-line plain summary for the overview list row.

@@ -68,7 +68,8 @@ export component DetailAccountsCard inherits Rectangle {
                 VerticalLayout {
                     alignment: center;
                     AgButton {
-                        text: "↻";
+                        // 修复：Nunito Sans 没有 ↻ 字形，显示成方框；改用文字。
+                        text: @tr("Refresh");
                         variant: "secondary";
                         h: 34px;
                         pad-h: 10px;

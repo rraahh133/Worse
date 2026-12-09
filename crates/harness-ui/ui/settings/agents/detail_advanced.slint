@@ -1,6 +1,6 @@
 // Collapsible Advanced settings card for Agent detail: reasoning effort, executable path, and connection test.
 import { Theme } from "../../theme/tokens.slint";
-import { Spinner } from "../../components/controls.slint";
+import { Spinner, Icon, Icons } from "../../components/controls.slint";
 import { AgentsUi, AgentCard } from "../globals.slint";
 import { DefaultSelect } from "./parts.slint";
 import { AgLook, AgButton, AgStatus } from "./ui_parts.slint";
@@ -65,13 +65,10 @@ export component AdvancedSettingsCard inherits Rectangle {
                         accessible-role: none;
                     }
                 }
-                Text {
-                    text: root.open ? "▴" : "▾";
-                    font-family: AgLook.font;
-                    font-size: 14px;
-                    color: AgLook.muted;
-                    vertical-alignment: center;
-                    accessible-role: none;
+                // 修复：Nunito Sans 没有 ▴/▾ 字形，显示成方框；改用图标。
+                VerticalLayout {
+                    alignment: center;
+                    Icon { source: root.open ? Icons.chevron-up : Icons.chevron-down; size: 16px; tint: AgLook.muted; }
                 }
             }
         }

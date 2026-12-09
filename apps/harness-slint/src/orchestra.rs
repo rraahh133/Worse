@@ -5,11 +5,16 @@ use harness_core_api::{ApiError, Orchestra, OrchestraEdge, OrchestraNode, Orches
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
 use crate::core::{ChatCall, Command};
-use crate::ui::{AppWindow, OrchAgent, OrchConn, OrchEdge, OrchLink, OrchNode, OrchestraUi};
+use crate::ui::{AppWindow, OrchestraUi, SettingsUi};
 
+mod actions;
+mod layout;
 mod render;
+mod sheet;
 
+use actions::install_v3_callbacks;
 use render::render;
+use sheet::SheetState;
 
 const NODE_W: f32 = 176.0;
 const NODE_H: f32 = 52.0;
@@ -19,6 +24,9 @@ struct State {
     window: Option<Weak<AppWindow>>,
     graph: Orchestra,
     selected: String,
+    view: String,
+    confirm_clear: bool,
+    sheet: SheetState,
     generation: u64,
     save_timer: Option<slint::Timer>,
 }
@@ -102,8 +110,17 @@ fn index(value: i32) -> Option<usize> {
 pub fn install(window: &AppWindow) {
     STATE.with(|s| s.borrow_mut().window = Some(window.as_weak()));
     let ui = window.global::<OrchestraUi>();
+    install_graph_callbacks(&ui);
+    install_v3_callbacks(&ui);
+}
+
+#[allow(clippy::too_many_lines)]
+fn install_graph_callbacks(ui: &OrchestraUi<'_>) {
     ui.on_select(|id| {
-        edit(false, |s| s.selected = id.to_string());
+        edit(false, |s| {
+            s.selected = id.to_string();
+            s.confirm_clear = false;
+        });
     });
     ui.on_add_node(|agent, x, y| {
         edit(true, |s| {
@@ -239,6 +256,7 @@ pub fn install(window: &AppWindow) {
         edit(true, |s| {
             s.graph = Orchestra::default();
             s.selected.clear();
+            s.confirm_clear = false;
         });
     });
     ui.on_edit_instructions(|text| {
@@ -263,6 +281,8 @@ pub fn open() {
     let asked = STATE.with(|s| {
         let mut s = s.borrow_mut();
         s.generation += 1;
+        s.confirm_clear = false;
+        s.sheet.close();
         s.generation
     });
     render();
@@ -283,6 +303,20 @@ pub fn open() {
         }
         render();
     });
+}
+
+/// Refreshes live running subagent badges when Fleet updates while Settings › Orchestra is open.
+pub fn refresh_live() {
+    let open = window().is_some_and(|w| w.global::<SettingsUi>().get_page() == "orchestra");
+    if !open {
+        return;
+    }
+    let busy = STATE.with(|cell| cell.try_borrow().is_err());
+    if busy {
+        slint::Timer::single_shot(Duration::ZERO, refresh_live);
+    } else {
+        render();
+    }
 }
 
 fn edit(save: bool, change: impl FnOnce(&mut State)) {

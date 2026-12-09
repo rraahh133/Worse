@@ -1,0 +1,185 @@
+// M3 Switch (52x32dp with selected-icon thumb) and M3 Discrete Slider (snapping stops, 3dp focus ring).
+import { Icon, Icons } from "../../components/controls.slint";
+import { OrLook } from "./look.slint";
+
+export component OrSwitch inherits Rectangle {
+    in property <bool> checked;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 52px;
+    height: 32px;
+    border-radius: 16px;
+    background: root.checked ? OrLook.primary : OrLook.surface-highest;
+    border-width: fs.has-focus ? 3px : (root.checked ? 0px : 2px);
+    border-color: fs.has-focus ? OrLook.primary : OrLook.outline;
+    opacity: root.enabled ? 1 : 0.45;
+    animate background { duration: OrLook.dur; }
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled { root.toggled(!root.checked); }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.toggled(!root.checked);
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.toggled(!root.checked); }
+    }
+    // M3 thumb: 24dp with check icon when ON; 16dp outline-colored when OFF.
+    Rectangle {
+        width: root.checked ? 24px : 16px;
+        height: root.checked ? 24px : 16px;
+        x: root.checked ? parent.width - self.width - 4px : 8px;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: root.checked ? OrLook.on-primary : OrLook.outline;
+        animate x { duration: OrLook.dur; }
+        animate width { duration: OrLook.dur; }
+        animate height { duration: OrLook.dur; }
+        if root.checked: Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: Icons.check;
+            size: 14px;
+            tint: OrLook.primary;
+        }
+    }
+}
+
+// M3 Discrete Slider for "Helpers running at once" (snaps to integer stops min..max; keyboard Left/Right + click/drag).
+export component OrSlider inherits HorizontalLayout {
+    in property <int> value: 3;
+    in property <int> min-value: 1;
+    in property <int> max-value: 6;
+    in property <string> label;
+    callback value-changed(int);
+    property <int> clamped: max(root.min-value, min(root.max-value, root.value));
+    property <int> steps: max(1, root.max-value - root.min-value);
+    property <float> ratio: (root.clamped - root.min-value) / root.steps;
+    spacing: 12px;
+    alignment: end;
+
+    function pick-at(mx: length, w: length) {
+        if w <= 8px {
+            return;
+        }
+        root.value-changed(max(root.min-value, min(root.max-value, root.min-value + round(((mx - 4px) / (w - 8px)) * root.steps))));
+    }
+
+    track-box := Rectangle {
+        width: 168px;
+        height: 32px;
+        border-radius: 8px;
+        background: transparent;
+        border-width: fs.has-focus ? 3px : 0px;
+        border-color: OrLook.primary;
+        accessible-role: slider;
+        accessible-label: root.label;
+        accessible-value: root.value;
+        accessible-value-minimum: root.min-value;
+        accessible-value-maximum: root.max-value;
+        accessible-action-increment => { root.value-changed(root.value + 1); }
+        accessible-action-decrement => { root.value-changed(max(root.min-value, root.value - 1)); }
+
+        property <length> handle-x: 4px + (self.width - 12px) * root.ratio;
+
+        // Active track (left of handle with 4px M3 gap).
+        if self.handle-x > 8px: Rectangle {
+            x: 4px;
+            y: 10px;
+            width: max(0px, parent.handle-x - 8px);
+            height: 12px;
+            border-top-left-radius: 6px;
+            border-bottom-left-radius: 6px;
+            border-top-right-radius: 3px;
+            border-bottom-right-radius: 3px;
+            background: OrLook.primary;
+        }
+        // Inactive track (right of handle with 4px M3 gap).
+        if parent.width - self.handle-x - 12px > 4px: Rectangle {
+            x: parent.handle-x + 8px;
+            y: 10px;
+            width: max(0px, parent.width - parent.handle-x - 12px);
+            height: 12px;
+            border-top-left-radius: 3px;
+            border-bottom-left-radius: 3px;
+            border-top-right-radius: 6px;
+            border-bottom-right-radius: 6px;
+            background: OrLook.surface-highest;
+        }
+        // Discrete stop dots (stops 0..steps).
+        for i in [0, 1, 2, 3, 4, 5]: Rectangle {
+            visible: i <= root.steps && (root.min-value + i) != root.clamped;
+            x: 4px + (parent.width - 12px) * (i / root.steps);
+            y: 14px;
+            width: 4px;
+            height: 4px;
+            border-radius: 2px;
+            background: (root.min-value + i) < root.clamped ? OrLook.on-primary : OrLook.outline;
+        }
+        // M3 vertical pill handle (4x28dp).
+        Rectangle {
+            x: parent.handle-x;
+            y: 2px;
+            width: 4px;
+            height: 28px;
+            border-radius: 2px;
+            background: OrLook.primary;
+        }
+
+        fs := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.LeftArrow {
+                    root.value-changed(max(root.min-value, root.value - 1));
+                    return accept;
+                }
+                if event.text == Key.RightArrow {
+                    root.value-changed(root.value + 1);
+                    return accept;
+                }
+                return reject;
+            }
+        }
+        ta := TouchArea {
+            mouse-cursor: pointer;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                    fs.focus();
+                    root.pick-at(self.mouse-x, track-box.width);
+                } else if event.kind == PointerEventKind.move && self.pressed {
+                    root.pick-at(self.mouse-x, track-box.width);
+                }
+            }
+        }
+    }
+
+    // Trailing numeric value readout pill (clickable to increment past 6 if user wants higher concurrency).
+    Rectangle {
+        width: 36px;
+        height: 32px;
+        border-radius: 8px;
+        background: OrLook.surface-highest;
+        Text {
+            text: root.value;
+            font-family: OrLook.font;
+            font-size: 14px;
+            font-weight: 600;
+            color: OrLook.on-surface;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}

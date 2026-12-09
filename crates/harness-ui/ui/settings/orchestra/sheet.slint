@@ -1,0 +1,278 @@
+// Frame 02: M3 Modal Side Sheet (28dp leading corners, tonal surface-low #111316) for Add / Edit helper & Pick leader.
+import { ScrollView } from "std-widgets.slint";
+import { Icons } from "../../components/controls.slint";
+import { TextArea } from "../parts.slint";
+import { OrchestraUi } from "./ui.slint";
+import { OrLook, OrButton, OrIconButton } from "./look.slint";
+import { RoleRadioCard, SheetAgentPicker } from "./sheet_fields.slint";
+
+export component OrchestraHelperSheet inherits Rectangle {
+    property <bool> is-leader-mode: OrchestraUi.sheet-mode == "leader" || OrchestraUi.sheet-mode == "add-leader";
+    background: #08090aa6;
+
+    TouchArea {
+        clicked => { OrchestraUi.sheet-close(); }
+    }
+
+    // M3 Modal Side Sheet (480px wide, 28dp leading corners, surface-container-low).
+    sheet := Rectangle {
+        x: parent.width - self.width;
+        y: 0px;
+        width: min(480px, parent.width);
+        height: parent.height;
+        border-top-left-radius: 28px;
+        border-bottom-left-radius: 28px;
+        background: OrLook.surface-low;
+        drop-shadow-blur: 36px;
+        drop-shadow-offset-x: -12px;
+        drop-shadow-color: #00000080;
+        clip: true;
+
+        TouchArea { }
+
+        VerticalLayout {
+            spacing: 0px;
+
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 20px;
+                padding-top: 24px;
+                padding-bottom: 16px;
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Text {
+                        text: OrchestraUi.sheet-mode == "edit" ? @tr("Edit helper")
+                            : OrchestraUi.sheet-mode == "leader" ? @tr("Change leader")
+                            : OrchestraUi.sheet-mode == "add-leader" ? @tr("Add leader")
+                            : @tr("Add helper");
+                        font-family: OrLook.font;
+                        font-size: 20px;
+                        font-weight: 600;
+                        color: OrLook.on-surface;
+                    }
+                    Text {
+                        text: root.is-leader-mode
+                            ? @tr("Leads your chats and delegates tasks to helpers")
+                            : OrchestraUi.sheet-parent-name != ""
+                                ? @tr("Reports to {0}", OrchestraUi.sheet-parent-name)
+                                : @tr("Helper agent in this workspace");
+                        font-family: OrLook.font;
+                        font-size: 14px;
+                        color: OrLook.on-surface-variant;
+                    }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    OrIconButton {
+                        icon: Icons.x;
+                        label: @tr("Close sheet");
+                        tonal: true;
+                        clicked => { OrchestraUi.sheet-close(); }
+                    }
+                }
+            }
+
+            body-scroll := ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                content-width: self.visible-width;
+                VerticalLayout {
+                    width: body-scroll.visible-width;
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    padding-top: 8px;
+                    padding-bottom: 24px;
+                    spacing: 20px;
+
+                    SheetAgentPicker { }
+
+                    // Read-only model row + "Change in Agents" link.
+                    if OrchestraUi.sheet-agent != "": Rectangle {
+                        border-radius: 12px;
+                        background: OrLook.surface-container;
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 8px;
+                            padding-top: 10px;
+                            padding-bottom: 10px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text {
+                                    text: @tr("Model");
+                                    font-family: OrLook.font;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: OrLook.on-surface-variant;
+                                }
+                                Text {
+                                    text: OrchestraUi.sheet-agent-model != ""
+                                        ? @tr("Uses {0}'s default: {1}", OrchestraUi.sheet-agent-name, OrchestraUi.sheet-agent-model)
+                                        : @tr("Uses {0}'s default model", OrchestraUi.sheet-agent-name);
+                                    font-family: OrLook.font;
+                                    font-size: 14px;
+                                    color: OrLook.on-surface;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                OrButton {
+                                    text: @tr("Change in Agents");
+                                    variant: "text";
+                                    h: 36px;
+                                    clicked => { OrchestraUi.open-agent-in-settings(OrchestraUi.sheet-agent); }
+                                }
+                            }
+                        }
+                    }
+
+                    if !root.is-leader-mode: VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: OrchestraUi.sheet-parent-name != ""
+                                ? @tr("What should {0} use it for?", OrchestraUi.sheet-parent-name)
+                                : @tr("What should your main agent use it for?");
+                            font-family: OrLook.font;
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: OrLook.primary;
+                        }
+                        TextArea {
+                            text <=> OrchestraUi.sheet-instructions;
+                            label: @tr("Helper instructions");
+                            mono: false;
+                            min-height: 92px;
+                            edited(text) => { OrchestraUi.sheet-set-instructions(text); }
+                        }
+                        Text {
+                            text: OrchestraUi.sheet-parent-name != ""
+                                ? @tr("Shown to {0} when deciding who gets a task.", OrchestraUi.sheet-parent-name)
+                                : @tr("Shown to the leader when deciding who gets a task.");
+                            font-family: OrLook.font;
+                            font-size: 12px;
+                            color: OrLook.on-surface-variant;
+                        }
+                    }
+
+                    // Role selector: owner-approved v2 stacked radio cards.
+                    if !root.is-leader-mode: VerticalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: @tr("Role");
+                            font-family: OrLook.font;
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: OrLook.on-surface-variant;
+                        }
+                        RoleRadioCard {
+                            title: @tr("Helper");
+                            tech-id: "subagent";
+                            description: @tr("Handles delegated tasks and edits files in its assigned scope.");
+                            selected: OrchestraUi.sheet-role == 1;
+                            clicked => { OrchestraUi.sheet-set-role(1); }
+                        }
+                        RoleRadioCard {
+                            title: @tr("Reviewer");
+                            tech-id: "reviewer";
+                            description: @tr("Checks diffs, catches bugs, and runs verification tests.");
+                            selected: OrchestraUi.sheet-role == 2;
+                            clicked => { OrchestraUi.sheet-set-role(2); }
+                        }
+                        RoleRadioCard {
+                            title: @tr("Planner");
+                            tech-id: "planner";
+                            description: @tr("Breaks larger tasks into steps before anyone writes code.");
+                            selected: OrchestraUi.sheet-role == 3;
+                            clicked => { OrchestraUi.sheet-set-role(3); }
+                        }
+                    }
+
+                    if !root.is-leader-mode && OrchestraUi.sheet-agent != "": VerticalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: OrchestraUi.sheet-parent-name != ""
+                                ? @tr("Preview: how {0} sees this helper", OrchestraUi.sheet-parent-name)
+                                : @tr("Preview: how your leader sees this helper");
+                            font-family: OrLook.font;
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: OrLook.on-surface-variant;
+                        }
+                        Rectangle {
+                            border-radius: 12px;
+                            background: OrLook.surface-lowest;
+                            HorizontalLayout {
+                                padding: 16px;
+                                spacing: 12px;
+                                Rectangle {
+                                    width: 2px;
+                                    border-radius: 1px;
+                                    background: OrLook.active-branch;
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text {
+                                        text: OrchestraUi.sheet-agent + " (" + OrchestraUi.role-tech-id(OrchestraUi.sheet-role)
+                                            + (OrchestraUi.sheet-agent-model != "" ? " · " + OrchestraUi.sheet-agent-model : "") + ")";
+                                        font-family: OrLook.mono;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        color: OrLook.on-surface;
+                                        wrap: word-wrap;
+                                    }
+                                    Text {
+                                        text: OrchestraUi.sheet-instructions != ""
+                                            ? "\"" + OrchestraUi.sheet-instructions + "\""
+                                            : @tr("\"General delegated tasks\"");
+                                        font-family: OrLook.mono;
+                                        font-size: 12px;
+                                        color: OrLook.on-surface-variant;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: OrLook.outline-variant;
+            }
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 24px;
+                padding-top: 16px;
+                padding-bottom: 20px;
+                spacing: 12px;
+                if OrchestraUi.sheet-mode == "edit": OrButton {
+                    text: OrchestraUi.sheet-confirm-remove ? @tr("Confirm remove") : @tr("Remove from team");
+                    variant: "danger";
+                    clicked => { OrchestraUi.sheet-remove(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                OrButton {
+                    text: @tr("Cancel");
+                    variant: "outlined";
+                    clicked => { OrchestraUi.sheet-close(); }
+                }
+                OrButton {
+                    text: OrchestraUi.sheet-mode == "edit" ? @tr("Save helper")
+                        : OrchestraUi.sheet-mode == "leader" ? @tr("Set leader")
+                        : OrchestraUi.sheet-mode == "add-leader" ? @tr("Add leader")
+                        : @tr("Add helper");
+                    variant: "filled";
+                    enabled: OrchestraUi.sheet-agent != "";
+                    clicked => { OrchestraUi.sheet-save(); }
+                }
+            }
+        }
+    }
+}

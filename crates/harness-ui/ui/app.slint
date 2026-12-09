@@ -53,7 +53,7 @@ import { PanelGit } from "./panels/globals.slint";
 import { SetupUi, SetupRow, SetupDialog } from "./setup.slint";
 import { ProviderDialog } from "./settings/agents.slint";
 import { GraphCanvas } from "./settings/graph_canvas.slint";
-import { OrchestraUi, OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn } from "./settings/orchestra.slint";
+import { OrchestraUi, OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn, OrchTeamNode, OrchDiagramNode, OrchDiagramEdge } from "./settings/orchestra.slint";
 import { InboxUi, InboxSourceRow, InboxTicketRow, InboxTriggerRow, InboxNotice } from "./settings/inbox.slint";
 import { ImportUi, ImportRow } from "./settings/import.slint";
 import { RemoteUi, RemoteDevice } from "./settings/remote.slint";
@@ -72,7 +72,7 @@ export { WorkUi, SlideThumb, SheetTab, SheetCellView, SheetRowView, WorkLibraryU
 export { PerformanceUi }
 export { DebugUi }
 export { BoardUi, BoardCard, BoardColumn }
-export { OrchestraUi, OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn }
+export { OrchestraUi, OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn, OrchTeamNode, OrchDiagramNode, OrchDiagramEdge }
 export { InboxUi, InboxSourceRow, InboxTicketRow, InboxTriggerRow, InboxNotice }
 export { SetupUi, SetupRow }
 export { ChatUi, FleetGroup, PaletteRow, ChipRow, ToolPart, OutputRow, UsagePart, PlanLimit, PlanSimple, PlanBar, ChangeRow, PlanRow, GroupRow, ScheduleRow, WhiteboardUi, WbStroke, DockUi, OptionRow, GitUi, BranchRow, GraphRow }
@@ -407,6 +407,7 @@ export component AppWindow inherits Window {
                 }
                 if root.settings-open && AgentsUi.provider-open { AgentsUi.provider-open = false; return accept; }
                 if root.settings-open && SettingsUi.page == "agents" && AgentsUi.view != "" { AgentsUi.close-view(); return accept; }
+                if root.settings-open && SettingsUi.page == "orchestra" && (OrchestraUi.sheet-open || OrchestraUi.view != "") { OrchestraUi.escape(); return accept; }
                 if root.settings-open {
                     root.settings-open = false;
                     return accept;

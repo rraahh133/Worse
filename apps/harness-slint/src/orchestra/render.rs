@@ -1,15 +1,77 @@
-use super::{
-    role_int, sv, sync, window, OrchAgent, OrchConn, OrchEdge, OrchLink, OrchNode, OrchestraNode,
-    OrchestraRole, OrchestraUi, NODE_H, NODE_W, STATE,
-};
-use slint::ComponentHandle;
+use std::collections::HashMap;
 use std::fmt::Write as _;
+
+use slint::{ComponentHandle, Model};
+
+use crate::ui::{
+    AgentsUi, ChatUi, OrchAgent, OrchConn, OrchDiagramEdge, OrchDiagramNode, OrchEdge, OrchLink,
+    OrchNode, OrchTeamNode, OrchestraUi,
+};
+
+use super::layout::{compute_layout, TeamItem};
+use super::{role_int, sv, sync, window, OrchestraNode, OrchestraRole, NODE_H, NODE_W, STATE};
+
+fn agent_models(w: &crate::ui::AppWindow) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let cards = w.global::<AgentsUi>().get_cards();
+    for i in 0..cards.row_count() {
+        if let Some(card) = cards.row_data(i) {
+            let label = card.model_label.trim();
+            if !label.is_empty() && label != "Default" && label != "Agent default" {
+                out.insert(card.id.to_string(), label.to_owned());
+            }
+        }
+    }
+    out
+}
+
+fn live_running_counts(w: &crate::ui::AppWindow) -> HashMap<String, i32> {
+    let mut out: HashMap<String, i32> = HashMap::new();
+    let fleet = w.global::<ChatUi>().get_fleet();
+    for g in 0..fleet.row_count() {
+        let Some(group) = fleet.row_data(g) else {
+            continue;
+        };
+        for s in 0..group.subagents.row_count() {
+            if let Some(sub) = group.subagents.row_data(s) {
+                if !sub.agent.is_empty() {
+                    *out.entry(sub.agent.to_string()).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+    out
+}
+
+fn to_team_row(item: &TeamItem) -> OrchTeamNode {
+    OrchTeamNode {
+        idx: i32::try_from(item.idx).unwrap_or(-1),
+        id: sv(&item.id),
+        agent: sv(&item.agent),
+        name: sv(&item.name),
+        model_label: sv(&item.model_label),
+        headline: sv(&item.headline),
+        instructions: sv(&item.instructions),
+        role: item.role,
+        running: item.running,
+        sub_count: item.sub_count,
+        parent_id: sv(&item.parent_id),
+        parent_name: sv(&item.parent_name),
+        depth: item.depth,
+        muted: item.muted,
+    }
+}
+
 #[allow(clippy::too_many_lines)]
 pub(super) fn render() {
     let Some(w) = window() else {
         return;
     };
     let agents = crate::bridge::orchestra_agents();
+    let models = agent_models(&w);
+    let running = live_running_counts(&w);
+    let need_agent_models = w.global::<AgentsUi>().get_cards().row_count() == 0;
+
     STATE.with(|cell| {
         let s = cell.borrow();
         let ui = w.global::<OrchestraUi>();
@@ -19,6 +81,8 @@ pub(super) fn render() {
                 .find(|a| a.0 == agent)
                 .map_or_else(|| format!("{agent} (missing)"), |a| a.1.clone())
         };
+
+        // 1. Legacy node/edge/link/connection models (kept intact for existing callbacks & routing rules).
         let nodes: Vec<OrchNode> = s
             .graph
             .nodes
@@ -120,7 +184,6 @@ pub(super) fn render() {
             .enumerate()
             .filter_map(|(i, e)| Some(conn(i, find(&e.from)?, find(&e.to)?)))
             .collect();
-        // Pairs that can still be connected, orchestrator first (for "+ Add connection").
         let mut order: Vec<&OrchestraNode> = s.graph.nodes.iter().collect();
         order.sort_by_key(|n| n.role != OrchestraRole::Orchestrator);
         let mut candidates = Vec::new();
@@ -138,11 +201,135 @@ pub(super) fn render() {
                 }
             }
         }
-        sync(&ui.get_agents(), all, |m| ui.set_agents(m));
+        sync(&ui.get_agents(), all.clone(), |m| ui.set_agents(m));
         sync(&ui.get_connections(), connections, |m| {
             ui.set_connections(m);
         });
         sync(&ui.get_candidates(), candidates, |m| ui.set_candidates(m));
+
+        // 2. Structured v3 Overview tree & auto-arranged 3-tier Diagram.
+        let layout = compute_layout(&s.graph, &agents, &models, &running);
+        let leader_rows: Vec<OrchTeamNode> = layout.leaders.iter().map(to_team_row).collect();
+        let helper_rows: Vec<OrchTeamNode> = layout.helpers.iter().map(to_team_row).collect();
+        let diagram_nodes: Vec<OrchDiagramNode> = layout
+            .diagram_nodes
+            .iter()
+            .map(|n| OrchDiagramNode {
+                idx: i32::try_from(n.item.idx).unwrap_or(-1),
+                id: sv(&n.item.id),
+                agent: sv(&n.item.agent),
+                name: sv(&n.item.name),
+                model_label: sv(&n.item.model_label),
+                headline: sv(&n.item.headline),
+                role: n.item.role,
+                running: n.item.running,
+                sub_count: n.item.sub_count,
+                depth: n.item.depth,
+                muted: n.item.muted,
+                x: n.x,
+                y: n.y,
+                w: n.w,
+                h: n.h,
+            })
+            .collect();
+        let diagram_edges: Vec<OrchDiagramEdge> = layout
+            .diagram_edges
+            .iter()
+            .map(|e| OrchDiagramEdge {
+                commands: sv(&e.commands),
+                active: e.active,
+                from_x: e.from_x,
+                from_y: e.from_y,
+                to_x: e.to_x,
+                to_y: e.to_y,
+            })
+            .collect();
+
+        ui.set_view(sv(&s.view));
+        ui.set_has_team(!s.graph.nodes.is_empty());
+        ui.set_has_helpers(!layout.helpers.is_empty());
+        ui.set_any_running(layout.any_running);
+        ui.set_leader_count(i32::try_from(layout.leaders.len()).unwrap_or(0));
+        ui.set_helper_count(i32::try_from(layout.helpers.len()).unwrap_or(0));
+        if let Some(lead) = layout.leaders.first() {
+            ui.set_primary_leader_id(sv(&lead.id));
+            ui.set_primary_leader_agent(sv(&lead.agent));
+            ui.set_primary_leader_name(sv(&lead.name));
+            ui.set_primary_leader_model(sv(&lead.model_label));
+            ui.set_primary_leader_idx(i32::try_from(lead.idx).unwrap_or(-1));
+        } else {
+            ui.set_primary_leader_id(sv(""));
+            ui.set_primary_leader_agent(sv(""));
+            ui.set_primary_leader_name(sv(""));
+            ui.set_primary_leader_model(sv(""));
+            ui.set_primary_leader_idx(-1);
+        }
+        ui.set_diagram_w(layout.diagram_w);
+        ui.set_diagram_h(layout.diagram_h);
+        ui.set_confirm_clear(s.confirm_clear);
+
+        sync(&ui.get_leaders(), leader_rows, |m| ui.set_leaders(m));
+        sync(&ui.get_helpers(), helper_rows, |m| ui.set_helpers(m));
+        sync(&ui.get_diagram_nodes(), diagram_nodes, |m| {
+            ui.set_diagram_nodes(m);
+        });
+        sync(&ui.get_diagram_edges(), diagram_edges, |m| {
+            ui.set_diagram_edges(m);
+        });
+
+        // 3. Selected node metadata for Diagram inspector & legacy bindings.
+        let selected_pair = s
+            .graph
+            .nodes
+            .iter()
+            .enumerate()
+            .find(|(_, n)| n.id == s.selected);
+        ui.set_selected(sv(selected_pair.map_or("", |(_, n)| n.id.as_str())));
+        ui.set_selected_idx(selected_pair.map_or(-1, |(i, _)| i32::try_from(i).unwrap_or(-1)));
+        ui.set_selected_name(sv(&selected_pair
+            .map(|(_, n)| name_of(n.agent.as_str()))
+            .unwrap_or_default()));
+        ui.set_selected_role(selected_pair.map_or(1, |(_, n)| role_int(n.role)));
+        ui.set_selected_headline(sv(&selected_pair
+            .map(|(_, n)| super::layout::headline_for(&n.instructions, n.role))
+            .unwrap_or_default()));
+        ui.set_selected_has_links(!links.is_empty());
+        let instructions = selected_pair.map_or("", |(_, n)| n.instructions.as_str());
+        if ui.get_instructions().as_str() != instructions {
+            ui.set_instructions(sv(instructions));
+        }
+
+        // 4. M3 Modal Side Sheet state.
+        ui.set_sheet_open(s.sheet.open);
+        ui.set_sheet_mode(sv(&s.sheet.mode));
+        ui.set_sheet_node_idx(s.sheet.node_idx);
+        ui.set_sheet_parent_id(sv(&s.sheet.parent_id));
+        let parent_name = find(&s.sheet.parent_id)
+            .map(|n| name_of(n.agent.as_str()))
+            .unwrap_or_default();
+        ui.set_sheet_parent_name(sv(&parent_name));
+        ui.set_sheet_agent(sv(&s.sheet.agent));
+        ui.set_sheet_agent_name(sv(&if s.sheet.agent.is_empty() {
+            String::new()
+        } else {
+            name_of(&s.sheet.agent)
+        }));
+        ui.set_sheet_agent_model(sv(models.get(&s.sheet.agent).map_or("", String::as_str)));
+        ui.set_sheet_role(s.sheet.role);
+        if ui.get_sheet_instructions().as_str() != s.sheet.instructions {
+            ui.set_sheet_instructions(sv(&s.sheet.instructions));
+        }
+        ui.set_sheet_confirm_remove(s.sheet.confirm_remove);
+        let sheet_options = if s.sheet.mode == "leader" {
+            all
+        } else {
+            addable.clone()
+        };
+        sync(&ui.get_sheet_agent_options(), sheet_options, |m| {
+            ui.set_sheet_agent_options(m);
+        });
+
+        // 5. Legacy bounding box + models.
         let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
         for n in &s.graph.nodes {
             x0 = x0.min(n.x);
@@ -157,19 +344,18 @@ pub(super) fn render() {
         ui.set_by(y0);
         ui.set_bw(x1 - x0);
         ui.set_bh(y1 - y0);
-        let selected = s.graph.nodes.iter().find(|n| n.id == s.selected);
-        ui.set_selected(sv(selected.map_or("", |n| n.id.as_str())));
-        ui.set_selected_name(sv(&selected
-            .map(|n| name_of(n.agent.as_str()))
-            .unwrap_or_default()));
-        ui.set_selected_role(selected.map_or(1, |n| role_int(n.role)));
-        let instructions = selected.map_or("", |n| n.instructions.as_str());
-        if ui.get_instructions().as_str() != instructions {
-            ui.set_instructions(sv(instructions));
-        }
         sync(&ui.get_nodes(), nodes, |m| ui.set_nodes(m));
         sync(&ui.get_edges(), edges, |m| ui.set_edges(m));
         sync(&ui.get_links(), links, |m| ui.set_links(m));
         sync(&ui.get_addable(), addable, |m| ui.set_addable(m));
     });
+
+    // If AgentsUi.cards hasn't been loaded yet, refresh it once in the background so model labels appear.
+    if need_agent_models {
+        slint::Timer::single_shot(std::time::Duration::ZERO, || {
+            if let Some(w) = window() {
+                w.global::<AgentsUi>().invoke_refresh();
+            }
+        });
+    }
 }

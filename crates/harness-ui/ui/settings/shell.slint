@@ -14,7 +14,7 @@ import { PluginsPage, PluginsDialogs } from "plugins.slint";
 import { PluginsUi } from "plugins_ui.slint";
 import { Labels } from "labels.slint";
 import { ProjectsPage, ArchivePage } from "data.slint";
-import { OrchestraPage } from "orchestra.slint";
+import { OrchestraPage, OrchestraFab, OrchestraHelperSheet, OrchestraUi } from "orchestra.slint";
 import { UsagePage } from "usage.slint";
 import { InboxPage, SourceDialog, InboxUi } from "inbox.slint";
 import { ImportPage } from "import.slint";
@@ -54,8 +54,8 @@ export component SettingsShell inherits Rectangle {
     property <length> side-pad: 32px;
     property <length> right-pad: 32px;
     property <bool> stacked: false;
-    // Agents (frames 02/03) is full-bleed: the page draws its own 28px padding.
-    property <bool> bleed: SettingsUi.page == "agents";
+    // Agents (frames 02/03) and Orchestra (v3 M3) are full-bleed: each page draws its own padding.
+    property <bool> bleed: SettingsUi.page == "agents" || SettingsUi.page == "orchestra";
     property <bool> rail: !root.narrow && root.width < 860px;
     background: transparent;
     accessible-role: AccessibleRole.text;
@@ -302,6 +302,11 @@ export component SettingsShell inherits Rectangle {
                 active: content-area.has-hover;
             }
             }
+            // Orchestra v3 Extended FAB pinned bottom-right of the content viewport.
+            if SettingsUi.page == "orchestra" && OrchestraUi.view == "" && OrchestraUi.has-helpers && !OrchestraUi.sheet-open: OrchestraFab {
+                x: parent.width - self.width - 32px;
+                y: parent.height - self.height - 24px;
+            }
             // The design has no top bar: the close affordance floats in the content's top-right corner, right of the
             // 880px column (Esc also closes).
             if !root.narrow: IconButton {
@@ -334,6 +339,7 @@ export component SettingsShell inherits Rectangle {
             }
         }
     }
+    if SettingsUi.page == "orchestra" && OrchestraUi.sheet-open: OrchestraHelperSheet { }
     if InboxUi.form-open: SourceDialog { }
     if PluginsUi.add-open || PluginsUi.client-open: PluginsDialogs { }
     if DiffUi.open: DiffDialog {

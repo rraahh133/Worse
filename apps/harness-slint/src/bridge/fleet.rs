@@ -128,6 +128,8 @@ impl UiState {
         ui.set_fleet_height((y - GROUP_GAP).max(0));
         drop(ui);
         self.show_fleet(groups, rows);
+        // 延迟到下一帧刷新 Orchestra 设置页的实时运行计数，避免在 bridge STATE 借用期间重入。
+        slint::Timer::single_shot(std::time::Duration::ZERO, crate::orchestra::refresh_live);
     }
 
     fn show_fleet(&mut self, groups: Vec<FleetGroup>, rows: Vec<Vec<SubagentRow>>) {

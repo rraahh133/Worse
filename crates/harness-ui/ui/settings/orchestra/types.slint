@@ -33,3 +33,50 @@ export struct OrchConn {
     to-name: string,
     role: int,
 }
+
+// Structured team item for Overview hero tree (frame 01).
+export struct OrchTeamNode {
+    idx: int,
+    id: string,
+    agent: string,
+    name: string,
+    model-label: string,
+    headline: string,
+    instructions: string,
+    role: int,
+    running: int,
+    sub-count: int,
+    parent-id: string,
+    parent-name: string,
+    depth: int,
+    muted: bool,
+}
+
+// Auto-arranged node for Team Diagram (frame 04).
+export struct OrchDiagramNode {
+    idx: int,
+    id: string,
+    agent: string,
+    name: string,
+    model-label: string,
+    headline: string,
+    role: int,
+    running: int,
+    sub-count: int,
+    depth: int,
+    muted: bool,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+}
+
+// Orthogonal connector path for Team Diagram (frame 04).
+export struct OrchDiagramEdge {
+    commands: string,
+    active: bool,
+    from-x: float,
+    from-y: float,
+    to-x: float,
+    to-y: float,
+}

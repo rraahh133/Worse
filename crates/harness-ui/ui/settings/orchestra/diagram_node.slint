@@ -1,0 +1,132 @@
+// Tonal M3 diagram node card for Frame 04 Team Diagram.
+import { OrchDiagramNode } from "./types.slint";
+import { OrLook, OrLogo } from "./look.slint";
+
+export component DiagramNodeCard inherits Rectangle {
+    in property <OrchDiagramNode> node;
+    in property <bool> selected: false;
+    in property <float> scale: 1.0;
+    callback clicked;
+    x: root.node.x * root.scale * 1px;
+    y: root.node.y * root.scale * 1px;
+    width: root.node.w * root.scale * 1px;
+    height: root.node.h * root.scale * 1px;
+    border-radius: 16px;
+    background: root.selected ? OrLook.secondary-container
+        : ta.pressed ? #2b3036
+        : ta.has-hover ? #282c32
+        : OrLook.surface-high;
+    border-width: (fs.has-focus || root.selected) ? 3px : 0px;
+    border-color: OrLook.primary;
+    animate background { duration: OrLook.dur; }
+    clip: true;
+    accessible-role: button;
+    accessible-label: root.node.name + " · " + root.node.headline;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        alignment: space-between;
+        HorizontalLayout {
+            spacing: 12px;
+            OrLogo {
+                agent-id: root.node.agent;
+                agent-name: root.node.name;
+                tile-size: 36px;
+                dim: root.node.muted;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 0px;
+                Text {
+                    text: root.node.name;
+                    font-family: OrLook.font;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: root.selected ? OrLook.on-secondary-container : OrLook.on-surface;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+                if root.node.model-label != "": Text {
+                    text: root.node.model-label;
+                    font-family: OrLook.font;
+                    font-size: 12px;
+                    color: OrLook.on-surface-variant;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+            }
+        }
+        if root.node.role == 0: Rectangle {
+            height: 1px;
+            background: OrLook.outline-variant;
+        }
+        Text {
+            text: root.node.headline;
+            font-family: OrLook.font;
+            font-size: root.node.role == 0 ? 14px : 15px;
+            font-weight: 600;
+            color: OrLook.on-surface;
+            overflow: elide;
+            accessible-role: none;
+        }
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: 8px;
+            if root.node.running > 0: HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: OrLook.success;
+                    }
+                }
+                Text {
+                    text: @tr("{0} running", root.node.running);
+                    font-family: OrLook.font;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: OrLook.success;
+                    accessible-role: none;
+                }
+            }
+            if root.node.running == 0: Text {
+                text: root.node.role == 0 ? @tr("Leader")
+                    : root.node.role == 2 ? @tr("Reviewer")
+                    : root.node.role == 3 ? @tr("Planner")
+                    : root.node.muted ? @tr("Disabled") : @tr("Idle");
+                font-family: OrLook.font;
+                font-size: 12px;
+                font-weight: root.node.role == 2 ? 600 : 400;
+                color: root.node.role == 2 ? OrLook.success : OrLook.on-surface-variant;
+                accessible-role: none;
+            }
+            Text {
+                text: root.node.sub-count > 0
+                    ? (root.node.sub-count == 1 ? @tr("1 sub-helper") : @tr("{0} sub-helpers", root.node.sub-count))
+                    : root.node.depth >= 2 ? @tr("depth {0}", root.node.depth) : "";
+                font-family: root.node.depth >= 2 && root.node.sub-count == 0 ? OrLook.mono : OrLook.font;
+                font-size: 12px;
+                color: OrLook.on-surface-variant;
+                accessible-role: none;
+            }
+        }
+    }
+}

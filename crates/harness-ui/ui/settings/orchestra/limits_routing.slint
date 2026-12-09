@@ -1,0 +1,376 @@
+// Unboxed M3 Limits rows (discrete slider + switch) and collapsible Routing & advanced rules directly on #08090A canvas.
+import { Icon, Icons } from "../../components/controls.slint";
+import { Select, TextField } from "../parts.slint";
+import { SettingsUi, DecisionUi } from "../globals.slint";
+import { OrchestraUi } from "./ui.slint";
+import { OAgentSelect, AddConnectionButton, InstructionsBox } from "./parts.slint";
+import { OrLook, OrButton, OrIconButton, OrChip } from "./look.slint";
+import { OrSwitch, OrSlider } from "./controls.slint";
+
+component OrHairline inherits Rectangle {
+    height: 1px;
+    background: OrLook.outline-variant;
+}
+
+component UnboxedRow inherits HorizontalLayout {
+    in property <string> headline;
+    in property <string> supporting;
+    padding-top: 14px;
+    padding-bottom: 14px;
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: root.headline;
+            font-family: OrLook.font;
+            font-size: 14px;
+            font-weight: 600;
+            color: OrLook.on-surface;
+        }
+        if root.supporting != "": Text {
+            text: root.supporting;
+            font-family: OrLook.font;
+            font-size: 14px;
+            color: OrLook.on-surface-variant;
+            wrap: word-wrap;
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: 12px;
+        @children
+    }
+}
+
+export component OrchestraLimitsRouting inherits VerticalLayout {
+    property <int> max-conc: SettingsUi.get-int("orchestra.maxConcurrent", SettingsUi.rev);
+    property <bool> nested-on: SettingsUi.get-bool("orchestra.nestedSubagents", SettingsUi.rev);
+    property <int> max-nested: SettingsUi.get-int("orchestra.maxNestedPerSubagent", SettingsUi.rev);
+    property <string> mode: SettingsUi.get-string("orchestra.defaultMode", SettingsUi.rev);
+    property <string> instr: SettingsUi.get-string("orchestra.instructions", SettingsUi.rev);
+    property <bool> auto-claim: SettingsUi.get-bool("orchestra.autoClaim", SettingsUi.rev);
+    property <bool> routing-open: false;
+    spacing: 0px;
+
+    // Quiet M3 section overline.
+    HorizontalLayout {
+        padding-bottom: 4px;
+        Text {
+            text: OrchestraUi.has-helpers ? @tr("Limits") : @tr("Defaults");
+            font-family: OrLook.font;
+            font-size: 12px;
+            font-weight: 600;
+            color: OrLook.on-surface-variant;
+        }
+    }
+
+    // Empty-state compact summary row (expands full limits & routing on click).
+    if !OrchestraUi.has-helpers && !root.routing-open: VerticalLayout {
+        spacing: 0px;
+        OrHairline { }
+        UnboxedRow {
+            headline: @tr("Limits & routing rules");
+            supporting: @tr("Up to {0} helpers at once · {1} · Auto-claim {2}",
+                root.max-conc,
+                root.mode == "machine" ? @tr("Machine mode") : root.mode == "acceptEdits" ? @tr("Accept edits") : @tr("Ask before changes"),
+                root.auto-claim ? @tr("on") : @tr("off"));
+            VerticalLayout {
+                alignment: center;
+                OrButton {
+                    text: @tr("Configure");
+                    variant: "text";
+                    has-trailing-icon: true;
+                    trailing-icon: Icons.chevron-right;
+                    clicked => { root.routing-open = true; }
+                }
+            }
+        }
+        OrHairline { }
+    }
+
+    // Active Overview limits (or expanded defaults on empty state).
+    if OrchestraUi.has-helpers || root.routing-open: VerticalLayout {
+        spacing: 0px;
+        UnboxedRow {
+            headline: @tr("Helpers running at once");
+            supporting: @tr("Maximum helper tasks your main agent can run in parallel.");
+            VerticalLayout {
+                alignment: center;
+                OrSlider {
+                    label: @tr("Helpers running at once");
+                    value: root.max-conc;
+                    min-value: 1;
+                    max-value: 6;
+                    value-changed(v) => {
+                        SettingsUi.set-int("orchestra.maxConcurrent", max(1, v));
+                    }
+                }
+            }
+        }
+        OrHairline { }
+        UnboxedRow {
+            headline: @tr("Let helpers start their own helpers");
+            supporting: root.nested-on
+                ? @tr("Allows a helper to split large work further, up to {0} sub-helpers each.", root.max-nested)
+                : @tr("Allows a helper to delegate subtasks to its own sub-helpers.");
+            if root.nested-on: HorizontalLayout {
+                spacing: 4px;
+                alignment: center;
+                OrIconButton {
+                    icon: Icons.minus;
+                    label: @tr("Decrease max sub-helpers per helper");
+                    size: 28px;
+                    icon-size: 14px;
+                    tonal: true;
+                    enabled: root.max-nested > 1;
+                    clicked => { SettingsUi.set-int("orchestra.maxNestedPerSubagent", max(1, root.max-nested - 1)); }
+                }
+                Text {
+                    text: @tr("Max {0} each", root.max-nested);
+                    font-family: OrLook.font;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: OrLook.on-surface-variant;
+                    vertical-alignment: center;
+                }
+                OrIconButton {
+                    icon: Icons.plus;
+                    label: @tr("Increase max sub-helpers per helper");
+                    size: 28px;
+                    icon-size: 14px;
+                    tonal: true;
+                    clicked => { SettingsUi.set-int("orchestra.maxNestedPerSubagent", root.max-nested + 1); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                OrSwitch {
+                    label: @tr("Let helpers start their own helpers");
+                    checked: root.nested-on;
+                    toggled(on) => { SettingsUi.set-bool("orchestra.nestedSubagents", on); }
+                }
+            }
+        }
+        OrHairline { }
+        UnboxedRow {
+            headline: @tr("Routing & advanced rules");
+            supporting: @tr("Default helper, permission mode, auto-claim files, auto-pick router, shared instructions");
+            VerticalLayout {
+                alignment: center;
+                OrButton {
+                    text: root.routing-open ? @tr("Collapse") : @tr("Expand");
+                    variant: "text";
+                    has-trailing-icon: true;
+                    trailing-icon: root.routing-open ? Icons.chevron-up : Icons.chevron-down;
+                    clicked => { root.routing-open = !root.routing-open; }
+                }
+            }
+        }
+    }
+
+    // Expanded Routing & advanced rules (every legacy setting stays wired here).
+    if root.routing-open: VerticalLayout {
+        spacing: 0px;
+        OrHairline { }
+        UnboxedRow {
+            headline: @tr("Default helper");
+            supporting: @tr("Used when a delegated task does not name an agent.");
+            VerticalLayout {
+                alignment: center;
+                OAgentSelect {
+                    current: SettingsUi.get-string("orchestra.defaultAgent", SettingsUi.rev);
+                    select(id) => { SettingsUi.set-string("orchestra.defaultAgent", id); }
+                }
+            }
+        }
+        OrHairline { }
+        UnboxedRow {
+            headline: @tr("Default permission mode");
+            supporting: @tr("Permission mode helper agents start in.");
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: center;
+                OrChip {
+                    text: @tr("Ask");
+                    filter: true;
+                    selected: root.mode == "ask" || (root.mode != "acceptEdits" && root.mode != "machine");
+                    clicked => { SettingsUi.set-string("orchestra.defaultMode", "ask"); }
+                }
+                OrChip {
+                    text: @tr("Accept edits");
+                    filter: true;
+                    selected: root.mode == "acceptEdits";
+                    clicked => { SettingsUi.set-string("orchestra.defaultMode", "acceptEdits"); }
+                }
+                OrChip {
+                    text: @tr("Machine");
+                    filter: true;
+                    selected: root.mode == "machine";
+                    clicked => { SettingsUi.set-string("orchestra.defaultMode", "machine"); }
+                }
+            }
+        }
+        OrHairline { }
+        UnboxedRow {
+            headline: @tr("Auto-claim paths");
+            supporting: @tr("Helpers claim files before editing so parallel tasks do not collide.");
+            VerticalLayout {
+                alignment: center;
+                OrSwitch {
+                    label: @tr("Auto-claim paths");
+                    checked: root.auto-claim;
+                    toggled(on) => { SettingsUi.set-bool("orchestra.autoClaim", on); }
+                }
+            }
+        }
+        OrHairline { }
+        UnboxedRow {
+            headline: @tr("Auto-pick router (Decision model)");
+            supporting: @tr("A small, fast API model that picks which team helper suits a task when none is named.");
+            VerticalLayout {
+                alignment: center;
+                Select {
+                    width: 240px;
+                    label: @tr("Decision model");
+                    options: DecisionUi.providers;
+                    current: DecisionUi.provider;
+                    current-label: DecisionUi.provider-label;
+                    reset-label: @tr("Off");
+                    placeholder: @tr("Off");
+                    empty-text: @tr("Add an API provider first (Agents › API Providers)");
+                    select(id) => { DecisionUi.set-provider(id); }
+                }
+            }
+        }
+        if DecisionUi.provider != "": VerticalLayout {
+            spacing: 0px;
+            OrHairline { }
+            UnboxedRow {
+                headline: @tr("Router model id");
+                supporting: @tr("Leave blank to use the provider's default model.");
+                VerticalLayout {
+                    alignment: center;
+                    TextField {
+                        width: 240px;
+                        height: 36px;
+                        text <=> DecisionUi.model;
+                        placeholder: @tr("Provider's default model");
+                        label: @tr("Decision model id");
+                        edited(text) => { DecisionUi.set-model(text); }
+                    }
+                }
+            }
+            OrHairline { }
+            UnboxedRow {
+                headline: @tr("Pick helper automatically");
+                supporting: @tr("When off or slow to reply, falls back to the first available helper.");
+                VerticalLayout {
+                    alignment: center;
+                    OrSwitch {
+                        label: @tr("Pick helper automatically");
+                        checked: DecisionUi.delegation;
+                        toggled(on) => { DecisionUi.set-delegation(on); }
+                    }
+                }
+            }
+        }
+        if DecisionUi.note != "": HorizontalLayout {
+            padding-bottom: 12px;
+            Text {
+                text: DecisionUi.note;
+                font-family: OrLook.font;
+                font-size: 12px;
+                color: OrLook.on-surface-variant;
+                wrap: word-wrap;
+            }
+        }
+        OrHairline { }
+        VerticalLayout {
+            padding-top: 16px;
+            padding-bottom: 16px;
+            spacing: 8px;
+            Text {
+                text: @tr("Shared helper instructions");
+                font-family: OrLook.font;
+                font-size: 14px;
+                font-weight: 600;
+                color: OrLook.on-surface;
+            }
+            Text {
+                text: @tr("Appended to every delegated task across the team (Markdown).");
+                font-family: OrLook.font;
+                font-size: 14px;
+                color: OrLook.on-surface-variant;
+            }
+            InstructionsBox { text: root.instr; }
+            Text {
+                text: @tr("{0} lines · Markdown", OrchestraUi.line-count(root.instr));
+                font-family: OrLook.font;
+                font-size: 12px;
+                color: OrLook.on-surface-variant;
+            }
+        }
+        OrHairline { }
+        // Manual delegation routes (keeps multi-leader / arbitrary edge editing reachable).
+        VerticalLayout {
+            padding-top: 16px;
+            padding-bottom: 16px;
+            spacing: 12px;
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: @tr("Delegation routes ({0})", OrchestraUi.connections.length);
+                    font-family: OrLook.font;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: OrLook.on-surface;
+                    vertical-alignment: center;
+                }
+                AddConnectionButton { }
+            }
+            for c in OrchestraUi.connections: HorizontalLayout {
+                spacing: 8px;
+                height: 36px;
+                Text {
+                    text: c.from-name;
+                    font-family: OrLook.font;
+                    font-size: 14px;
+                    color: OrLook.on-surface;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: Icons.arrow-right;
+                        size: 14px;
+                        tint: OrLook.on-surface-variant;
+                    }
+                }
+                Text {
+                    text: c.to-name;
+                    font-family: OrLook.font;
+                    font-size: 14px;
+                    color: OrLook.on-surface;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: "· " + OrchestraUi.route-label(c.role);
+                    font-family: OrLook.mono;
+                    font-size: 12px;
+                    color: OrLook.on-surface-variant;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                OrIconButton {
+                    icon: Icons.x;
+                    label: @tr("Remove route {0} to {1}", c.from-name, c.to-name);
+                    size: 28px;
+                    icon-size: 14px;
+                    clicked => { OrchestraUi.remove-edge(c.edge); }
+                }
+            }
+        }
+    }
+}

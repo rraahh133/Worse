@@ -1,7 +1,8 @@
-import { OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn } from "./types.slint";
+import { OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn, OrchTeamNode, OrchDiagramNode, OrchDiagramEdge } from "./types.slint";
 import { Theme } from "../../theme/tokens.slint";
 
 export global OrchestraUi {
+    // Legacy graph/model properties kept intact for all existing capabilities.
     in property <[OrchNode]> nodes;
     in property <[OrchEdge]> edges;
     in property <[OrchLink]> links;
@@ -15,6 +16,50 @@ export global OrchestraUi {
     in property <float> by;
     in property <float> bw;
     in property <float> bh;
+
+    // Orchestra v3 view & navigation state (owned by Rust).
+    // "" = Overview / Empty state, "diagram" = Team diagram.
+    in property <string> view: "";
+    in property <bool> has-team: false;
+    in property <bool> has-helpers: false;
+    in property <bool> any-running: false;
+    in property <int> leader-count: 0;
+    in property <int> helper-count: 0;
+    in property <string> primary-leader-id;
+    in property <string> primary-leader-agent;
+    in property <string> primary-leader-name;
+    in property <string> primary-leader-model;
+    in property <int> primary-leader-idx: -1;
+    in property <[OrchTeamNode]> leaders;
+    in property <[OrchTeamNode]> helpers;
+
+    // Auto-arranged Team Diagram (frame 04).
+    in property <[OrchDiagramNode]> diagram-nodes;
+    in property <[OrchDiagramEdge]> diagram-edges;
+    in property <float> diagram-w: 760;
+    in property <float> diagram-h: 520;
+    in property <string> selected-headline;
+    in property <int> selected-idx: -1;
+    in property <bool> selected-can-add-sub: false;
+    in property <bool> selected-has-links: false;
+    in property <bool> confirm-clear: false;
+
+    // M3 Modal Side Sheet state (frame 02 + v2 role cards).
+    in property <bool> sheet-open: false;
+    // "add" | "edit" | "leader" | "add-leader"
+    in property <string> sheet-mode: "add";
+    in property <int> sheet-node-idx: -1;
+    in property <string> sheet-parent-id;
+    in property <string> sheet-parent-name;
+    in property <string> sheet-agent;
+    in property <string> sheet-agent-name;
+    in property <string> sheet-agent-model;
+    in property <int> sheet-role: 1;
+    in-out property <string> sheet-instructions;
+    in property <bool> sheet-confirm-remove: false;
+    in property <[OrchAgent]> sheet-agent-options;
+
+    // Existing callbacks (kept wired).
     callback select(string);
     callback add-node(string, float, float);
     callback move-node(int, float, float);
@@ -26,7 +71,8 @@ export global OrchestraUi {
     callback remove-node(int);
     callback clear();
     callback edit-instructions(string);
-    // Every known agent (default-subagent select), all routes, and the pairs that can still be connected.
+
+    // Every known agent, all routes, and pairs that can still be connected.
     in property <[OrchAgent]> agents;
     in property <[OrchConn]> connections;
     in property <[OrchConn]> candidates;
@@ -34,6 +80,26 @@ export global OrchestraUi {
     pure callback agent-name(string) -> string;
     pure callback agent-color(string) -> color;
     pure callback line-count(string) -> int;
+
+    // Orchestra v3 interaction callbacks.
+    callback open-diagram();
+    callback close-diagram();
+    callback open-add-helper(string);
+    callback open-add-example(string, string, int);
+    callback open-edit-helper(int);
+    callback open-change-leader();
+    callback open-add-leader();
+    callback sheet-pick-agent(string);
+    callback sheet-set-role(int);
+    callback sheet-set-instructions(string);
+    callback sheet-save();
+    callback sheet-remove();
+    callback sheet-close();
+    callback open-agent-in-settings(string);
+    callback disconnect-selected();
+    callback request-clear();
+    callback escape();
+
     pure public function route-label(role: int) -> string {
         if role == 0 { return "orchestrate"; }
         if role == 2 { return "review"; }
@@ -47,9 +113,15 @@ export global OrchestraUi {
         return Theme.info;
     }
     pure public function role-label(role: int) -> string {
-        if role == 0 { return "Orchestrator"; }
-        if role == 2 { return "QC / Reviewer"; }
-        if role == 3 { return "Planner / Researcher"; }
-        return "Subagent";
+        if role == 0 { return "Leader"; }
+        if role == 2 { return "Reviewer"; }
+        if role == 3 { return "Planner"; }
+        return "Helper";
+    }
+    pure public function role-tech-id(role: int) -> string {
+        if role == 0 { return "orchestrator"; }
+        if role == 2 { return "reviewer"; }
+        if role == 3 { return "planner"; }
+        return "subagent";
     }
 }

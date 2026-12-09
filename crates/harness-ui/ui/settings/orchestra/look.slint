@@ -1,0 +1,318 @@
+// Material Design 3 dark tonal scheme (seed #C8F04A, neutral #08090A) and shared primitives for Settings › Orchestra.
+// Reuses AgLook font/motion tokens and AgLogoTile real agent marks so Agents and Orchestra feel like one product.
+import { Theme } from "../../theme/tokens.slint";
+import { Icon, Icons } from "../../components/controls.slint";
+import { AgLook, AgLogoTile } from "../agents/ui_parts.slint";
+
+export global OrLook {
+    out property <string> font: AgLook.font;
+    out property <string> mono: AgLook.mono;
+    out property <duration> dur: AgLook.dur;
+
+    // M3 dark color roles derived from seed #C8F04A and neutral canvas #08090A.
+    out property <color> primary: Theme.dark ? #c8f04a : #4c6600;
+    out property <color> on-primary: Theme.dark ? #1a2204 : #ffffff;
+    out property <color> primary-container: Theme.dark ? #32410a : #d6f570;
+    out property <color> on-primary-container: Theme.dark ? #e4fb9c : #151e00;
+    out property <color> secondary-container: Theme.dark ? #262d1f : #e2ead4;
+    out property <color> on-secondary-container: Theme.dark ? #e3e9d8 : #1a2114;
+
+    // M3 tonal surface-container ladder (hierarchy by tone, not borders).
+    out property <color> surface: Theme.dark ? #08090a : Theme.canvas;
+    out property <color> surface-lowest: Theme.dark ? #0c0d0f : #ecebe7;
+    out property <color> surface-low: Theme.dark ? #111316 : #f7f6f2;
+    out property <color> surface-container: Theme.dark ? #16191d : #f1f0ec;
+    out property <color> surface-high: Theme.dark ? #1d2126 : #ffffff;
+    out property <color> surface-highest: Theme.dark ? #252a31 : #e6e5e0;
+
+    out property <color> on-surface: Theme.dark ? #f4f4f5 : Theme.foreground;
+    out property <color> on-surface-variant: Theme.dark ? #a5a8b0 : #5a5d66;
+    out property <color> outline: Theme.dark ? #8e939c : #6e727c;
+    out property <color> outline-variant: Theme.dark ? #2e333b : #d8d9de;
+    out property <color> error: Theme.dark ? #f2555a : Theme.destructive;
+    out property <color> success: Theme.dark ? #4bd992 : Theme.success;
+    out property <color> active-branch: Theme.dark ? #4bd99288 : #20996088;
+
+    // M3 state layers (8% hover, 10% focus/pressed).
+    out property <color> state-hover: Theme.dark ? #f4f4f514 : #08090a14;
+    out property <color> state-pressed: Theme.dark ? #f4f4f51a : #08090a1a;
+    out property <color> primary-hover: Theme.dark ? #d5f56e : #3f5500;
+    out property <color> primary-pressed: Theme.dark ? #b6dc3b : #334500;
+}
+
+export component OrLogo inherits Rectangle {
+    in property <string> agent-id;
+    in property <string> agent-name;
+    in property <length> tile-size: 40px;
+    in property <bool> dim: false;
+    width: root.tile-size;
+    height: root.tile-size;
+    border-radius: root.tile-size >= 36px ? 12px : 8px;
+    background: OrLook.surface-low;
+    accessible-role: none;
+    AgLogoTile {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        agent-id: root.agent-id;
+        agent-name: root.agent-name;
+        size: root.tile-size >= 36px ? root.tile-size - 8px : root.tile-size - 4px;
+        dim: root.dim;
+    }
+}
+
+// M3 pill button: "filled" | "tonal" | "outlined" | "text" | "danger".
+export component OrButton inherits Rectangle {
+    in property <string> text;
+    in property <string> variant: "outlined";
+    in property <bool> has-icon: false;
+    in property <image> icon: Icons.plus;
+    in property <bool> has-trailing-icon: false;
+    in property <image> trailing-icon: Icons.chevron-right;
+    in property <bool> enabled: true;
+    in property <length> h: 40px;
+    in property <string> accessible-name;
+    callback clicked;
+    height: root.h;
+    horizontal-stretch: 0;
+    border-radius: root.h / 2;
+    background: !root.enabled ? OrLook.surface-highest
+        : root.variant == "filled" ? (ta.pressed ? OrLook.primary-pressed : ta.has-hover ? OrLook.primary-hover : OrLook.primary)
+        : root.variant == "tonal" ? (ta.pressed ? #333c2a : ta.has-hover ? #2e3626 : OrLook.secondary-container)
+        : (ta.pressed ? OrLook.state-pressed : ta.has-hover ? OrLook.state-hover : transparent);
+    border-width: fs.has-focus ? 3px : (root.variant == "outlined" ? 1px : 0px);
+    border-color: fs.has-focus ? OrLook.primary : (root.enabled ? OrLook.outline : OrLook.outline-variant);
+    opacity: root.enabled ? 1 : 0.45;
+    animate background { duration: OrLook.dur; }
+    animate border-color { duration: OrLook.dur; }
+    accessible-role: button;
+    accessible-label: root.accessible-name != "" ? root.accessible-name : root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled { root.clicked(); }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: root.variant == "text" || root.variant == "danger" ? 12px : (root.has-icon ? 16px : 20px);
+        padding-right: root.variant == "text" || root.variant == "danger" ? 12px : (root.has-trailing-icon ? 16px : 20px);
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: 16px;
+                tint: root.variant == "filled" ? OrLook.on-primary
+                    : root.variant == "tonal" ? OrLook.on-secondary-container
+                    : root.variant == "danger" ? OrLook.error
+                    : root.variant == "text" ? OrLook.primary
+                    : OrLook.primary;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: OrLook.font;
+            font-size: 14px;
+            font-weight: root.variant == "filled" ? 700 : 600;
+            color: !root.enabled ? OrLook.on-surface-variant
+                : root.variant == "filled" ? OrLook.on-primary
+                : root.variant == "tonal" ? OrLook.on-secondary-container
+                : root.variant == "danger" ? OrLook.error
+                : root.variant == "text" ? OrLook.primary
+                : OrLook.primary;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.has-trailing-icon: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.trailing-icon;
+                size: 16px;
+                tint: root.variant == "danger" ? OrLook.error : OrLook.primary;
+            }
+        }
+    }
+}
+
+// M3 Extended FAB (56dp height, 16dp shape-large corners, elevation shadow, 3dp focus ring).
+export component OrFab inherits Rectangle {
+    in property <string> text;
+    in property <image> icon: Icons.plus;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 56px;
+    horizontal-stretch: 0;
+    border-radius: 16px;
+    background: !root.enabled ? OrLook.surface-highest
+        : ta.pressed ? OrLook.primary-pressed
+        : ta.has-hover ? OrLook.primary-hover
+        : OrLook.primary;
+    border-width: fs.has-focus ? 3px : 0px;
+    border-color: OrLook.on-surface;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: #00000066;
+    animate background { duration: OrLook.dur; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled { root.clicked(); }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 20px;
+        spacing: 12px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: 20px;
+                tint: root.enabled ? OrLook.on-primary : OrLook.on-surface-variant;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: OrLook.font;
+            font-size: 14px;
+            font-weight: 700;
+            color: root.enabled ? OrLook.on-primary : OrLook.on-surface-variant;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+export component OrIconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <length> size: 40px;
+    in property <length> icon-size: 18px;
+    in property <bool> tonal: false;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: !root.enabled ? transparent
+        : root.tonal ? (ta.pressed ? OrLook.surface-highest : ta.has-hover ? #282d35 : OrLook.surface-high)
+        : (ta.pressed ? OrLook.state-pressed : ta.has-hover ? OrLook.state-hover : transparent);
+    border-width: fs.has-focus ? 3px : 0px;
+    border-color: OrLook.primary;
+    opacity: root.enabled ? 1 : 0.45;
+    animate background { duration: OrLook.dur; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled { root.clicked(); }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: root.icon-size;
+        tint: OrLook.on-surface;
+    }
+}
+
+// M3 Filter or Assist chip (32dp height, 8dp shape-small corners, 3dp focus ring).
+export component OrChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected: false;
+    in property <bool> filter: false;
+    callback clicked;
+    height: 32px;
+    horizontal-stretch: 0;
+    border-radius: 8px;
+    background: root.selected ? (ta.pressed ? #333c2a : ta.has-hover ? #2e3626 : OrLook.secondary-container)
+        : (ta.pressed ? OrLook.state-pressed : ta.has-hover ? OrLook.state-hover : transparent);
+    border-width: fs.has-focus ? 3px : (root.selected ? 0px : 1px);
+    border-color: fs.has-focus ? OrLook.primary : OrLook.outline;
+    animate background { duration: OrLook.dur; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: root.filter;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: root.selected && root.filter ? 8px : 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: center;
+        if root.selected && root.filter: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.check;
+                size: 14px;
+                tint: OrLook.on-secondary-container;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: OrLook.font;
+            font-size: 12px;
+            font-weight: 600;
+            color: root.selected ? OrLook.on-secondary-container : OrLook.on-surface;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}

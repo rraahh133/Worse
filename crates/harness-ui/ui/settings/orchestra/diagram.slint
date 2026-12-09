@@ -1,0 +1,295 @@
+// Frame 04: Advanced Team Diagram (auto-arranged, read-mostly, M3 tonal nodes on #0C0D0F recessed stage).
+import { Icons } from "../../components/controls.slint";
+import { SettingsUi } from "../globals.slint";
+import { OrchestraUi } from "./ui.slint";
+import { OrLook, OrButton, OrIconButton, OrChip } from "./look.slint";
+import { DiagramNodeCard } from "./diagram_node.slint";
+
+export component OrchestraDiagramView inherits VerticalLayout {
+    property <bool> nested-on: SettingsUi.get-bool("orchestra.nestedSubagents", SettingsUi.rev);
+    property <int> zoom-pct: max(60, min(140, SettingsUi.get-int("orchestra.canvasZoom", SettingsUi.rev) == 0 ? 100 : SettingsUi.get-int("orchestra.canvasZoom", SettingsUi.rev)));
+    property <float> zoom: root.zoom-pct / 100;
+    spacing: 20px;
+
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            HorizontalLayout {
+                alignment: start;
+                OrButton {
+                    text: @tr("Back to Orchestra list");
+                    variant: "text";
+                    h: 32px;
+                    has-icon: true;
+                    icon: Icons.arrow-left;
+                    clicked => { OrchestraUi.close-diagram(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Text {
+                    text: @tr("Team diagram");
+                    font-family: OrLook.font;
+                    font-size: 24px;
+                    font-weight: 600;
+                    color: OrLook.on-surface;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    OrChip {
+                        text: @tr("Nested delegation");
+                        filter: true;
+                        selected: root.nested-on;
+                        clicked => { SettingsUi.set-bool("orchestra.nestedSubagents", !root.nested-on); }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: end;
+            VerticalLayout {
+                alignment: end;
+                OrButton {
+                    text: @tr("Add leader");
+                    variant: "tonal";
+                    has-icon: true;
+                    icon: Icons.plus;
+                    clicked => { OrchestraUi.open-add-leader(); }
+                }
+            }
+            VerticalLayout {
+                alignment: end;
+                OrButton {
+                    text: @tr("Add helper");
+                    variant: "filled";
+                    has-icon: true;
+                    icon: Icons.plus;
+                    clicked => { OrchestraUi.open-add-helper(OrchestraUi.primary-leader-id); }
+                }
+            }
+        }
+    }
+
+    stage := Rectangle {
+        min-height: max(540px, OrchestraUi.diagram-h * root.zoom * 1px + 120px);
+        border-radius: 16px;
+        background: OrLook.surface-lowest;
+        clip: true;
+
+        HorizontalLayout {
+            x: 24px;
+            y: 16px;
+            width: parent.width - 48px;
+            height: 32px;
+            spacing: 16px;
+            Text {
+                text: @tr("Leader");
+                font-family: OrLook.font;
+                font-size: 12px;
+                font-weight: 600;
+                color: OrLook.on-surface-variant;
+                width: 224px * root.zoom;
+                vertical-alignment: center;
+            }
+            Text {
+                text: @tr("Direct helpers");
+                font-family: OrLook.font;
+                font-size: 12px;
+                font-weight: 600;
+                color: OrLook.on-surface-variant;
+                width: 244px * root.zoom;
+                vertical-alignment: center;
+            }
+            Text {
+                text: @tr("Nested helpers");
+                font-family: OrLook.font;
+                font-size: 12px;
+                font-weight: 600;
+                color: OrLook.on-surface-variant;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+            if OrchestraUi.has-team: OrButton {
+                text: OrchestraUi.confirm-clear ? @tr("Confirm clear") : @tr("Clear team");
+                variant: OrchestraUi.confirm-clear ? "danger" : "text";
+                h: 32px;
+                clicked => { OrchestraUi.request-clear(); }
+            }
+        }
+
+        TouchArea {
+            y: 52px;
+            height: parent.height - 124px;
+            clicked => { OrchestraUi.select(""); }
+        }
+
+        Rectangle {
+            x: 0px;
+            y: 48px;
+            width: max(parent.width, OrchestraUi.diagram-w * root.zoom * 1px);
+            height: max(parent.height - 120px, OrchestraUi.diagram-h * root.zoom * 1px);
+            background: transparent;
+
+            for e in OrchestraUi.diagram-edges: Path {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                viewbox-x: 0;
+                viewbox-y: 0;
+                viewbox-width: parent.width / (root.zoom * 1px);
+                viewbox-height: parent.height / (root.zoom * 1px);
+                commands: e.commands;
+                stroke: e.active ? OrLook.active-branch : OrLook.outline-variant;
+                stroke-width: 2px;
+                fill: transparent;
+            }
+
+            for e in OrchestraUi.diagram-edges: Rectangle {
+                x: e.from-x * root.zoom * 1px - 4px;
+                y: e.from-y * root.zoom * 1px - 4px;
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: e.active ? OrLook.success : OrLook.outline;
+            }
+            for e in OrchestraUi.diagram-edges: Rectangle {
+                x: e.to-x * root.zoom * 1px - 4px;
+                y: e.to-y * root.zoom * 1px - 4px;
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: e.active ? OrLook.success : OrLook.outline;
+            }
+
+            for n in OrchestraUi.diagram-nodes: DiagramNodeCard {
+                node: n;
+                scale: root.zoom;
+                selected: n.id == OrchestraUi.selected;
+                clicked => { OrchestraUi.select(n.id); }
+            }
+        }
+
+        HorizontalLayout {
+            x: 20px;
+            y: parent.height - 68px;
+            width: parent.width - 40px;
+            height: 48px;
+            spacing: 16px;
+            alignment: space-between;
+
+            Rectangle {
+                visible: OrchestraUi.selected != "";
+                height: 48px;
+                border-radius: 24px;
+                background: OrLook.surface-high;
+                drop-shadow-blur: 12px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: #00000059;
+                HorizontalLayout {
+                    padding-left: 20px;
+                    padding-right: 12px;
+                    spacing: 12px;
+                    Text {
+                        text: OrchestraUi.selected-headline != ""
+                            ? OrchestraUi.selected-name + " · " + OrchestraUi.selected-headline
+                            : OrchestraUi.selected-name;
+                        font-family: OrLook.font;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: OrLook.on-surface;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    OrButton {
+                        text: @tr("Edit");
+                        variant: "text";
+                        h: 36px;
+                        clicked => { OrchestraUi.open-edit-helper(OrchestraUi.selected-idx); }
+                    }
+                    if root.nested-on || OrchestraUi.selected-role == 0: OrButton {
+                        text: OrchestraUi.selected-role == 0 ? @tr("Add helper") : @tr("Add sub-helper");
+                        variant: "text";
+                        h: 36px;
+                        clicked => { OrchestraUi.open-add-helper(OrchestraUi.selected); }
+                    }
+                    if OrchestraUi.selected-has-links: OrButton {
+                        text: @tr("Disconnect");
+                        variant: "danger";
+                        h: 36px;
+                        clicked => { OrchestraUi.disconnect-selected(); }
+                    }
+                }
+            }
+            if OrchestraUi.selected == "": Rectangle { horizontal-stretch: 1; }
+
+            Rectangle {
+                height: 48px;
+                border-radius: 24px;
+                background: OrLook.surface-high;
+                drop-shadow-blur: 12px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: #00000059;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 12px;
+                    spacing: 4px;
+                    VerticalLayout {
+                        alignment: center;
+                        OrIconButton {
+                            icon: Icons.minus;
+                            label: @tr("Zoom out");
+                            size: 32px;
+                            icon-size: 14px;
+                            enabled: root.zoom-pct > 60;
+                            clicked => { SettingsUi.set-int("orchestra.canvasZoom", max(60, root.zoom-pct - 10)); }
+                        }
+                    }
+                    Text {
+                        text: root.zoom-pct + "%";
+                        font-family: OrLook.mono;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: OrLook.on-surface;
+                        width: 40px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        OrIconButton {
+                            icon: Icons.plus;
+                            label: @tr("Zoom in");
+                            size: 32px;
+                            icon-size: 14px;
+                            enabled: root.zoom-pct < 140;
+                            clicked => { SettingsUi.set-int("orchestra.canvasZoom", min(140, root.zoom-pct + 10)); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 1px;
+                            height: 16px;
+                            background: OrLook.outline-variant;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        OrButton {
+                            text: @tr("Fit");
+                            variant: "text";
+                            h: 32px;
+                            clicked => { SettingsUi.set-int("orchestra.canvasZoom", 100); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

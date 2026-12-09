@@ -1,0 +1,273 @@
+// Branched M3 72dp helper rows and ghost example rows for OrchestraHeroTree.
+import { Icon, Icons } from "../../components/controls.slint";
+import { OrchTeamNode } from "./types.slint";
+import { OrLook, OrLogo, OrChip } from "./look.slint";
+
+export component HelperTreeRow inherits HorizontalLayout {
+    in property <OrchTeamNode> item;
+    in property <bool> is-last: false;
+    in property <bool> selected: false;
+    callback clicked;
+    padding-left: 24px;
+    padding-right: 24px;
+    padding-bottom: root.is-last ? 16px : 0px;
+    spacing: 0px;
+
+    // 44px orthogonal branch connector aligned under the 40px lead logo center (x=19, width=2).
+    Rectangle {
+        width: 44px;
+        height: 80px;
+        background: transparent;
+        Rectangle {
+            x: 19px;
+            y: 0px;
+            width: 2px;
+            height: 40px;
+            background: root.item.running > 0 ? OrLook.active-branch : OrLook.outline-variant;
+        }
+        Rectangle {
+            x: 19px;
+            y: 39px;
+            width: 25px;
+            height: 2px;
+            background: root.item.running > 0 ? OrLook.active-branch : OrLook.outline-variant;
+        }
+        if !root.is-last: Rectangle {
+            x: 19px;
+            y: 41px;
+            width: 2px;
+            height: 39px;
+            background: OrLook.outline-variant;
+        }
+    }
+
+    // M3 72dp two-line list item (surface-container-high, 12dp radius, 3dp focus/selection ring).
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Rectangle {
+            height: 72px;
+            border-radius: 12px;
+            background: root.selected ? OrLook.secondary-container
+                : ta.pressed ? #2b3036
+                : ta.has-hover ? #282c32
+                : OrLook.surface-high;
+            border-width: (fs.has-focus || root.selected) ? 3px : 0px;
+            border-color: OrLook.primary;
+            animate background { duration: OrLook.dur; }
+            accessible-role: button;
+            accessible-label: root.item.headline + " (" + root.item.name + ")";
+            accessible-action-default => { root.clicked(); }
+            fs := FocusScope {
+                key-pressed(event) => {
+                    if event.text == Key.Return || event.text == " " {
+                        root.clicked();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clicked(); }
+            }
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    OrLogo {
+                        agent-id: root.item.agent;
+                        agent-name: root.item.name;
+                        tile-size: 40px;
+                        dim: root.item.muted;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 0px;
+                    Text {
+                        text: root.item.headline;
+                        font-family: OrLook.font;
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: root.item.muted ? OrLook.on-surface-variant : OrLook.on-surface;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        Text {
+                            text: root.item.model-label != "" ? root.item.name + " · " + root.item.model-label : root.item.name;
+                            font-family: OrLook.font;
+                            font-size: 14px;
+                            color: OrLook.on-surface-variant;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+                        if root.item.role == 2: Text {
+                            text: "· " + @tr("Reviewer");
+                            font-family: OrLook.font;
+                            font-size: 14px;
+                            font-weight: 600;
+                            color: OrLook.success;
+                            accessible-role: none;
+                        }
+                        if root.item.role == 3: Text {
+                            text: "· " + @tr("Planner");
+                            font-family: OrLook.font;
+                            font-size: 14px;
+                            font-weight: 600;
+                            color: OrLook.on-secondary-container;
+                            accessible-role: none;
+                        }
+                        if root.item.depth >= 2 && root.item.parent-name != "": Text {
+                            text: "· " + @tr("under {0}", root.item.parent-name);
+                            font-family: OrLook.font;
+                            font-size: 14px;
+                            color: OrLook.on-surface-variant;
+                            accessible-role: none;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: end;
+                    if root.item.running > 0: HorizontalLayout {
+                        spacing: 8px;
+                        alignment: center;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                border-radius: 4px;
+                                background: OrLook.success;
+                            }
+                        }
+                        Text {
+                            text: @tr("{0} running", root.item.running);
+                            font-family: OrLook.font;
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: OrLook.success;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                    }
+                    if root.item.running == 0: Text {
+                        text: root.item.muted ? @tr("Disabled") : @tr("Idle");
+                        font-family: OrLook.font;
+                        font-size: 12px;
+                        color: OrLook.on-surface-variant;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            source: Icons.chevron-right;
+                            size: 16px;
+                            tint: OrLook.on-surface-variant;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component GhostHelperRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> description;
+    in property <bool> is-last: false;
+    callback use-example;
+    padding-left: 24px;
+    padding-right: 24px;
+    spacing: 0px;
+
+    Rectangle {
+        width: 44px;
+        height: 80px;
+        background: transparent;
+        Rectangle {
+            x: 19px;
+            y: 0px;
+            width: 2px;
+            height: root.is-last ? 41px : 80px;
+            background: OrLook.outline-variant;
+        }
+        Rectangle {
+            x: 19px;
+            y: 39px;
+            width: 25px;
+            height: 2px;
+            background: OrLook.outline-variant;
+        }
+    }
+
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Rectangle {
+            height: 72px;
+            border-radius: 12px;
+            background: OrLook.surface-low;
+            border-width: 1px;
+            border-color: OrLook.outline-variant;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 12px;
+                        background: OrLook.surface-container;
+                        border-width: 1px;
+                        border-color: OrLook.outline;
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            source: Icons.plus;
+                            size: 18px;
+                            tint: OrLook.on-surface-variant;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 0px;
+                    Text {
+                        text: root.title;
+                        font-family: OrLook.font;
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: OrLook.on-surface;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.description;
+                        font-family: OrLook.font;
+                        font-size: 14px;
+                        color: OrLook.on-surface-variant;
+                        overflow: elide;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    OrChip {
+                        text: @tr("Use example");
+                        clicked => { root.use-example(); }
+                    }
+                }
+            }
+        }
+    }
+}

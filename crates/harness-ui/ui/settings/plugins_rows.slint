@@ -78,7 +78,7 @@ export component RowMenu inherits Rectangle {
     }
 }
 
-// Connector actions: Connect / Add → "Waiting for browser…" → switch + ⋯ menu.
+// Connector actions: Connect / Add → "Waiting for browser…" → switch.
 export component ConnectorActions inherits HorizontalLayout {
     in property <ConnectorRow> item;
     spacing: 6px; alignment: end;
@@ -96,15 +96,6 @@ export component ConnectorActions inherits HorizontalLayout {
         label: root.item.enabled ? @tr("Turn off {0}", root.item.title) : @tr("Turn on {0}", root.item.title);
         checked: root.item.enabled;
         toggled(on) => { PluginsUi.set-connector-enabled(root.item.id, on); }
-    }
-    if !root.item.busy && root.item.connected: RowMenu {
-        label: @tr("Actions for {0}", root.item.title);
-        items: 2;
-        MenuItem { text: @tr("Disconnect"); show-check: false; clicked => { PluginsUi.disconnect(root.item.id); } }
-        MenuItem {
-            text: @tr("Open website"); show-check: false; enabled: root.item.homepage != "";
-            clicked => { PluginsUi.open-url(root.item.homepage); }
-        }
     }
 }
 
@@ -145,7 +136,7 @@ export component ConnectorRowView inherits Rectangle {
     }
 }
 
-// Plugin actions: Install / Update + switch + ⋯ menu, "Working…" while busy, "Not supported" otherwise.
+// Plugin actions: Install / Update + switch, "Working…" while busy, "Not supported" otherwise.
 export component PluginActions inherits HorizontalLayout {
     in property <PluginRow> item;
     // 修复：详情页里操作区拿到多余宽度时居中，开关和 ⋯ 离开右边缘；改为靠右。
@@ -171,16 +162,7 @@ export component PluginActions inherits HorizontalLayout {
         checked: root.item.enabled;
         toggled(on) => { PluginsUi.set-enabled(root.item.key, on); }
     }
-    // 修复：内置插件没有更新也不能卸载，菜单会是空的；这时不显示 ⋯（点整行即可打开详情）。
-    if !root.item.busy && root.item.installed && (root.item.update || !root.item.builtin || root.item.name == "figcraft"): RowMenu {
-        label: @tr("Actions for {0}", root.item.title);
-        items: (root.item.update ? 1 : 0) + (root.item.builtin ? 0 : 1) + (root.item.name == "figcraft" ? 2 : 0);
-        if root.item.update: MenuItem { text: @tr("Update"); show-check: false; clicked => { PluginsUi.install(root.item.key); } }
-        if !root.item.builtin: MenuItem { text: @tr("Uninstall"); show-check: false; clicked => { PluginsUi.uninstall(root.item.key); } }
-        // FigCraft 插件可以改路径/模式，也可以移除设置（FigCraft 本身不卸载）。
-        if root.item.name == "figcraft": MenuItem { text: "Settings…"; show-check: false; clicked => { PluginsUi.figcraft-settings(); } }
-        if root.item.name == "figcraft": MenuItem { text: "Remove"; show-check: false; clicked => { PluginsUi.uninstall(root.item.key); } }
-    }
+    // 修复：每行右侧的 ⋯ 菜单条目叠在一起显示错乱，且用处不大（更新有按钮、开关可停用、点整行打开详情），去掉。
 }
 
 // One plugin: same row look; clicking it opens the detail view.

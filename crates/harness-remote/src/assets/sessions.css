@@ -1,5 +1,3 @@
-/* Session list: large title, glass search pill, agent pill tabs, project sections of inset glass cards.
-   Every selector is scoped under #view-list; glass tokens and avatars live in refresh.css. */
 #view-list {
   position: relative;
   display: flex;
@@ -7,68 +5,82 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  color: var(--text);
+  color: var(--fg);
   font-family: var(--font);
   --sx-pad: 16px;
 }
 
-/* Header: plain large title on the aurora (no pane), round settings button. */
 #view-list .sx-head {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: calc(14px + env(safe-area-inset-top)) calc(var(--sx-pad) + env(safe-area-inset-right)) 6px
-    calc(var(--sx-pad) + 4px + env(safe-area-inset-left));
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) calc(var(--sx-pad) + env(safe-area-inset-right)) 6px
+    calc(var(--sx-pad) + env(safe-area-inset-left));
 }
-#view-list .sx-head-l { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#view-list .sx-head-l {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 #view-list .sx-h1 {
   margin: 0;
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 38px;
-  letter-spacing: -0.6px;
+  font: 600 24px/1.2 var(--font);
+  letter-spacing: -0.4px;
 }
-#view-list .sx-conn { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 12.5px; }
+#view-list .sx-host-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  color: var(--fg2);
+  font: 500 11.5px/1 var(--mono);
+}
 #view-list .sx-conn-dot {
+  flex: 0 0 auto;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--hi, var(--success));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hi, var(--success)) 22%, transparent);
+  background: var(--ok);
 }
-#view-list .sx-conn-dot.is-off { background: var(--warning); box-shadow: none; }
+#view-list .sx-conn-dot.is-off { background: var(--warn); }
 #view-list .sx-conn-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#view-list .sx-tunnel {
-  padding: 1px 7px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--lg-rim);
-  font-size: 11px;
-}
-#view-list .sx-me {
+
+#view-list .sx-pulls-btn {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  color: var(--text);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--fg);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+#view-list .sx-pulls-btn:active { background: var(--bg3); }
 
-/* Search pill. */
 #view-list .sx-search {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 48px;
+  height: 44px;
   margin: 8px calc(var(--sx-pad) + env(safe-area-inset-right)) 0 calc(var(--sx-pad) + env(safe-area-inset-left));
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  color: var(--muted);
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  color: var(--fg2);
 }
 #view-list .sx-input {
   flex: 1 1 auto;
@@ -77,130 +89,159 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--text);
-  font: 400 16px/1 var(--font);
+  color: var(--fg);
+  font: 400 15px/1 var(--font);
 }
 #view-list .sx-input::placeholder { color: var(--faint); }
-#view-list .sx-input::-webkit-search-cancel-button { filter: grayscale(1); }
 
-/* Agent pill tabs (dark pill = selected, like a segmented filter). */
 #view-list .sx-tabs {
   flex: 0 0 auto;
   display: flex;
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 14px calc(var(--sx-pad) + env(safe-area-inset-right)) 4px calc(var(--sx-pad) + env(safe-area-inset-left));
+  padding: 12px calc(var(--sx-pad) + env(safe-area-inset-right)) 4px calc(var(--sx-pad) + env(safe-area-inset-left));
 }
 #view-list .sx-tabs::-webkit-scrollbar { display: none; }
 #view-list .sx-tab {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 36px;
+  height: 34px;
   padding: 0 14px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--lg-rim);
-  background: var(--surface);
-  color: var(--text-2);
-  font: 600 14px/1 var(--font);
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--fg2);
+  font: 500 13.5px/1 var(--font);
   white-space: nowrap;
   cursor: pointer;
 }
-#view-list .sx-tab .av { margin-left: -7px; }
-#view-list .sx-tab.on { background: var(--acc); border-color: transparent; color: var(--acc-fg); }
+#view-list .sx-tab.is-live {
+  background: color-mix(in srgb, var(--ok) 14%, var(--bg2));
+  border-color: color-mix(in srgb, var(--ok) 32%, transparent);
+  color: var(--ok);
+}
+#view-list .sx-tab.on {
+  background: var(--acc);
+  border-color: transparent;
+  color: var(--acc-fg);
+  font-weight: 600;
+}
 
-/* List + sections. */
 #view-list .sx-list {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 6px calc(var(--sx-pad) + env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom))
+  padding: 6px calc(var(--sx-pad) + env(safe-area-inset-right)) calc(156px + env(safe-area-inset-bottom))
     calc(var(--sx-pad) + env(safe-area-inset-left));
 }
-#view-list .sx-group { margin-top: 16px; }
-#view-list .sx-sec {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 0 4px 8px;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
+#view-list .sx-group { margin-top: 14px; }
+#view-list .sx-cap {
+  margin: 0 0 8px 4px;
+  color: var(--fg2);
+  font: 600 11.5px/1.2 var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
-#view-list div.sx-sec { cursor: default; }
-#view-list .sx-sec-l { min-width: 0; display: flex; align-items: baseline; gap: 8px; }
-#view-list .sx-sec-title { font-size: 19px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; }
-#view-list .sx-sec-path {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--faint);
-  font: 12px/1 var(--mono);
-}
-#view-list .sx-sec-r { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; color: var(--muted); }
-#view-list .sx-count { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-#view-list .sx-chev { font-size: 20px; line-height: 1; transform: rotate(90deg); transition: transform 0.18s ease; }
-#view-list .sx-chev.is-closed { transform: none; }
 
-#view-list .sx-card { list-style: none; margin: 0; padding: 4px 0; border-radius: 22px; overflow: hidden; }
+#view-list .sx-card {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 18px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
 #view-list .sx-card li + li .sx-row::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 70px;
-  right: 16px;
+  left: 68px;
+  right: 14px;
   height: 1px;
   background: var(--line);
 }
 
-/* Row: avatar · title/agent · time/state. */
 #view-list .sx-row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 68px;
-  padding: 10px 16px;
+  gap: 12px;
+  min-height: 66px;
+  padding: 12px 14px;
   color: inherit;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 }
-#view-list .sx-row:active { background: var(--raised); }
-#view-list .sx-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#view-list .sx-row:active { background: var(--bg3); }
+#view-list .sx-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+#view-list .sx-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #view-list .sx-title {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.1px;
+  font: 500 15.5px/1.25 var(--font);
+  color: var(--fg);
 }
-#view-list .sx-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13.5px; }
-#view-list .sx-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
-#view-list .sx-when { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-#view-list .sx-state {
-  padding: 2px 8px;
-  border-radius: var(--r-pill);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-}
-#view-list .sx-state.is-run { background: color-mix(in srgb, var(--hi) 18%, transparent); color: var(--hi); }
-#view-list .sx-state.is-new { background: var(--acc); color: var(--acc-fg); }
 #view-list .sx-row.is-unread .sx-title { font-weight: 700; }
+#view-list .sx-row-time {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#view-list .sx-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acc);
+}
+#view-list .sx-when {
+  color: var(--fg2);
+  font: 500 12px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
 
-#view-list .sx-status, #view-list .sx-empty {
+#view-list .sx-subline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+#view-list .sx-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg2);
+  font: 400 13px/1.25 var(--font);
+}
+
+#view-list .sx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font: 600 11px/1 var(--font);
+  white-space: nowrap;
+}
+#view-list .sx-pdot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+#view-list .sx-pill.is-run { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+#view-list .sx-pill.is-warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+#view-list .sx-pill.is-subs { background: color-mix(in srgb, var(--info) 16%, transparent); color: var(--info); }
+#view-list .sx-pill.is-q { background: var(--bg3); color: var(--fg2); }
+
+#view-list .sx-status,
+#view-list .sx-empty {
   margin: 48px 0 0;
   text-align: center;
-  color: var(--muted);
-  font-size: 14px;
+  color: var(--fg2);
+  font: 400 14px/1.4 var(--font);
 }

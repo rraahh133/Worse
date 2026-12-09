@@ -473,9 +473,13 @@ export async function relayFetch(path, options) {
   keepCookie(headers['set-cookie']);
   const status = res.status >= 200 && res.status <= 599 ? res.status : 502;
   const noBody = status === 204 || status === 205 || status === 304;
+  const resHeaders = {};
+  for (const name of ['content-type', 'content-range', 'content-disposition', 'accept-ranges']) {
+    if (headers[name]) resHeaders[name] = headers[name];
+  }
   return new Response(noBody ? null : b64Decode(res.body), {
     status,
-    headers: headers['content-type'] ? { 'content-type': headers['content-type'] } : {},
+    headers: resHeaders,
   });
 }
 

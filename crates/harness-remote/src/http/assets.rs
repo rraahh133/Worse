@@ -145,6 +145,56 @@ const ASSETS: &[Asset] = &[
         body: include_bytes!("../assets/relay.js"),
     },
     Asset {
+        name: "media.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/media.js"),
+    },
+    Asset {
+        name: "media.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../assets/media.css"),
+    },
+    Asset {
+        name: "subagents.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/subagents.js"),
+    },
+    Asset {
+        name: "subagents.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../assets/subagents.css"),
+    },
+    Asset {
+        name: "orchestra.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/orchestra.js"),
+    },
+    Asset {
+        name: "orchestra_sheet.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/orchestra_sheet.js"),
+    },
+    Asset {
+        name: "orchestra_diagram.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/orchestra_diagram.js"),
+    },
+    Asset {
+        name: "orchestra_routing.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/orchestra_routing.js"),
+    },
+    Asset {
+        name: "orchestra.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../assets/orchestra.css"),
+    },
+    Asset {
+        name: "orchestra_sub.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../assets/orchestra_sub.css"),
+    },
+    Asset {
         name: "manifest.webmanifest",
         content_type: "application/manifest+json",
         body: include_bytes!("../assets/manifest.webmanifest"),

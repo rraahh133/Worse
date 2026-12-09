@@ -62,6 +62,9 @@ import { initSessions, renderSessions } from '/assets/sessions.js';
 import { initSettings, showSettings } from '/assets/settings.js';
 import { initUsage, showUsage } from '/assets/usage.js';
 import { initPulls, showPulls } from '/assets/pulls.js';
+import { initOrchestra, showOrchestra } from '/assets/orchestra.js';
+import { initMedia, extractMediaPaths, mediaGalleryNode, clearMediaCache } from '/assets/media.js';
+import { initSubagents, openSubagents, updateSubagents, closeSubagents } from '/assets/subagents.js';
 import { agentGlyph } from '/assets/avatar.js';
 import { initPicker, openPicker, closePicker, cacheAgentModels, syncPickerIfOpen } from '/assets/picker.js';
 import {
@@ -98,6 +101,9 @@ const state = {
   agents: new Map(),
   fallbackOrder: [],
   sessions: [],
+  activity: new Map(),
+  subCounts: new Map(),
+  host: '',
   view: 'pair',
   sessionId: null,
   summary: null,
@@ -321,6 +327,7 @@ async function afterPaired() {
 const VIEWS = {
   pair: '#view-pair',
   list: '#view-list',
+  orchestra: '#view-orchestra',
   pulls: '#view-pulls',
   usage: '#view-usage',
   session: '#view-session',
@@ -343,6 +350,7 @@ async function route() {
   }
   const hit = /^#\/s\/(.+)$/.exec(location.hash);
   const settings = /^#\/?settings(?:\/([a-z-]+))?$/.exec(location.hash);
+  const orchestra = /^#\/?orchestra(?:\/([a-z-]+))?$/.exec(location.hash);
   const pulls = /^#\/?pulls$/.exec(location.hash);
   const usage = /^#\/?usage(?:\/([a-z-]+))?$/.exec(location.hash);
   if (hit) {
@@ -351,6 +359,11 @@ async function route() {
     leaveSession();
     show('settings');
     showSettings(settings[1] || '');
+  } else if (orchestra) {
+    leaveSession();
+    show('orchestra');
+    if (!state.agents.size) await loadAgents().catch(() => undefined);
+    showOrchestra(orchestra[1] || '');
   } else if (pulls) {
     leaveSession();
     show('pulls');
@@ -375,6 +388,8 @@ function leaveSession() {
   renderAttachments();
   closePicker();
   closeAttachMenu();
+  closeSubagents();
+  clearMediaCache();
 }
 
 /* ---------- sessions list ---------- */
@@ -399,8 +414,27 @@ async function loadList() {
   show('list');
   if (!state.sessions.length) setListStatus('Loading…');
   try {
-    const [sessions] = await Promise.all([rpc('list_sessions', {}), loadAgents()]);
-    state.sessions = (Array.isArray(sessions) ? sessions : []).filter((s) => !s.parentId);
+    const [sessions, activity, overview] = await Promise.all([
+      rpc('list_sessions', {}),
+      rpcSoft('session_activity', {}, []),
+      state.host ? Promise.resolve(null) : rpcSoft('settings_overview', {}, null),
+      loadAgents(),
+    ]);
+    const all = Array.isArray(sessions) ? sessions : [];
+    const subCounts = new Map();
+    for (const s of all) {
+      if (s.parentId) subCounts.set(s.parentId, (subCounts.get(s.parentId) || 0) + 1);
+    }
+    state.subCounts = subCounts;
+    state.activity = new Map(
+      (Array.isArray(activity) ? activity : [])
+        .filter((a) => a && a.sessionId)
+        .map((a) => [a.sessionId, a]),
+    );
+    if (overview && typeof overview.host === 'string' && overview.host.trim()) {
+      state.host = overview.host.trim();
+    }
+    state.sessions = all.filter((s) => !s.parentId);
     state.sessions.sort((a, b) => (b.pinned - a.pinned) || (b.updatedAt || 0) - (a.updatedAt || 0));
     state.remote = (await getStatus()) || state.remote;
     setListStatus('');
@@ -413,6 +447,9 @@ async function loadList() {
 function renderList() {
   renderSessions({
     sessions: state.sessions,
+    activity: state.activity,
+    subCounts: state.subCounts,
+    host: state.host,
     statusText: listStatus,
     live: wsLive(),
     remote: state.remote || null,
@@ -435,20 +472,39 @@ async function createSession(params) {
   return created;
 }
 
+async function disconnectDevice() {
+  try {
+    const status = (await getStatus()) || state.remote;
+    if (status && status.device_id) {
+      await postJson('/api/v1/devices/revoke', { id: status.device_id });
+    }
+  } catch (_) {}
+  onUnauthorized();
+  toast('Device disconnected');
+}
+
 function viewApi() {
   return {
     el,
     rpc,
     rpcSoft,
+    apiFetch,
+    relayActive,
     getStatus,
     toast,
+    copyText,
     agentName,
     agents: () => state.agents,
     fmtWhen,
     baseName,
     sessionHash,
+    openChild,
+    disconnectDevice,
     reload: () => loadList().catch(() => undefined),
     createSession,
+    openOrchestra: (sub) => {
+      location.hash = sub ? '#/orchestra/' + sub : '#/orchestra';
+    },
     openSettings: (page) => {
       location.hash = page ? '#/settings/' + page : '#/settings';
     },
@@ -614,10 +670,19 @@ function mdInto(parent, text) {
   parts.forEach((part, i) => {
     if (i % 2 === 1) {
       const nl = part.indexOf('\n');
-      const code = nl >= 0 && /^[\w+#.-]*$/.test(part.slice(0, nl).trim()) ? part.slice(nl + 1) : part;
+      const lang = nl >= 0 && /^[\w+#.-]*$/.test(part.slice(0, nl).trim()) ? part.slice(0, nl).trim() : '';
+      const code = (nl >= 0 && lang ? part.slice(nl + 1) : nl >= 0 && !part.slice(0, nl).trim() ? part.slice(nl + 1) : part).replace(/\n+$/, '');
+      const box = el('div', 'code-box');
+      const head = el('div', 'code-head');
+      head.appendChild(el('span', null, lang || 'code'));
+      const cpy = el('button', 'code-copy', 'Copy');
+      cpy.type = 'button';
+      cpy.addEventListener('click', () => copyText(code));
+      head.appendChild(cpy);
       const pre = el('pre');
-      pre.appendChild(el('code', null, code.replace(/\n+$/, '')));
-      parent.appendChild(pre);
+      pre.appendChild(el('code', null, code));
+      box.append(head, pre);
+      parent.appendChild(box);
     } else if (part) {
       textInto(parent, i > 0 ? part.replace(/^\n/, '') : part);
     }
@@ -822,7 +887,20 @@ async function copyText(text) {
   }
 }
 
-function msgMeta(text, ts, role) {
+async function retryTurn(turnId, btn) {
+  if (!state.sessionId || !turnId) return;
+  if (btn) btn.disabled = true;
+  try {
+    await rpc('retry_turn', { sessionId: state.sessionId, turnId });
+    toast('Retrying turn…');
+  } catch (err) {
+    if (!(err instanceof Unauthorized)) toast('Retry failed: ' + err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function msgMeta(text, ts, role, turnId) {
   const row = el('div', 'msg-meta ' + role);
   const timeStr = fmtClock(ts);
   const copyBtn = el('button', 'msg-copy');
@@ -835,6 +913,12 @@ function msgMeta(text, ts, role) {
     row.appendChild(copyBtn);
   } else {
     row.appendChild(copyBtn);
+    if (turnId) {
+      const retry = el('button', 'msg-retry', 'Retry');
+      retry.type = 'button';
+      retry.addEventListener('click', () => retryTurn(turnId, retry));
+      row.appendChild(retry);
+    }
     if (timeStr) row.appendChild(el('span', 'msg-time', timeStr));
   }
   return row;
@@ -897,12 +981,21 @@ function turnBlocks(turn) {
   }
   flushText();
   const agentCombined = allAgentText.join('\n\n').trim();
+  const wsPath = (state.summary && state.summary.workspacePath) || '';
+  const mediaPaths = extractMediaPaths(turn, wsPath);
+  if (mediaPaths.length) {
+    blocks.push({
+      key: 'media',
+      sig: mediaPaths.join('|'),
+      make: () => mediaGalleryNode(mediaPaths),
+    });
+  }
   if (agentCombined && !BUSY.has(turn.status)) {
     const ts = turn.finishedAt || turn.createdAt || 0;
     blocks.push({
       key: 'ameta',
-      sig: agentCombined + '|' + ts,
-      make: () => msgMeta(agentCombined, ts, 'agent'),
+      sig: agentCombined + '|' + ts + '|' + turn.id,
+      make: () => msgMeta(agentCombined, ts, 'agent', turn.id),
     });
   }
   if (turn.status === 'running' && !turn.segments.length) note('working', 'note', 'working…');
@@ -980,7 +1073,7 @@ function toolCard(tool) {
   if (input) body.appendChild(el('pre', null, clip(input, 4000)));
   for (const item of tool.content || []) {
     if (item.type === 'text' && item.text) body.appendChild(el('pre', null, clip(item.text, 6000)));
-    else if (item.type === 'diff') body.appendChild(el('pre', null, clip(diffText(item), 6000)));
+    else if (item.type === 'diff') body.appendChild(diffNode(item));
     else if (item.type === 'terminal') body.appendChild(el('pre', null, 'terminal ' + item.terminalId));
   }
   const output = prettyJson(tool.rawOutput);
@@ -989,11 +1082,22 @@ function toolCard(tool) {
   return card;
 }
 
-function diffText(item) {
-  const lines = [item.path || ''];
-  for (const line of String(item.oldText || '').split('\n').slice(0, 80)) if (item.oldText) lines.push('- ' + line);
-  for (const line of String(item.newText || '').split('\n').slice(0, 120)) lines.push('+ ' + line);
-  return lines.join('\n');
+function diffNode(item) {
+  const oldLines = item.oldText ? String(item.oldText).split('\n').slice(0, 60) : [];
+  const newLines = item.newText ? String(item.newText).split('\n').slice(0, 80) : [];
+  const box = el('div', 'diff-box');
+  const head = el('div', 'diff-head');
+  head.appendChild(el('span', null, 'Diff · ' + (baseName(item.path) || item.path || 'file')));
+  const stat = el('span', 'diff-stat');
+  if (newLines.length) stat.appendChild(el('span', 'diff-add', '+' + newLines.length));
+  if (oldLines.length) stat.appendChild(el('span', 'diff-del', '−' + oldLines.length));
+  head.appendChild(stat);
+  box.appendChild(head);
+  const lines = el('div', 'diff-lines');
+  for (const l of oldLines) lines.appendChild(el('div', 'diff-line is-del', '- ' + l));
+  for (const l of newLines) lines.appendChild(el('div', 'diff-line is-add', '+ ' + l));
+  box.appendChild(lines);
+  return box;
 }
 
 let sessionBusy = false;
@@ -1002,7 +1106,9 @@ function updateComposerActions() {
   const ready = Boolean((input && input.value.trim()) || state.attachments.length);
   const stopBtn = $('#stop');
   const sendBtn = $('#send');
+  const steerBtn = $('#steer-btn');
   if (stopBtn) stopBtn.hidden = !sessionBusy;
+  if (steerBtn) steerBtn.hidden = !(sessionBusy && input && input.value.trim());
   if (sendBtn) {
     // 运行中且输入框为空时只展示红色停止键，有文字或附件时保留发送键以便排队。
     sendBtn.hidden = sessionBusy && !ready;
@@ -1095,6 +1201,10 @@ async function openSession(id) {
   }
   if (state.sessionId !== id) return;
   applyDetail(detail, isSame);
+  if (detail && detail.summary && detail.summary.unread) {
+    detail.summary.unread = false;
+    rpcSoft('set_unread', { sessionId: id, unread: false }, null);
+  }
   const buffered = state.buffer;
   state.opening = null;
   state.buffer = [];
@@ -1163,16 +1273,25 @@ function addPermission(req) {
   if (!req || !req.requestId || state.perms.has(req.requestId)) return;
   const card = el('div', 'perm');
   const tool = req.tool || {};
-  card.appendChild(el('div', 'p-head', tool.title || tool.kind || 'Permission request'));
+  const top = el('div', 'p-top');
+  top.appendChild(el('div', 'p-head', tool.title || tool.kind || 'Permission request'));
+  top.appendChild(el('span', 'p-badge', 'Approval'));
+  card.appendChild(top);
   const sub = [agentName(req.agent)];
   if (tool.kind) sub.push(tool.kind);
   card.appendChild(el('div', 'p-sub', sub.join(' · ')));
   const input = prettyJson(tool.rawInput);
   if (input) card.appendChild(el('pre', 'p-sub', clip(input, 600)));
   const acts = el('div', 'p-acts');
+  let primaryUsed = false;
   for (const option of req.options || []) {
     const allow = ALLOW.has(option.kind);
-    const btn = el('button', 'btn ' + (allow ? 'allow' : 'deny'), option.name || (allow ? 'Allow' : 'Deny'));
+    let cls = 'btn deny';
+    if (allow) {
+      cls = !primaryUsed ? 'btn allow-primary' : 'btn allow-sec';
+      primaryUsed = true;
+    }
+    const btn = el('button', cls, option.name || (allow ? 'Allow' : 'Deny'));
     btn.type = 'button';
     btn.addEventListener('click', () => respondPermission(req.requestId, option.optionId, acts));
     acts.appendChild(btn);
@@ -1231,81 +1350,23 @@ async function cancelQueued(turnId, btn) {
 
 /* ---------- subagents ---------- */
 
-const SUB_LABEL = {
-  running: 'running',
-  needsApproval: 'needs approval',
-  done: 'done',
-  failed: 'failed',
-  cancelled: 'cancelled',
-  interrupted: 'interrupted',
-};
-
-const SUB_ACTIVE = new Set(['running', 'needsApproval']);
-const SUBS_KEY = 'harness.subs.open';
-
-function subsOpen() {
-  try {
-    return localStorage.getItem(SUBS_KEY) === '1';
-  } catch (err) {
-    return false;
-  }
-}
-
-function applySubsOpen(open) {
-  $('#subs').hidden = !open;
-  $('#subs-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
-  $('#subs-chev').textContent = open ? '▾' : '▸';
-}
-
-function setSubsOpen(open) {
-  try {
-    localStorage.setItem(SUBS_KEY, open ? '1' : '0');
-  } catch (err) {
-    /* private mode: the bar just collapses again next time */
-  }
-  applySubsOpen(open);
-}
-
 function renderSubagents() {
   const subs = [...state.subs.values()].filter((s) => s.parentId === state.sessionId);
-  // active first, then most recent
-  subs.sort((a, b) => Number(SUB_ACTIVE.has(b.status)) - Number(SUB_ACTIVE.has(a.status)) || (b.startedAt || 0) - (a.startedAt || 0));
-  $('#subs-wrap').hidden = subs.length === 0;
-  const running = subs.filter((s) => SUB_ACTIVE.has(s.status)).length;
-  $('#subs-count').textContent = 'Subagents · ' + subs.length + (running ? ' (' + running + ' active)' : '');
-  applySubsOpen(subsOpen());
-  const list = $('#subs');
-  list.textContent = '';
-  for (const sub of subs) {
-    const li = el('li');
-    const a = el('a');
-    a.href = sessionHash(sub.sessionId);
-    a.addEventListener('click', (event) => {
-      event.preventDefault();
-      openChild(sub.sessionId);
-    });
-    const row = el('div', 's-row');
-    row.appendChild(el('span', 's-title', sub.title || agentName(sub.agent)));
-    row.appendChild(el('span', 'chip ' + sub.status, SUB_LABEL[sub.status] || sub.status));
-    const elapsed = el('span', 's-act', fmtElapsed(sub.startedAt, sub.finishedAt));
-    if (!sub.finishedAt) elapsed.dataset.since = String(sub.startedAt || '');
-    row.appendChild(elapsed);
-    a.appendChild(row);
-    const meta = agentName(sub.agent) + (sub.activity ? ' · ' + sub.activity : '');
-    a.appendChild(el('div', 's-act', clip(meta, 160)));
-    if (sub.resultPreview) a.appendChild(el('div', 's-res', clip(sub.resultPreview, 200)));
-    li.appendChild(a);
-    list.appendChild(li);
+  const btn = $('#subs-btn');
+  const badge = $('#subs-badge');
+  if (btn && badge) {
+    badge.textContent = String(subs.length);
+    badge.hidden = subs.length === 0;
+    btn.classList.toggle('has-subs', subs.length > 0);
   }
+  updateSubagents({
+    parentId: state.sessionId || '',
+    parentTitle: (state.summary && (state.summary.title || baseName(state.summary.workspacePath))) || 'Session',
+    subs,
+  });
 }
 
-function tickElapsed() {
-  if (state.view !== 'session') return;
-  for (const node of document.querySelectorAll('#subs [data-since]')) {
-    const since = Number(node.dataset.since);
-    if (since) node.textContent = fmtElapsed(since, 0);
-  }
-}
+function tickElapsed() {}
 
 function openChild(childId) {
   if (state.sessionId) state.stack.push(state.sessionId);
@@ -1816,6 +1877,27 @@ function claimOptimistic(userText) {
   pending.node.remove();
 }
 
+async function steerTurn() {
+  const input = $('#input');
+  const text = input && input.value.trim();
+  if (!state.sessionId || !text) return;
+  const btn = $('#steer-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const context = await buildContext(state.attachments.slice());
+    await rpc('steer', { sessionId: state.sessionId, text, agent: null, clientMessageId: newClientId(), context });
+    input.value = '';
+    state.attachments = [];
+    renderAttachments();
+    autoGrow(input);
+    toast('Steered active turn');
+  } catch (err) {
+    if (!(err instanceof Unauthorized)) toast('Steer failed: ' + err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function stopTurn() {
   if (!state.sessionId) return;
   const btn = $('#stop');
@@ -1974,7 +2056,17 @@ function onEvent(event) {
   if (!event || !event.kind) return;
   const kind = event.kind;
   const type = kind.type;
-  if (type === 'sessionCreated' || type === 'sessionsChanged') scheduleListRefresh();
+  if (
+    type === 'sessionCreated' ||
+    type === 'sessionsChanged' ||
+    type === 'turnStarted' ||
+    type === 'turnFinished' ||
+    type === 'permissionRequested' ||
+    type === 'permissionResolved' ||
+    type === 'queueChanged'
+  ) {
+    scheduleListRefresh();
+  }
   if (type === 'sessionUpdated' && kind.summary) {
     const idx = state.sessions.findIndex((s) => s.id === kind.summary.id);
     if (idx >= 0 && state.view === 'list') {
@@ -2118,6 +2210,43 @@ function applySessionEvent(event) {
 let navigating = false;
 
 function bindUi() {
+  const nameInput = $('#pair-name');
+  if (nameInput && !nameInput.value) nameInput.value = deviceName();
+  const setPairMode = (mode) => {
+    const isRelay = mode === 'relay';
+    const rBtn = $('#pair-mode-relay');
+    const dBtn = $('#pair-mode-direct');
+    if (rBtn) {
+      rBtn.classList.toggle('on', isRelay);
+      rBtn.setAttribute('aria-selected', isRelay ? 'true' : 'false');
+    }
+    if (dBtn) {
+      dBtn.classList.toggle('on', !isRelay);
+      dBtn.setAttribute('aria-selected', !isRelay ? 'true' : 'false');
+    }
+    const hint = $('#pair-hint');
+    const foot = $('#pair-foot-t');
+    if (hint) {
+      hint.textContent = isRelay
+        ? 'Open Harness Desktop → Settings → Remote and scan the QR code'
+        : 'Open Harness Desktop → Settings → Remote on the same Wi-Fi or tunnel';
+    }
+    if (foot) {
+      foot.textContent = isRelay
+        ? 'Relay carries ciphertext only · desktop approval required once'
+        : 'Direct connection · desktop approval required once';
+    }
+  };
+  setPairMode(relayActive ? 'relay' : 'direct');
+  $('#pair-mode-relay')?.addEventListener('click', () => setPairMode('relay'));
+  $('#pair-mode-direct')?.addEventListener('click', () => setPairMode('direct'));
+  $('#pair-scan')?.addEventListener('click', () => {
+    if (window.HarnessAndroid && typeof window.HarnessAndroid.scanQr === 'function') {
+      window.HarnessAndroid.scanQr();
+    } else {
+      toast('Scan the QR code with your phone camera to open the pairing link');
+    }
+  });
   $('#pair-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = $('#pair-code');
@@ -2126,11 +2255,12 @@ function bindUi() {
       showPairError('Enter the 8-character code.');
       return;
     }
+    const devName = ((nameInput && nameInput.value) || '').trim().slice(0, 48) || deviceName();
     const btn = event.target.querySelector('button[type="submit"]');
     btn.disabled = true;
     showPairError('');
     try {
-      await pair({ code, name: deviceName() });
+      await pair({ code, name: devName });
       input.value = '';
       history.replaceState(null, '', HOME);
       await afterPaired();
@@ -2142,7 +2272,8 @@ function bindUi() {
   });
   $('#pair-code').addEventListener('input', (event) => {
     const node = event.target;
-    node.value = node.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    const raw = node.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    node.value = raw.length > 4 ? raw.slice(0, 4) + '-' + raw.slice(4) : raw;
   });
   $('#pair-retry').addEventListener('click', () => {
     showPairError('');
@@ -2160,13 +2291,18 @@ function bindUi() {
       loadList().catch(() => undefined);
     }
   });
-  $('#refresh').addEventListener('click', () => {
+  $('#s-head-info')?.addEventListener('dblclick', () => {
     if (state.sessionId) openSession(state.sessionId);
   });
-  $('#subs-toggle').addEventListener('click', () => {
-    setSubsOpen(!subsOpen());
+  $('#subs-btn')?.addEventListener('click', () => {
+    const subs = [...state.subs.values()].filter((s) => s.parentId === state.sessionId);
+    openSubagents({
+      parentId: state.sessionId || '',
+      parentTitle: (state.summary && (state.summary.title || baseName(state.summary.workspacePath))) || 'Session',
+      subs,
+    });
   });
-  applySubsOpen(subsOpen());
+  $('#steer-btn')?.addEventListener('click', () => steerTurn().catch(() => undefined));
   $('#composer').addEventListener('submit', (event) => {
     event.preventDefault();
     submitComposer().catch(() => undefined);
@@ -2266,10 +2402,14 @@ function bindUi() {
 }
 
 async function boot() {
-  initSessions($('#view-list'), viewApi());
-  initPulls($('#view-pulls'), viewApi());
-  initUsage($('#view-usage'), viewApi());
-  initSettings($('#view-settings'), viewApi());
+  const api = viewApi();
+  initSessions($('#view-list'), api);
+  initOrchestra($('#view-orchestra'), api);
+  initPulls($('#view-pulls'), api);
+  initUsage($('#view-usage'), api);
+  initSettings($('#view-settings'), api);
+  initMedia($('#media-viewer'), api);
+  initSubagents($('#subs-overlay'), api);
   bindUi();
   setOffline(false);
   if (relayMissingSecret()) {

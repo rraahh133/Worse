@@ -73,7 +73,7 @@ html[data-scheme] body::before { display: none; }
 
 /* Flat borderless cards: clear away glass/blur/outer borders from legacy layers. */
 html[data-scheme] :is(
-  .bar, .toast, .app-nav, #view-pair .pair-bar, #view-pair .pair-card,
+  .bar, .toast, .app-nav,
   #view-list .hl-head, #view-list .hl-search, #view-list .sx-search, #view-list .sx-card, #view-list .sx-me,
   #view-list .sx-sec-add, #view-settings .set-card, #view-settings .set-head, #view-settings .set-searchbox,
   #view-session .session-bar, #view-session .composer, #view-session .sheet, #view-session .perm
@@ -129,13 +129,14 @@ html[data-scheme] .app-dock .app-nav-icon {
   border-radius: 15px;
 }
 html[data-scheme] .app-dock .app-nav-icon svg { width: 21px; height: 21px; }
-html[data-scheme] .app-dock .app-nav-item.on { color: var(--fg); font-weight: 600; }
+html[data-scheme] .app-dock .app-nav-item.on { color: var(--acc-text, var(--acc)); font-weight: 600; }
 html[data-scheme] .app-dock .app-nav-item.on .app-nav-icon {
-  background: color-mix(in srgb, var(--acc) 20%, transparent) !important;
-  color: var(--fg) !important;
+  background: color-mix(in srgb, var(--acc) 18%, transparent) !important;
+  color: var(--acc-text, var(--acc)) !important;
 }
 html[data-scheme="light"] .app-dock .app-nav-item.on .app-nav-icon {
-  color: var(--acc) !important;
+  background: color-mix(in srgb, var(--acc) 32%, transparent) !important;
+  color: var(--acc-text, var(--fg)) !important;
 }
 
 /* Compose FAB: accent rounded rect sitting cleanly above the bottom bar on the right. */
@@ -171,6 +172,7 @@ html[data-scheme] #view-list .sx-tab {
 html[data-scheme] #view-list .sx-tab.on { background: var(--acc); color: var(--acc-fg); font-weight: 600; }
 html[data-scheme] #view-list .sx-card { border-radius: 18px; padding: 0; }
 html[data-scheme] .av {
+  border-radius: 12px;
   background: var(--bg3);
   color: var(--fg2);
   box-shadow: none;
@@ -180,8 +182,8 @@ html[data-scheme] .av-codex { background: color-mix(in srgb, var(--dot-codex) 16
 html[data-scheme] .av-deepseek { background: color-mix(in srgb, var(--dot-deepseek) 16%, var(--bg3)); color: var(--dot-deepseek); }
 html[data-scheme] .av-agy { background: color-mix(in srgb, var(--dot-agy) 16%, var(--bg3)); color: var(--dot-agy); }
 html[data-scheme] .av-api { background: color-mix(in srgb, var(--info) 16%, var(--bg3)); color: var(--info); }
-html[data-scheme] #view-list .sx-row .av { width: 34px; height: 34px; font-size: 14px; }
-html[data-scheme] #view-list .sx-row .av svg { width: 18px; height: 18px; }
+html[data-scheme] #view-list .sx-row .av { width: 40px; height: 40px; border-radius: 12px; font-size: 14px; }
+html[data-scheme] #view-list .sx-row .av svg { width: 20px; height: 20px; }
 html[data-scheme] #view-list .sx-row { min-height: 60px; gap: 12px; padding: 10px 14px; }
 html[data-scheme] #view-list .sx-card li + li .sx-row::before { left: 60px; right: 14px; background: var(--line); }
 html[data-scheme] #view-list .sx-title { font-size: 15px; font-weight: 500; }
@@ -342,7 +344,144 @@ html[data-scheme] #view-session .session-bar .icon-btn {
   color: var(--fg);
 }
 html[data-scheme] #view-session .session-bar .icon-btn svg { width: 20px; height: 20px; }
-html[data-scheme] #view-session .session-bar #refresh { color: var(--fg2); }
+html[data-scheme] #view-session .session-bar #subs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 40px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--fg2);
+  font: 600 13px/1 var(--mono);
+  cursor: pointer;
+}
+html[data-scheme] #view-session .session-bar #subs-btn.has-subs {
+  background: color-mix(in srgb, var(--acc) 18%, var(--bg2));
+  border-color: color-mix(in srgb, var(--acc) 36%, transparent);
+  color: var(--acc-text, var(--acc));
+}
+html[data-scheme="light"] #view-session .session-bar #subs-btn.has-subs {
+  background: color-mix(in srgb, var(--acc) 45%, var(--bg2));
+  border-color: color-mix(in srgb, var(--acc) 65%, transparent);
+  color: #121417;
+}
+html[data-scheme] #view-session .steer-chip {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent);
+  background: color-mix(in srgb, var(--acc) 16%, var(--bg2));
+  color: var(--acc-text, var(--acc));
+  font: 600 12.5px/1 var(--font);
+  cursor: pointer;
+}
+html[data-scheme] #view-session .msg-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--fg2);
+  font: 500 12px/1 var(--font);
+  cursor: pointer;
+}
+html[data-scheme] #view-session .msg-retry:active { background: var(--bg3); color: var(--fg); }
+html[data-scheme] #view-session .code-box {
+  margin: 6px 0;
+  border-radius: 13px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+html[data-scheme] #view-session .code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  font: 500 12px/1.2 var(--mono);
+  color: var(--fg2);
+}
+html[data-scheme] #view-session .code-copy {
+  border: 0;
+  background: none;
+  color: var(--acc-text, var(--acc));
+  font: 600 12px/1.2 var(--font);
+  cursor: pointer;
+  padding: 2px 4px;
+}
+html[data-scheme] #view-session .code-box pre {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+}
+html[data-scheme] #view-session .diff-box {
+  margin: 6px 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  overflow: hidden;
+  font: 12.5px/1.45 var(--mono);
+}
+html[data-scheme] #view-session .diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--line);
+  font: 600 12px/1.2 var(--mono);
+  color: var(--fg);
+}
+html[data-scheme] #view-session .diff-stat { display: inline-flex; gap: 6px; font-weight: 600; }
+html[data-scheme] #view-session .diff-add { color: var(--ok); }
+html[data-scheme] #view-session .diff-del { color: var(--err); }
+html[data-scheme] #view-session .diff-lines { overflow-x: auto; padding: 4px 0; }
+html[data-scheme] #view-session .diff-line { padding: 1px 11px; white-space: pre; }
+html[data-scheme] #view-session .diff-line.is-add { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+html[data-scheme] #view-session .diff-line.is-del { background: color-mix(in srgb, var(--err) 15%, transparent); color: var(--err); }
+html[data-scheme] #view-session .perm {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+html[data-scheme] #view-session .perm .p-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+html[data-scheme] #view-session .perm .p-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--warn);
+  font: 600 11.5px/1.2 var(--font);
+}
+html[data-scheme] #view-session .perm .btn.allow-primary {
+  background: var(--acc);
+  color: var(--acc-fg);
+  border: 0;
+  font-weight: 600;
+}
+html[data-scheme] #view-session .perm .btn.allow-sec {
+  background: var(--bg3);
+  color: var(--fg);
+  border: 1px solid var(--line);
+}
+html[data-scheme] #view-session .perm .btn.deny {
+  background: color-mix(in srgb, var(--err) 14%, transparent);
+  color: var(--err);
+  border: 1px solid color-mix(in srgb, var(--err) 28%, transparent);
+}
 
 html[data-scheme] #view-session .turns { padding-top: 10px; gap: 18px; }
 html[data-scheme] #view-session .turn { gap: 6px; }

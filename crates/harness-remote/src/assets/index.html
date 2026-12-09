@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#08090a" />
+    <meta name="theme-color" content="#090a0c" />
     <meta name="color-scheme" content="dark light" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Harness</title>
@@ -24,102 +24,104 @@
     <link rel="stylesheet" href="/assets/usage.css" />
     <link rel="stylesheet" href="/assets/pulls.css" />
     <link rel="stylesheet" href="/assets/settings_edit.css" />
+    <link rel="stylesheet" href="/assets/media.css" />
+    <link rel="stylesheet" href="/assets/subagents.css" />
+    <link rel="stylesheet" href="/assets/orchestra.css" />
+    <link rel="stylesheet" href="/assets/orchestra_sub.css" />
   </head>
   <body>
     <div id="offline" class="banner" hidden>Offline — reconnecting…</div>
     <div id="toast" class="toast" hidden></div>
 
-    <!-- 1. Pair -->
     <section id="view-pair" class="view" hidden>
       <header class="pair-bar">
+        <span class="pair-logo" aria-hidden="true">
+          <img src="/assets/icon.svg" alt="" width="24" height="24" />
+        </span>
         <h1>Pair device</h1>
-        <span class="pair-pill"><i class="pair-dot" aria-hidden="true"></i>8-char code</span>
       </header>
       <div class="pair-scroll">
         <div class="pair-card">
-          <div class="pair-hero">
-            <img class="logo" src="/assets/icon.svg" alt="" width="64" height="64" />
+          <div class="pair-seg" role="tablist" aria-label="Connection mode">
+            <button id="pair-mode-relay" class="pair-seg-btn on" type="button" role="tab" aria-selected="true">Relay (E2E)</button>
+            <button id="pair-mode-direct" class="pair-seg-btn" type="button" role="tab" aria-selected="false">Direct / LAN</button>
           </div>
-          <div class="pair-intro">
-            <h2>Connect this phone</h2>
-            <p class="muted" id="pair-hint">
-              Enter the 8-character code shown in Harness → Settings → Remote.
-            </p>
+
+          <div class="pair-panel">
+            <div class="pair-qr-box">
+              <div class="pair-frame" aria-hidden="true">
+                <i class="pf-tl"></i><i class="pf-tr"></i><i class="pf-bl"></i><i class="pf-br"></i>
+              </div>
+              <p class="pair-hint" id="pair-hint">Open Harness Desktop → Settings → Remote and scan the QR code</p>
+            </div>
+            <button id="pair-scan" class="pair-scan-btn" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              <span>Scan QR code</span>
+            </button>
           </div>
-          <form id="pair-form" autocomplete="off">
-            <input
-              id="pair-code"
-              class="code-input"
-              type="text"
-              inputmode="latin"
-              autocapitalize="characters"
-              autocomplete="one-time-code"
-              spellcheck="false"
-              maxlength="8"
-              placeholder="ABCD2345"
-              aria-label="Pairing code"
-              required
-            />
-            <button class="btn primary" type="submit">Pair this device</button>
+
+          <div class="pair-div"><span>or enter 8-char code</span></div>
+
+          <form id="pair-form" class="pair-panel pair-form" autocomplete="off">
+            <label class="pair-field">
+              <span class="pair-label">Pairing code</span>
+              <input
+                id="pair-code"
+                class="code-input"
+                type="text"
+                inputmode="latin"
+                autocapitalize="characters"
+                autocomplete="one-time-code"
+                spellcheck="false"
+                maxlength="9"
+                placeholder="K7M9-4X2P"
+                aria-label="Pairing code"
+                required
+              />
+            </label>
+            <label class="pair-field">
+              <span class="pair-label">This device name</span>
+              <input
+                id="pair-name"
+                class="name-input"
+                type="text"
+                maxlength="48"
+                placeholder="Phone"
+                aria-label="This device name"
+              />
+            </label>
+            <button class="btn primary pair-submit" type="submit">Pair this device</button>
           </form>
+
           <p id="pair-error" class="error" role="alert" hidden></p>
           <button id="pair-retry" class="btn ghost" type="button" hidden>Try again</button>
-          <ul class="pair-steps">
-            <li class="pair-step">
-              <span class="pair-step-n" aria-hidden="true">1</span>
-              <span class="pair-step-t">
-                <b>Open Remote settings on the desktop</b>
-                <span>Harness → Settings → Remote shows the pairing code and the tunnel URL.</span>
-              </span>
-            </li>
-            <li class="pair-step">
-              <span class="pair-step-n" aria-hidden="true">2</span>
-              <span class="pair-step-t">
-                <b>Type the 8-character code</b>
-                <span>Codes are single use and expire quickly. Both devices need the same Wi-Fi or the tunnel.</span>
-              </span>
-            </li>
-            <li class="pair-step">
-              <span class="pair-step-n" aria-hidden="true">3</span>
-              <span class="pair-step-t">
-                <b>Approve this device</b>
-                <span>Harness asks once on the desktop before the phone gets access. Revoke it from the same page.</span>
-              </span>
-            </li>
-          </ul>
+
+          <p class="pair-foot" id="pair-foot">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span id="pair-foot-t">Relay carries ciphertext only · desktop approval required once</span>
+          </p>
         </div>
       </div>
     </section>
 
-    <!-- 2. Sessions -->
     <section id="view-list" class="view" hidden></section>
-
-    <!-- 2a. Pulls & Usage -->
+    <section id="view-orchestra" class="view" hidden></section>
     <section id="view-pulls" class="view" hidden></section>
     <section id="view-usage" class="view" hidden></section>
-
-    <!-- 2b. Settings -->
     <section id="view-settings" class="view" hidden></section>
 
-    <!-- 3. Session -->
     <section id="view-session" class="view session" hidden>
       <header class="bar session-bar">
         <button id="back" class="icon-btn" type="button" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg></button>
-        <div class="title-wrap">
+        <div class="title-wrap" id="s-head-info">
           <h2 id="s-title">Session</h2>
-          <p class="sub"><span id="s-agent" class="agent">—</span><span id="s-proj" class="proj"></span><span id="conn" class="dot" title="live"></span></p>
+          <p class="sub"><span id="conn" class="dot" title="live"></span><span id="s-agent" class="agent">—</span><span id="s-proj" class="proj"></span></p>
         </div>
-        <button id="refresh" class="icon-btn" type="button" aria-label="Reload session"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg></button>
-      </header>
-
-      <!-- one compact bar; the list scrolls inside it when expanded -->
-      <div id="subs-wrap" class="subs-wrap" hidden>
-        <button id="subs-toggle" class="subs-head" type="button" aria-expanded="false" aria-controls="subs">
-          <span id="subs-count" class="subs-label">Subagents</span>
-          <span id="subs-chev" class="chev" aria-hidden="true">▸</span>
+        <button id="subs-btn" class="subs-hdr-btn" type="button" aria-label="Subagents">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="18" r="2.5"/><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M18 8.5v2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 10.5v-2M12 12v3.5"/></svg>
+          <span id="subs-badge" class="subs-hdr-badge" hidden>0</span>
         </button>
-        <ul id="subs" class="subs" hidden></ul>
-      </div>
+      </header>
 
       <div id="turns" class="turns" role="log" aria-live="polite"></div>
       <div id="perms" class="perms"></div>
@@ -156,6 +158,7 @@
                 <span class="chip-chev" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></span>
               </button>
             </div>
+            <button id="steer-btn" class="steer-chip" type="button" aria-label="Steer active turn" hidden>Steer</button>
             <button id="stop" class="btn danger stop" type="button" aria-label="Stop" hidden>
               <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" /></svg>
             </button>
@@ -181,6 +184,9 @@
       </div>
       <div id="sheet" class="sheet-wrap pk-host" hidden></div>
     </section>
+
+    <div id="subs-overlay" class="subs-overlay" hidden></div>
+    <div id="media-viewer" class="mv-wrap" hidden></div>
 
     <script type="module" src="/assets/app.js"></script>
   </body>

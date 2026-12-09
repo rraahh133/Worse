@@ -1,0 +1,192 @@
+// Settings › Plugins detail side sheet (FigCraft frame 8260): a plugin (`PluginsUi.detail`) or a connector
+// (`PluginsUi.sheet-connector`), with facts, what agents get, and the main action in the footer.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../../theme/tokens.slint";
+import { Icons, Icon, Spinner } from "../../components/controls.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgButton } from "../agents/ui_parts.slint";
+import { PluginsUi } from "../plugins_ui.slint";
+import { PlLook, PlTile } from "parts.slint";
+import { SheetFacts, SheetParts, SheetNote } from "sheet_body.slint";
+
+export component PluginsSheet inherits Rectangle {
+    property <bool> plugin: PluginsUi.detail-open;
+    property <string> title: root.plugin ? PluginsUi.detail.title : PluginsUi.sheet-connector.title;
+    property <bool> busy: root.plugin ? PluginsUi.detail.busy : PluginsUi.sheet-connector.busy;
+    property <string> action: root.busy ? (root.plugin ? @tr("Working…") : @tr("Waiting for browser…"))
+        : root.plugin ? (!PluginsUi.detail.installable && !PluginsUi.detail.installed ? @tr("Not supported")
+            : PluginsUi.detail.update ? @tr("Update")
+            : PluginsUi.detail.installed ? @tr("Uninstall") : @tr("Install {0}", root.title))
+        : PluginsUi.sheet-connector.connected || PluginsUi.sheet-connector.note-error ? @tr("Disconnect")
+        : PluginsUi.sheet-connector.public ? @tr("Add {0}", root.title) : @tr("Connect {0}", root.title);
+    property <bool> destructive: !root.busy && (root.plugin ? PluginsUi.detail.installed && !PluginsUi.detail.update
+        : PluginsUi.sheet-connector.connected || PluginsUi.sheet-connector.note-error);
+    background: #08090aa6;
+
+    function close() {
+        if root.plugin {
+            PluginsUi.close-detail();
+        } else {
+            PluginsUi.sheet-connector-open = false;
+        }
+    }
+    function run() {
+        if root.plugin {
+            if PluginsUi.detail.installed && !PluginsUi.detail.update {
+                PluginsUi.uninstall(PluginsUi.detail.key);
+            } else {
+                PluginsUi.install(PluginsUi.detail.key);
+            }
+        } else {
+            if PluginsUi.sheet-connector.connected || PluginsUi.sheet-connector.note-error {
+                PluginsUi.disconnect(PluginsUi.sheet-connector.id);
+            } else {
+                PluginsUi.connect(PluginsUi.sheet-connector.id);
+            }
+            PluginsUi.sheet-connector-open = false;
+        }
+    }
+
+    TouchArea { clicked => { root.close(); } }
+
+    sheet := Rectangle {
+        x: parent.width - self.width;
+        width: min(488px, parent.width);
+        height: parent.height;
+        border-top-left-radius: 16px;
+        border-bottom-left-radius: 16px;
+        background: AgLook.surface;
+        border-width: 1px;
+        border-color: PlLook.border;
+        drop-shadow-blur: 36px;
+        drop-shadow-offset-x: -12px;
+        drop-shadow-color: #00000080;
+        clip: true;
+        TouchArea { }
+        VerticalLayout {
+            HorizontalLayout {
+                padding: 24px;
+                padding-bottom: 18px;
+                spacing: 14px;
+                PlTile {
+                    size: 40px;
+                    icon: root.plugin ? PluginsUi.detail.icon : PluginsUi.sheet-connector.icon;
+                    has-icon: root.plugin ? PluginsUi.detail.has-icon : PluginsUi.sheet-connector.has-icon;
+                    title: root.title;
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 3px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: root.title;
+                            font-family: SetLook.font;
+                            font-size: SetLook.t-lg;
+                            font-weight: 700;
+                            color: AgLook.fg;
+                            overflow: elide;
+                        }
+                        if root.plugin ? PluginsUi.detail.verified : PluginsUi.sheet-connector.verified: VerticalLayout {
+                            alignment: center;
+                            Icon { source: Icons.circle-check; size: 16px; tint: SetLook.success; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Text {
+                        text: root.plugin
+                            ? (PluginsUi.detail.author != "" ? @tr("Plugin · {0}", PluginsUi.detail.author) : @tr("Plugin"))
+                                + (PluginsUi.detail.category != "" ? " · " + PluginsUi.detail.category : "")
+                            : @tr("Connector · {0}", PluginsUi.sheet-connector.publisher)
+                                + (PluginsUi.sheet-connector.category != "" ? " · " + PluginsUi.sheet-connector.category : "");
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-xs;
+                        color: AgLook.muted;
+                        overflow: elide;
+                    }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    Rectangle {
+                        width: 32px;
+                        height: 32px;
+                        border-radius: 8px;
+                        background: close-ta.has-hover ? AgLook.surface-hover : AgLook.surface-hi;
+                        border-width: 1px;
+                        border-color: PlLook.border;
+                        accessible-role: button;
+                        accessible-label: @tr("Close");
+                        accessible-action-default => { root.close(); }
+                        close-ta := TouchArea { mouse-cursor: pointer; clicked => { root.close(); } }
+                        Icon { source: Icons.x; size: 16px; tint: AgLook.fg-sub; }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: AgLook.rule; }
+            ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 18px;
+                    alignment: start;
+                    if root.plugin && PluginsUi.detail-loading: HorizontalLayout {
+                        spacing: 6px;
+                        VerticalLayout { alignment: center; Spinner { size: 14px; } }
+                        Text { text: @tr("Reading plugin…"); font-family: SetLook.font; font-size: SetLook.t-xs; color: AgLook.muted; }
+                    }
+                    Text {
+                        text: root.plugin ? PluginsUi.detail.description : PluginsUi.sheet-connector.description;
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-sm;
+                        color: AgLook.fg-sub;
+                        wrap: word-wrap;
+                    }
+                    SheetFacts { plugin: root.plugin; }
+                    if root.plugin: SheetParts { }
+                    SheetNote { plugin: root.plugin; }
+                }
+            }
+            Rectangle { height: 1px; background: AgLook.rule; }
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-top: 16px;
+                padding-bottom: 16px;
+                spacing: 10px;
+                if !root.plugin: AgButton {
+                    text: @tr("Add custom connector");
+                    variant: "ghost";
+                    pad-h: 8px;
+                    size: 13px + Theme.fs-delta;
+                    clicked => {
+                        PluginsUi.sheet-connector-open = false;
+                        PluginsUi.add-open = true;
+                    }
+                }
+                if root.plugin && PluginsUi.homepage != "": AgButton {
+                    text: @tr("Homepage");
+                    variant: "ghost";
+                    pad-h: 8px;
+                    size: 13px + Theme.fs-delta;
+                    clicked => { PluginsUi.open-url(PluginsUi.homepage); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                AgButton {
+                    text: @tr("Cancel");
+                    variant: "ghost";
+                    size: 14px + Theme.fs-delta;
+                    clicked => { root.close(); }
+                }
+                AgButton {
+                    text: root.action;
+                    variant: root.destructive ? "danger" : "primary";
+                    size: 14px + Theme.fs-delta;
+                    enabled: !root.busy && (!root.plugin || PluginsUi.detail.installable || PluginsUi.detail.installed);
+                    clicked => { root.run(); }
+                }
+            }
+        }
+    }
+}

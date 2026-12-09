@@ -1,0 +1,286 @@
+// Settings › Plugins › Installed (FigCraft frame 7667): one card with every added connector and installed plugin,
+// a status pill + fix action for connectors that need attention, then the "Browse in Discover" footer.
+import { Theme } from "../../theme/tokens.slint";
+import { Icons, Icon, Spinner } from "../../components/controls.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgButton, AgSwitch } from "../agents/ui_parts.slint";
+import { PluginsUi, PluginRow, ConnectorRow } from "../plugins_ui.slint";
+import { PlLook, PlTile, PlPill } from "parts.slint";
+
+component RowText inherits VerticalLayout {
+    in property <string> title;
+    in property <bool> verified;
+    in property <bool> builtin;
+    in property <bool> custom;
+    in property <string> meta;
+    in property <string> description;
+    in property <string> error;
+    in property <color> error-color: SetLook.danger;
+    horizontal-stretch: 1;
+    alignment: center;
+    spacing: 3px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: root.title;
+            font-family: SetLook.font;
+            font-size: SetLook.t-md;
+            font-weight: 600;
+            color: AgLook.fg;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.verified: VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.circle-check; size: 15px; tint: SetLook.success; }
+        }
+        if root.builtin || root.custom: VerticalLayout {
+            alignment: center;
+            PlPill { text: root.builtin ? @tr("Built-in") : @tr("Custom"); dot: false; tint: AgLook.fg-sub; height: 22px; }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.meta;
+            font-family: SetLook.font;
+            font-size: 12px + Theme.fs-delta;
+            color: AgLook.muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    if root.description != "": Text {
+        text: root.description;
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        color: AgLook.fg-sub;
+        overflow: elide;
+    }
+    if root.error != "": Text {
+        text: root.error;
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        color: root.error-color;
+        wrap: word-wrap;
+    }
+}
+
+component Chevron inherits Rectangle {
+    callback clicked;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: ta.has-hover ? SetLook.hover : transparent;
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Icon {
+        source: Icons.chevron-right;
+        size: 16px;
+        tint: AgLook.muted;
+    }
+}
+
+component Waiting inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 6px;
+    VerticalLayout { alignment: center; Spinner { size: 14px; } }
+    Text { text: root.text; font-family: SetLook.font; font-size: SetLook.t-xs; color: AgLook.muted; vertical-alignment: center; }
+}
+
+export component InstalledConnectorRow inherits Rectangle {
+    in property <ConnectorRow> item;
+    in property <bool> first;
+    // 0 on, 1 disabled, 2 needs sign-in, 3 auth error
+    property <int> state: root.item.note-error ? 3 : !root.item.connected ? 2 : !root.item.enabled ? 1 : 0;
+    background: root.state == 2 ? PlLook.warn-row : root.state == 3 ? PlLook.error-row : transparent;
+    VerticalLayout {
+        if !root.first: Rectangle { height: 1px; background: AgLook.rule; }
+        HorizontalLayout {
+            padding: 16px;
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                PlTile { icon: root.item.icon; has-icon: root.item.has-icon; title: root.item.title; }
+            }
+            RowText {
+                title: root.item.title;
+                verified: root.item.verified;
+                custom: root.item.custom;
+                meta: root.item.publisher != "" ? @tr("Connector · {0}", root.item.publisher) : @tr("Connector");
+                description: root.item.description;
+                error: root.state == 3 || (root.item.note != "" && root.state != 2) ? root.item.note : "";
+                error-color: root.item.note-error ? SetLook.danger : AgLook.muted;
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 10px;
+                    if root.item.busy: Waiting { text: @tr("Waiting for browser…"); }
+                    if !root.item.busy && root.state >= 1: VerticalLayout {
+                        alignment: center;
+                        PlPill {
+                            text: root.state == 3 ? @tr("Auth error") : root.state == 2 ? @tr("Needs sign-in") : @tr("Disabled");
+                            tint: root.state == 3 ? SetLook.danger : root.state == 2 ? Theme.warning : AgLook.muted;
+                            dot: root.state >= 2;
+                        }
+                    }
+                    if !root.item.busy && root.state >= 2: AgButton {
+                        text: root.state == 3 ? @tr("Reconnect") : @tr("Sign in");
+                        accessible-name: (root.state == 3 ? @tr("Reconnect") : @tr("Sign in")) + " " + root.item.title;
+                        h: 32px;
+                        pad-h: 14px;
+                        size: 13px + Theme.fs-delta;
+                        clicked => { PluginsUi.connect(root.item.id); }
+                    }
+                    if !root.item.busy && root.state <= 1: VerticalLayout {
+                        alignment: center;
+                        AgSwitch {
+                            label: root.item.enabled ? @tr("Turn off {0}", root.item.title) : @tr("Turn on {0}", root.item.title);
+                            checked: root.item.enabled;
+                            toggled(on) => { PluginsUi.set-connector-enabled(root.item.id, on); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Chevron { clicked => { PluginsUi.open-connector(root.item.id); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component InstalledPluginRow inherits Rectangle {
+    in property <PluginRow> item;
+    in property <bool> first;
+    VerticalLayout {
+        if !root.first: Rectangle { height: 1px; background: AgLook.rule; }
+        HorizontalLayout {
+            padding: 16px;
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                PlTile { icon: root.item.icon; has-icon: root.item.has-icon; title: root.item.title; }
+            }
+            RowText {
+                title: root.item.title;
+                verified: root.item.verified;
+                builtin: root.item.builtin;
+                meta: root.item.author != "" ? @tr("Plugin · {0}", root.item.author)
+                    : root.item.marketplace != "" ? @tr("Plugin · {0}", root.item.marketplace) : @tr("Plugin");
+                description: root.item.description;
+                error: root.item.note;
+                error-color: Theme.warning;
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 10px;
+                    if root.item.busy: Waiting { text: @tr("Working…"); }
+                    if !root.item.busy && !root.item.enabled: VerticalLayout {
+                        alignment: center;
+                        PlPill { text: @tr("Disabled"); dot: false; }
+                    }
+                    if !root.item.busy && root.item.update: AgButton {
+                        text: @tr("Update");
+                        accessible-name: @tr("Update {0}", root.item.title);
+                        h: 32px;
+                        pad-h: 14px;
+                        size: 13px + Theme.fs-delta;
+                        clicked => { PluginsUi.install(root.item.key); }
+                    }
+                    if !root.item.busy: VerticalLayout {
+                        alignment: center;
+                        AgSwitch {
+                            label: root.item.enabled ? @tr("Disable {0}", root.item.title) : @tr("Enable {0}", root.item.title);
+                            checked: root.item.enabled;
+                            toggled(on) => { PluginsUi.set-enabled(root.item.key, on); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Chevron { clicked => { PluginsUi.open-detail(root.item.key); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component InstalledList inherits VerticalLayout {
+    property <bool> show-connectors: PluginsUi.kind-filter != "plugin";
+    property <bool> show-plugins: PluginsUi.kind-filter != "connector";
+    property <int> shown: (root.show-connectors ? PluginsUi.connectors-yours.length : 0) + (root.show-plugins ? PluginsUi.yours.length : 0);
+    property <int> discover: PluginsUi.connectors.length + PluginsUi.connectors-hidden + PluginsUi.rows.length + PluginsUi.hidden;
+    spacing: 20px;
+    Rectangle {
+        border-radius: 12px;
+        clip: true;
+        background: PlLook.card;
+        border-width: 1px;
+        border-color: PlLook.border;
+        VerticalLayout {
+            if root.shown == 0: Text {
+                height: 76px;
+                text: PluginsUi.loading ? @tr("Loading plugins…") : PluginsUi.query != "" ? @tr("Nothing installed matches.") : @tr("Nothing added yet.");
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                color: AgLook.muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if root.show-plugins: VerticalLayout {
+                for p[i] in PluginsUi.yours: InstalledPluginRow { item: p; first: i == 0; }
+            }
+            if root.show-connectors: VerticalLayout {
+                for c[i] in PluginsUi.connectors-yours: InstalledConnectorRow {
+                    item: c;
+                    first: i == 0 && !(root.show-plugins && PluginsUi.yours.length > 0);
+                }
+            }
+        }
+    }
+    if root.discover > 0: Rectangle {
+        height: 44px;
+        border-radius: 10px;
+        background: PlLook.card;
+        border-width: 1px;
+        border-color: PlLook.border;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 12px;
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("Need Gmail, Google Drive, GitHub, Slack, or Postgres?");
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: AgLook.muted;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            browse := HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: @tr("Browse {0} in Discover", root.discover);
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    font-weight: 600;
+                    color: AgLook.accent;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Icon { source: Icons.arrow-right; size: 14px; tint: AgLook.accent; }
+                }
+            }
+        }
+        TouchArea {
+            x: browse.x;
+            width: browse.width;
+            mouse-cursor: pointer;
+            accessible-role: button;
+            accessible-label: @tr("Browse {0} in Discover", root.discover);
+            accessible-action-default => { PluginsUi.view = "discover"; }
+            clicked => { PluginsUi.view = "discover"; }
+        }
+    }
+}

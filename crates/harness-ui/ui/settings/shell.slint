@@ -9,7 +9,8 @@ import { GeneralPage, AppearancePage } from "general.slint";
 import { ShortcutsPage } from "shortcuts.slint";
 import { AgentsPage, FallbackRow } from "agents.slint";
 import { ConfigPage, DocPage } from "config.slint";
-import { PluginsPage, PluginsDialogs } from "plugins.slint";
+import { SkillsPage, SkillsSheet } from "skills.slint";
+import { PluginsPage, PluginsDialogs, PluginsSheet } from "plugins.slint";
 import { PluginsUi } from "plugins_ui.slint";
 import { Labels } from "labels.slint";
 import { SetLook } from "look.slint";
@@ -47,7 +48,7 @@ export component SettingsShell inherits Rectangle {
     property <bool> stacked: false;
     property <bool> rail-expanded: false;
     property <bool> bleed: SettingsUi.page == "agents" || SettingsUi.page == "orchestra";
-    property <bool> is-config-list: SettingsUi.page == "mcp" || SettingsUi.page == "skill" || SettingsUi.page == "command" || SettingsUi.page == "subagent";
+    property <bool> is-config-list: SettingsUi.page == "mcp" || SettingsUi.page == "command" || SettingsUi.page == "subagent";
     property <bool> show-full-list: root.narrow && SettingsUi.narrow-nav;
     property <bool> rail-mode: (root.width < 860px && !root.rail-expanded) && !root.show-full-list;
     background: SetLook.canvas;
@@ -201,6 +202,7 @@ export component SettingsShell inherits Rectangle {
                             set-memory-enabled(on) => { SettingsUi.set-bool("memory.workspaceMemoryEnabled", on); }
                         }
                         if root.is-config-list || SettingsUi.page == "hook": ConfigPage { stacked: root.stacked; }
+                        if SettingsUi.page == "skill": SkillsPage { stacked: root.stacked; }
                         if SettingsUi.page == "plugins": PluginsPage { stacked: root.stacked; }
                         if SettingsUi.page == "projects": ProjectsPage {
                             stacked: root.stacked;
@@ -279,6 +281,8 @@ export component SettingsShell inherits Rectangle {
     }
     if SettingsUi.page == "orchestra" && OrchestraUi.sheet-open: OrchestraHelperSheet { }
     if InboxUi.form-open: SourceDialog { }
+    if SettingsUi.page == "plugins" && (PluginsUi.detail-open || PluginsUi.sheet-connector-open): PluginsSheet { }
+    if SettingsUi.page == "skill" && ConfigUi.editing: SkillsSheet { }
     if PluginsUi.add-open || PluginsUi.client-open: PluginsDialogs { }
     if DiffUi.open: DiffDialog { close => { DiffUi.cancel(); } }
     if root.confirm-reset: ConfirmDialog {

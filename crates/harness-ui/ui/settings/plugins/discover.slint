@@ -1,0 +1,188 @@
+// Settings › Plugins › Discover (FigCraft frame 7942): category chips, a two-column card grid of connectors and
+// plugins that are not added yet, and "Load more".
+import { Theme } from "../../theme/tokens.slint";
+import { Icons, Icon, Spinner, MenuItem } from "../../components/controls.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgButton } from "../agents/ui_parts.slint";
+import { PluginsUi, PluginCard } from "../plugins_ui.slint";
+import { PlLook, PlTile, PlTag, PlChip, PlMenuButton } from "parts.slint";
+
+component DiscoverCard inherits Rectangle {
+    in property <PluginCard> card;
+    height: 160px;
+    horizontal-stretch: 1;
+    border-radius: 12px;
+    background: ta.has-hover ? AgLook.surface-hi : PlLook.card;
+    border-width: 1px;
+    border-color: ta.has-hover ? AgLook.border-ctl : PlLook.border;
+    animate background { duration: SetLook.dur; }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if root.card.kind == "plugin" {
+                PluginsUi.open-detail(root.card.id);
+            } else {
+                PluginsUi.open-connector(root.card.id);
+            }
+        }
+    }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 12px;
+            PlTile { icon: root.card.icon; has-icon: root.card.has-icon; title: root.card.title; }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: root.card.title;
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-md;
+                        font-weight: 600;
+                        color: AgLook.fg;
+                        overflow: elide;
+                    }
+                    if root.card.verified: VerticalLayout {
+                        alignment: center;
+                        Icon { source: Icons.circle-check; size: 15px; tint: SetLook.success; }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Text {
+                    text: root.card.meta;
+                    font-family: SetLook.font;
+                    font-size: 12px + Theme.fs-delta;
+                    color: AgLook.muted;
+                    overflow: elide;
+                }
+            }
+        }
+        Text {
+            vertical-stretch: 1;
+            text: root.card.note != "" ? root.card.note : root.card.description;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: root.card.note-error ? SetLook.danger : root.card.note != "" ? Theme.warning : AgLook.fg-sub;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            if root.card.category != "": VerticalLayout { alignment: center; PlTag { text: root.card.category; } }
+            Rectangle { horizontal-stretch: 1; }
+            if root.card.busy: HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout { alignment: center; Spinner { size: 14px; } }
+                Text {
+                    text: root.card.kind == "plugin" ? @tr("Working…") : @tr("Waiting for browser…");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: AgLook.muted;
+                    vertical-alignment: center;
+                }
+            }
+            if !root.card.busy && !root.card.installable: Text {
+                text: @tr("Not supported");
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: AgLook.muted;
+                vertical-alignment: center;
+            }
+            if !root.card.busy && root.card.installable: AgButton {
+                text: root.card.kind == "plugin" ? @tr("Install") : root.card.public ? @tr("Add") : @tr("Connect");
+                accessible-name: (root.card.kind == "plugin" ? @tr("Install") : @tr("Connect")) + " " + root.card.title;
+                h: 30px;
+                pad-h: 12px;
+                size: 13px + Theme.fs-delta;
+                clicked => {
+                    if root.card.kind == "plugin" {
+                        PluginsUi.install(root.card.id);
+                    } else {
+                        PluginsUi.connect(root.card.id);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component DiscoverView inherits VerticalLayout {
+    in property <bool> stacked;
+    property <int> total: PluginsUi.connectors.length + PluginsUi.connectors-hidden + PluginsUi.rows.length + PluginsUi.hidden;
+    property <int> shown: PluginsUi.connectors.length + PluginsUi.rows.length;
+    spacing: 16px;
+    HorizontalLayout {
+        spacing: 8px;
+        PlChip { text: @tr("All"); active: PluginsUi.category == ""; clicked => { PluginsUi.set-category(""); } }
+        for c in PluginsUi.category-head: PlChip {
+            text: c;
+            active: PluginsUi.category == c;
+            clicked => { PluginsUi.set-category(c); }
+        }
+        if PluginsUi.category-tail.length > 0: PlMenuButton {
+            text: @tr("More ({0})", PluginsUi.category-tail.length);
+            label: @tr("More categories");
+            chevron: true;
+            height: 32px;
+            items: PluginsUi.category-tail.length;
+            menu-width: 220px;
+            for c in PluginsUi.category-tail: MenuItem {
+                text: c;
+                show-check: PluginsUi.category == c;
+                checked: PluginsUi.category == c;
+                clicked => { PluginsUi.set-category(c); }
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if !root.stacked: Text {
+            text: @tr("{0} available", root.total);
+            font-family: SetLook.mono;
+            font-size: SetLook.t-xs;
+            color: AgLook.muted;
+            vertical-alignment: center;
+        }
+    }
+    if root.shown == 0: Text {
+        height: 96px;
+        text: PluginsUi.loading ? @tr("Loading plugins…") : @tr("No plugins match.");
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        color: AgLook.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    VerticalLayout {
+        spacing: 12px;
+        for pair in PluginsUi.discover-pairs: VerticalLayout {
+            spacing: 12px;
+            if root.stacked: DiscoverCard { card: pair.left; }
+            if root.stacked && pair.has-right: DiscoverCard { card: pair.right; }
+            if !root.stacked: HorizontalLayout {
+                spacing: 12px;
+                DiscoverCard { card: pair.left; }
+                if pair.has-right: DiscoverCard { card: pair.right; }
+                if !pair.has-right: Rectangle { horizontal-stretch: 1; }
+            }
+        }
+    }
+    if root.shown > 0: HorizontalLayout {
+        spacing: 12px;
+        Text {
+            horizontal-stretch: 1;
+            text: @tr("Showing {0} of {1} plugins across {2} categories", root.shown, root.total, PluginsUi.categories.length);
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: AgLook.muted;
+            vertical-alignment: center;
+        }
+        if root.shown < root.total: AgButton {
+            text: @tr("Load more");
+            h: 34px;
+            size: 13px + Theme.fs-delta;
+            clicked => { PluginsUi.show-more(); }
+        }
+    }
+}

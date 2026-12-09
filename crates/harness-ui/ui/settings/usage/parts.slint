@@ -1,0 +1,166 @@
+// Settings › Usage primitives: tone colours, plan chip, status pill, limit bar row, skeleton block.
+import { Theme } from "../../theme/tokens.slint";
+import { SetLook } from "../look.slint";
+import { AgLook } from "../agents/ui_parts.slint";
+
+export global UsageLook {
+    out property <color> card: AgLook.surface;
+    out property <color> border: AgLook.border;
+    out property <color> track: Theme.dark ? #1f232a : #e6e5e0;
+    out property <color> skeleton: Theme.dark ? #1d2026 : #e9e8e3;
+    out property <color> warn-row: Theme.dark ? #17150f : #fdf6e9;
+    out property <color> error-row: Theme.dark ? #1a1214 : #fdf0f0;
+    out property <color> reset-bg: Theme.dark ? #13160f : #f3f8e6;
+    out property <color> reset-border: Theme.dark ? #262c1c : #dbe8b8;
+
+    pure public function tone-color(tone: int) -> color {
+        if tone == 2 { return SetLook.danger; }
+        if tone == 1 { return Theme.warning; }
+        return SetLook.success;
+    }
+    // status: 0 Healthy, 1 High use, 2 Near limit, 3 Login expired, 4 Unavailable.
+    pure public function status-color(status: int) -> color {
+        if status == 2 || status == 4 { return SetLook.danger; }
+        if status == 1 || status == 3 { return Theme.warning; }
+        return SetLook.success;
+    }
+    pure public function status-text(status: int) -> string {
+        if status == 1 { return @tr("High use"); }
+        if status == 2 { return @tr("Near limit"); }
+        if status == 3 { return @tr("Expired"); }
+        if status == 4 { return @tr("Unavailable"); }
+        return @tr("Healthy");
+    }
+}
+
+// Small bordered tag: plan name ("Team", "Pro") or a count.
+export component UsageChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> filled: false;
+    height: 22px;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: root.filled ? AgLook.surface-hi : transparent;
+    border-width: root.filled ? 0px : 1px;
+    border-color: AgLook.border-ctl.with-alpha(0.6);
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: 12px + Theme.fs-delta;
+            color: AgLook.fg-sub;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component UsageStatusPill inherits Rectangle {
+    in property <int> status;
+    property <color> tint: UsageLook.status-color(root.status);
+    height: 24px;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: root.tint.with-alpha(0.12);
+    accessible-role: text;
+    accessible-label: UsageLook.status-text(root.status);
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 7px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: root.tint;
+            }
+        }
+        Text {
+            text: UsageLook.status-text(root.status);
+            font-family: SetLook.font;
+            font-size: 13px + Theme.fs-delta;
+            font-weight: 600;
+            color: root.tint;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// "5-hour limit  [=====---]  92%  Resets in 1h 42m"
+export component UsageBarRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <float> value;
+    in property <string> pct;
+    in property <string> reset;
+    in property <int> tone;
+    in property <bool> compact;
+    spacing: 16px;
+    height: 30px;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: root.pct;
+    Text {
+        width: root.compact ? 120px : 168px;
+        text: root.label;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        color: AgLook.fg-sub;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    Rectangle {
+        horizontal-stretch: 1;
+        track := Rectangle {
+            y: (parent.height - self.height) / 2;
+            height: 6px;
+            border-radius: 3px;
+            background: UsageLook.track;
+            Rectangle {
+                x: 0;
+                width: max(root.value > 0 ? 6px : 0px, parent.width * clamp(root.value, 0, 1));
+                height: parent.height;
+                border-radius: 3px;
+                background: UsageLook.tone-color(root.tone);
+            }
+        }
+    }
+    Text {
+        width: 44px;
+        text: root.pct;
+        font-family: SetLook.mono;
+        font-size: SetLook.t-xs;
+        font-weight: 700;
+        color: UsageLook.tone-color(root.tone);
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    if !root.compact: Text {
+        width: 140px;
+        text: root.reset;
+        font-family: SetLook.mono;
+        font-size: SetLook.t-xs;
+        color: AgLook.muted;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+export component UsageSkeleton inherits Rectangle {
+    // 0 = stretch to the free space.
+    in property <length> w;
+    in property <length> h: 10px;
+    min-width: root.w;
+    max-width: root.w == 0 ? 10000px : root.w;
+    height: root.h;
+    horizontal-stretch: root.w == 0 ? 1 : 0;
+    border-radius: min(root.h / 2, 6px);
+    background: UsageLook.skeleton;
+}

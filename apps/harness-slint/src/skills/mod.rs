@@ -107,6 +107,10 @@ pub fn install(window: &AppWindow, req: UnboundedSender<Req>, data_dir: &std::pa
     ui.on_update(|name| install_skill(&name));
     ui.on_remove(|name| remove_skill(&name));
     ui.on_check_health(check_health);
+    ui.on_health_of(|name, _| rows::health_of(&name).into());
+    ui.on_health_detail_of(|name, _| rows::health_detail_of(&name).into());
+    ui.on_update_of(|name, _| rows::update_of(&name));
+    ui.on_installed_count(|agent, _| rows::installed_count(&agent));
 }
 
 pub fn open() {

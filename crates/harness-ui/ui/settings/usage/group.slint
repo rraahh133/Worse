@@ -1,0 +1,61 @@
+// One subscription family on the Usage page: logo + title + account count, provider note, then a card with
+// every signed-in account of that family.
+import { Theme } from "../../theme/tokens.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgLogoTile } from "../agents/ui_parts.slint";
+import { UsageGroup } from "ui.slint";
+import { UsageLook, UsageChip } from "parts.slint";
+import { UsageAccountView } from "account.slint";
+
+export component UsageGroupView inherits VerticalLayout {
+    in property <UsageGroup> group;
+    in property <bool> stacked;
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 10px;
+        AgLogoTile {
+            agent-id: root.group.id;
+            agent-name: root.group.title;
+            size: 28px;
+        }
+        Text {
+            text: root.group.title;
+            font-family: SetLook.font;
+            font-size: SetLook.t-md;
+            font-weight: 700;
+            color: AgLook.fg;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            UsageChip {
+                text: root.group.accounts.length;
+                filled: true;
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Text {
+            text: root.group.note;
+            font-family: SetLook.font;
+            font-size: 13px + Theme.fs-delta;
+            color: AgLook.muted;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            overflow: elide;
+        }
+    }
+    Rectangle {
+        border-radius: 12px;
+        clip: true;
+        background: UsageLook.card;
+        border-width: 1px;
+        border-color: UsageLook.border;
+        VerticalLayout {
+            for a[i] in root.group.accounts: UsageAccountView {
+                acc: a;
+                first: i == 0;
+                stacked: root.stacked;
+            }
+        }
+    }
+}

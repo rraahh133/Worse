@@ -157,5 +157,11 @@ pub(super) fn wire(window: &AppWindow) {
     });
     cfg.on_save(|| with_state(State::save_editor));
     cfg.on_close_editor(|| with_state(State::close_editor));
-    cfg.on_open_folder(|_| {});
+    cfg.on_open_folder(|path| {
+        use harness_platform::PathRevealer;
+        if !path.is_empty() {
+            let _ = harness_platform::desktop::SystemPathRevealer::new()
+                .reveal(std::path::Path::new(path.as_str()));
+        }
+    });
 }

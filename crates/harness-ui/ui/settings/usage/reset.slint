@@ -1,0 +1,114 @@
+// Codex saved-reset banner ("1 saved reset available · Redeem"); the redeem confirm dialog lives in app.slint.
+import { Theme } from "../../theme/tokens.slint";
+import { Icon, Icons } from "../../components/controls.slint";
+import { ChatUi } from "../../chat/globals.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgButton } from "../agents/ui_parts.slint";
+import { UsageAccount, UsageUi } from "ui.slint";
+import { UsageLook } from "parts.slint";
+
+export component UsageResetBanner inherits Rectangle {
+    in property <UsageAccount> acc;
+    // busy: a plan fetch or redeem runs (button disabled); redeeming: the reset itself runs.
+    property <bool> busy: ChatUi.codex-reset-busy;
+    property <bool> redeeming: UsageUi.redeeming;
+    property <string> title: ChatUi.codex-reset-retry && root.acc.reset-count <= 0 ? @tr("Saved reset pending")
+        : root.acc.reset-count == 1 ? @tr("1 saved reset available")
+        : @tr("{} saved resets available", root.acc.reset-count);
+    property <string> desc: !root.acc.reset-eligible && !ChatUi.codex-reset-retry
+        ? @tr("Sign in to Codex and refresh usage to verify your account.")
+        : root.redeeming ? @tr("Applying saved reset to your 5-hour window and refreshing quota…")
+        : @tr("Clears your current 5-hour window immediately.");
+    property <string> action: ChatUi.codex-reset-check
+        ? (root.redeeming ? @tr("Checking…") : @tr("Check status"))
+        : (root.redeeming ? @tr("Redeeming…") : ChatUi.codex-reset-retry ? @tr("Retry") : @tr("Redeem"));
+    border-radius: 10px;
+    background: UsageLook.reset-bg;
+    border-width: 1px;
+    border-color: UsageLook.reset-border;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.sparkles;
+                size: 16px;
+                tint: AgLook.accent;
+            }
+        }
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 8px;
+            Text {
+                text: root.title;
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                font-weight: 600;
+                color: AgLook.fg;
+                vertical-alignment: center;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.desc;
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: AgLook.muted;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            if root.redeeming: Rectangle {
+                height: 30px;
+                border-radius: 8px;
+                background: AgLook.accent.with-alpha(0.14);
+                border-width: 1px;
+                border-color: AgLook.accent-line;
+                accessible-role: text;
+                accessible-label: root.action;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            source: Icons.loader-circle;
+                            size: 14px;
+                            tint: AgLook.accent;
+                        }
+                    }
+                    Text {
+                        text: root.action;
+                        font-family: SetLook.font;
+                        font-size: 13px + Theme.fs-delta;
+                        font-weight: 600;
+                        color: AgLook.accent;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+            }
+            if !root.redeeming: AgButton {
+                text: root.action;
+                variant: "primary";
+                h: 30px;
+                pad-h: 12px;
+                size: 13px + Theme.fs-delta;
+                enabled: !root.busy && (ChatUi.codex-reset-retry || root.acc.reset-eligible);
+                clicked => {
+                    if ChatUi.codex-reset-retry {
+                        ChatUi.usage-action("redeemCodexReset");
+                    } else {
+                        ChatUi.codex-reset-confirm-open = true;
+                    }
+                }
+            }
+        }
+    }
+}

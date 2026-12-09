@@ -1,0 +1,259 @@
+// Settings › Skills › Catalog (FigCraft frames 9637 & 10363): health + live-check card,
+// catalog rows from google/skills with diff-gated Install / Update / Remove, and connectivity/search states.
+import { Theme } from "../../theme/tokens.slint";
+import { Icons, Spinner } from "../../components/controls.slint";
+import { SkillsUi, SkillRow, SettingsUi } from "../globals.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgButton, AgSwitch } from "../agents/ui_parts.slint";
+import { PlLook, PlPill } from "../plugins/parts.slint";
+import { SkLook, SkIconButton, SkStateCard } from "parts.slint";
+
+component CatalogRowView inherits Rectangle {
+    in property <SkillRow> item;
+    in property <bool> first;
+    property <bool> broken: root.item.health == "poor";
+    property <bool> warn: root.item.health == "warning";
+    background: root.broken ? PlLook.error-row : ta.has-hover ? SetLook.hover-subtle : transparent;
+    ta := TouchArea { enabled: !root.item.busy; }
+    VerticalLayout {
+        if !root.first: Rectangle { height: 1px; background: AgLook.rule; }
+        HorizontalLayout {
+            padding: 16px;
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: root.item.name;
+                        font-family: SetLook.mono;
+                        font-size: SetLook.t-sm;
+                        font-weight: 700;
+                        color: AgLook.fg;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if root.item.group != "": VerticalLayout {
+                        alignment: center;
+                        PlPill { height: 22px; dot: false; text: root.item.group; }
+                    }
+                    if root.item.installed: VerticalLayout {
+                        alignment: center;
+                        PlPill {
+                            height: 22px;
+                            dot: false;
+                            text: root.item.update ? @tr("Update available") : @tr("Installed");
+                            tint: root.item.update ? Theme.warning : SetLook.success;
+                        }
+                    }
+                    if root.item.health != "": VerticalLayout {
+                        alignment: center;
+                        PlPill {
+                            height: 22px;
+                            text: SkLook.grade-text(root.item.health);
+                            tint: SkLook.grade-color(root.item.health);
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Text {
+                    text: root.item.description != "" ? root.item.description : @tr("No description");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: AgLook.fg-sub;
+                    overflow: elide;
+                }
+                if (root.broken || root.warn) && root.item.health-detail != "": Text {
+                    text: root.item.health-detail;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: root.broken ? SetLook.danger : Theme.warning;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    if root.item.busy: VerticalLayout { alignment: center; Spinner { size: 15px; } }
+                    if root.item.installed && root.item.update: AgButton {
+                        text: @tr("Remove");
+                        variant: "ghost";
+                        h: 32px;
+                        pad-h: 12px;
+                        size: SetLook.t-xs;
+                        enabled: !root.item.busy;
+                        clicked => { SkillsUi.remove(root.item.name); }
+                    }
+                    if root.item.installed && root.item.update: AgButton {
+                        text: @tr("Update");
+                        variant: "primary";
+                        h: 32px;
+                        pad-h: 14px;
+                        size: SetLook.t-xs;
+                        enabled: !root.item.busy;
+                        clicked => { SkillsUi.update(root.item.name); }
+                    }
+                    if root.item.installed && !root.item.update: AgButton {
+                        text: @tr("Remove");
+                        variant: "secondary";
+                        h: 32px;
+                        pad-h: 14px;
+                        size: SetLook.t-xs;
+                        enabled: !root.item.busy;
+                        clicked => { SkillsUi.remove(root.item.name); }
+                    }
+                    if !root.item.installed: SkIconButton {
+                        text: @tr("Install");
+                        has-icon: true;
+                        icon: Icons.download;
+                        h: 32px;
+                        enabled: !root.item.busy;
+                        clicked => { SkillsUi.install(root.item.name); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SkillsCatalog inherits VerticalLayout {
+    spacing: 16px;
+    // Health & Live Check card (frame 9637).
+    Rectangle {
+        border-radius: 12px;
+        background: PlLook.card;
+        border-width: 1px;
+        border-color: PlLook.border;
+        VerticalLayout {
+            padding: 14px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 10px;
+                if SkillsUi.health-grade != "": VerticalLayout {
+                    alignment: center;
+                    PlPill {
+                        text: @tr("{0} · average score {1}", SkLook.overall(SkillsUi.health-grade), SkillsUi.health-score);
+                        tint: SkLook.grade-color(SkillsUi.health-grade);
+                    }
+                }
+                if SkillsUi.health-grade == "": Text {
+                    text: @tr("Run Check skills to inspect frontmatter and trigger overlap.");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: AgLook.muted;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if SkillsUi.health-counts != "": Text {
+                    text: SkillsUi.health-counts;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: AgLook.muted;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text {
+                    text: @tr("Live check with skill-reach");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: AgLook.fg-sub;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    PlPill { height: 22px; dot: false; text: @tr("Uses quota"); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    AgSwitch {
+                        label: @tr("Live check with skill-reach");
+                        checked: SettingsUi.get-bool("skillHealth.liveCheck", SettingsUi.rev);
+                        toggled(on) => {
+                            SettingsUi.set-bool("skillHealth.liveCheck", on);
+                            SkillsUi.check-health();
+                        }
+                    }
+                }
+            }
+            if SkillsUi.live-command != "": Rectangle {
+                border-radius: 8px;
+                background: AgLook.cmd-bg;
+                border-width: 1px;
+                border-color: AgLook.rule;
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    Text {
+                        text: "$ " + SkillsUi.live-command;
+                        font-family: SetLook.mono;
+                        font-size: 12px + Theme.fs-delta;
+                        color: AgLook.fg-sub;
+                        wrap: word-wrap;
+                        accessible-role: text;
+                    }
+                }
+            }
+        }
+    }
+    if SkillsUi.rows.length == 0 && SkillsUi.loading: SkStateCard {
+        icon: Icons.loader-circle;
+        tint: AgLook.accent;
+        title: @tr("Loading the catalog…");
+        text: @tr("Fetching latest entries and checksums from google/skills.");
+        VerticalLayout {
+            width: 280px;
+            spacing: 8px;
+            Rectangle { height: 8px; border-radius: 4px; background: AgLook.surface-hi; }
+            Rectangle { width: 220px; height: 8px; border-radius: 4px; background: AgLook.surface-hi; }
+        }
+    }
+    if SkillsUi.rows.length == 0 && !SkillsUi.loading && !SkillsUi.catalog-available: SkStateCard {
+        icon: Icons.globe;
+        tint: Theme.warning;
+        title: @tr("The catalog is not available offline");
+        text: @tr("Installed skills stay editable in the Installed tab while offline.");
+        AgButton {
+            text: @tr("Refresh catalog");
+            h: 34px;
+            size: SetLook.t-xs;
+            clicked => { SkillsUi.refresh(); }
+        }
+    }
+    if SkillsUi.rows.length == 0 && !SkillsUi.loading && SkillsUi.catalog-available: SkStateCard {
+        icon: Icons.search;
+        title: @tr("No skill matches the search");
+        text: @tr("Clear the search to see every catalog entry.");
+        AgButton {
+            text: @tr("Clear search");
+            h: 34px;
+            size: SetLook.t-xs;
+            clicked => {
+                SkillsUi.query = "";
+                SkillsUi.search("");
+            }
+        }
+    }
+    if SkillsUi.rows.length > 0: Rectangle {
+        border-radius: 12px;
+        clip: true;
+        background: PlLook.card;
+        border-width: 1px;
+        border-color: PlLook.border;
+        VerticalLayout {
+            for row[i] in SkillsUi.rows: CatalogRowView { item: row; first: i == 0; }
+        }
+    }
+    if SkillsUi.hidden > 0: Text {
+        text: @tr("{0} more entries from google/skills · type in search to narrow · every action previews a diff first", SkillsUi.hidden);
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        color: AgLook.muted;
+    }
+}

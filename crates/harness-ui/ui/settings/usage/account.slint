@@ -1,0 +1,150 @@
+// One signed-in account inside a Usage group card: head + limit bars, or a one-line problem row
+// (login expired / usage unavailable) with its fix action. Codex adds the saved-reset banner.
+import { Theme } from "../../theme/tokens.slint";
+import { Icon, Icons } from "../../components/controls.slint";
+import { ChatUi } from "../../chat/globals.slint";
+import { SettingsUi } from "../globals.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgButton } from "../agents/ui_parts.slint";
+import { UsageAccount } from "ui.slint";
+import { UsageLook, UsageChip, UsageStatusPill, UsageBarRow } from "parts.slint";
+import { UsageResetBanner } from "reset.slint";
+
+component AccountTitle inherits HorizontalLayout {
+    in property <UsageAccount> acc;
+    in property <bool> stacked;
+    spacing: 10px;
+    Text {
+        text: root.acc.name;
+        font-family: SetLook.font;
+        font-size: SetLook.t-md;
+        font-weight: 600;
+        color: AgLook.fg;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.acc.plan != "": VerticalLayout {
+        alignment: center;
+        UsageChip { text: root.acc.plan; }
+    }
+    if root.acc.email != "" && !root.stacked: Text {
+        text: root.acc.email;
+        font-family: SetLook.mono;
+        font-size: SetLook.t-xs;
+        color: AgLook.muted;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component UsageAccountView inherits Rectangle {
+    in property <UsageAccount> acc;
+    in property <bool> first;
+    in property <bool> stacked;
+    property <bool> problem: root.acc.status >= 3;
+    background: root.acc.status == 3 ? UsageLook.warn-row : root.acc.status == 4 ? UsageLook.error-row : transparent;
+    VerticalLayout {
+        if !root.first: Rectangle {
+            height: 1px;
+            background: AgLook.rule;
+        }
+        if root.problem: HorizontalLayout {
+            padding: 16px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: Icons.circle-alert;
+                    size: 18px;
+                    tint: UsageLook.status-color(root.acc.status);
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                AccountTitle {
+                    acc: root.acc;
+                    stacked: root.stacked;
+                }
+                Text {
+                    text: root.acc.detail;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: UsageLook.status-color(root.acc.status);
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                AgButton {
+                    text: root.acc.status == 3 ? @tr("Sign in") : @tr("Retry");
+                    accessible-name: (root.acc.status == 3 ? @tr("Sign in") : @tr("Retry")) + " " + root.acc.name;
+                    h: 32px;
+                    pad-h: 14px;
+                    size: 13px + Theme.fs-delta;
+                    clicked => {
+                        if root.acc.status == 3 {
+                            SettingsUi.open-page("agents");
+                        } else {
+                            ChatUi.usage-action("refreshPlanNow");
+                        }
+                    }
+                }
+            }
+        }
+        if !root.problem: VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 14px;
+            padding-bottom: 14px;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 10px;
+                padding-bottom: 6px;
+                AccountTitle {
+                    horizontal-stretch: 1;
+                    acc: root.acc;
+                    stacked: root.stacked;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    UsageStatusPill { status: root.acc.status; }
+                }
+            }
+            for b in root.acc.bars: UsageBarRow {
+                label: b.label;
+                value: b.value;
+                pct: b.pct;
+                reset: b.reset;
+                tone: b.tone;
+                compact: root.stacked;
+            }
+            if root.acc.detail != "": Text {
+                text: root.acc.detail;
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: Theme.warning;
+                wrap: word-wrap;
+            }
+            if root.acc.note != "": Text {
+                text: root.acc.note;
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: AgLook.muted;
+                wrap: word-wrap;
+            }
+            if root.acc.codex && (root.acc.reset-count > 0 || ChatUi.codex-reset-retry): VerticalLayout {
+                padding-top: 10px;
+                UsageResetBanner { acc: root.acc; }
+            }
+            if root.acc.codex && ChatUi.codex-reset-message != "": Text {
+                text: ChatUi.codex-reset-message;
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: ChatUi.codex-reset-error ? Theme.warning : AgLook.muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

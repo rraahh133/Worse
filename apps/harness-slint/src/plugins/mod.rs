@@ -15,6 +15,7 @@ use crate::settings::{PlanOp, Req};
 use crate::ui::{AppWindow, PluginsUi};
 
 mod actions;
+mod cards;
 mod connector_rows;
 mod connectors;
 mod figcraft;
@@ -117,6 +118,10 @@ pub fn install(window: &AppWindow, req: UnboundedSender<Req>, data_dir: &std::pa
             last_fetch: None,
         });
     });
+    wire_callbacks(window);
+}
+
+fn wire_callbacks(window: &AppWindow) {
     let ui = window.global::<PluginsUi>();
     ui.on_search(|q| {
         with(|s| {
@@ -190,6 +195,12 @@ pub fn install(window: &AppWindow, req: UnboundedSender<Req>, data_dir: &std::pa
     ui.on_figcraft_save(|path, headless| figcraft::save(&path, headless));
     ui.on_figcraft_settings(figcraft::settings);
     ui.on_figcraft_download(figcraft::download);
+    let weak = window.as_weak();
+    ui.on_open_connector(move |id| {
+        if let Some(window) = weak.upgrade() {
+            cards::open_connector(&window, &id);
+        }
+    });
 }
 
 /// The Plugins page was opened: show what is cached, refresh marketplaces at most once a day.

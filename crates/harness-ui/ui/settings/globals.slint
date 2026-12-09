@@ -68,6 +68,24 @@ export global SkillsUi {
     callback update(string);
     callback remove(string);
     callback check-health();
+    // ---- Skills v1 page (FigCraft Skills frames 8706 / 10023 / 9637 / 10363).
+    // "installed" | "catalog"; UI-only.
+    in-out property <string> view: "installed";
+    // Installed list filter: "" all | "enabled" | "disabled" | "attention" (broken / needs work); UI-only.
+    in-out property <string> status-filter;
+    // Bumped by Rust on every push so the pure lookups below re-evaluate.
+    in property <int> rev;
+    // "42 healthy · 4 need work · 2 broken"; empty before a check.
+    in property <string> health-counts;
+    // Health grade ("good" | "warning" | "poor" | "") and detail of an installed skill by name.
+    pure callback health-of(string, int) -> string;
+    pure callback health-detail-of(string, int) -> string;
+    // A newer catalog revision of this installed skill exists.
+    pure callback update-of(string, int) -> bool;
+    // User-scope skills of an agent id, -1 when unknown.
+    pure callback installed-count(string, int) -> int;
+    // Catalog "Load more".
+    callback show-more();
 }
 
 export global ConfigUi {

@@ -11,6 +11,7 @@ use crate::ui::{AppWindow, ChatUi, PlanLimit};
 mod claude;
 use claude::fetch_one;
 mod codex_reset;
+mod groups;
 mod reconcile;
 mod row;
 pub(crate) use codex_reset::redeem_codex_reset;
@@ -70,10 +71,25 @@ pub fn install(window: &AppWindow) {
             all: Vec::new(),
         });
     });
+    window.global::<crate::ui::UsageUi>().on_tick(|| {
+        let job = STATE.with(|cell| {
+            let cell = cell.borrow();
+            let s = cell.as_ref()?;
+            Some((s.window.upgrade()?, s.last))
+        });
+        if let Some((window, last)) = job {
+            groups::tick(&window, last);
+        }
+    });
 }
 
 pub fn refresh() {
     refresh_with(false);
+}
+
+/// Refresh button / Retry on the Usage page: skips the 30 s throttle.
+pub fn refresh_now() {
+    refresh_with(true);
 }
 
 fn refresh_with(force: bool) {
@@ -279,9 +295,10 @@ fn publish() {
             reset_attempt.is_some_and(|attempt| attempt.recovery_pending),
             s.codex_reset_message.clone(),
             s.codex_reset_error,
+            (s.busy || s.wanted, s.codex_reset_busy, s.last),
         ))
     });
-    if let Some((window, all, active, busy, retry, recovery_pending, message, error)) = job {
+    if let Some((window, all, active, busy, retry, recovery_pending, message, error, page)) = job {
         let chat = window.global::<ChatUi>();
         chat.set_codex_reset_busy(busy);
         chat.set_codex_reset_retry(retry);
@@ -289,6 +306,8 @@ fn publish() {
         chat.set_codex_reset_message(sv(&message));
         chat.set_codex_reset_error(error);
         crate::plan_view::render(&window, &all, &active);
+        let (loading, redeeming, last) = page;
+        groups::render(&window, &all, loading, redeeming, last);
     }
 }
 

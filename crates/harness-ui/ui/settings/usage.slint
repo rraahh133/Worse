@@ -1,13 +1,80 @@
+// Settings › Usage (FigCraft Usage frames 7138 / 7473): per-subscription account groups with plan limit bars,
+// loading skeleton, problem rows and an empty state. Data: `UsageUi` (written by `src/plan_usage/groups.rs`).
 import { Theme } from "../theme/tokens.slint";
+import { Icon, Icons } from "../components/controls.slint";
 import { ChatUi } from "../chat/globals.slint";
-import { LimitBar } from "../components/limit_bar.slint";
-import { RCard, Sep, RButton } from "./remote_parts.slint";
+import { SetLook } from "look.slint";
+import { AgLook } from "agents/ui_parts.slint";
+import { UsageUi } from "usage/ui.slint";
+import { UsageGroupView } from "usage/group.slint";
+import { UsageSkeletonCard, UsageEmptyState, UsageRefreshingPill } from "usage/states.slint";
+
+component RefreshButton inherits Rectangle {
+    callback clicked;
+    height: 36px;
+    horizontal-stretch: 0;
+    border-radius: 10px;
+    background: ta.pressed || ta.has-hover ? AgLook.surface-hover : AgLook.surface-hi;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? AgLook.accent : ta.has-hover ? AgLook.border-ctl-hover : AgLook.border-ctl;
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: @tr("Refresh usage");
+    accessible-action-default => {
+        root.clicked();
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 14px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.refresh-cw;
+                size: 16px;
+                tint: AgLook.fg;
+            }
+        }
+        Text {
+            text: @tr("Refresh");
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: 600;
+            color: AgLook.fg;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
 
 export component UsagePage inherits VerticalLayout {
     in property <bool> stacked;
-    spacing: 16px;
+    spacing: 22px;
     init => {
         ChatUi.usage-action("refreshPlan");
+        UsageUi.tick();
+    }
+    Timer {
+        interval: 5s;
+        running: true;
+        triggered => {
+            UsageUi.tick();
+        }
     }
     HorizontalLayout {
         spacing: 12px;
@@ -15,136 +82,47 @@ export component UsagePage inherits VerticalLayout {
             spacing: 6px;
             horizontal-stretch: 1;
             Text {
-                text: "Usage";
-                font-family: Theme.display-font;
-                font-size: 22px + Theme.fs-delta;
-                font-weight: 700;
-                color: Theme.foreground;
+                text: @tr("Usage");
+                font-family: SetLook.font;
+                font-size: SetLook.t-title;
+                font-weight: 600;
+                color: AgLook.fg;
             }
             Text {
-                text: "Plan limits of every subscription signed in to Harness. API providers are not listed.";
-                font-size: 14px + Theme.fs-delta;
-                color: Theme.muted;
+                text: @tr("Plan limits of every subscription signed in to Harness. API providers are not listed.");
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                color: AgLook.muted;
                 wrap: word-wrap;
             }
         }
-        RButton {
-            y: (parent.height - self.height) / 2;
-            text: "Refresh";
-            clicked => {
-                ChatUi.usage-action("refreshPlan");
-            }
-        }
-    }
-    if ChatUi.plan-simple.length == 0: Text {
-        text: "Checking plan usage…";
-        font-size: 14px + Theme.fs-delta;
-        color: Theme.foreground-subtle;
-    }
-    for p in ChatUi.plan-limits: RCard {
-        title: p.label;
-        note: p.email == "" ? p.plan : p.plan == "" ? p.email : p.email + "  ·  " + p.plan;
         VerticalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-bottom: 16px;
-            spacing: 14px;
-            if p.error != "": Text {
-                text: p.error;
-                font-size: 13px + Theme.fs-delta;
-                color: Theme.warning-surface-foreground;
-                wrap: word-wrap;
-            }
-            if p.id == "codex" && p.summary != "": Text {
-                text: p.summary;
-                font-size: 13px + Theme.fs-delta;
-                color: Theme.foreground-subtle;
-                wrap: word-wrap;
-            }
-            if p.id == "codex" && (p.reset_count >= 0 || ChatUi.codex-reset-retry): HorizontalLayout {
-                spacing: 10px;
-                Text {
-                    text: p.reset_text;
-                    font-size: 13px + Theme.fs-delta;
-                    color: Theme.foreground-subtle;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 12px;
+                if UsageUi.loading && UsageUi.groups.length > 0: VerticalLayout {
+                    alignment: center;
+                    UsageRefreshingPill { }
                 }
-                if p.reset_count > 0 || ChatUi.codex-reset-retry: RButton {
-                    text: ChatUi.codex-reset-check
-                        ? (ChatUi.codex-reset-busy ? @tr("Checking…") : @tr("Check reset status"))
-                        : (ChatUi.codex-reset-busy ? @tr("Redeeming…") : ChatUi.codex-reset-retry ? @tr("Retry saved reset") : @tr("Use saved reset"));
-                    enabled: !ChatUi.codex-reset-busy && (ChatUi.codex-reset-retry || p.reset_eligible);
+                if !UsageUi.loading && UsageUi.updated != "" && !root.stacked: Text {
+                    text: UsageUi.updated;
+                    font-family: SetLook.mono;
+                    font-size: SetLook.t-xs;
+                    color: AgLook.muted;
+                    vertical-alignment: center;
+                }
+                RefreshButton {
                     clicked => {
-                        if ChatUi.codex-reset-retry {
-                            ChatUi.usage-action("redeemCodexReset");
-                        } else {
-                            ChatUi.codex-reset-confirm-open = true;
-                        }
+                        ChatUi.usage-action("refreshPlanNow");
                     }
                 }
             }
-            if p.id == "codex" && p.reset_count > 0 && !p.reset_eligible: Text {
-                text: @tr("Sign in to Codex and refresh usage to verify your account.");
-                font-size: 13px + Theme.fs-delta;
-                color: Theme.foreground-subtle;
-                wrap: word-wrap;
-            }
-            if p.id == "codex" && ChatUi.codex-reset-message != "": Text {
-                text: ChatUi.codex-reset-message;
-                font-size: 13px + Theme.fs-delta;
-                color: ChatUi.codex-reset-error ? Theme.warning-surface-foreground : Theme.foreground-subtle;
-                wrap: word-wrap;
-            }
-            if p.id != "codex" && p.known: LimitBar {
-                label: p.five-label != "" ? p.five-label : "5-hour limit";
-                reset: p.five-reset;
-                value: p.five;
-            }
-            if p.id != "codex" && p.known: LimitBar {
-                label: p.week-label != "" ? p.week-label : "Weekly · all models";
-                reset: p.week-reset;
-                value: p.week;
-            }
-            if p.known && p.has-opus: LimitBar {
-                label: p.opus-label != "" ? p.opus-label : "Weekly · Opus";
-                reset: p.opus-reset;
-                value: p.opus;
-            }
-            for b in p.bars: LimitBar {
-                label: b.label;
-                reset: b.reset;
-                value: b.value;
-            }
         }
     }
-    RCard {
-        title: "Other agents";
-        note: "No plan data";
-        VerticalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-bottom: 12px;
-            spacing: 4px;
-            for s in ChatUi.plan-simple: HorizontalLayout {
-                visible: s.agent;
-                height: self.visible ? 24px : 0px;
-                spacing: 8px;
-                Text {
-                    text: s.label;
-                    font-size: 14px + Theme.fs-delta;
-                    color: Theme.foreground;
-                    vertical-alignment: center;
-                    overflow: elide;
-                    horizontal-stretch: 1;
-                }
-                Text {
-                    text: s.detail;
-                    font-size: 13px + Theme.fs-delta;
-                    vertical-alignment: center;
-                    color: s.warn ? Theme.warning-surface-foreground : Theme.foreground-subtle;
-                }
-            }
-        }
+    if UsageUi.groups.length == 0 && (UsageUi.loading || !UsageUi.fetched): UsageSkeletonCard { }
+    if UsageUi.groups.length == 0 && !UsageUi.loading && UsageUi.fetched: UsageEmptyState { }
+    for g in UsageUi.groups: UsageGroupView {
+        group: g;
+        stacked: root.stacked;
     }
 }

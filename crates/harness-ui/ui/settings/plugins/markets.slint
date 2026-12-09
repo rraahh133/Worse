@@ -1,0 +1,67 @@
+// Settings › Plugins › Manage marketplaces (moved out of plugins.slint).
+import { Theme } from "../../theme/tokens.slint";
+import { Button } from "../../components/controls.slint";
+import { Group, RowDivider, TextField } from "../parts.slint";
+import { PluginsUi } from "../plugins_ui.slint";
+
+export component MarketsView inherits VerticalLayout {
+    property <string> market-input;
+    spacing: 12px;
+    HorizontalLayout {
+        alignment: start;
+        Button {
+            text: @tr("Back to plugins"); size: "xs"; variant: "ghost";
+            clicked => { PluginsUi.set-tab(""); }
+        }
+    }
+    Group {
+        title: @tr("Configured marketplaces");
+        for m[idx] in PluginsUi.markets: VerticalLayout {
+            if idx > 0: RowDivider { }
+            HorizontalLayout {
+                padding: 12px; spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1; spacing: 3px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: m.name != "" ? m.name : m.source;
+                            font-size: Theme.ui-caption; font-weight: Theme.weight-medium; color: Theme.foreground; overflow: elide;
+                        }
+                        Text {
+                            text: @tr("{0} plugins", m.count); font-size: Theme.ui-xs; color: Theme.muted;
+                            vertical-alignment: center;
+                        }
+                    }
+                    Text { text: m.source; font-family: Theme.mono-font; font-size: Theme.ui-xs; color: Theme.muted; overflow: elide; }
+                    if m.error != "": Text { text: m.error; font-size: Theme.ui-xs; color: Theme.destructive; wrap: word-wrap; }
+                }
+                if !m.default: VerticalLayout {
+                    alignment: center;
+                    Button { text: @tr("Remove"); size: "xs"; variant: "ghost"; clicked => { PluginsUi.remove-market(m.source); } }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        TextField {
+            label: @tr("Marketplace source");
+            placeholder: @tr("owner/repo, https://… git URL or local folder");
+            text <=> root.market-input;
+            accepted(src) => {
+                if src != "" {
+                    PluginsUi.add-market(src);
+                    root.market-input = "";
+                }
+            }
+        }
+        Button {
+            text: @tr("Add"); size: "sm"; variant: "primary"; enabled: root.market-input != "";
+            clicked => {
+                PluginsUi.add-market(root.market-input);
+                root.market-input = "";
+            }
+        }
+    }
+}

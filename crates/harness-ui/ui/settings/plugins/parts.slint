@@ -1,0 +1,280 @@
+// Settings › Plugins v1 primitives (FigCraft Plugins frames 7667 / 7942 / 8260): tile, status pill, view tabs,
+// category chip, bordered menu buttons. Colours come from SetLook / AgLook like Agents and Usage.
+import { Theme } from "../../theme/tokens.slint";
+import { Icons, Icon, MenuShell } from "../../components/controls.slint";
+import { SetLook } from "../look.slint";
+import { AgLook } from "../agents/ui_parts.slint";
+import { PluginArt } from "../plugins_rows.slint";
+
+export global PlLook {
+    out property <color> card: AgLook.surface;
+    out property <color> border: AgLook.border;
+    out property <color> warn-row: Theme.dark ? #16140f : #fdf6e9;
+    out property <color> error-row: Theme.dark ? #1a1214 : #fdf0f0;
+    out property <color> tag: Theme.dark ? #1b1e23 : #efeee9;
+}
+
+// 36px rounded logo tile; letter tile when there is no logo.
+export component PlTile inherits Rectangle {
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> title;
+    in property <length> size: 36px;
+    width: root.size;
+    height: root.size;
+    border-radius: 10px;
+    background: root.has-icon ? AgLook.surface-hi : PluginArt.tile-tint(root.title).with-alpha(0.16);
+    border-width: 1px;
+    border-color: root.has-icon ? AgLook.border : PluginArt.tile-tint(root.title).with-alpha(0.35);
+    accessible-role: none;
+    if root.has-icon: Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.size * 0.6;
+        height: root.size * 0.6;
+        source: root.icon;
+        image-fit: contain;
+    }
+    if !root.has-icon: Text {
+        text: PluginArt.initial(root.title);
+        font-family: SetLook.font;
+        font-size: root.size * 0.42;
+        font-weight: 700;
+        color: PluginArt.tile-tint(root.title);
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Tinted status pill with a dot: "Needs sign-in", "Auth error", "Disabled", "Installed".
+export component PlPill inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: AgLook.muted;
+    in property <bool> dot: true;
+    height: 24px;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: root.tint.with-alpha(0.13);
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 7px;
+        if root.dot: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: root.tint;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: 13px + Theme.fs-delta;
+            font-weight: 600;
+            color: root.tint;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Small grey category tag on Discover cards.
+export component PlTag inherits Rectangle {
+    in property <string> text;
+    height: 22px;
+    horizontal-stretch: 0;
+    border-radius: 5px;
+    background: PlLook.tag;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: 12px + Theme.fs-delta;
+            color: AgLook.muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// One segment of the Installed / Discover switch, with its count.
+export component PlTab inherits Rectangle {
+    in property <string> text;
+    in property <int> count;
+    in property <bool> active;
+    callback clicked;
+    height: 30px;
+    horizontal-stretch: 0;
+    border-radius: 7px;
+    background: root.active ? AgLook.surface-hover : ta.has-hover ? SetLook.hover : transparent;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: AgLook.accent;
+    animate background { duration: SetLook.dur; }
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: root.active ? 600 : 500;
+            color: root.active ? AgLook.fg : AgLook.muted;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.count;
+            font-family: SetLook.font;
+            font-size: 12px + Theme.fs-delta;
+            color: root.active ? AgLook.fg-sub : AgLook.muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Category filter chip ("All", "Productivity", "More (9)").
+export component PlChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <bool> chevron;
+    callback clicked;
+    height: 32px;
+    horizontal-stretch: 0;
+    border-radius: 8px;
+    background: root.active ? AgLook.surface-hover : ta.has-hover ? AgLook.surface-hi : PlLook.card;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? AgLook.accent : root.active ? AgLook.border-ctl : AgLook.border;
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            font-weight: root.active ? 600 : 500;
+            color: root.active ? AgLook.fg : AgLook.fg-sub;
+            vertical-alignment: center;
+        }
+        if root.chevron: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.chevron-down;
+                size: 14px;
+                tint: AgLook.fg-sub;
+            }
+        }
+    }
+}
+
+// Bordered button that opens a menu; children are MenuItems. `items` sizes the popup.
+export component PlMenuButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <bool> chevron;
+    in property <bool> primary;
+    in property <string> label: root.text;
+    in property <int> items: 1;
+    in property <length> menu-width: 220px;
+    height: 36px;
+    min-width: 36px;
+    horizontal-stretch: 0;
+    border-radius: 10px;
+    background: root.primary ? (ta.has-hover ? AgLook.accent-hover : AgLook.accent)
+        : ta.has-hover ? AgLook.surface-hover : AgLook.surface-hi;
+    border-width: fs.has-focus ? 2px : root.primary ? 0px : 1px;
+    border-color: fs.has-focus ? (root.primary ? AgLook.fg : AgLook.accent) : AgLook.border;
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { menu.show(); }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                menu.show();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { menu.show(); }
+    }
+    HorizontalLayout {
+        padding-left: root.text == "" ? 10px : 12px;
+        padding-right: root.text == "" ? 10px : 14px;
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: 16px;
+                tint: root.primary ? AgLook.on-accent : AgLook.fg;
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: 600;
+            color: root.primary ? AgLook.on-accent : AgLook.fg;
+            vertical-alignment: center;
+        }
+        if root.chevron: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.chevron-down;
+                size: 14px;
+                tint: AgLook.fg-sub;
+            }
+        }
+    }
+    menu := PopupWindow {
+        x: root.width - root.menu-width;
+        y: root.height + 6px;
+        width: root.menu-width;
+        height: root.items * 34px + max(0, root.items - 1) * 2px + 12px;
+        close-policy: close-on-click-outside;
+        MenuShell { @children }
+    }
+}

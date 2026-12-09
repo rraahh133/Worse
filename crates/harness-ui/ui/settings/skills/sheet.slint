@@ -1,0 +1,320 @@
+// Settings › Skills right-docked detail & editor sheet (FigCraft frame 10023): metadata strip,
+// location + Open folder, health & update diagnostics, Form/Raw SKILL.md editor, and diff-gated actions.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../../theme/tokens.slint";
+import { Icons, Icon } from "../../components/controls.slint";
+import { ConfigUi, SkillsUi } from "../globals.slint";
+import { Labels } from "../labels.slint";
+import { SegmentedControl, StatusLine, TextArea } from "../parts.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgButton } from "../agents/ui_parts.slint";
+import { AgentsLook } from "../agents/parts.slint";
+import { PlLook, PlPill } from "../plugins/parts.slint";
+import { FieldEditor } from "../config/card.slint";
+import { SkLook } from "parts.slint";
+
+component MetaCell inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> has-dot: false;
+    in property <color> dot-color: transparent;
+    in property <color> value-color: AgLook.fg;
+    horizontal-stretch: 1;
+    spacing: 4px;
+    Text {
+        text: root.label;
+        font-family: SetLook.font;
+        font-size: 11px + Theme.fs-delta;
+        color: AgLook.muted;
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        if root.has-dot: VerticalLayout {
+            alignment: center;
+            Rectangle { width: 6px; height: 6px; border-radius: 3px; background: root.dot-color; }
+        }
+        Text {
+            text: root.value;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            font-weight: 600;
+            color: root.value-color;
+            overflow: elide;
+        }
+    }
+}
+
+export component SkillsSheet inherits Rectangle {
+    property <string> grade: ConfigUi.is-new ? "" : SkillsUi.health-of(ConfigUi.edit-name, SkillsUi.rev);
+    property <string> detail: ConfigUi.is-new ? "" : SkillsUi.health-detail-of(ConfigUi.edit-name, SkillsUi.rev);
+    property <bool> has-update: !ConfigUi.is-new && SkillsUi.update-of(ConfigUi.edit-name, SkillsUi.rev);
+    background: #08090aa6;
+
+    TouchArea { clicked => { ConfigUi.close-editor(); } }
+
+    Rectangle {
+        x: parent.width - self.width;
+        width: min(488px, parent.width);
+        height: parent.height;
+        border-top-left-radius: 16px;
+        border-bottom-left-radius: 16px;
+        background: AgLook.surface;
+        border-width: 1px;
+        border-color: PlLook.border;
+        drop-shadow-blur: 36px;
+        drop-shadow-offset-x: -12px;
+        drop-shadow-color: #00000080;
+        clip: true;
+        TouchArea { }
+        VerticalLayout {
+            HorizontalLayout {
+                padding: 24px;
+                padding-bottom: 18px;
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: ConfigUi.is-new ? @tr("Add skill") : ConfigUi.edit-name;
+                            font-family: ConfigUi.is-new ? SetLook.font : SetLook.mono;
+                            font-size: SetLook.t-lg;
+                            font-weight: 700;
+                            color: AgLook.fg;
+                            overflow: elide;
+                        }
+                        if root.has-update: VerticalLayout {
+                            alignment: center;
+                            PlPill { height: 22px; dot: false; text: @tr("Update available"); tint: Theme.warning; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Text {
+                        text: (ConfigUi.agent == "harness" ? @tr("Harness overlay")
+                            : ConfigUi.scope == "workspace" ? @tr("Workspace scope") : @tr("User scope"))
+                            + " · " + Labels.agent-name(ConfigUi.agent);
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-xs;
+                        color: AgLook.muted;
+                        overflow: elide;
+                    }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    Rectangle {
+                        width: 32px;
+                        height: 32px;
+                        border-radius: 8px;
+                        background: close-ta.has-hover ? AgLook.surface-hover : AgLook.surface-hi;
+                        border-width: 1px;
+                        border-color: PlLook.border;
+                        accessible-role: button;
+                        accessible-label: @tr("Close");
+                        accessible-action-default => { ConfigUi.close-editor(); }
+                        close-ta := TouchArea { mouse-cursor: pointer; clicked => { ConfigUi.close-editor(); } }
+                        Icon { source: Icons.x; size: 16px; tint: AgLook.fg-sub; }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: AgLook.rule; }
+            ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 16px;
+                    alignment: start;
+                    if !ConfigUi.is-new: Rectangle {
+                        border-radius: 10px;
+                        background: PlLook.card;
+                        border-width: 1px;
+                        border-color: PlLook.border;
+                        HorizontalLayout {
+                            padding: 14px;
+                            spacing: 12px;
+                            MetaCell {
+                                label: @tr("Scope");
+                                value: ConfigUi.agent == "harness" ? @tr("Overlay")
+                                    : ConfigUi.scope == "workspace" ? @tr("Workspace") : @tr("User (all projects)");
+                            }
+                            MetaCell {
+                                label: @tr("Source agent");
+                                value: Labels.agent-name(ConfigUi.agent);
+                                has-dot: true;
+                                dot-color: AgentsLook.color-of(ConfigUi.agent);
+                            }
+                            MetaCell {
+                                label: @tr("Health");
+                                value: root.grade != "" ? SkLook.grade-text(root.grade) : @tr("Not checked");
+                                has-dot: root.grade != "";
+                                dot-color: SkLook.grade-color(root.grade);
+                                value-color: root.grade != "" ? SkLook.grade-color(root.grade) : AgLook.muted;
+                            }
+                        }
+                    }
+                    if !ConfigUi.is-new && ConfigUi.raw-path != "": VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: @tr("Location");
+                            font-family: SetLook.font;
+                            font-size: SetLook.t-xs;
+                            font-weight: 600;
+                            color: AgLook.fg-sub;
+                        }
+                        Rectangle {
+                            border-radius: 10px;
+                            background: AgLook.cmd-bg;
+                            border-width: 1px;
+                            border-color: PlLook.border;
+                            HorizontalLayout {
+                                padding: 10px;
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                spacing: 10px;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: ConfigUi.raw-path;
+                                    font-family: SetLook.mono;
+                                    font-size: 12px + Theme.fs-delta;
+                                    color: AgLook.fg-sub;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                Rectangle {
+                                    width: open-lbl.preferred-width + 8px;
+                                    height: 22px;
+                                    accessible-role: button;
+                                    accessible-label: @tr("Open folder");
+                                    accessible-action-default => { ConfigUi.open-folder(ConfigUi.raw-path); }
+                                    open-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { ConfigUi.open-folder(ConfigUi.raw-path); }
+                                    }
+                                    open-lbl := Text {
+                                        text: @tr("Open folder");
+                                        font-family: SetLook.font;
+                                        font-size: 12px + Theme.fs-delta;
+                                        font-weight: 600;
+                                        color: open-ta.has-hover ? AgLook.accent-hover : AgLook.accent;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if !ConfigUi.is-new && (root.detail != "" || root.has-update): Rectangle {
+                        border-radius: 10px;
+                        background: PlLook.card;
+                        border-width: 1px;
+                        border-color: PlLook.border;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+                            if root.detail != "": HorizontalLayout {
+                                spacing: 8px;
+                                Icon {
+                                    source: root.grade == "good" ? Icons.circle-check : Icons.triangle-alert;
+                                    size: 15px;
+                                    tint: SkLook.grade-color(root.grade);
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.detail;
+                                    font-family: SetLook.font;
+                                    font-size: SetLook.t-xs;
+                                    color: root.grade == "poor" ? SetLook.danger : root.grade == "warning" ? Theme.warning : AgLook.fg-sub;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            if root.has-update: HorizontalLayout {
+                                spacing: 8px;
+                                Icon { source: Icons.circle-alert; size: 15px; tint: Theme.warning; }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: @tr("Catalog update available from google/skills. Opens diff first.");
+                                    font-family: SetLook.font;
+                                    font-size: SetLook.t-xs;
+                                    color: Theme.warning;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: @tr("SKILL.md");
+                            font-family: SetLook.font;
+                            font-size: SetLook.t-xs;
+                            font-weight: 600;
+                            color: AgLook.fg-sub;
+                            vertical-alignment: center;
+                        }
+                        SegmentedControl {
+                            label: @tr("Editor mode");
+                            options: [{ id: "form", label: @tr("Form") }, { id: "raw", label: @tr("Raw") }];
+                            current: ConfigUi.raw-mode ? "raw" : "form";
+                            select(id) => { ConfigUi.raw-mode = id == "raw"; }
+                        }
+                    }
+                    if !ConfigUi.raw-mode: VerticalLayout {
+                        spacing: 12px;
+                        for f in ConfigUi.form: FieldEditor { field: f; }
+                    }
+                    if ConfigUi.raw-mode: TextArea {
+                        height: 220px;
+                        label: @tr("Raw SKILL.md");
+                        text <=> ConfigUi.raw;
+                    }
+                    if ConfigUi.error != "": StatusLine { text: ConfigUi.error; error: true; }
+                    Text {
+                        text: @tr("Updating, editing, or removing a skill always opens a diff preview before writing changes to disk.");
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-xs;
+                        color: AgLook.muted;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: AgLook.rule; }
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-top: 16px;
+                padding-bottom: 16px;
+                spacing: 8px;
+                if !ConfigUi.is-new: AgButton {
+                    text: @tr("Remove");
+                    variant: "danger";
+                    h: 36px;
+                    pad-h: 12px;
+                    clicked => { ConfigUi.remove(ConfigUi.edit-name); }
+                }
+                if !ConfigUi.is-new && ConfigUi.agent != "harness": AgButton {
+                    text: @tr("Copy to Harness");
+                    variant: "ghost";
+                    h: 36px;
+                    pad-h: 10px;
+                    clicked => { ConfigUi.copy-to-harness(ConfigUi.edit-name); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if root.has-update: AgButton {
+                    text: @tr("Review update");
+                    variant: "secondary";
+                    h: 36px;
+                    pad-h: 12px;
+                    clicked => { SkillsUi.update(ConfigUi.edit-name); }
+                }
+                AgButton {
+                    text: @tr("Save");
+                    variant: "primary";
+                    h: 36px;
+                    pad-h: 16px;
+                    clicked => { ConfigUi.save(); }
+                }
+            }
+        }
+    }
+}

@@ -1,211 +1,121 @@
-// Skill marketplace list (spec skill-marketplace.md §3.3): catalog rows from google/skills with an installed
-// badge and Install / Update / Remove actions. Rendered by ConfigPage when the concept is "skill"; the installed
-// skills themselves stay in the grid below, so this page never writes a file — every action opens the diff first.
-import { Theme } from "../theme/tokens.slint";
-import { Icons, Spinner, Button } from "../components/controls.slint";
-import { SearchField, StatusLine, Badge, Switch } from "parts.slint";
-import { SkillsUi, SkillRow, SettingsUi } from "globals.slint";
+// Settings › Skills v1 (FigCraft frames 8706 / 9637 / 10023 / 10363): Installed rows with agent/scope/status
+// filters, google/skills Catalog with skill-reach health card, and right-docked detail/editor sheet.
+import { Icons, Spinner } from "../components/controls.slint";
+import { ConfigUi, SkillsUi } from "globals.slint";
+import { SearchField, StatusLine } from "parts.slint";
+import { SetLook } from "look.slint";
+import { AgLook } from "agents/ui_parts.slint";
+import { PlLook, PlTab } from "plugins/parts.slint";
+import { SkIconButton } from "skills/parts.slint";
+import { SkillsInstalled } from "skills/installed.slint";
+import { SkillsCatalog } from "skills/catalog.slint";
+import { SkillsSheet } from "skills/sheet.slint";
+export { SkillsSheet }
 
-component CatalogCard inherits Rectangle {
-    in property <SkillRow> item;
-    height: root.item.health != "" && root.item.health-detail != "" ? 152px : 118px;
-    clip: true;
-    border-radius: 10px;
-    border-width: 1px;
-    border-color: ta.has-hover ? Theme.border-hover : Theme.border;
-    background: ta.has-hover ? Theme.surface : Theme.card;
-    animate background, border-color { duration: Theme.dur-hover; }
-    ta := TouchArea {
-        enabled: !root.item.busy;
-    }
-    VerticalLayout {
-        padding: 14px;
-        spacing: 8px;
-        HorizontalLayout {
-            height: 18px;
-            spacing: 8px;
-            Text {
-                text: root.item.name;
-                font-size: 13px + Theme.fs-delta;
-                font-weight: Theme.weight-semibold;
-                color: Theme.foreground;
-                vertical-alignment: center;
-                overflow: elide;
-                horizontal-stretch: 1;
-            }
-            if root.item.group != "": Badge {
-                text: root.item.group;
-                tint: Theme.muted;
-            }
-            if root.item.installed: Badge {
-                text: root.item.update ? @tr("Update available") : @tr("Installed");
-                tint: root.item.update ? Theme.warning : Theme.success;
-            }
-            if root.item.health != "": Badge {
-                text: root.item.health == "good" ? @tr("Healthy") : root.item.health == "warning" ? @tr("Needs work") : @tr("Broken");
-                tint: root.item.health == "good" ? Theme.success : root.item.health == "warning" ? Theme.warning : Theme.destructive;
-            }
-        }
-        if root.item.health != "" && root.item.health-detail != "": Text {
-            text: root.item.health-detail;
-            font-size: 11px + Theme.fs-delta;
-            color: root.item.health == "good" ? Theme.foreground-subtle : Theme.warning;
-            wrap: word-wrap;
-            overflow: elide;
-            height: 26px;
-        }
-        Text {
-            text: root.item.description;
-            font-size: 12px + Theme.fs-delta;
-            color: Theme.foreground-subtlest;
-            wrap: word-wrap;
-            overflow: elide;
-            height: 30px;
-        }
-        HorizontalLayout {
-            height: 26px;
-            alignment: end;
-            spacing: 6px;
-            if root.item.busy: Spinner {
-                size: 14px;
-            }
-            if root.item.installed: Button {
-                text: @tr("Remove");
-                size: "xs";
-                variant: "ghost";
-                enabled: !root.item.busy;
-                clicked => {
-                    SkillsUi.remove(root.item.name);
-                }
-            }
-            if root.item.installed && root.item.update: Button {
-                text: @tr("Update");
-                size: "xs";
-                variant: "primary";
-                enabled: !root.item.busy;
-                clicked => {
-                    SkillsUi.update(root.item.name);
-                }
-            }
-            if !root.item.installed: Button {
-                text: @tr("Install");
-                size: "xs";
-                variant: "primary";
-                has-icon: true;
-                icon: Icons.download;
-                enabled: !root.item.busy;
-                clicked => {
-                    SkillsUi.install(root.item.name);
-                }
-            }
-        }
-    }
-}
+// Kept for backward compatibility if any caller still references SkillBrowse directly.
+export component SkillBrowse inherits SkillsCatalog { }
 
-export component SkillBrowse inherits VerticalLayout {
-    spacing: 12px;
+export component SkillsPage inherits VerticalLayout {
+    in property <bool> stacked;
+    property <bool> catalog: SkillsUi.view == "catalog";
+    property <int> catalog-total: SkillsUi.rows.length + SkillsUi.hidden;
+    spacing: 20px;
     HorizontalLayout {
-        height: 34px;
-        spacing: 8px;
-        SearchField {
-            height: 34px;
-            placeholder: SkillsUi.rows.length == 0 ? @tr("Search the skill catalog…") : @tr("Search {0} catalog entries…", SkillsUi.rows.length);
-            text <=> SkillsUi.query;
-            edited(q) => {
-                SkillsUi.search(q);
-            }
-        }
-        if SkillsUi.loading: Spinner {
-            size: 16px;
-        }
-        Button {
-            text: @tr("Refresh catalog");
-            size: "sm";
-            enabled: !SkillsUi.loading;
-            clicked => {
-                SkillsUi.refresh();
-            }
-        }
-        Button {
-            text: @tr("Check skills");
-            size: "sm";
-            enabled: !SkillsUi.checking;
-            clicked => {
-                SkillsUi.check-health();
-            }
-        }
-        if SkillsUi.health-grade != "": Badge {
-            text: @tr("{0} · average score {1}", SkillsUi.health-grade == "good" ? @tr("All healthy") : SkillsUi.health-grade == "warning" ? @tr("Some need work") : @tr("Some broken"), SkillsUi.health-score);
-            tint: SkillsUi.health-grade == "good" ? Theme.success : SkillsUi.health-grade == "warning" ? Theme.warning : Theme.destructive;
-        }
-    }
-    HorizontalLayout {
-        height: 24px;
-        spacing: 8px;
-        Switch {
-            label: @tr("Live check with skill-reach");
-            checked: SettingsUi.get-bool("skillHealth.liveCheck", SettingsUi.rev);
-            toggled(on) => {
-                SettingsUi.set-bool("skillHealth.liveCheck", on);
-                SkillsUi.check-health();
-            }
-        }
-        Text {
-            text: @tr("Live check with skill-reach (shows the command to run; uses your quota)");
-            font-size: 12px + Theme.fs-delta;
-            color: Theme.foreground-subtle;
-            vertical-alignment: center;
-            overflow: elide;
-            horizontal-stretch: 1;
-        }
-    }
-    if SkillsUi.live-command != "": Text {
-        text: SkillsUi.live-command;
-        font-family: "monospace";
-        font-size: 11px + Theme.fs-delta;
-        color: Theme.foreground-subtlest;
-        wrap: word-wrap;
-        max-height: 28px;
-        accessible-role: text;
-    }
-    if SkillsUi.rows.length == 0: Rectangle {
-        height: 120px;
-        border-radius: 12px;
-        border-width: 1px;
-        border-color: Theme.card-border;
-        background: Theme.card;
+        spacing: 10px;
         VerticalLayout {
-            alignment: center;
-            padding: 16px;
+            horizontal-stretch: 1;
             spacing: 6px;
             Text {
-                text: SkillsUi.loading ? @tr("Loading the catalog…") : SkillsUi.catalog-available ? @tr("No skill matches the search") : @tr("The catalog is not available offline");
-                font-size: Theme.ui-base;
-                color: Theme.foreground-subtle;
-                horizontal-alignment: center;
+                text: @tr("Skills");
+                font-family: SetLook.font;
+                font-size: SetLook.t-title;
+                font-weight: 600;
+                color: AgLook.fg;
             }
             Text {
-                text: SkillsUi.catalog-available ? @tr("Clear the search to see every catalog entry.") : @tr("Installed skills stay editable below.");
-                font-size: Theme.ui-sm;
-                color: Theme.muted;
-                horizontal-alignment: center;
+                text: root.catalog
+                    ? @tr("Browse community skills from google/skills. Every install, update, or removal previews a diff first.")
+                    : @tr("Reusable instructions and workflows loaded by your coding agents.");
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                color: AgLook.muted;
+                wrap: word-wrap;
+            }
+        }
+        if SkillsUi.checking || SkillsUi.loading: VerticalLayout { alignment: center; Spinner { size: 16px; } }
+        VerticalLayout {
+            alignment: start;
+            SkIconButton {
+                text: @tr("Check skills");
+                has-icon: true;
+                icon: Icons.shield-check;
+                enabled: !SkillsUi.checking;
+                clicked => { SkillsUi.check-health(); }
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            SkIconButton {
+                text: @tr("Add skill");
+                has-icon: true;
+                icon: Icons.plus;
+                primary: true;
+                enabled: ConfigUi.supported && ConfigUi.scope-supported;
+                clicked => { ConfigUi.create(); }
             }
         }
     }
-    if SkillsUi.rows.length > 0: VerticalLayout {
-        spacing: 8px;
-        for row in SkillsUi.rows: CatalogCard {
-            item: row;
+    HorizontalLayout {
+        spacing: 12px;
+        Rectangle {
+            height: 36px;
+            horizontal-stretch: 0;
+            border-radius: 10px;
+            background: PlLook.card;
+            border-width: 1px;
+            border-color: PlLook.border;
+            HorizontalLayout {
+                padding: 3px;
+                spacing: 2px;
+                PlTab {
+                    text: @tr("Installed");
+                    count: ConfigUi.total;
+                    active: !root.catalog;
+                    clicked => { SkillsUi.view = "installed"; }
+                }
+                PlTab {
+                    text: @tr("Catalog");
+                    count: root.catalog-total;
+                    active: root.catalog;
+                    clicked => { SkillsUi.view = "catalog"; }
+                }
+            }
+        }
+        if !root.catalog: SearchField {
+            horizontal-stretch: 1;
+            placeholder: ConfigUi.total == 0
+                ? @tr("Search installed skills by name, description, or path…")
+                : @tr("Search {0} installed skills by name, description, or path…", ConfigUi.total);
+            text <=> ConfigUi.query;
+            edited(q) => { ConfigUi.search(q); }
+        }
+        if root.catalog: SearchField {
+            horizontal-stretch: 1;
+            placeholder: root.catalog-total == 0
+                ? @tr("Search the skill catalog…")
+                : @tr("Search {0} catalog entries…", root.catalog-total);
+            text <=> SkillsUi.query;
+            edited(q) => { SkillsUi.search(q); }
+        }
+        if root.catalog: SkIconButton {
+            text: @tr("Refresh catalog");
+            has-icon: true;
+            icon: Icons.refresh-cw;
+            enabled: !SkillsUi.loading;
+            clicked => { SkillsUi.refresh(); }
         }
     }
-    if SkillsUi.hidden > 0: Text {
-        text: @tr("{0} more entries; type in the search box to narrow the list.", SkillsUi.hidden);
-        font-size: 12px + Theme.fs-delta;
-        color: Theme.muted;
-        horizontal-alignment: center;
-    }
-    StatusLine {
-        text: SkillsUi.status;
-        error: SkillsUi.status-error;
-    }
+    if !root.catalog: SkillsInstalled { stacked: root.stacked; }
+    if root.catalog: SkillsCatalog { }
+    StatusLine { text: SkillsUi.status; error: SkillsUi.status-error; }
 }

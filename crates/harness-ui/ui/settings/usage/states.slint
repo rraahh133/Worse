@@ -1,0 +1,145 @@
+// Usage page states: loading skeleton card, empty state (no subscription signed in), "Refreshing usage…" pill.
+import { Theme } from "../../theme/tokens.slint";
+import { Icon, Icons } from "../../components/controls.slint";
+import { ChatUi } from "../../chat/globals.slint";
+import { SettingsUi } from "../globals.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgButton } from "../agents/ui_parts.slint";
+import { UsageLook, UsageSkeleton } from "parts.slint";
+
+export component UsageRefreshingPill inherits Rectangle {
+    height: 28px;
+    horizontal-stretch: 0;
+    border-radius: 8px;
+    background: AgLook.surface-hi;
+    border-width: 1px;
+    border-color: AgLook.border;
+    accessible-role: text;
+    accessible-label: @tr("Refreshing usage…");
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.loader-circle;
+                size: 14px;
+                tint: AgLook.fg-sub;
+            }
+        }
+        Text {
+            text: @tr("Refreshing usage…");
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: AgLook.fg-sub;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+export component UsageSkeletonCard inherits Rectangle {
+    border-radius: 12px;
+    background: UsageLook.card;
+    border-width: 1px;
+    border-color: UsageLook.border;
+    accessible-role: text;
+    accessible-label: @tr("Loading usage");
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 10px;
+            UsageSkeleton { w: 24px; h: 24px; }
+            VerticalLayout {
+                alignment: center;
+                UsageSkeleton { w: 128px; h: 14px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                UsageSkeleton { w: 152px; h: 14px; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            UsageSkeleton { w: 72px; h: 20px; }
+        }
+        for row in 2: HorizontalLayout {
+            spacing: 16px;
+            UsageSkeleton { w: 140px; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                UsageSkeleton { w: 0; h: 6px; }
+            }
+            UsageSkeleton { w: 40px; }
+            UsageSkeleton { w: 120px; }
+        }
+    }
+}
+
+export component UsageEmptyState inherits Rectangle {
+    border-radius: 12px;
+    background: UsageLook.card;
+    border-width: 1px;
+    border-color: UsageLook.border;
+    VerticalLayout {
+        padding-top: 32px;
+        padding-bottom: 32px;
+        padding-left: 24px;
+        padding-right: 24px;
+        spacing: 12px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 44px;
+                height: 44px;
+                border-radius: 10px;
+                background: AgLook.surface-hi;
+                border-width: 1px;
+                border-color: AgLook.border;
+                Icon {
+                    source: Icons.clock;
+                    size: 20px;
+                    tint: AgLook.fg-sub;
+                }
+            }
+        }
+        Text {
+            text: @tr("No subscriptions signed in");
+            font-family: SetLook.font;
+            font-size: SetLook.t-lg;
+            font-weight: 600;
+            color: AgLook.fg;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: @tr("Sign in to Claude Code, Codex, or Antigravity in Agents to track plan limits and reset windows here. Custom API providers are billed directly and are not listed.");
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: AgLook.muted;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            padding-top: 6px;
+            AgButton {
+                text: @tr("Open Agents");
+                variant: "primary";
+                size: 14px + Theme.fs-delta;
+                clicked => {
+                    SettingsUi.open-page("agents");
+                }
+            }
+            AgButton {
+                text: @tr("Check again");
+                size: 14px + Theme.fs-delta;
+                clicked => {
+                    ChatUi.usage-action("refreshPlanNow");
+                }
+            }
+        }
+    }
+}

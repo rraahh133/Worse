@@ -1,0 +1,202 @@
+// Settings › Skills v1 primitives: health labels/colours, agent filter chip, centred state card.
+import { Theme } from "../../theme/tokens.slint";
+import { Icons, Icon } from "../../components/controls.slint";
+import { SetLook } from "../look.slint";
+import { AgLook } from "../agents/ui_parts.slint";
+import { AgentsLook } from "../agents/parts.slint";
+import { PlLook } from "../plugins/parts.slint";
+
+export global SkLook {
+    // grade: "good" | "warning" | "poor"
+    pure public function grade-text(grade: string) -> string {
+        if grade == "good" { return @tr("Healthy"); }
+        if grade == "warning" { return @tr("Needs work"); }
+        if grade == "poor" { return @tr("Broken"); }
+        return "";
+    }
+    pure public function grade-color(grade: string) -> color {
+        if grade == "warning" { return Theme.warning; }
+        if grade == "poor" { return SetLook.danger; }
+        return SetLook.success;
+    }
+    pure public function overall(grade: string) -> string {
+        if grade == "good" { return @tr("All healthy"); }
+        if grade == "warning" { return @tr("Some need work"); }
+        return @tr("Some broken");
+    }
+}
+
+// "• Claude Code 38" agent filter chip.
+export component SkAgentChip inherits Rectangle {
+    in property <string> agent-id;
+    in property <string> text;
+    in property <int> count: -1;
+    in property <bool> active;
+    callback clicked;
+    height: 32px;
+    horizontal-stretch: 0;
+    border-radius: 8px;
+    background: root.active ? AgLook.surface-hover : ta.has-hover ? AgLook.surface-hi : PlLook.card;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? AgLook.accent : root.active ? AgLook.border-ctl : AgLook.border;
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: AgentsLook.color-of(root.agent-id);
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            font-weight: root.active ? 600 : 500;
+            color: root.active ? AgLook.fg : AgLook.fg-sub;
+            vertical-alignment: center;
+        }
+        if root.count >= 0: Text {
+            text: root.count;
+            font-family: SetLook.mono;
+            font-size: 12px + Theme.fs-delta;
+            color: AgLook.muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Centred state card: icon tile, title, text, optional children (buttons, skeleton).
+export component SkIconButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    in property <length> h: 36px;
+    callback clicked;
+    height: root.h;
+    horizontal-stretch: 0;
+    border-radius: 10px;
+    background: !root.enabled ? (root.primary ? #1c1f24 : AgLook.surface-disabled)
+        : root.primary ? (ta.pressed ? AgLook.accent-pressed : ta.has-hover ? AgLook.accent-hover : AgLook.accent)
+        : (ta.pressed ? AgLook.surface-hover : ta.has-hover ? AgLook.surface-hover : AgLook.surface-hi);
+    border-width: fs.has-focus ? 2px : (root.primary && root.enabled ? 0px : 1px);
+    border-color: fs.has-focus ? AgLook.accent : !root.enabled ? #323742
+        : ta.has-hover ? AgLook.border-ctl-hover : AgLook.border-ctl;
+    animate background { duration: SetLook.dur; }
+    animate border-color { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 7px;
+        alignment: center;
+        if root.has-icon: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: 14px;
+                tint: !root.enabled ? AgLook.muted : root.primary ? AgLook.on-accent : AgLook.fg-sub;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            font-weight: 600;
+            color: !root.enabled ? AgLook.muted : root.primary ? AgLook.on-accent : AgLook.fg;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+export component SkStateCard inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: AgLook.fg-sub;
+    in property <string> title;
+    in property <string> text;
+    border-radius: 12px;
+    background: PlLook.card;
+    border-width: 1px;
+    border-color: PlLook.border;
+    VerticalLayout {
+        padding: 28px;
+        spacing: 10px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 10px;
+                background: AgLook.surface-hi;
+                border-width: 1px;
+                border-color: AgLook.border;
+                Icon { source: root.icon; size: 18px; tint: root.tint; }
+            }
+        }
+        Text {
+            text: root.title;
+            font-family: SetLook.font;
+            font-size: SetLook.t-md;
+            font-weight: 600;
+            color: AgLook.fg;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: AgLook.muted;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 4px;
+            @children
+        }
+    }
+}

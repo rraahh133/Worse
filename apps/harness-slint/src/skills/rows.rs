@@ -99,13 +99,81 @@ pub(super) fn push() {
         ui.set_status_error(s.status_error);
         ui.set_health_grade(s.health_grade.clone().into());
         ui.set_health_score(i32::try_from(s.health_score).unwrap_or(100));
+        ui.set_health_counts(health_counts(s).into());
         ui.set_checking(s.checking);
         ui.set_live_command(s.live_command.clone().into());
+        ui.set_rev(ui.get_rev().wrapping_add(1));
         if ui.get_query() != s.query.as_str() {
             ui.set_query(s.query.clone().into());
         }
         publish_summary(s);
     });
+}
+
+pub(super) fn health_of(name: &str) -> String {
+    STATE.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .and_then(|s| s.health.get(name))
+            .map(|(grade, _)| grade.clone())
+            .unwrap_or_default()
+    })
+}
+
+pub(super) fn health_detail_of(name: &str) -> String {
+    STATE.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .and_then(|s| s.health.get(name))
+            .map(|(_, detail)| detail.clone())
+            .unwrap_or_default()
+    })
+}
+
+pub(super) fn update_of(name: &str) -> bool {
+    STATE.with(|cell| {
+        cell.borrow().as_ref().is_some_and(|s| {
+            s.catalog
+                .iter()
+                .find(|entry| entry.name == name)
+                .is_some_and(|entry| stale(s, entry))
+        })
+    })
+}
+
+pub(super) fn installed_count(agent: &str) -> i32 {
+    STATE.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .and_then(|s| s.installed.get(agent))
+            .map_or(-1, |names| i32::try_from(names.len()).unwrap_or(i32::MAX))
+    })
+}
+
+fn health_counts(s: &State) -> String {
+    if s.health.is_empty() {
+        return String::new();
+    }
+    let (mut good, mut warn, mut poor) = (0usize, 0usize, 0usize);
+    for (grade, _) in s.health.values() {
+        match grade.as_str() {
+            "good" => good += 1,
+            "warning" => warn += 1,
+            "poor" => poor += 1,
+            _ => {}
+        }
+    }
+    let mut parts = Vec::new();
+    if good > 0 {
+        parts.push(format!("{good} healthy"));
+    }
+    if warn > 0 {
+        parts.push(format!("{warn} need work"));
+    }
+    if poor > 0 {
+        parts.push(format!("{poor} broken"));
+    }
+    parts.join(" · ")
 }
 
 /// Row for an installed skill that the catalog does not list (no group, no update check).

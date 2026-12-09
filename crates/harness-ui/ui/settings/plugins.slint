@@ -1,163 +1,127 @@
-// Settings › Plugins (docs/plans/plugins.md §2, docs/plans/connectors.md): a Claude-style "Customize" screen.
-// Connectors (remote MCP servers the user signs in to) and plugins (Claude Code marketplaces) are one list with one
-// search and one set of categories. State lives in `PluginsUi` (plugins_ui.slint), Rust is its only writer; this page only calls callbacks.
+// Settings › Plugins v1 (FigCraft Plugins frames 7667 / 7942 / 8260; docs/plans/plugins.md §2,
+// docs/plans/connectors.md): Installed list and Discover grid of connectors (remote MCP servers the user signs in to)
+// and plugins (Claude Code marketplaces). State lives in `PluginsUi` (plugins_ui.slint), Rust is its only writer.
 import { Theme } from "../theme/tokens.slint";
-import { Icons, Icon, Spinner, Button, MenuShell, MenuItem, Dialog } from "../components/controls.slint";
-import { PageHeader, Group, RowDivider, SearchField, TextField, Switch, Badge, StatusLine, SetButton } from "parts.slint";
-import { PluginsUi, PluginRow, ConnectorRow } from "plugins_ui.slint";
-import { PluginArt, Tile, RowMenu, ConnectorActions, ConnectorRowView, PluginActions, PluginRowView, ListHeader, CategoryChip, EmptyNote } from "plugins_rows.slint";
-import { AddMenu, AddConnectorDialog, ClientDialog, FigCraftDialog, PluginDetailView } from "plugins_dialogs.slint";
+import { Icons, Spinner, MenuItem } from "../components/controls.slint";
+import { SearchField, StatusLine } from "parts.slint";
+import { SetLook } from "look.slint";
+import { AgLook } from "agents/ui_parts.slint";
+import { PluginsUi } from "plugins_ui.slint";
+import { AddConnectorDialog, ClientDialog, FigCraftDialog } from "plugins_dialogs.slint";
+import { PlLook, PlTab, PlMenuButton } from "plugins/parts.slint";
+import { InstalledList } from "plugins/installed.slint";
+import { DiscoverView } from "plugins/discover.slint";
+import { MarketsView } from "plugins/markets.slint";
+import { PluginsSheet } from "plugins/sheet.slint";
+export { PluginsSheet }
 
 export component PluginsPage inherits Rectangle {
     in property <bool> stacked;
-    property <string> market-input;
+    property <int> installed: PluginsUi.connectors-yours.length + PluginsUi.yours.length;
+    property <int> discover: PluginsUi.connectors.length + PluginsUi.connectors-hidden + PluginsUi.rows.length + PluginsUi.hidden;
     VerticalLayout {
-        spacing: 14px;
+        spacing: 20px;
         HorizontalLayout {
-            spacing: 12px;
-            PageHeader {
+            spacing: 10px;
+            VerticalLayout {
                 horizontal-stretch: 1;
-                title: @tr("Plugins");
-                description: @tr("Connect apps and install plugins. Every agent gets them.");
+                spacing: 6px;
+                Text {
+                    text: @tr("Plugins");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-title;
+                    font-weight: 600;
+                    color: AgLook.fg;
+                }
+                Text {
+                    text: @tr("Connect apps and install plugins. Every agent gets them.");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-sm;
+                    color: AgLook.muted;
+                    wrap: word-wrap;
+                }
+            }
+            if PluginsUi.loading: VerticalLayout { alignment: center; Spinner { size: 16px; } }
+            VerticalLayout {
+                alignment: start;
+                PlMenuButton {
+                    has-icon: true;
+                    icon: Icons.ellipsis;
+                    label: @tr("More plugin options");
+                    items: 2;
+                    MenuItem {
+                        text: @tr("Manage marketplaces"); show-check: false;
+                        clicked => { PluginsUi.set-tab("marketplaces"); }
+                    }
+                    MenuItem { text: @tr("Refresh"); show-check: false; clicked => { PluginsUi.refresh(); } }
+                }
             }
             VerticalLayout {
                 alignment: start;
-                HorizontalLayout {
-                    spacing: 8px;
-                    if PluginsUi.loading: Spinner { size: 16px; }
-                    AddMenu {
-                        add-connector => { PluginsUi.add-open = true; }
-                        add-marketplace => { PluginsUi.set-section("plugins"); PluginsUi.set-tab("marketplaces"); }
+                PlMenuButton {
+                    text: @tr("Add plugin");
+                    has-icon: true;
+                    icon: Icons.plus;
+                    primary: true;
+                    items: 3;
+                    menu-width: 240px;
+                    MenuItem {
+                        text: @tr("Browse Discover"); show-check: false;
+                        clicked => { PluginsUi.set-tab(""); PluginsUi.view = "discover"; }
+                    }
+                    MenuItem { text: @tr("Add custom connector"); show-check: false; clicked => { PluginsUi.add-open = true; } }
+                    MenuItem {
+                        text: @tr("Add marketplace"); show-check: false;
+                        clicked => { PluginsUi.set-tab("marketplaces"); }
                     }
                 }
             }
         }
-        if PluginsUi.detail-open: PluginDetailView { }
-        if !PluginsUi.detail-open: VerticalLayout {
+        if PluginsUi.tab == "marketplaces": MarketsView { }
+        if PluginsUi.tab != "marketplaces": HorizontalLayout {
             spacing: 12px;
-            // 修复：顶部原来是两组分段控件 + 零散的 "Marketplaces" + 搜索框，高度不一；
-            // 现在只保留 Connectors/Plugins 一组、搜索框和一个 ⋯ 菜单，同一高度居中对齐。
-            HorizontalLayout {
-                height: 32px; spacing: 8px;
-                Rectangle { horizontal-stretch: 1; }
-                SearchField {
-                    width: 260px; height: 32px; horizontal-stretch: 0;
-                    placeholder: @tr("Search plugins…");
-                    text <=> PluginsUi.query;
-                    edited(q) => { PluginsUi.search(q); }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    RowMenu {
-                        label: @tr("More plugin options");
-                        items: 2;
-                        MenuItem {
-                            text: @tr("Manage marketplaces"); show-check: false;
-                            clicked => { PluginsUi.set-section("plugins"); PluginsUi.set-tab("marketplaces"); }
-                        }
-                        MenuItem { text: @tr("Refresh"); show-check: false; clicked => { PluginsUi.refresh(); } }
-                    }
-                }
-            }
-            if PluginsUi.tab != "marketplaces" && PluginsUi.categories.length > 0: Flickable {
-                height: 28px; content-width: chips.preferred-width; content-height: 28px;
-                chips := HorizontalLayout {
-                    spacing: 6px;
-                    CategoryChip { label: @tr("All"); active: PluginsUi.category == ""; clicked => { PluginsUi.set-category(""); } }
-                    for c in PluginsUi.categories: CategoryChip {
-                        label: c; active: PluginsUi.category == c; clicked => { PluginsUi.set-category(c); }
-                    }
-                }
-            }
-            // 修复：原来 Connectors / Plugins 分两个页签，用户分不清区别；现在合并成一个列表。
-            if PluginsUi.tab != "marketplaces": VerticalLayout {
-                spacing: 12px;
-                if PluginsUi.tab != "discover": VerticalLayout {
-                    spacing: 2px;
-                    ListHeader { title: @tr("Yours"); count: PluginsUi.connectors-yours.length + PluginsUi.yours.length; }
-                    if PluginsUi.connectors-yours.length + PluginsUi.yours.length == 0: EmptyNote {
-                        text: PluginsUi.loading ? @tr("Loading plugins…") : @tr("Nothing added yet.");
-                    }
-                    for c in PluginsUi.connectors-yours: ConnectorRowView { item: c; }
-                    for p in PluginsUi.yours: PluginRowView { item: p; }
-                }
-                if PluginsUi.tab != "yours": VerticalLayout {
-                    spacing: 2px;
-                    ListHeader {
-                        title: @tr("More you can add");
-                        count: PluginsUi.connectors.length + PluginsUi.connectors-hidden + PluginsUi.rows.length + PluginsUi.hidden;
-                        show-all: PluginsUi.connectors-hidden + PluginsUi.hidden > 0;
-                        total: PluginsUi.connectors.length + PluginsUi.connectors-hidden + PluginsUi.rows.length + PluginsUi.hidden;
-                        more => { PluginsUi.show-more(); }
-                    }
-                    if PluginsUi.connectors.length + PluginsUi.rows.length == 0: EmptyNote {
-                        text: PluginsUi.loading ? @tr("Loading plugins…") : @tr("No plugins match.");
-                    }
-                    for c in PluginsUi.connectors: ConnectorRowView { item: c; }
-                    for p in PluginsUi.rows: PluginRowView { item: p; }
-                }
-            }
-            if PluginsUi.tab == "marketplaces": VerticalLayout {
-                spacing: 12px;
+            Rectangle {
+                height: 36px;
+                horizontal-stretch: 0;
+                border-radius: 10px;
+                background: PlLook.card;
+                border-width: 1px;
+                border-color: PlLook.border;
                 HorizontalLayout {
-                    alignment: start;
-                    Button {
-                        text: @tr("Back to plugins"); size: "xs"; variant: "ghost";
-                        clicked => { PluginsUi.set-tab(""); }
+                    padding: 3px;
+                    spacing: 2px;
+                    PlTab {
+                        text: @tr("Installed"); count: root.installed; active: PluginsUi.view != "discover";
+                        clicked => { PluginsUi.view = "installed"; }
+                    }
+                    PlTab {
+                        text: @tr("Discover"); count: root.discover; active: PluginsUi.view == "discover";
+                        clicked => { PluginsUi.view = "discover"; }
                     }
                 }
-                Group {
-                    title: @tr("Configured marketplaces");
-                    for m[idx] in PluginsUi.markets: VerticalLayout {
-                        if idx > 0: RowDivider { }
-                        HorizontalLayout {
-                            padding: 12px; spacing: 12px;
-                            VerticalLayout {
-                                horizontal-stretch: 1; spacing: 3px;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    Text {
-                                        text: m.name != "" ? m.name : m.source;
-                                        font-size: Theme.ui-caption; font-weight: Theme.weight-medium; color: Theme.foreground; overflow: elide;
-                                    }
-                                    Text {
-                                        text: @tr("{0} plugins", m.count); font-size: Theme.ui-xs; color: Theme.muted;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                                Text { text: m.source; font-family: Theme.mono-font; font-size: Theme.ui-xs; color: Theme.muted; overflow: elide; }
-                                if m.error != "": Text { text: m.error; font-size: Theme.ui-xs; color: Theme.destructive; wrap: word-wrap; }
-                            }
-                            if !m.default: VerticalLayout {
-                                alignment: center;
-                                Button { text: @tr("Remove"); size: "xs"; variant: "ghost"; clicked => { PluginsUi.remove-market(m.source); } }
-                            }
-                        }
-                    }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    TextField {
-                        label: @tr("Marketplace source");
-                        placeholder: @tr("owner/repo, https://… git URL or local folder");
-                        text <=> root.market-input;
-                        accepted(src) => {
-                            if src != "" {
-                                PluginsUi.add-market(src);
-                                root.market-input = "";
-                            }
-                        }
-                    }
-                    Button {
-                        text: @tr("Add"); size: "sm"; variant: "primary"; enabled: root.market-input != "";
-                        clicked => {
-                            PluginsUi.add-market(root.market-input);
-                            root.market-input = "";
-                        }
-                    }
-                }
+            }
+            if !root.stacked && PluginsUi.view != "discover": Rectangle { horizontal-stretch: 1; }
+            SearchField {
+                max-width: PluginsUi.view == "discover" ? 10000px : 260px;
+                placeholder: PluginsUi.view == "discover"
+                    ? @tr("Search {0} plugins and connectors…", root.discover) : @tr("Search installed plugins…");
+                text <=> PluginsUi.query;
+                edited(q) => { PluginsUi.search(q); }
+            }
+            if PluginsUi.view != "discover": PlMenuButton {
+                text: PluginsUi.kind-filter == "connector" ? @tr("Connectors")
+                    : PluginsUi.kind-filter == "plugin" ? @tr("Plugins") : @tr("All types");
+                label: @tr("Filter by type");
+                chevron: true;
+                items: 3;
+                menu-width: 180px;
+                MenuItem { text: @tr("All types"); checked: PluginsUi.kind-filter == ""; clicked => { PluginsUi.kind-filter = ""; } }
+                MenuItem { text: @tr("Connectors"); checked: PluginsUi.kind-filter == "connector"; clicked => { PluginsUi.kind-filter = "connector"; } }
+                MenuItem { text: @tr("Plugins"); checked: PluginsUi.kind-filter == "plugin"; clicked => { PluginsUi.kind-filter = "plugin"; } }
             }
         }
+        if PluginsUi.tab != "marketplaces" && PluginsUi.view != "discover": InstalledList { }
+        if PluginsUi.tab != "marketplaces" && PluginsUi.view == "discover": DiscoverView { stacked: root.stacked; }
         StatusLine { text: PluginsUi.status; error: PluginsUi.status-error; }
     }
 }

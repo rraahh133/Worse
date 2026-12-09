@@ -1,0 +1,46 @@
+// Settings › Usage page state (FigCraft Usage frames 7138 / 7473). Rust (`src/plan_usage/groups.rs`) is the
+// only writer; the page reads groups and calls `ChatUi.usage-action` / `tick`.
+
+// tone: 0 healthy (green), 1 high use (amber), 2 near limit (red).
+export struct UsageBar {
+    label: string,
+    value: float,
+    pct: string,
+    reset: string,
+    tone: int,
+}
+
+// status: 0 Healthy, 1 High use, 2 Near limit, 3 Login expired, 4 Unavailable.
+export struct UsageAccount {
+    id: string,
+    name: string,
+    plan: string,
+    email: string,
+    status: int,
+    detail: string,
+    note: string,
+    codex: bool,
+    reset-count: int,
+    reset-eligible: bool,
+    bars: [UsageBar],
+}
+
+export struct UsageGroup {
+    id: string,
+    title: string,
+    note: string,
+    accounts: [UsageAccount],
+}
+
+export global UsageUi {
+    in property <[UsageGroup]> groups;
+    // A fetch is queued or running.
+    in property <bool> loading;
+    // The Codex saved reset is being redeemed or checked.
+    in property <bool> redeeming;
+    // At least one fetch finished since start.
+    in property <bool> fetched;
+    // "Updated 14s ago"; refreshed by `tick` while the page is open.
+    in property <string> updated;
+    callback tick();
+}

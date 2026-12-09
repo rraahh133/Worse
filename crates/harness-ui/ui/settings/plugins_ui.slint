@@ -87,7 +87,53 @@ export struct ConnectorRow {
     note-error: bool,
 }
 
+// One Discover card (connector or plugin), built by `src/plugins/cards.rs` from `connectors` + `rows`.
+export struct PluginCard {
+    // "connector" | "plugin"
+    kind: string,
+    // Connector id or plugin key.
+    id: string,
+    title: string,
+    // "Connector · Google", "Plugin · Harness"
+    meta: string,
+    description: string,
+    category: string,
+    icon: image,
+    has-icon: bool,
+    verified: bool,
+    busy: bool,
+    // Plugins: Harness can install it. Connectors: always true.
+    installable: bool,
+    // Connectors: public server ("Add" instead of "Connect").
+    public: bool,
+    note: string,
+    note-error: bool,
+}
+
+// Two cards per grid row (`has-right` false on an odd last row).
+export struct PluginCardPair {
+    left: PluginCard,
+    right: PluginCard,
+    has-right: bool,
+}
+
 export global PluginsUi {
+    // ---- v1 page (FigCraft Plugins frames 7667 / 7942 / 8260); UI-only view state.
+    // "installed" | "discover"
+    in-out property <string> view: "installed";
+    // Installed list filter: "" all types | "connector" | "plugin".
+    in-out property <string> kind-filter;
+    // Discover grid of `connectors` + `rows`, two per row.
+    in property <[PluginCardPair]> discover-pairs;
+    // Categories split for the chip row: the first few, the rest behind "More (n)".
+    in property <[string]> category-head;
+    in property <[string]> category-tail;
+    // Connector detail sheet (plugins use `detail-open` / `detail`).
+    in-out property <bool> sheet-connector-open;
+    in-out property <ConnectorRow> sheet-connector;
+    // Opens the connector sheet for an id (Rust looks the row up).
+    callback open-connector(string);
+
     // Top switch: "connectors" | "plugins"
     in-out property <string> section: "connectors";
     // "" = both lists (Yours, then More you can add) | "yours" | "discover" | "marketplaces" (plugins only)

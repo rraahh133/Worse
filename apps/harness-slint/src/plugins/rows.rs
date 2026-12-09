@@ -303,6 +303,7 @@ pub(super) fn push() {
             ui.set_loading(s.loading);
             ui.set_status(sv(&s.status));
             ui.set_status_error(s.status_error);
+            super::cards::push(&ui);
             return;
         }
         let all = all_rows(s);
@@ -383,5 +384,6 @@ pub(super) fn push() {
         ui.set_markets(ModelRc::new(VecModel::from(markets)));
         ui.set_tab(sv(&s.tab));
         ui.set_section(sv(&s.section));
+        super::cards::push(&ui);
     });
 }

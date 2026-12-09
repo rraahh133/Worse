@@ -1,0 +1,159 @@
+// Body blocks of the Plugins detail sheet: fact card, components list (plugins), access / storage note.
+import { Theme } from "../../theme/tokens.slint";
+import { Icons, Icon } from "../../components/controls.slint";
+import { SetLook } from "../look.slint";
+import { AgLook } from "../agents/ui_parts.slint";
+import { PluginsUi } from "../plugins_ui.slint";
+import { PlLook } from "parts.slint";
+
+component Fact inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> mono;
+    horizontal-stretch: 1;
+    spacing: 4px;
+    Text { text: root.label; font-family: SetLook.font; font-size: 12px + Theme.fs-delta; color: AgLook.muted; }
+    Text {
+        text: root.value;
+        font-family: root.mono ? SetLook.mono : SetLook.font;
+        font-size: SetLook.t-xs;
+        font-weight: root.mono ? 700 : 600;
+        color: AgLook.fg;
+        overflow: elide;
+    }
+}
+
+export component SheetFacts inherits Rectangle {
+    in property <bool> plugin;
+    property <string> auth: PluginsUi.sheet-connector.public ? @tr("None (public)")
+        : PluginsUi.sheet-connector.own-client ? @tr("OAuth 2.0 · own app") : @tr("OAuth 2.0");
+    border-radius: 10px;
+    background: AgLook.surface-hi.with-alpha(0.5);
+    border-width: 1px;
+    border-color: PlLook.border;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 16px;
+            Fact {
+                label: @tr("Publisher");
+                value: root.plugin
+                    ? (PluginsUi.detail.author != "" ? PluginsUi.detail.author : PluginsUi.detail.marketplace)
+                    : PluginsUi.sheet-connector.publisher;
+            }
+            Fact {
+                label: root.plugin ? @tr("Version") : @tr("Auth method");
+                value: root.plugin ? (PluginsUi.detail.version != "" ? PluginsUi.detail.version : "-") : root.auth;
+            }
+            Fact {
+                label: @tr("Capabilities");
+                value: root.plugin ? @tr("{0} components", PluginsUi.parts.length) : @tr("Remote MCP");
+                mono: root.plugin;
+            }
+        }
+        if !root.plugin && PluginsUi.sheet-connector.url != "": Fact {
+            label: @tr("Server");
+            value: PluginsUi.sheet-connector.url;
+            mono: true;
+        }
+    }
+}
+
+export component SheetParts inherits VerticalLayout {
+    pure function kind-label(k: string) -> string {
+        if k == "skill" { return @tr("Skill"); }
+        if k == "command" { return @tr("Command"); }
+        if k == "subagent" { return @tr("Subagent"); }
+        if k == "mcp" { return @tr("MCP server"); }
+        if k == "hook" { return @tr("Hook"); }
+        if k == "lsp" { return @tr("Language server"); }
+        return k;
+    }
+    spacing: 10px;
+    if PluginsUi.parts.length > 0: Text {
+        text: @tr("Components exposed to agents");
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        font-weight: 600;
+        color: AgLook.fg-sub;
+    }
+    if PluginsUi.parts.length > 0: Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: PlLook.border;
+        clip: true;
+        VerticalLayout {
+            for part[i] in PluginsUi.parts: VerticalLayout {
+                if i > 0: Rectangle { height: 1px; background: AgLook.rule; }
+                HorizontalLayout {
+                    padding: 14px;
+                    padding-top: 11px;
+                    padding-bottom: 11px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        Text {
+                            text: part.name;
+                            font-family: SetLook.mono;
+                            font-size: SetLook.t-xs;
+                            font-weight: 700;
+                            color: AgLook.fg;
+                            overflow: elide;
+                        }
+                        if part.detail != "": Text {
+                            text: part.detail;
+                            font-family: SetLook.font;
+                            font-size: 12px + Theme.fs-delta;
+                            color: AgLook.muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                    Text {
+                        text: part.installed ? root.kind-label(part.kind) : @tr("{0} · not installed", root.kind-label(part.kind));
+                        font-family: SetLook.font;
+                        font-size: 12px + Theme.fs-delta;
+                        color: AgLook.muted;
+                    }
+                }
+            }
+        }
+    }
+    for line in PluginsUi.notes: Text {
+        text: line;
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+}
+
+export component SheetNote inherits Rectangle {
+    in property <bool> plugin;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: PlLook.border;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            Icon { source: Icons.shield-check; size: 16px; tint: SetLook.success; }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.plugin
+                ? (PluginsUi.detail.installed && PluginsUi.detail.reach != ""
+                    ? @tr("Reaches: {0}.", PluginsUi.detail.reach)
+                    : @tr("Every agent in Harness gets its skills, commands and MCP servers. Harness shows the file changes before writing them."))
+                : PluginsUi.sheet-connector.public
+                    ? @tr("Public server: no sign-in needed. Every agent in Harness gets its tools.")
+                    : @tr("Sign-in tokens are stored locally in Harness credentials. Every agent in Harness gets its tools without per-agent setup.");
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: AgLook.fg-sub;
+            wrap: word-wrap;
+        }
+    }
+}

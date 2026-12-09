@@ -1,4 +1,5 @@
 // M3 Switch (52x32dp with selected-icon thumb) and M3 Discrete Slider (snapping stops, 3dp focus ring).
+import { Theme } from "../../theme/tokens.slint";
 import { Icon, Icons } from "../../components/controls.slint";
 import { OrLook, OrIconButton, OrChip } from "./look.slint";
 
@@ -175,7 +176,7 @@ export component OrSlider inherits HorizontalLayout {
         Text {
             text: root.value;
             font-family: OrLook.font;
-            font-size: 15px;
+            font-size: 15px + Theme.fs-delta;
             font-weight: 600;
             color: OrLook.on-surface;
             horizontal-alignment: center;
@@ -200,7 +201,8 @@ export component OrStepper inherits HorizontalLayout {
     property <bool> unlimited: root.value >= OrLimit.unlimited;
     spacing: 8px;
     alignment: end;
-    Rectangle {
+    // 无上限时隐藏步进器，只留 "No limit" 芯片（原来 −/+ 和芯片重复显示 No limit）。
+    if !root.unlimited: Rectangle {
         height: 40px;
         border-radius: 20px;
         background: OrLook.surface-high;
@@ -214,14 +216,14 @@ export component OrStepper inherits HorizontalLayout {
                 label: @tr("Fewer {0}", root.label);
                 size: 32px;
                 icon-size: 16px;
-                enabled: root.unlimited || root.value > root.min-value;
-                clicked => { root.changed(root.unlimited ? OrLimit.after-unlimited : max(root.min-value, root.value - 1)); }
+                enabled: root.value > root.min-value;
+                clicked => { root.changed(max(root.min-value, root.value - 1)); }
             }
             Text {
                 min-width: 64px;
-                text: root.unlimited ? @tr("No limit") : root.unit == "" ? root.value : root.value + " " + root.unit;
+                text: root.unit == "" ? root.value : root.value + " " + root.unit;
                 font-family: OrLook.font;
-                font-size: 15px;
+                font-size: 15px + Theme.fs-delta;
                 font-weight: 600;
                 color: OrLook.on-surface;
                 horizontal-alignment: center;
@@ -233,7 +235,6 @@ export component OrStepper inherits HorizontalLayout {
                 label: @tr("More {0}", root.label);
                 size: 32px;
                 icon-size: 16px;
-                enabled: !root.unlimited;
                 clicked => { root.changed(root.value + 1); }
             }
         }

@@ -154,6 +154,8 @@ export component OrFab inherits Rectangle {
     in property <bool> enabled: true;
     callback clicked;
     height: 56px;
+    // 修复：FAB 没有自己的宽度，被拉伸到父元素全宽，盖住了左侧导航；宽度跟随内容。
+    width: fab-row.preferred-width;
     horizontal-stretch: 0;
     border-radius: 16px;
     background: !root.enabled ? OrLook.surface-highest
@@ -187,7 +189,7 @@ export component OrFab inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : default;
         clicked => { root.clicked(); }
     }
-    HorizontalLayout {
+    fab-row := HorizontalLayout {
         padding-left: 16px;
         padding-right: 20px;
         spacing: 12px;

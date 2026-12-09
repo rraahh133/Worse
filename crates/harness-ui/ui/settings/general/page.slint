@@ -1,10 +1,7 @@
 import { Theme } from "../../theme/tokens.slint";
-import { Look } from "../../theme/look.slint";
-import { ThinkGlyph, GlyphAnim, AsciiArt } from "../../components/ascii.slint";
-import { Button } from "../../components/controls.slint";
 import { SettingsUi } from "../globals.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, Stepper, RangeSlider, Select, SetButton, Pill, SegmentedControl, CapsLabel, Dot } from "../parts.slint";
-import { BoolRow, TextRow, SectionCaps, ThemeOption, Swatch, ThinkTile, FieldTile } from "./parts.slint";
+import { PageHeader, Group, RowDivider, SettingRow, Stepper, SetButton, SegmentedControl } from "../parts.slint";
+import { BoolRow, TextRow, SectionCaps } from "./parts.slint";
 import { BasicsGroup, StorageGroup } from "./page_groups.slint";
 
 export component GeneralPage inherits VerticalLayout {
@@ -15,12 +12,11 @@ export component GeneralPage inherits VerticalLayout {
     property <bool> moving: false;
     property <bool> confirm-move: false;
     property <string> version: SettingsUi.get-string("app.version", SettingsUi.rev);
-    spacing: 18px;
+    spacing: 24px;
     PageHeader {
         title: @tr("General");
         description: @tr("Language, send key, startup, live updates and notifications.");
     }
-    // Card · Basics
     BasicsGroup {
         stacked: root.stacked;
         update-ready: root.update-ready;
@@ -29,42 +25,49 @@ export component GeneralPage inherits VerticalLayout {
             root.restart-for-update();
         }
     }
-    // Card · Notifications
     Group {
+        unboxed: true;
         title: @tr("Notifications");
         note: @tr("Desktop");
         BoolRow {
             first: true;
+            flush: true;
             stacked: root.stacked;
             key: "notifications.taskDone";
             title: @tr("Subagent finished");
             description: @tr("When a delegated task completes.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "notifications.buildDone";
             title: @tr("Build finished");
             description: @tr("When cargo build or CI finishes.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "notifications.prReview";
             title: @tr("PR review requested");
             description: @tr("When a pull request asks for you.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "notifications.sound";
             title: @tr("Play sound");
             description: @tr("Play a short chime with notifications.");
         }
     }
-    // Card · Danger zone (no header: a single 66px row, pad 16).
-    Group {
+    // Right-aligned destructive action flush with all other trailing controls (v2 frame 01).
+    VerticalLayout {
+        spacing: 0px;
+        RowDivider { }
         SettingRow {
             first: true;
+            flush: true;
             stacked: root.stacked;
-            pad-y: 16px;
+            pad-y: 14px;
             title: @tr("Reset all settings to defaults");
             description: @tr("Projects, sessions and API keys are kept.");
             SetButton {
@@ -76,16 +79,16 @@ export component GeneralPage inherits VerticalLayout {
             }
         }
     }
-
-    // ---- Beyond the design: existing settings, kept below ----
     SectionCaps {
-        text: @tr("ADVANCED");
+        text: @tr("Advanced");
     }
     Group {
+        unboxed: true;
         title: @tr("Conversation");
         note: @tr("Chat view");
         SettingRow {
             first: true;
+            flush: true;
             stacked: root.stacked;
             title: @tr("Messages sent while running");
             description: @tr("Queue waits for the current turn; Steer sends to the running agent.");
@@ -99,30 +102,35 @@ export component GeneralPage inherits VerticalLayout {
             }
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.showReasoning";
             title: @tr("Show reasoning");
             description: @tr("Show the agent's thinking blocks in the conversation.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.showTodos";
             title: @tr("Show to-do lists");
             description: @tr("Show the agent's plan as a checklist.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.groupExploration";
             title: @tr("Group exploration steps");
             description: @tr("Collapse consecutive reads and searches into one row.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.groupTerminal";
             title: @tr("Group terminal commands");
             description: @tr("Collapse consecutive commands into one row.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.groupFileChanges";
             title: @tr("Group file changes");
@@ -130,10 +138,12 @@ export component GeneralPage inherits VerticalLayout {
         }
     }
     Group {
+        unboxed: true;
         title: @tr("Research");
         note: @tr("Deep research reports");
         BoolRow {
             first: true;
+            flush: true;
             stacked: root.stacked;
             key: "research.factCheck";
             title: @tr("Fact-check reports");
@@ -141,16 +151,19 @@ export component GeneralPage inherits VerticalLayout {
         }
     }
     Group {
+        unboxed: true;
         title: @tr("Terminal");
         note: @tr("Integrated terminals");
         BoolRow {
             first: true;
+            flush: true;
             stacked: root.stacked;
             key: "general.terminal.inheritSystemProfile";
             title: @tr("Use the system shell profile");
             description: @tr("Load your login shell profile (PATH, aliases) in integrated terminals.");
         }
         TextRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.terminal.fontFamily";
             title: @tr("Terminal font");
@@ -158,6 +171,7 @@ export component GeneralPage inherits VerticalLayout {
             placeholder: Theme.mono-font;
         }
         SettingRow {
+            flush: true;
             stacked: root.stacked;
             title: @tr("Terminal font size");
             description: @tr("Text size in integrated terminals.");
@@ -173,6 +187,7 @@ export component GeneralPage inherits VerticalLayout {
             }
         }
         TextRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.terminal.shell";
             title: @tr("Integrated shell");
@@ -182,10 +197,12 @@ export component GeneralPage inherits VerticalLayout {
         }
     }
     Group {
+        unboxed: true;
         title: @tr("Network");
         note: @tr("New agents only");
         TextRow {
             first: true;
+            flush: true;
             stacked: root.stacked;
             key: "general.proxy.httpProxy";
             title: @tr("HTTP proxy");
@@ -194,6 +211,7 @@ export component GeneralPage inherits VerticalLayout {
             mono: true;
         }
         TextRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.proxy.noProxy";
             title: @tr("No proxy");
@@ -201,6 +219,7 @@ export component GeneralPage inherits VerticalLayout {
             mono: true;
         }
         TextRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.proxy.caCertPath";
             title: @tr("CA certificate");
@@ -210,34 +229,40 @@ export component GeneralPage inherits VerticalLayout {
         }
     }
     Group {
+        unboxed: true;
         title: @tr("System");
         note: @tr("Window and power");
         BoolRow {
             first: true;
+            flush: true;
             stacked: root.stacked;
             key: "general.gpuRendering";
             title: @tr("GPU rendering");
             description: @tr("Draw with the GPU: smoother on very large screens and with animated wallpapers, at about 170 MB more memory. Off draws on the CPU and repaints only what changed. Restart Harness to apply.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "notifications.closeToTray";
             title: @tr("Keep running in the tray when closed");
             description: @tr("Closing the window hides Harness instead of quitting.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "notifications.keepAwake";
             title: @tr("Keep the computer awake while agents run");
             description: @tr("Prevents sleep while any session is working.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "general.autoArchive";
             title: @tr("Archive inactive sessions automatically");
             description: @tr("Moves idle sessions to the archive.");
         }
         SettingRow {
+            flush: true;
             stacked: root.stacked;
             enabled: SettingsUi.get-bool("general.autoArchive", SettingsUi.rev);
             title: @tr("Archive after");

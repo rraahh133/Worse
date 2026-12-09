@@ -1,0 +1,242 @@
+// Settings v2 left navigation panel: 232px compact sidebar (header + Ctrl+, keycap, search, hairline-grouped
+// nav items, version/update footer) and 56px collapsed icon rail with expand toggle.
+import { ScrollView } from "std-widgets.slint";
+import { ThinScrollbar } from "../components/thin_scrollbar.slint";
+import { Icon, Icons, IconButton } from "../components/controls.slint";
+import { SettingsUi } from "globals.slint";
+import { SetLook } from "look.slint";
+import { Nav, NavSearchField } from "./shell_nav.slint";
+
+export component SettingsSidebar inherits Rectangle {
+    in property <bool> rail-mode;
+    in property <bool> show-full-list;
+    in property <bool> compact-window;
+    in property <bool> narrow;
+    in property <string> version;
+    in property <bool> update-ready;
+    callback toggle-expand(bool);
+    callback close();
+    callback restart-for-update();
+    callback picked(string);
+    background: SetLook.sidebar;
+    VerticalLayout {
+        padding-top: 16px;
+        padding-bottom: 14px;
+        padding-left: root.rail-mode ? 10px : 12px;
+        padding-right: root.rail-mode ? 10px : 12px;
+        spacing: 10px;
+        if !root.rail-mode: HorizontalLayout {
+            height: 26px;
+            padding-left: 8px;
+            padding-right: 4px;
+            spacing: 8px;
+            alignment: space-between;
+            Text {
+                text: @tr("Settings");
+                font-family: SetLook.font;
+                font-size: SetLook.t-md;
+                font-weight: 600;
+                color: SetLook.fg;
+                vertical-alignment: center;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: end;
+                Rectangle {
+                    height: 22px;
+                    width: kbd-t.preferred-width + 12px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 6px;
+                    background: SetLook.surface-high;
+                    border-width: 1px;
+                    border-color: SetLook.hairline;
+                    kbd-t := Text {
+                        text: "Ctrl+,";
+                        font-family: SetLook.mono;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.muted;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+                if root.compact-window && !root.show-full-list: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.panel-left;
+                    label: @tr("Collapse sidebar");
+                    size: 26px;
+                    icon-size: 14px;
+                    clicked => {
+                        root.toggle-expand(false);
+                    }
+                }
+                if root.show-full-list: IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.x;
+                    label: @tr("Close settings");
+                    size: 26px;
+                    icon-size: 14px;
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+        }
+        if !root.rail-mode: NavSearchField { }
+        if root.rail-mode: VerticalLayout {
+            spacing: 6px;
+            Rectangle {
+                height: 32px;
+                border-radius: SetLook.r-sm;
+                background: exp-ta.has-hover ? SetLook.hover : SetLook.input-search;
+                border-width: 1px;
+                border-color: SetLook.hairline;
+                accessible-role: button;
+                accessible-label: @tr("Expand sidebar");
+                accessible-action-default => {
+                    if root.narrow {
+                        SettingsUi.narrow-nav = true;
+                    } else {
+                        root.toggle-expand(true);
+                    }
+                }
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.panel-left;
+                    size: 14px;
+                    tint: SetLook.fg-nav;
+                }
+                exp-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if root.narrow {
+                            SettingsUi.narrow-nav = true;
+                        } else {
+                            root.toggle-expand(true);
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                height: 32px;
+                border-radius: SetLook.r-sm;
+                background: srch-ta.has-hover ? SetLook.hover : transparent;
+                accessible-role: button;
+                accessible-label: @tr("Search settings");
+                accessible-action-default => {
+                    if root.narrow {
+                        SettingsUi.narrow-nav = true;
+                    } else {
+                        root.toggle-expand(true);
+                    }
+                }
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.search;
+                    size: 14px;
+                    tint: SetLook.muted;
+                }
+                srch-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if root.narrow {
+                            SettingsUi.narrow-nav = true;
+                        } else {
+                            root.toggle-expand(true);
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: SetLook.hairline;
+            }
+        }
+        nav-area := TouchArea {
+            vertical-stretch: 1;
+            nav-scroll := ScrollView {
+                width: parent.width;
+                height: parent.height;
+                vertical-scrollbar-policy: always-off;
+                content-height: max(self.visible-height, nav.preferred-height);
+                nav := Nav {
+                    width: parent.width - (self.preferred-height > nav-scroll.visible-height ? 6px : 0px);
+                    height: max(parent.height, self.preferred-height);
+                    rail: root.rail-mode;
+                    list-mode: root.show-full-list;
+                    picked(id) => {
+                        root.picked(id);
+                    }
+                }
+            }
+            ThinScrollbar {
+                x: parent.width - self.width;
+                height: parent.height;
+                content-y <=> nav-scroll.content-y;
+                content-height: nav-scroll.content-height;
+                visible-height: nav-scroll.visible-height;
+                active: nav-area.has-hover;
+            }
+        }
+        if !root.rail-mode && (root.version != "" || root.update-ready): Rectangle {
+            height: 24px;
+            border-radius: SetLook.r-xs;
+            background: root.update-ready && foot-ta.has-hover ? SetLook.hover : transparent;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 6px;
+                alignment: start;
+                if root.update-ready: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: SetLook.accent;
+                    }
+                }
+                Text {
+                    text: root.version != "" && root.update-ready ? "v" + root.version + " · " + @tr("New build ready")
+                        : root.update-ready ? @tr("New build ready")
+                        : "v" + root.version;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: root.update-ready ? SetLook.fg-nav : SetLook.muted;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            foot-ta := TouchArea {
+                enabled: root.update-ready;
+                mouse-cursor: root.update-ready ? pointer : default;
+                clicked => {
+                    root.restart-for-update();
+                }
+            }
+        }
+        if root.rail-mode && (root.version != "" || root.update-ready): VerticalLayout {
+            spacing: 4px;
+            alignment: center;
+            if root.update-ready: HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: SetLook.accent;
+                }
+            }
+            if root.version != "": Text {
+                text: root.version;
+                font-family: SetLook.mono;
+                font-size: 10px;
+                color: SetLook.muted;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}

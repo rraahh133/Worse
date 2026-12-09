@@ -1,11 +1,12 @@
 //! `State` core: install/teardown, worker requests, status line, snapshots, page switching, reset.
 
 use super::entry::concept_of;
+use super::nav::nav_entries;
 use super::util::parse_hex;
 use super::{
     model, mpsc, snap, sv, values, with_state, After, AgentsUi, AppWindow, Arc, ComponentHandle,
-    ConfigUi, DocUi, HashMap, HashSet, Keymap, Language, NavEntry, Path, PathBuf, ProjectsUi, Req,
-    Settings, SettingsUi, SharedString, State, Theme, Value, KEYMAP, NAV, ROW_PAGE, SNAP, STATE,
+    ConfigUi, DocUi, HashMap, HashSet, Keymap, Language, Path, PathBuf, ProjectsUi, Req, Settings,
+    SettingsUi, SharedString, State, Theme, Value, KEYMAP, ROW_PAGE, SNAP, STATE,
 };
 
 /// Bundle for the stored language; `system` follows the OS locale.
@@ -259,14 +260,8 @@ pub fn install(
     data_dir: &Path,
 ) {
     let ui = window.global::<SettingsUi>();
-    ui.set_nav(model(
-        NAV.iter()
-            .map(|(id, group)| NavEntry {
-                id: sv(id),
-                group: *group,
-            })
-            .collect(),
-    ));
+    ui.set_nav_query(SharedString::new());
+    ui.set_nav(model(nav_entries("")));
     ui.set_data_dir(sv(data_dir.display().to_string()));
     let state = State {
         window: window.clone_strong(),
@@ -344,6 +339,9 @@ pub(super) fn wire(window: &AppWindow) {
     ui.on_set_int(|key, n| with_state(|s| s.patch(&key, Value::from(n))));
     ui.on_set_string(|key, text| with_state(|s| s.patch(&key, Value::from(text.as_str()))));
     ui.on_open_page(|id| with_state(|s| s.open_page(&id)));
+    ui.on_search_nav(|query| with_state(|s| s.search_nav(&query)));
+    ui.on_open_first_nav(|| with_state(State::open_first_nav));
+    ui.on_clear_status(|| with_state(|s| s.status("", false)));
     ui.on_reset_settings(|| with_state(|s| reset_settings(s)));
     ui.on_relocate_data_dir(|target| {
         with_state(|s| {

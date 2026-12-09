@@ -1,47 +1,132 @@
-// Settings › Appearance › Background: the wallpaper (an image, a video, or Clear = the desktop seen through
-// a transparent window), its blur and the dim veil. Rust mirrors the values into `Look` (src/wallpaper.rs,
-// src/settings/state.rs); Clear takes effect after a restart (the window is created transparent).
+// Settings › Appearance › Background: tonal wallpaper row with live 72x48 preview thumbnail
+// (Settings v2 frame 03), plus Blur and Dim sliders.
 import { Look } from "../../theme/look.slint";
+import { Icon, Icons } from "../../components/controls.slint";
 import { SettingsUi } from "../globals.slint";
+import { SetLook } from "../look.slint";
 import { SettingRow, RangeSlider, SetButton } from "../parts.slint";
 
 export component WallpaperRows inherits VerticalLayout {
     in property <bool> stacked;
     property <bool> clear-wanted: SettingsUi.get-bool("appearance.windowClear", SettingsUi.rev);
-    SettingRow {
-        stacked: root.stacked;
-        wide: true;
-        pad-y: 10px;
-        title: @tr("Wallpaper");
-        description: root.clear-wanted ? (Look.window-clear ? @tr("Clear: the desktop shows through Harness. Dim sets how much of the theme colour lies over it; GPU rendering is used.") : @tr("Clear: restart Harness to make the window see-through.")) : Look.wallpaper-note == "loading" ? @tr("Loading…") : Look.wallpaper-note != "" ? @tr("Could not load: {}", Look.wallpaper-note) : Look.wallpaper-name != "" ? (Look.wallpaper-animated ? @tr("{} · animated: the whole window repaints for every frame, so it costs CPU. It pauses while the window is not focused; GPU rendering (General) makes it cheap.", Look.wallpaper-name) : Look.wallpaper-name) : @tr("A picture (PNG, JPG, WebP), an animated GIF / WebP or a looping video (MP4, WebM, MOV; needs ffmpeg) behind the whole window.");
-        HorizontalLayout {
-            spacing: 8px;
-            alignment: end;
-            if Look.wallpaper-name != "" && !root.clear-wanted: SetButton {
-                text: @tr("Remove");
-                variant: "ghost";
-                clicked => {
-                    Look.clear-wallpaper();
+    property <string> summary: root.clear-wanted
+        ? (Look.window-clear ? @tr("Clear: desktop shows through Harness") : @tr("Clear: restart Harness to apply"))
+        : Look.wallpaper-note == "loading" ? @tr("Loading…")
+        : Look.wallpaper-note != "" ? @tr("Could not load: {}", Look.wallpaper-note)
+        : Look.wallpaper-name != "" ? (Look.wallpaper-animated ? @tr("{} · animated", Look.wallpaper-name) : Look.wallpaper-name)
+        : @tr("PNG, JPG, WebP, animated GIF or video behind the window.");
+    spacing: 4px;
+    // Tonal Wallpaper row with live thumbnail from Look.wallpaper.
+    Rectangle {
+        border-radius: SetLook.r-md;
+        background: SetLook.wallpaper-row;
+        border-width: 1px;
+        border-color: SetLook.hairline-soft;
+        VerticalLayout {
+            padding: 12px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+                // 72x48 preview thumbnail.
+                Rectangle {
+                    width: 72px;
+                    height: 48px;
+                    border-radius: SetLook.r-sm;
+                    background: #181d26;
+                    border-width: 1px;
+                    border-color: SetLook.hairline-strong;
+                    clip: true;
+                    if Look.has-wallpaper && !root.clear-wanted: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: Look.wallpaper;
+                        image-fit: cover;
+                    }
+                    if !Look.has-wallpaper || root.clear-wanted: Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.palette;
+                        size: 18px;
+                        tint: SetLook.muted;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: @tr("Wallpaper");
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-md;
+                        font-weight: 500;
+                        color: SetLook.fg;
+                    }
+                    Text {
+                        text: root.summary;
+                        font-family: Look.wallpaper-name != "" && !root.clear-wanted ? SetLook.mono : SetLook.font;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.muted;
+                        wrap: word-wrap;
+                    }
+                }
+                if !root.stacked: HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    y: (parent.height - self.height) / 2;
+                    if Look.wallpaper-name != "" && !root.clear-wanted: SetButton {
+                        text: @tr("Remove");
+                        variant: "ghost";
+                        clicked => {
+                            Look.clear-wallpaper();
+                        }
+                    }
+                    SetButton {
+                        text: @tr("Clear");
+                        variant: root.clear-wanted ? "primary" : "secondary";
+                        clicked => {
+                            SettingsUi.set-bool("appearance.windowClear", !root.clear-wanted);
+                        }
+                    }
+                    SetButton {
+                        text: @tr("Choose image…");
+                        clicked => {
+                            SettingsUi.set-bool("appearance.windowClear", false);
+                            Look.pick-wallpaper();
+                        }
+                    }
                 }
             }
-            // Clear: a see-through window, the desktop instead of a wallpaper.
-            SetButton {
-                text: @tr("Clear");
-                variant: root.clear-wanted ? "primary" : "secondary";
-                clicked => {
-                    SettingsUi.set-bool("appearance.windowClear", !root.clear-wanted);
+            if root.stacked: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                if Look.wallpaper-name != "" && !root.clear-wanted: SetButton {
+                    text: @tr("Remove");
+                    variant: "ghost";
+                    clicked => {
+                        Look.clear-wallpaper();
+                    }
                 }
-            }
-            SetButton {
-                text: @tr("Choose image…");
-                clicked => {
-                    SettingsUi.set-bool("appearance.windowClear", false);
-                    Look.pick-wallpaper();
+                SetButton {
+                    text: @tr("Clear");
+                    variant: root.clear-wanted ? "primary" : "secondary";
+                    clicked => {
+                        SettingsUi.set-bool("appearance.windowClear", !root.clear-wanted);
+                    }
+                }
+                SetButton {
+                    text: @tr("Choose image…");
+                    clicked => {
+                        SettingsUi.set-bool("appearance.windowClear", false);
+                        Look.pick-wallpaper();
+                    }
                 }
             }
         }
     }
     SettingRow {
+        first: true;
+        flush: true;
         stacked: root.stacked;
         wide: true;
         pad-y: 10px;
@@ -58,11 +143,12 @@ export component WallpaperRows inherits VerticalLayout {
         }
     }
     SettingRow {
+        flush: true;
         stacked: root.stacked;
         wide: true;
         pad-y: 10px;
         title: @tr("Dim");
-        description: @tr("How much of the theme colour covers the wallpaper or, with Clear, the desktop: darker in dark mode, lighter in light mode.");
+        description: @tr("How much of the theme colour covers the wallpaper or, with Clear, the desktop.");
         RangeSlider {
             label: @tr("Dim");
             value: SettingsUi.get-int("appearance.wallpaperDim", SettingsUi.rev);

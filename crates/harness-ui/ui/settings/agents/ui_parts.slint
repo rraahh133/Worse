@@ -2,32 +2,33 @@
 // unified status indicator, keyboard-focusable buttons/switch with 2px lime focus ring, minimal motion (<=100ms).
 import { Theme } from "../../theme/tokens.slint";
 import { AgentLogo, AgentMark } from "../../components/agent_logo.slint";
+import { SetLook } from "../look.slint";
 import { AgentsLook } from "./parts.slint";
 
 export global AgLook {
-    out property <string> font: "Nunito Sans";
-    out property <string> mono: Theme.art-font;
-    out property <duration> dur: Theme.reduce-motion ? 0ms : 100ms;
+    out property <string> font: SetLook.font;
+    out property <string> mono: SetLook.mono;
+    out property <duration> dur: SetLook.dur;
 
-    out property <color> canvas: Theme.dark ? #08090a : Theme.canvas;
+    out property <color> canvas: SetLook.canvas;
     out property <color> surface: Theme.dark ? #131518 : #ffffff;
     out property <color> surface-hi: Theme.dark ? #1b1e23 : #f2f1ed;
     out property <color> surface-hover: Theme.dark ? #262b33 : #e8e7e2;
     out property <color> surface-sel: Theme.dark ? #192014 : #edf5d5;
     out property <color> row-active: Theme.dark ? #171d14 : #eff6da;
-    out property <color> surface-disabled: Theme.dark ? #0f1114 : #f4f3ef;
+    out property <color> surface-disabled: SetLook.surface-low;
     out property <color> cmd-bg: Theme.dark ? #0c0e11 : #f2f1ed;
     out property <color> border: Theme.dark ? #232730 : #1a1b1d1c;
     out property <color> border-ctl: Theme.dark ? #585d68 : #6e727c;
     out property <color> border-ctl-hover: Theme.dark ? #787e8c : #464952;
     out property <color> rule: Theme.dark ? #1f232b : #1a1b1d14;
-    out property <color> fg: Theme.foreground;
+    out property <color> fg: SetLook.fg;
     out property <color> fg-sub: Theme.dark ? #c8cad0 : #3a3c42;
-    out property <color> muted: Theme.muted;
-    out property <color> accent: Theme.accent-fill;
-    out property <color> on-accent: Theme.on-accent;
-    out property <color> accent-hover: Theme.dark ? #d7f672 : Theme.accent-fill;
-    out property <color> accent-pressed: Theme.dark ? #b2da38 : Theme.accent-fill;
+    out property <color> muted: SetLook.muted;
+    out property <color> accent: SetLook.accent;
+    out property <color> on-accent: SetLook.on-accent;
+    out property <color> accent-hover: SetLook.accent-hover;
+    out property <color> accent-pressed: SetLook.accent-pressed;
     out property <color> accent-line: Theme.dark ? #c8f04a66 : Theme.accent-line;
     out property <color> tag-bg: Theme.dark ? #242f18 : #e3f0be;
 }

@@ -1,4 +1,5 @@
 import { Theme } from "../../theme/tokens.slint";
+import { SetLook } from "../look.slint";
 import { ConfigUi, DocUi, ResRow, FormField, SettingsUi, RecallUi, RecallRow, GraphUi } from "../globals.slint";
 import { ConfigCopy, AgentDot } from "./types.slint";
 
@@ -29,15 +30,17 @@ export component Btn inherits Rectangle {
     in property <bool> compact: false;
     in property <string> label: root.text;
     callback clicked;
-    height: root.compact ? 26px : 28px;
-    preferred-width: t.preferred-width + (root.compact ? 22px : 24px);
+    height: root.compact ? 28px : 32px;
+    preferred-width: t.preferred-width + (root.compact ? 20px : 24px);
     horizontal-stretch: 0;
-    border-radius: root.compact ? 7px : 8px;
-    background: root.primary ? (ta.has-hover && root.enabled ? Theme.primary-hover : Theme.primary) : (ta.has-hover && root.enabled ? Theme.border-hover : Theme.surface-hover);
+    border-radius: SetLook.r-sm;
+    background: root.primary
+        ? (ta.pressed ? SetLook.accent-pressed : ta.has-hover && root.enabled ? SetLook.accent-hover : SetLook.accent)
+        : (ta.has-hover && root.enabled ? SetLook.surface-high : SetLook.surface-mid);
     border-width: root.primary ? 0px : 1px;
-    border-color: Theme.border-hover;
+    border-color: ta.has-hover && root.enabled ? SetLook.hairline-strong : SetLook.hairline;
     opacity: root.enabled ? 1 : 0.45;
-    animate background { duration: Theme.dur-hover; }
+    animate background, border-color { duration: SetLook.dur; }
     accessible-role: button;
     accessible-label: root.label;
     accessible-enabled: root.enabled;
@@ -48,8 +51,10 @@ export component Btn inherits Rectangle {
     }
     t := Text {
         text: root.text;
-        font-size: 12px;
-        color: root.primary ? Theme.foreground-inverse : Theme.foreground;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        font-weight: root.primary ? 600 : 500;
+        color: root.primary ? SetLook.on-accent : SetLook.fg;
         vertical-alignment: center;
         horizontal-alignment: center;
     }
@@ -72,15 +77,14 @@ export component Dot inherits Rectangle {
 
 export component Hairline inherits Rectangle {
     height: 1px;
-    background: Theme.border;
+    background: SetLook.hairline-soft;
 }
 
-// Card shell (design: fill #111215, 1px #24272D, radius 12).
 export component DCard inherits Rectangle {
-    background: Theme.card;
+    background: SetLook.surface;
     border-width: 1px;
-    border-color: Theme.border;
-    border-radius: 12px;
+    border-color: SetLook.hairline-soft;
+    border-radius: SetLook.r-md;
     clip: true;
 }
 
@@ -138,22 +142,21 @@ export component Muted inherits Text {
 
 // ---- agent switcher ------------------------------------------------------------------------------------------
 
-// One agent segment (design: 28 tall, radius 6, pad [0,12,0,10], gap 7; active = raised + #2A2D33 border,
-// agent-colour dot, #EDEEF0 label; inactive = grey dot, #8A909A label; 12px).
+// One agent segment in the Primer-style scope bar (Settings v2 frame 04).
 export component AgentChip inherits Rectangle {
     in property <string> agent-id;
     in property <string> text;
     in property <bool> active;
     in property <color> dot: AgentDot.color-of(root.agent-id);
     callback picked;
-    height: 28px;
+    height: 24px;
     preferred-width: row.preferred-width;
     horizontal-stretch: 0;
-    border-radius: 6px;
-    background: root.active ? Theme.surface-hover : (ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0));
+    border-radius: SetLook.r-xs;
+    background: root.active ? SetLook.seg-active : (ta.has-hover ? SetLook.hover-subtle : transparent);
     border-width: root.active ? 1px : 0px;
-    border-color: Theme.border-hover;
-    animate background { duration: Theme.dur-hover; }
+    border-color: SetLook.hairline-strong;
+    animate background, border-color { duration: SetLook.dur; }
     accessible-role: radio-button;
     accessible-label: root.text;
     accessible-checked: root.active;
@@ -161,20 +164,16 @@ export component AgentChip inherits Rectangle {
         root.picked();
     }
     row := HorizontalLayout {
-        padding-left: 10px;
+        padding-left: 12px;
         padding-right: 12px;
-        spacing: 7px;
+        spacing: 6px;
         alignment: center;
-        VerticalLayout {
-            alignment: center;
-            Dot {
-                tint: root.active ? root.dot : Theme.icon-subtlest;
-            }
-        }
         Text {
             text: root.text;
-            font-size: 12px;
-            color: root.active ? Theme.foreground : Theme.foreground-subtlest;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: root.active ? 600 : 400;
+            color: root.active ? SetLook.fg : (ta.has-hover ? SetLook.fg-nav : SetLook.muted);
             vertical-alignment: center;
             accessible-role: none;
         }
@@ -187,17 +186,17 @@ export component AgentChip inherits Rectangle {
     }
 }
 
-// Segmented container (design: 34 tall, pad 3, gap 2, fill #16181C, 1px #24272D, radius 8).
+// Primer-style inset scope tray (Settings v2 frame 04: 32px tall, pad 4, gap 2, 8px radius).
 export component ChipBar inherits Rectangle {
-    height: 34px;
+    height: 32px;
     preferred-width: chips.preferred-width;
     horizontal-stretch: 0;
-    border-radius: 8px;
-    background: Theme.surface;
+    border-radius: SetLook.r-sm;
+    background: SetLook.surface-low;
     border-width: 1px;
-    border-color: Theme.border;
+    border-color: SetLook.hairline;
     chips := HorizontalLayout {
-        padding: 3px;
+        padding: 4px;
         spacing: 2px;
         @children
     }

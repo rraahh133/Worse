@@ -1,37 +1,37 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Button, IconButton, Divider, Card, MenuShell, MenuItem, Dialog, SegmentOption } from "../components/controls.slint";
+import { Icon, Icons, Button, Dialog } from "../components/controls.slint";
+import { SetLook } from "./look.slint";
 
-// Key cap (design S6: raised #1C1F24 bg, #2A2D33 border, radius 6, 11 semibold text, 3/7 padding).
+// Key cap (Settings v2: 6-8px radius, mono 12px, subtle hairline).
 export component Kbd inherits Rectangle {
     in property <string> text;
     in property <bool> muted: false;
-    height: 21px;
-    min-width: 21px;
-    preferred-width: kt.preferred-width + 14px;
+    height: 22px;
+    min-width: 22px;
+    preferred-width: kt.preferred-width + 12px;
     horizontal-stretch: 0;
-    border-radius: Theme.radius-sm;
+    border-radius: SetLook.r-xs;
     border-width: 1px;
-    border-color: Theme.border-hover;
-    background: Theme.raised;
-    // The key cap is read as one text (screen readers, gate): "Ctrl+Alt+K".
+    border-color: SetLook.hairline;
+    background: SetLook.surface-high;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     kt := Text {
         text: root.text;
-        font-size: Theme.ui-xs;
-        font-weight: Theme.weight-semibold;
-        color: root.muted ? Theme.muted : Theme.foreground;
+        font-family: SetLook.mono;
+        font-size: SetLook.t-xs;
+        font-weight: 500;
+        color: root.muted ? SetLook.muted : SetLook.fg;
         horizontal-alignment: center;
         vertical-alignment: center;
         accessible-role: none;
     }
 }
 
-// Badge → pill (design: colour text on colour+1F bg, radius full, 11 semibold).
+// Badge -> pill.
 export component Badge inherits Rectangle {
     in property <string> text;
-    in property <color> tint: Theme.muted;
+    in property <color> tint: SetLook.muted;
     height: 20px;
     preferred-width: bt.preferred-width + 16px;
     horizontal-stretch: 0;
@@ -41,8 +41,9 @@ export component Badge inherits Rectangle {
     accessible-label: root.text;
     bt := Text {
         text: root.text;
-        font-size: Theme.ui-xs;
-        font-weight: Theme.weight-semibold;
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        font-weight: 600;
         color: root.tint;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -50,40 +51,42 @@ export component Badge inherits Rectangle {
     }
 }
 
-// Greyed "not supported by this CLI" card (spec §6.2: shown instead of hiding the page).
+// Greyed "not supported by this CLI" notice.
 export component UnsupportedNotice inherits Rectangle {
     in property <string> title;
     in property <string> reason;
-    border-radius: 12px;
+    border-radius: SetLook.r-md;
     border-width: 1px;
-    border-color: Theme.card-border;
-    background: Theme.card;
+    border-color: SetLook.hairline-soft;
+    background: SetLook.surface;
     accessible-role: AccessibleRole.text;
     accessible-label: root.title;
     accessible-description: root.reason;
     HorizontalLayout {
         padding: 16px;
-        spacing: 10px;
+        spacing: 12px;
         Icon {
             source: Icons.info;
             size: 16px;
-            tint: Theme.icon-subtle;
+            tint: SetLook.muted;
         }
         VerticalLayout {
             horizontal-stretch: 1;
             spacing: 4px;
             Text {
                 text: root.title;
-                font-size: Theme.ui-base;
-                font-weight: Theme.weight-medium;
-                color: Theme.foreground-subtle;
+                font-family: SetLook.font;
+                font-size: SetLook.t-md;
+                font-weight: 500;
+                color: SetLook.fg;
                 wrap: word-wrap;
                 accessible-role: none;
             }
             if root.reason != "": Text {
                 text: root.reason;
-                font-size: Theme.ui-sm;
-                color: Theme.muted;
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                color: SetLook.muted;
                 wrap: word-wrap;
                 accessible-role: none;
             }
@@ -91,24 +94,84 @@ export component UnsupportedNotice inherits Rectangle {
     }
 }
 
-// Inline status line under a form (saved / error).
+// Inline status line (used inside individual forms/cards).
 export component StatusLine inherits HorizontalLayout {
     in property <string> text;
     in property <bool> error: false;
-    spacing: 6px;
+    spacing: 8px;
     if root.text != "": Icon {
         source: root.error ? Icons.circle-alert : Icons.circle-check;
-        size: Theme.icon-sm;
-        tint: root.error ? Theme.destructive : Theme.success;
+        size: 14px;
+        tint: root.error ? SetLook.danger : SetLook.success;
     }
     if root.text != "": Text {
         text: root.text;
-        font-size: Theme.ui-sm;
-        color: root.error ? Theme.destructive : Theme.foreground-subtle;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        color: root.error ? SetLook.danger : SetLook.fg-nav;
         wrap: word-wrap;
         horizontal-stretch: 1;
+        vertical-alignment: center;
         accessible-role: AccessibleRole.text;
         accessible-label: root.text;
+    }
+}
+
+// Floating v2 Snackbar (44px, 12px radius, shadow, message + dismiss button).
+export component SettingsSnackbar inherits Rectangle {
+    in property <string> text;
+    in property <bool> error: false;
+    callback dismiss();
+    height: 44px;
+    border-radius: SetLook.r-md;
+    background: root.error ? SetLook.danger-bg : SetLook.surface-high;
+    border-width: 1px;
+    border-color: root.error ? SetLook.danger.with-alpha(0.3) : SetLook.hairline-strong;
+    drop-shadow-blur: 20px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000080;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: root.error ? SetLook.danger-fg-soft : SetLook.fg;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        Rectangle {
+            width: 28px;
+            height: 28px;
+            y: (parent.height - self.height) / 2;
+            border-radius: SetLook.r-sm;
+            background: xta.has-hover ? SetLook.hover : transparent;
+            accessible-role: button;
+            accessible-label: @tr("Dismiss notification");
+            accessible-action-default => {
+                root.dismiss();
+            }
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                source: Icons.x;
+                size: 13px;
+                tint: root.error ? SetLook.danger : SetLook.muted;
+            }
+            xta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.dismiss();
+                }
+            }
+        }
     }
 }
 
@@ -118,18 +181,20 @@ export component ConfirmDialog inherits Dialog {
     in property <string> confirm-text;
     in property <bool> destructive: true;
     callback confirm();
-    dialog-width: 420px;
+    dialog-width: 440px;
     Text {
         text: root.message;
-        color: Theme.foreground-subtle;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        color: SetLook.fg-nav;
         wrap: word-wrap;
     }
     HorizontalLayout {
         alignment: end;
-        spacing: 8px;
+        spacing: 10px;
         Button {
             text: @tr("Cancel");
-            variant: "outline";
+            variant: "ghost";
             size: "lg";
             clicked => {
                 root.close();
@@ -146,11 +211,11 @@ export component ConfirmDialog inherits Dialog {
     }
 }
 
-// Pill (design "pill · X": pad [3,8], 11px text in `tint`, fill tint+1F, radius 999). Default tint = accent #7C8CFF.
+// Pill badge.
 export component Pill inherits Rectangle {
     in property <string> text;
-    in property <color> tint: Theme.accent-fg;
-    height: 19px;
+    in property <color> tint: SetLook.accent;
+    height: 20px;
     preferred-width: pt.preferred-width + 16px;
     min-width: self.preferred-width;
     max-width: self.preferred-width;
@@ -161,8 +226,9 @@ export component Pill inherits Rectangle {
     accessible-label: root.text;
     pt := Text {
         text: root.text;
-        font-size: Theme.ui-font-size - 3px;
-        font-weight: Theme.weight-medium;
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        font-weight: 500;
         color: root.tint;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -170,9 +236,8 @@ export component Pill inherits Rectangle {
     }
 }
 
-// Settings button (design "btn · X": pad [6..7,12], 12px label, radius 8, 29px tall, natural width).
-// variant: "secondary" (default; #1C1F24 + #2A2D33 border), "primary" (#EDEEF0, dark text), "accent" (brand
-// gradient, white text), "destructive" (#F2555A text + border, 1F fill), "ghost".
+// Settings v2 button (32px, 8px radius, Nunito Sans 13px, 2px lime focus ring).
+// variant: "secondary" | "primary" | "accent" | "destructive" | "ghost".
 export component SetButton inherits Rectangle {
     in property <string> text;
     in property <string> label: self.text;
@@ -180,18 +245,26 @@ export component SetButton inherits Rectangle {
     in property <bool> enabled: true;
     callback clicked;
     property <bool> hot: ta.has-hover && root.enabled;
-    property <color> fg: root.variant == "primary" ? Theme.primary-foreground : root.variant == "accent" ? Theme.on-accent : root.variant == "destructive" ? Theme.destructive : root.variant == "ghost" ? Theme.foreground-subtle : Theme.foreground;
-    height: 29px;
-    preferred-width: bt.preferred-width + 24px;
+    property <color> fg: root.variant == "primary" || root.variant == "accent" ? SetLook.on-accent
+        : root.variant == "destructive" ? SetLook.danger
+        : root.variant == "ghost" ? (root.hot ? SetLook.fg : SetLook.muted)
+        : SetLook.fg;
+    height: 32px;
+    preferred-width: bt.preferred-width + 28px;
     min-width: self.preferred-width;
     max-width: self.preferred-width;
     horizontal-stretch: 0;
-    border-radius: Theme.radius-md;
-    border-width: root.variant == "secondary" || root.variant == "destructive" ? 1px : 0px;
-    border-color: root.variant == "destructive" ? Theme.destructive.with-alpha(root.hot ? 0.8 : 0.5) : (root.hot ? #34383f : Theme.border-hover);
-    background: root.variant == "primary" ? (root.hot ? Theme.primary-hover : Theme.primary) : root.variant == "accent" ? Theme.brand-gradient : root.variant == "destructive" ? Theme.destructive.with-alpha(root.hot ? 0.18 : 0.12) : root.variant == "ghost" ? (root.hot ? Theme.hover : transparent) : (root.hot ? Theme.surface-hover : Theme.raised);
+    border-radius: SetLook.r-sm;
+    border-width: fs.has-focus ? 2px : (root.variant == "secondary" ? 1px : 0px);
+    border-color: fs.has-focus ? SetLook.accent : (root.hot ? SetLook.hairline-strong : SetLook.hairline);
+    background: root.variant == "primary" || root.variant == "accent"
+        ? (ta.pressed ? SetLook.accent-pressed : root.hot ? SetLook.accent-hover : SetLook.accent)
+        : root.variant == "destructive"
+        ? (root.hot ? SetLook.danger-bg-hover : SetLook.danger-bg)
+        : root.variant == "ghost"
+        ? (root.hot ? SetLook.hover : transparent)
+        : (root.hot ? SetLook.surface-high : SetLook.surface-mid);
     opacity: root.enabled ? 1 : 0.45;
-    transform-scale: ta.pressed && root.enabled ? 0.97 : 1;
     accessible-role: button;
     accessible-label: root.label;
     accessible-enabled: root.enabled;
@@ -200,12 +273,22 @@ export component SetButton inherits Rectangle {
             root.clicked();
         }
     }
-    animate background, border-color { duration: Theme.dur-hover; }
-    animate transform-scale { duration: Theme.dur-press; }
+    animate background, border-color { duration: SetLook.dur; }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
     bt := Text {
         text: root.text;
-        font-size: Theme.ui-sm;
-        font-weight: Theme.weight-medium;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        font-weight: root.variant == "primary" || root.variant == "accent" || root.variant == "destructive" ? 600 : 500;
         color: root.fg;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -213,18 +296,18 @@ export component SetButton inherits Rectangle {
     }
     ta := TouchArea {
         enabled: root.enabled;
-        mouse-cursor: pointer;
+        mouse-cursor: root.enabled ? pointer : default;
         clicked => {
             root.clicked();
         }
     }
 }
 
-// Caps label (design 10px #5D636D, letter-spacing 8%).
+// Section caption label.
 export component CapsLabel inherits Text {
-    font-size: Theme.ui-xs;
-    font-weight: Theme.weight-semibold;
-    color: Theme.caps-label;
-    letter-spacing: 0.8px;
+    font-family: SetLook.font;
+    font-size: SetLook.t-xs;
+    font-weight: 600;
+    color: SetLook.muted;
     vertical-alignment: center;
 }

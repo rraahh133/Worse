@@ -158,17 +158,34 @@ export component Swatch inherits Rectangle {
     in property <string> hex;
     in property <bool> selected;
     callback picked;
-    width: 22px;
-    height: 22px;
-    border-radius: 11px;
-    background: root.tint;
-    border-width: root.selected ? 2px : 0px;
-    border-color: Theme.foreground;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    background: transparent;
+    border-width: fs.has-focus || root.selected ? 2px : 0px;
+    border-color: fs.has-focus ? Theme.accent-fill : root.tint;
     accessible-role: radio-button;
     accessible-label: root.hex;
     accessible-checked: root.selected;
     accessible-action-default => {
         root.picked();
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.picked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: root.tint;
     }
     TouchArea {
         mouse-cursor: pointer;

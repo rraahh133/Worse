@@ -25,6 +25,7 @@ mod form;
 pub mod graph;
 mod graph_view;
 pub mod keymap;
+mod nav;
 mod presets;
 mod projects;
 pub mod recall;
@@ -60,30 +61,6 @@ use crate::ui::{
 use keymap::{Keymap, Press, Verdict};
 use worker::DocKind;
 pub use worker::{PlanOp, Req, Worker};
-
-const NAV: &[(&str, i32)] = &[
-    ("general", 0),
-    ("appearance", 0),
-    ("agents", 0),
-    ("orchestra", 0),
-    ("usage", 0),
-    ("inbox", 0),
-    ("remote", 0),
-    ("shortcuts", 0),
-    ("instructions", 1),
-    ("memory", 1),
-    ("subagent", 1),
-    ("mcp", 1),
-    ("skill", 1),
-    ("command", 1),
-    ("plugins", 1),
-    // Hooks page stays built but is hidden from the nav (user request); add ("hook", 1) back to show it.
-    ("projects", 2),
-    ("archive", 2),
-    ("import", 2),
-    ("performance", 2),
-    ("debug", 2),
-];
 
 const ROW_PAGE: i32 = 10;
 

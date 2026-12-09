@@ -1,11 +1,10 @@
-// Settings shell (redesign 2026-11, frames S1–S16): full-window page, 220px nav with three groups and glyph icons,
-// content with 32px padding and an 880px column.
+// Settings shell (redesign v2): compact 232px sidebar + 56px collapsed rail, unboxed canvas,
+// floating snackbar, Config Extended FAB and confirmation dialogs.
 import { ScrollView } from "std-widgets.slint";
 import { ThinScrollbar } from "../components/thin_scrollbar.slint";
-import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Button, IconButton, Divider, Dialog } from "../components/controls.slint";
-import { SettingsUi, DiffUi, ConfigUi, DocUi, ShortcutsUi, ProjectsUi, ArchiveUi } from "globals.slint";
-import { ConfirmDialog, StatusLine } from "parts.slint";
+import { Icon, Icons } from "../components/controls.slint";
+import { SettingsUi, DiffUi, ConfigUi, ShortcutsUi, ProjectsUi, ArchiveUi } from "globals.slint";
+import { ConfirmDialog, SettingsSnackbar } from "parts.slint";
 import { GeneralPage, AppearancePage } from "general.slint";
 import { ShortcutsPage } from "shortcuts.slint";
 import { AgentsPage, FallbackRow } from "agents.slint";
@@ -13,6 +12,7 @@ import { ConfigPage, DocPage } from "config.slint";
 import { PluginsPage, PluginsDialogs } from "plugins.slint";
 import { PluginsUi } from "plugins_ui.slint";
 import { Labels } from "labels.slint";
+import { SetLook } from "look.slint";
 import { ProjectsPage, ArchivePage } from "data.slint";
 import { OrchestraPage, OrchestraFab, OrchestraHelperSheet, OrchestraUi } from "orchestra.slint";
 import { UsagePage } from "usage.slint";
@@ -23,376 +23,290 @@ import { PerformancePage, PerformanceUi } from "performance.slint";
 import { DebugPage } from "debug.slint";
 import { DiffDialog } from "./diff_dialog.slint";
 export { DiffDialog }
-import { NavIcons, NavButton, NavCaption, Nav } from "./shell_nav.slint";
+import { NavIcons, NavButton, NavCaption, Nav, ConfigFab } from "./shell_nav.slint";
+import { SettingsSidebar } from "./shell_sidebar.slint";
 export { NavIcons, NavButton, NavCaption, Nav }
 export { PerformanceUi }
-
 export { FallbackRow }
 
-// Settings page (design frames S1–S16, 1440x900): full-window, 220px nav (fill #111215, pad [20,12,20,12]) + content
-// (pad 32, 880px page column, left-aligned). Narrow windows (< 720px) show the nav as its own page; content widths
-// under ~860px collapse the nav to a 60px glyph rail.
 export component SettingsShell inherits Rectangle {
     in property <[FallbackRow]> fallback;
     in property <bool> narrow;
-    // Nav footer (design "nav foot": "v0.9.4" left + "New build ready" accent right). The version row shows when
-    // `version` is set; the update label only when `update-ready`.
     in property <string> version;
     in property <bool> update-ready: false;
     callback close();
     callback move-fallback(int, int);
     callback restart-for-update();
-    // Projects "+ Add folder": the window's Open folder flow.
     callback add-folder();
     property <bool> confirm-reset: false;
     property <bool> confirm-reset-settings: false;
     property <int> confirm-remove: 0;
-    // Archived session awaiting delete confirmation ("" = none).
     property <string> confirm-delete: "";
-    // Content padding (design: 32 on every side, 880 column). Written from a changed callback to avoid a
-    // width -> padding -> layout binding loop.
-    property <length> side-pad: 32px;
-    property <length> right-pad: 32px;
+    property <length> side-pad: 44px;
+    property <length> right-pad: 44px;
     property <bool> stacked: false;
-    // Agents (frames 02/03) and Orchestra (v3 M3) are full-bleed: each page draws its own padding.
+    property <bool> rail-expanded: false;
     property <bool> bleed: SettingsUi.page == "agents" || SettingsUi.page == "orchestra";
-    property <bool> rail: !root.narrow && root.width < 860px;
-    background: transparent;
+    property <bool> is-config-list: SettingsUi.page == "mcp" || SettingsUi.page == "skill" || SettingsUi.page == "command" || SettingsUi.page == "subagent";
+    property <bool> show-full-list: root.narrow && SettingsUi.narrow-nav;
+    property <bool> rail-mode: (root.width < 860px && !root.rail-expanded) && !root.show-full-list;
+    background: SetLook.canvas;
     accessible-role: AccessibleRole.text;
     accessible-label: @tr("Settings");
-    // Swallow clicks so nothing underneath reacts.
     TouchArea { }
     HorizontalLayout {
-        if !root.narrow || SettingsUi.narrow-nav: nav-panel := Rectangle {
-            width: root.narrow ? root.width : root.rail ? 60px : 220px;
-            background: Theme.panel;
-            VerticalLayout {
-                padding-top: 20px;
-                padding-bottom: 20px;
-                padding-left: root.rail ? 8px : 12px;
-                padding-right: root.rail ? 8px : 12px;
-                spacing: 2px;
-                // "nav head": "Settings" 15 + kbd hint 11 #6B717C, gap 8, 30 tall.
-                if !root.rail: HorizontalLayout {
-                    height: 30px;
-                    spacing: 8px;
-                    Text {
-                        text: @tr("Settings");
-                        font-size: 15px;
-                        font-weight: Theme.weight-semibold;
-                        color: Theme.foreground;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        text: "Ctrl+,";
-                        font-size: Theme.ui-font-size - 3px;
-                        color: Theme.icon-subtlest;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                        accessible-role: none;
-                    }
-                    if root.narrow: IconButton {
-                        y: (parent.height - self.height) / 2;
-                        icon: Icons.x;
-                        label: @tr("Close settings");
-                        size: 28px;
-                        icon-size: 15px;
-                        clicked => {
-                            root.close();
-                        }
-                    }
-                }
-                if root.rail: Rectangle {
-                    height: 30px;
-                }
-                // "gap" 14.
-                Rectangle {
-                    height: 14px;
-                }
-                nav-area := TouchArea {
-                    vertical-stretch: 1;
-                    nav-scroll := ScrollView {
-                        width: parent.width;
-                        height: parent.height;
-                        vertical-scrollbar-policy: always-off;
-                        content-height: max(self.visible-height, nav.preferred-height);
-                        nav := Nav {
-                            // When the list scrolls, its rows end short of the thin scrollbar.
-                            width: parent.width - (self.preferred-height > nav-scroll.visible-height ? 6px : 0px);
-                            height: max(parent.height, self.preferred-height);
-                            rail: root.rail;
-                            list-mode: root.narrow;
-                        }
-                    }
-                    ThinScrollbar {
-                        x: parent.width - self.width;
-                        height: parent.height;
-                        content-y <=> nav-scroll.content-y;
-                        content-height: nav-scroll.content-height;
-                        visible-height: nav-scroll.visible-height;
-                        active: nav-area.has-hover;
-                    }
-                }
-                // "nav foot": 1px #24272D rule, gap 6, then version / "New build ready" spaceBetween. A little room
-                // above the rule, so a half-scrolled row does not sit on it.
-                if !root.rail && (root.version != "" || root.update-ready): VerticalLayout {
-                    padding-top: 8px;
-                    spacing: 6px;
-                    Rectangle {
-                        height: 1px;
-                        background: Theme.border;
-                    }
-                    HorizontalLayout {
-                        height: 16px;
-                        alignment: space-between;
-                        Text {
-                            text: root.version != "" ? "v" + root.version : "";
-                            font-size: Theme.ui-font-size - 3px;
-                            color: Theme.icon-subtlest;
-                            vertical-alignment: top;
-                        }
-                        if root.update-ready: Text {
-                            text: @tr("New build ready");
-                            font-size: Theme.ui-font-size - 3px;
-                            color: Theme.accent-fg;
-                            vertical-alignment: top;
-                        }
-                    }
+        SettingsSidebar {
+            width: root.show-full-list ? root.width : root.rail-mode ? 56px : 232px;
+            rail-mode: root.rail-mode;
+            show-full-list: root.show-full-list;
+            compact-window: root.width < 860px;
+            narrow: root.narrow;
+            version: root.version;
+            update-ready: root.update-ready;
+            toggle-expand(on) => { root.rail-expanded = on; }
+            close => { root.close(); }
+            restart-for-update => { root.restart-for-update(); }
+            picked(_) => {
+                if root.rail-expanded && root.width < 860px {
+                    root.rail-expanded = false;
                 }
             }
         }
-        if !root.narrow || !SettingsUi.narrow-nav: frame := Rectangle {
+        if !root.show-full-list: Rectangle {
+            width: 1px;
+            background: SetLook.hairline;
+        }
+        if !root.show-full-list: frame := Rectangle {
             horizontal-stretch: 1;
-            background: Theme.glass-panel;
+            background: SetLook.canvas;
             init => {
-                root.side-pad = self.width >= 760px ? 32px : self.width >= 520px ? 24px : 16px;
-                root.right-pad = self.width >= 760px ? max(32px, self.width - 32px - 880px) : root.side-pad;
-                root.stacked = self.width < 600px;
+                root.side-pad = self.width >= 760px ? 44px : self.width >= 520px ? 28px : 20px;
+                root.right-pad = self.width >= 760px ? max(44px, self.width - 44px - 820px) : root.side-pad;
+                root.stacked = self.width < 580px;
             }
             changed width => {
-                root.side-pad = self.width >= 760px ? 32px : self.width >= 520px ? 24px : 16px;
-                root.right-pad = self.width >= 760px ? max(32px, self.width - 32px - 880px) : root.side-pad;
-                root.stacked = self.width < 600px;
+                root.side-pad = self.width >= 760px ? 44px : self.width >= 520px ? 28px : 20px;
+                root.right-pad = self.width >= 760px ? max(44px, self.width - 44px - 820px) : root.side-pad;
+                root.stacked = self.width < 580px;
             }
-            // Narrow window: a back row replaces the nav.
             if root.narrow: HorizontalLayout {
                 x: 0px;
                 y: 0px;
                 width: parent.width;
-                height: 44px;
-                padding-left: 8px;
-                padding-right: 8px;
-                IconButton {
+                height: 48px;
+                padding-left: root.side-pad;
+                padding-right: 16px;
+                alignment: space-between;
+                Rectangle {
                     y: (parent.height - self.height) / 2;
-                    icon: Icons.chevron-left;
-                    label: @tr("All settings");
-                    clicked => {
-                        SettingsUi.narrow-nav = true;
+                    height: 32px;
+                    width: back-row.preferred-width;
+                    border-radius: SetLook.r-sm;
+                    background: back-ta.has-hover ? SetLook.hover : SetLook.surface-mid;
+                    border-width: 1px;
+                    border-color: SetLook.hairline;
+                    accessible-role: button;
+                    accessible-label: @tr("All settings");
+                    accessible-action-default => { SettingsUi.narrow-nav = true; }
+                    back-row := HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 12px;
+                        spacing: 6px;
+                        alignment: center;
+                        Icon { source: Icons.chevron-left; size: 14px; tint: SetLook.fg; }
+                        Text {
+                            text: @tr("Settings");
+                            font-family: SetLook.font;
+                            font-size: SetLook.t-sm;
+                            font-weight: 500;
+                            color: SetLook.fg;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                    }
+                    back-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { SettingsUi.narrow-nav = true; }
                     }
                 }
-                if SettingsUi.status != "": StatusLine {
-                    text: SettingsUi.status;
-                    error: SettingsUi.status-error;
-                }
-                Rectangle { horizontal-stretch: 1; }
-                IconButton {
+                Rectangle {
                     y: (parent.height - self.height) / 2;
-                    icon: Icons.x;
-                    label: @tr("Close settings");
-                    clicked => {
-                        root.close();
+                    width: 32px;
+                    height: 32px;
+                    border-radius: SetLook.r-sm;
+                    background: nclose-ta.has-hover ? SetLook.hover : SetLook.input-search;
+                    border-width: 1px;
+                    border-color: SetLook.hairline;
+                    accessible-role: button;
+                    accessible-label: @tr("Close settings");
+                    accessible-action-default => { root.close(); }
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.x;
+                        size: 14px;
+                        tint: SetLook.muted;
+                    }
+                    nclose-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close(); }
                     }
                 }
             }
-            // Wide: a 44px strip on top holds the close button, so the scrollbar starts below it; the scroll area is
-            // inset from the right/bottom edge so its scrollbar never sits on the modal border or rounded corner.
-            // 修复：内容区用细的悬浮滚动条（与聊天、侧栏一致），不再用带轨道的 Fluent 滚动条。
+            // 修复：内容区用细的悬浮滚动条，避免出现带轨道的默认滚动条。
             content-area := TouchArea {
                 x: 0px;
-                y: 44px;
+                y: root.narrow ? 48px : 0px;
                 width: parent.width;
-                height: parent.height - 44px;
-            content-scroll := ScrollView {
-                width: parent.width;
-                height: parent.height;
-                vertical-scrollbar-policy: always-off;
-                content-width: self.visible-width;
-                scrolled => {
-                    if ConfigUi.hidden > 0 && -self.content-y + self.visible-height >= self.content-height - 600px {
-                        ConfigUi.show-more();
+                height: parent.height - (root.narrow ? 48px : 0px);
+                content-scroll := ScrollView {
+                    width: parent.width;
+                    height: parent.height;
+                    vertical-scrollbar-policy: always-off;
+                    content-width: self.visible-width;
+                    scrolled => {
+                        if ConfigUi.hidden > 0 && -self.content-y + self.visible-height >= self.content-height - 600px {
+                            ConfigUi.show-more();
+                        }
+                    }
+                    VerticalLayout {
+                        width: content-scroll.visible-width;
+                        alignment: start;
+                        padding-left: root.bleed ? 0px : root.side-pad;
+                        padding-right: root.bleed ? 0px : root.right-pad;
+                        padding-top: root.bleed ? 0px : (root.narrow ? 12px : 32px);
+                        padding-bottom: root.bleed ? 0px : (root.is-config-list ? 88px : 40px);
+                        if SettingsUi.page == "general": GeneralPage {
+                            stacked: root.stacked;
+                            update-ready: root.update-ready;
+                            restart-for-update => { root.restart-for-update(); }
+                            request-reset-settings => { root.confirm-reset-settings = true; }
+                        }
+                        if SettingsUi.page == "appearance": AppearancePage { stacked: root.stacked; }
+                        if SettingsUi.page == "agents": AgentsPage {
+                            stacked: root.stacked;
+                            fallback: root.fallback;
+                            move-fallback(i, d) => { root.move-fallback(i, d); }
+                        }
+                        if SettingsUi.page == "orchestra": OrchestraPage { stacked: root.stacked; }
+                        if SettingsUi.page == "usage": UsagePage { stacked: root.stacked; }
+                        if SettingsUi.page == "inbox": InboxPage { stacked: root.stacked; }
+                        if SettingsUi.page == "shortcuts": ShortcutsPage {
+                            stacked: root.stacked;
+                            request-reset => { root.confirm-reset = true; }
+                        }
+                        if SettingsUi.page == "instructions" || SettingsUi.page == "memory": DocPage {
+                            stacked: root.stacked;
+                            memory-enabled: SettingsUi.get-bool("memory.workspaceMemoryEnabled", SettingsUi.rev);
+                            set-memory-enabled(on) => { SettingsUi.set-bool("memory.workspaceMemoryEnabled", on); }
+                        }
+                        if root.is-config-list || SettingsUi.page == "hook": ConfigPage { stacked: root.stacked; }
+                        if SettingsUi.page == "plugins": PluginsPage { stacked: root.stacked; }
+                        if SettingsUi.page == "projects": ProjectsPage {
+                            stacked: root.stacked;
+                            add-folder => { root.add-folder(); }
+                            request-remove(delete-data) => { root.confirm-remove = delete-data ? 2 : 1; }
+                        }
+                        if SettingsUi.page == "archive": ArchivePage {
+                            stacked: root.stacked;
+                            request-delete(id) => { root.confirm-delete = id; }
+                        }
+                        if SettingsUi.page == "import": ImportPage { stacked: root.stacked; }
+                        if SettingsUi.page == "performance": PerformancePage { stacked: root.stacked; }
+                        if SettingsUi.page == "debug": DebugPage { stacked: root.stacked; }
+                        if SettingsUi.page == "remote": RemotePage { stacked: root.stacked; }
                     }
                 }
-                VerticalLayout {
-                    width: content-scroll.visible-width;
-                    alignment: start;
-                    padding-left: root.bleed ? 0px : root.side-pad;
-                    padding-right: root.bleed ? 0px : root.right-pad;
-                    padding-top: root.bleed ? 0px : (root.narrow ? 32px : 4px);
-                    padding-bottom: root.bleed ? 0px : 32px;
-                    if SettingsUi.page == "general": GeneralPage {
-                        stacked: root.stacked;
-                        update-ready: root.update-ready;
-                        restart-for-update => {
-                            root.restart-for-update();
-                        }
-                        request-reset-settings => {
-                            root.confirm-reset-settings = true;
+                ThinScrollbar {
+                    x: parent.width - self.width - 2px;
+                    y: 44px;
+                    height: parent.height - 54px;
+                    content-y <=> content-scroll.content-y;
+                    content-height: content-scroll.content-height;
+                    visible-height: content-scroll.visible-height;
+                    // 修复：拖动细滚动条时同步触发分页加载。
+                    scrolled => {
+                        if ConfigUi.hidden > 0 && -content-scroll.content-y + content-scroll.visible-height >= content-scroll.content-height - 600px {
+                            ConfigUi.show-more();
                         }
                     }
-                    if SettingsUi.page == "appearance": AppearancePage { stacked: root.stacked; }
-                    if SettingsUi.page == "agents": AgentsPage {
-                        stacked: root.stacked;
-                        fallback: root.fallback;
-                        move-fallback(i, d) => {
-                            root.move-fallback(i, d);
-                        }
-                    }
-                    if SettingsUi.page == "orchestra": OrchestraPage { stacked: root.stacked; }
-                    if SettingsUi.page == "usage": UsagePage { stacked: root.stacked; }
-                    if SettingsUi.page == "inbox": InboxPage { stacked: root.stacked; }
-                    if SettingsUi.page == "shortcuts": ShortcutsPage {
-                        stacked: root.stacked;
-                        request-reset => {
-                            root.confirm-reset = true;
-                        }
-                    }
-                    if SettingsUi.page == "instructions" || SettingsUi.page == "memory": DocPage {
-                        stacked: root.stacked;
-                        memory-enabled: SettingsUi.get-bool("memory.workspaceMemoryEnabled", SettingsUi.rev);
-                        set-memory-enabled(on) => {
-                            SettingsUi.set-bool("memory.workspaceMemoryEnabled", on);
-                        }
-                    }
-                    if SettingsUi.page == "mcp" || SettingsUi.page == "skill" || SettingsUi.page == "command" || SettingsUi.page == "hook" || SettingsUi.page == "subagent": ConfigPage { stacked: root.stacked; }
-                    if SettingsUi.page == "plugins": PluginsPage { stacked: root.stacked; }
-                    if SettingsUi.page == "projects": ProjectsPage {
-                        stacked: root.stacked;
-                        add-folder => {
-                            root.add-folder();
-                        }
-                        request-remove(delete-data) => {
-                            root.confirm-remove = delete-data ? 2 : 1;
-                        }
-                    }
-                    if SettingsUi.page == "archive": ArchivePage {
-                        stacked: root.stacked;
-                        request-delete(id) => {
-                            root.confirm-delete = id;
-                        }
-                    }
-                    if SettingsUi.page == "import": ImportPage { stacked: root.stacked; }
-                    if SettingsUi.page == "performance": PerformancePage { stacked: root.stacked; }
-                    if SettingsUi.page == "debug": DebugPage { stacked: root.stacked; }
-                    if SettingsUi.page == "remote": RemotePage { stacked: root.stacked; }
+                    active: content-area.has-hover;
                 }
             }
-            ThinScrollbar {
-                x: parent.width - self.width - 2px;
-                y: 0px;
-                height: parent.height - 10px;
-                content-y <=> content-scroll.content-y;
-                content-height: content-scroll.content-height;
-                visible-height: content-scroll.visible-height;
-                // 修复：拖动细滚动条不会触发 ScrollView 的 scrolled，MCP/Skills 等长列表不再"显示更多"。
-                scrolled => {
-                    if ConfigUi.hidden > 0 && -content-scroll.content-y + content-scroll.visible-height >= content-scroll.content-height - 600px {
-                        ConfigUi.show-more();
-                    }
-                }
-                active: content-area.has-hover;
-            }
-            }
-            // Orchestra v3 Extended FAB pinned bottom-right of the content viewport.
             if SettingsUi.page == "orchestra" && OrchestraUi.view == "" && OrchestraUi.has-helpers && !OrchestraUi.sheet-open: OrchestraFab {
                 x: parent.width - self.width - 32px;
                 y: parent.height - self.height - 24px;
             }
-            // The design has no top bar: the close affordance floats in the content's top-right corner, right of the
-            // 880px column (Esc also closes).
-            if !root.narrow: IconButton {
-                x: parent.width - self.width - 12px;
-                y: 8px;
-                size: 28px;
-                icon-size: 15px;
-                icon: Icons.x;
-                label: @tr("Close settings");
-                clicked => {
-                    root.close();
+            if root.is-config-list && ConfigUi.supported && ConfigUi.scope-supported && !ConfigUi.editing: ConfigFab {
+                x: parent.width - self.width - 32px;
+                y: parent.height - self.height - 24px;
+                text: Labels.new-label(ConfigUi.concept);
+                clicked => { ConfigUi.create(); }
+            }
+            if !root.narrow: Rectangle {
+                x: parent.width - self.width - 20px;
+                y: 20px;
+                width: 32px;
+                height: 32px;
+                border-radius: SetLook.r-sm;
+                background: close-ta.has-hover ? SetLook.hover : SetLook.input-search;
+                border-width: 1px;
+                border-color: SetLook.hairline;
+                accessible-role: button;
+                accessible-label: @tr("Close settings");
+                accessible-action-default => { root.close(); }
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.x;
+                    size: 14px;
+                    tint: close-ta.has-hover ? SetLook.fg : SetLook.muted;
+                }
+                close-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.close(); }
                 }
             }
-            if !root.narrow && SettingsUi.status != "": Rectangle {
-                x: 0px;
-                y: parent.height - 34px;
-                width: parent.width;
-                height: 34px;
-                background: Theme.surface;
-                border-width: 1px;
-                border-color: Theme.border;
-                HorizontalLayout {
-                    padding-left: root.side-pad;
-                    padding-right: root.side-pad;
-                    StatusLine {
-                        text: SettingsUi.status;
-                        error: SettingsUi.status-error;
-                    }
-                }
+            if SettingsUi.status != "": SettingsSnackbar {
+                x: root.side-pad;
+                y: parent.height - self.height - 20px;
+                width: min(560px, parent.width - 2 * root.side-pad);
+                text: SettingsUi.status;
+                error: SettingsUi.status-error;
+                dismiss => { SettingsUi.clear-status(); }
             }
         }
     }
     if SettingsUi.page == "orchestra" && OrchestraUi.sheet-open: OrchestraHelperSheet { }
     if InboxUi.form-open: SourceDialog { }
     if PluginsUi.add-open || PluginsUi.client-open: PluginsDialogs { }
-    if DiffUi.open: DiffDialog {
-        close => {
-            DiffUi.cancel();
-        }
-    }
+    if DiffUi.open: DiffDialog { close => { DiffUi.cancel(); } }
     if root.confirm-reset: ConfirmDialog {
         title: @tr("Reset all shortcuts to defaults?");
         message: @tr("This clears all custom keybinding overrides and restores every command to its default binding.");
         confirm-text: @tr("Reset all to defaults");
-        close => {
-            root.confirm-reset = false;
-        }
-        confirm => {
-            ShortcutsUi.reset-all();
-            root.confirm-reset = false;
-        }
+        close => { root.confirm-reset = false; }
+        confirm => { ShortcutsUi.reset-all(); root.confirm-reset = false; }
     }
     if root.confirm-reset-settings: ConfirmDialog {
         title: @tr("Reset all settings to defaults?");
         message: @tr("General, appearance, notification, update and orchestra preferences return to their defaults. Projects, sessions and API keys are kept.");
         confirm-text: @tr("Reset all settings");
-        close => {
-            root.confirm-reset-settings = false;
-        }
-        confirm => {
-            SettingsUi.reset-settings();
-            root.confirm-reset-settings = false;
-        }
+        close => { root.confirm-reset-settings = false; }
+        confirm => { SettingsUi.reset-settings(); root.confirm-reset-settings = false; }
     }
     if root.confirm-remove > 0: ConfirmDialog {
         title: root.confirm-remove == 2 ? @tr("Remove projects and delete their data?") : @tr("Remove projects?");
         message: root.confirm-remove == 2 ? @tr("Sessions and Harness data of the selected projects are deleted. Files in the project folders are not touched.") : @tr("The selected projects leave the sidebar. Their sessions stay in Recent and search.");
         confirm-text: @tr("Remove");
-        close => {
-            root.confirm-remove = 0;
-        }
-        confirm => {
-            ProjectsUi.remove-selected(root.confirm-remove == 2);
-            root.confirm-remove = 0;
-        }
+        close => { root.confirm-remove = 0; }
+        confirm => { ProjectsUi.remove-selected(root.confirm-remove == 2); root.confirm-remove = 0; }
     }
     if root.confirm-delete != "": ConfirmDialog {
         title: @tr("Delete archived session?");
         message: @tr("The session and its history are deleted permanently. Files in the project folder are not touched.");
         confirm-text: @tr("Delete");
-        close => {
-            root.confirm-delete = "";
-        }
-        confirm => {
-            ArchiveUi.delete(root.confirm-delete);
-            root.confirm-delete = "";
-        }
+        close => { root.confirm-delete = ""; }
+        confirm => { ArchiveUi.delete(root.confirm-delete); root.confirm-delete = ""; }
     }
 }

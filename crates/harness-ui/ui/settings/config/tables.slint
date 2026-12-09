@@ -1,107 +1,96 @@
 import { Theme } from "../../theme/tokens.slint";
+import { Icon, Icons } from "../../components/controls.slint";
 import { ConfigUi } from "../globals.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, SearchField, UnsupportedNotice, StatusLine } from "../parts.slint";
-import { AgentDot, ConfigCopy } from "./types.slint";
-import { Pill, Dot, Hairline, DCard, CardHead, Th, Muted } from "./parts.slint";
+import { SetLook } from "../look.slint";
+import { Switch } from "../parts.slint";
+import { ConfigCopy } from "./types.slint";
+import { Pill, Dot, DCard } from "./parts.slint";
 import { RowBg, GroupRow, EmptyBody } from "./list_row.slint";
 
+// Settings v2 frame 04 list surface: leading 36x36 icon tile, headline + live/status dot + mono command, trailing switch.
 export component McpTable inherits DCard {
     VerticalLayout {
-        CardHead {
-            title: "Servers";
-            sub: "stdio and http transports";
-        }
-        Hairline { }
-        VerticalLayout {
-            padding-top: 4px;
-            HorizontalLayout {
-                height: 30px;
-                padding-left: 16px;
-                padding-right: 16px;
-                Th { width: 190px; text: "SERVER"; }
-                Th { width: 90px; text: "TYPE"; }
-                Th { width: 130px; text: "STATUS"; }
-                Th { width: 80px; text: "TOOLS"; }
-                Th { horizontal-stretch: 1; text: "COMMAND / URL"; }
-                Th { width: 60px; text: "ON"; horizontal-alignment: right; }
+        if ConfigUi.rows.length == 0: EmptyBody { }
+        for r[i] in ConfigUi.rows: VerticalLayout {
+            if r.group != "" && (i == 0 || ConfigUi.rows[i - 1].group != r.group): GroupRow {
+                text: r.group;
             }
-            Hairline { }
-        }
-        VerticalLayout {
-            padding-bottom: 8px;
-            if ConfigUi.rows.length == 0: EmptyBody { }
-            for r[i] in ConfigUi.rows: VerticalLayout {
-                if r.group != "" && (i == 0 || ConfigUi.rows[i - 1].group != r.group): GroupRow {
-                    text: r.group;
+            RowBg {
+                index: i;
+                height: 64px;
+                selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
+                clickable: !r.builtin;
+                clicked => {
+                    ConfigUi.edit(r.name);
                 }
-                RowBg {
-                    index: i;
-                    height: 46px;
-                    selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
-                    clickable: !r.builtin;
-                    clicked => {
-                        ConfigUi.edit(r.name);
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 14px;
+                    alignment: start;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: 36px;
+                        height: 36px;
+                        border-radius: SetLook.r-sm;
+                        background: r.enabled ? SetLook.surface-high : SetLook.input-search;
+                        border-width: 1px;
+                        border-color: SetLook.hairline-soft;
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            source: Icons.cable;
+                            size: 16px;
+                            tint: r.builtin ? SetLook.accent : r.enabled ? SetLook.fg-nav : SetLook.muted;
+                        }
                     }
-                    HorizontalLayout {
-                        padding-left: 16px;
-                        padding-right: 16px;
-                        Text {
-                            width: 190px;
-                            text: r.name;
-                            font-size: 12px;
-                            color: r.enabled ? Theme.foreground : Theme.foreground-subtlest;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        Muted {
-                            width: 90px;
-                            text: r.detail;
-                        }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
                         HorizontalLayout {
-                            width: 130px;
-                            spacing: 6px;
+                            spacing: 8px;
                             alignment: start;
+                            Text {
+                                text: r.name;
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-md;
+                                font-weight: r.enabled ? 600 : 500;
+                                color: r.enabled ? SetLook.fg : SetLook.muted;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
                             VerticalLayout {
                                 alignment: center;
                                 Dot {
-                                    tint: r.builtin ? Theme.accent-fg : r.enabled ? Theme.success : Theme.icon-subtlest;
+                                    tint: r.builtin ? SetLook.accent : r.enabled ? SetLook.success : SetLook.muted;
                                 }
                             }
                             Text {
-                                text: r.builtin ? "Built-in" : r.enabled ? "Enabled" : "Disabled";
-                                font-size: 11px;
-                                color: r.builtin ? Theme.accent-fg : r.enabled ? Theme.success : Theme.icon-subtlest;
+                                text: r.builtin ? @tr("Built-in") : r.enabled ? @tr("Enabled") : @tr("Disabled");
+                                font-family: SetLook.font;
+                                font-size: SetLook.t-xs;
+                                font-weight: 500;
+                                color: r.builtin ? SetLook.accent : r.enabled ? SetLook.success : SetLook.muted;
                                 vertical-alignment: center;
                             }
                         }
                         Text {
-                            width: 80px;
-                            text: "—";
-                            font-size: 11px;
-                            color: Theme.icon-subtlest;
-                            vertical-alignment: center;
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: r.summary;
-                            font-size: 11px;
-                            color: Theme.icon-subtlest;
-                            vertical-alignment: center;
+                            text: r.detail != "" ? r.detail + " · " + r.summary : r.summary;
+                            font-family: SetLook.mono;
+                            font-size: SetLook.t-xs;
+                            color: SetLook.muted;
                             overflow: elide;
                         }
-                        HorizontalLayout {
-                            width: 60px;
-                            alignment: end;
-                            if r.toggleable && !r.builtin: VerticalLayout {
-                                alignment: center;
-                                Switch {
-                                    label: @tr("Enable {0}", r.name);
-                                    checked: r.enabled;
-                                    enabled: ConfigUi.can-disable;
-                                    toggled(on) => {
-                                        ConfigUi.toggle(r.name, on);
-                                    }
-                                }
+                    }
+                    if r.toggleable && !r.builtin: VerticalLayout {
+                        alignment: center;
+                        Switch {
+                            label: @tr("Enable {0}", r.name);
+                            checked: r.enabled;
+                            enabled: ConfigUi.can-disable;
+                            toggled(on) => {
+                                ConfigUi.toggle(r.name, on);
                             }
                         }
                     }
@@ -113,101 +102,75 @@ export component McpTable inherits DCard {
 
 export component SubagentTable inherits DCard {
     VerticalLayout {
-        CardHead {
-            title: "Definitions";
-            sub: "Available to the orchestrator";
-        }
-        Hairline { }
-        VerticalLayout {
-            padding-top: 4px;
+        if ConfigUi.rows.length == 0: EmptyBody { }
+        for r[i] in ConfigUi.rows: RowBg {
+            index: i;
+            height: 64px;
+            selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
+            clicked => {
+                ConfigUi.edit(r.name);
+            }
             HorizontalLayout {
-                height: 30px;
                 padding-left: 16px;
                 padding-right: 16px;
-                Th { width: 200px; text: "NAME"; }
-                Th { width: 150px; text: "MODEL"; }
-                Th { width: 190px; text: "TOOLS"; }
-                Th { width: 130px; text: "CONCURRENCY"; }
-                Th { horizontal-stretch: 1; text: "ENABLED"; horizontal-alignment: right; }
-            }
-            Hairline { }
-        }
-        VerticalLayout {
-            padding-bottom: 8px;
-            if ConfigUi.rows.length == 0: EmptyBody { }
-            for r[i] in ConfigUi.rows: RowBg {
-                index: i;
-                height: 56px;
-                selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
-                clicked => {
-                    ConfigUi.edit(r.name);
+                spacing: 14px;
+                alignment: start;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 36px;
+                    height: 36px;
+                    border-radius: SetLook.r-sm;
+                    background: SetLook.surface-high;
+                    border-width: 1px;
+                    border-color: SetLook.hairline-soft;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.git-fork;
+                        size: 16px;
+                        tint: SetLook.fg-nav;
+                    }
                 }
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    VerticalLayout {
-                        width: 200px;
-                        alignment: center;
-                        spacing: 3px;
-                        HorizontalLayout {
-                            spacing: 7px;
-                            alignment: start;
-                            VerticalLayout {
-                                alignment: center;
-                                Dot {
-                                    tint: AgentDot.color-of(ConfigUi.agent);
-                                }
-                            }
-                            Text {
-                                text: r.name;
-                                font-size: 12px;
-                                color: Theme.foreground;
-                                overflow: elide;
-                            }
-                        }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
                         Text {
-                            width: 186px;
-                            text: r.summary;
-                            font-size: 11px;
-                            color: Theme.icon-subtlest;
+                            text: r.name;
+                            font-family: SetLook.font;
+                            font-size: SetLook.t-md;
+                            font-weight: 600;
+                            color: r.enabled ? SetLook.fg : SetLook.muted;
+                            overflow: elide;
+                        }
+                        if r.detail != "": Text {
+                            text: "· " + r.detail;
+                            font-family: SetLook.mono;
+                            font-size: SetLook.t-xs;
+                            color: SetLook.muted;
+                            vertical-alignment: center;
                             overflow: elide;
                         }
                     }
                     Text {
-                        width: 150px;
-                        text: r.detail != "" ? r.detail : "inherit";
-                        font-size: 12px;
-                        color: Theme.foreground-subtle;
-                        vertical-alignment: center;
+                        text: r.summary != "" ? r.summary : (r.extra != "" ? r.extra : @tr("Inherits tools and model"));
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.muted;
                         overflow: elide;
                     }
-                    HorizontalLayout {
-                        width: 190px;
-                        padding-right: 14px;
-                        Muted {
-                            text: r.extra != "" ? r.extra : "all tools";
-                        }
-                    }
-                    Muted {
-                        width: 130px;
-                        text: "—";
-                    }
-                    HorizontalLayout {
-                        horizontal-stretch: 1;
-                        alignment: end;
-                        if r.toggleable: VerticalLayout {
-                            alignment: center;
-                            Switch {
-                                label: @tr("Enable {0}", r.name);
-                                checked: r.enabled;
-                                enabled: ConfigUi.can-disable;
-                                toggled(on) => {
-                                    ConfigUi.toggle(r.name, on);
-                                }
-                            }
-                        }
-                        if !r.toggleable: Muted {
-                            text: "always";
+                }
+                if r.toggleable: VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        label: @tr("Enable {0}", r.name);
+                        checked: r.enabled;
+                        enabled: ConfigUi.can-disable;
+                        toggled(on) => {
+                            ConfigUi.toggle(r.name, on);
                         }
                     }
                 }
@@ -218,77 +181,75 @@ export component SubagentTable inherits DCard {
 
 export component CommandTable inherits DCard {
     VerticalLayout {
-        CardHead {
-            title: "Slash commands";
-            sub: "Built-in commands cannot be edited";
-        }
-        Hairline { }
-        VerticalLayout {
-            padding-top: 4px;
+        if ConfigUi.rows.length == 0: EmptyBody { }
+        for r[i] in ConfigUi.rows: RowBg {
+            index: i;
+            height: 60px;
+            selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
+            clickable: !r.builtin;
+            clicked => {
+                ConfigUi.edit(r.name);
+            }
             HorizontalLayout {
-                height: 30px;
                 padding-left: 16px;
                 padding-right: 16px;
-                Th { width: 170px; text: "COMMAND"; }
-                Th { width: 400px; text: "DESCRIPTION"; }
-                Th { width: 120px; text: "SOURCE"; }
-                Th { horizontal-stretch: 1; text: "ARGS"; horizontal-alignment: right; }
-            }
-            Hairline { }
-        }
-        VerticalLayout {
-            padding-bottom: 8px;
-            if ConfigUi.rows.length == 0: EmptyBody { }
-            for r[i] in ConfigUi.rows: RowBg {
-                index: i;
-                height: 46px;
-                selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
-                clickable: !r.builtin;
-                clicked => {
-                    ConfigUi.edit(r.name);
-                }
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    Text {
-                        width: 170px;
-                        text: "/" + r.name;
-                        font-size: 12px;
-                        color: Theme.accent-fg;
-                        vertical-alignment: center;
-                        overflow: elide;
+                spacing: 14px;
+                alignment: start;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 36px;
+                    height: 36px;
+                    border-radius: SetLook.r-sm;
+                    background: SetLook.surface-high;
+                    border-width: 1px;
+                    border-color: SetLook.hairline-soft;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        source: Icons.square-terminal;
+                        size: 16px;
+                        tint: SetLook.fg-nav;
                     }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
                     HorizontalLayout {
-                        width: 400px;
-                        padding-right: 16px;
+                        spacing: 8px;
+                        alignment: start;
                         Text {
-                            text: r.summary;
-                            font-size: 12px;
-                            color: Theme.foreground-subtle;
+                            text: "/" + r.name;
+                            font-family: SetLook.mono;
+                            font-size: SetLook.t-sm;
+                            font-weight: 600;
+                            color: SetLook.fg;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if r.detail != "": Text {
+                            text: r.detail;
+                            font-family: SetLook.mono;
+                            font-size: SetLook.t-xs;
+                            color: SetLook.muted;
                             vertical-alignment: center;
                             overflow: elide;
                         }
                     }
-                    HorizontalLayout {
-                        width: 120px;
-                        alignment: start;
-                        VerticalLayout {
-                            alignment: center;
-                            Pill {
-                                small: true;
-                                text: r.builtin ? "built-in" : ConfigCopy.scope-name(r.scope);
-                                tint: r.builtin ? Theme.foreground-subtlest : ConfigCopy.scope-tint(r.scope);
-                            }
-                        }
-                    }
-                    Text {
-                        horizontal-stretch: 1;
-                        text: r.detail != "" ? r.detail : "—";
-                        font-size: 11px;
-                        color: Theme.icon-subtlest;
-                        vertical-alignment: center;
-                        horizontal-alignment: right;
+                    if r.summary != "": Text {
+                        text: r.summary;
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.muted;
                         overflow: elide;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Pill {
+                        small: true;
+                        text: r.builtin ? "built-in" : ConfigCopy.scope-name(r.scope);
+                        tint: r.builtin ? SetLook.muted : ConfigCopy.scope-tint(r.scope);
                     }
                 }
             }

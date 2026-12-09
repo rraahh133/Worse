@@ -1,19 +1,22 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Button, IconButton, Divider, Card, MenuShell, MenuItem, Dialog, SegmentOption } from "../components/controls.slint";
+import { Icon, Icons } from "../components/controls.slint";
+import { SetLook } from "./look.slint";
 
-// Switch (design: 32x18 radius 9; on = accent + white 14px knob right, off = #2A2D33 + muted knob left).
-// Role checkbox for screen readers + gates.
+// M3-style switch (Settings v2: 44x24, 12px radius, accent track + dark thumb with Icons.check when ON,
+// subtle hairline track + muted thumb when OFF, 2px lime keyboard focus ring).
 export component Switch inherits Rectangle {
     in property <bool> checked;
     in property <string> label;
     in property <bool> enabled: true;
     callback toggled(bool);
-    width: 32px;
-    height: 18px;
-    border-radius: 9px;
-    background: root.checked ? Theme.accent-fill : Theme.border-hover;
-    opacity: root.enabled ? 1 : 0.5;
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? SetLook.accent : (Theme.dark ? #1d2026 : #d8d9de);
+    border-width: fs.has-focus ? 2px : (root.checked ? 0px : 1px);
+    border-color: fs.has-focus ? SetLook.accent : SetLook.hairline-strong;
+    opacity: root.enabled ? 1 : 0.45;
     accessible-role: checkbox;
     accessible-label: root.label;
     accessible-checkable: true;
@@ -24,30 +27,45 @@ export component Switch inherits Rectangle {
             root.toggled(!root.checked);
         }
     }
-    animate background { duration: Theme.dur-hover; }
+    animate background, border-color { duration: SetLook.dur; }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.toggled(!root.checked);
+                return accept;
+            }
+            return reject;
+        }
+    }
     Rectangle {
-        width: 14px;
-        height: 14px;
-        y: 2px;
-        x: root.checked ? root.width - self.width - 2px : 2px;
-        border-radius: 7px;
-        background: root.checked ? Theme.on-accent : Theme.foreground-subtlest;
-        animate x, background { duration: Theme.dur-hover; }
+        width: root.checked ? 18px : 16px;
+        height: root.checked ? 18px : 16px;
+        y: (parent.height - self.height) / 2;
+        x: root.checked ? root.width - self.width - 3px : 4px;
+        border-radius: self.height / 2;
+        background: root.checked ? SetLook.on-accent : SetLook.muted;
+        animate x, background { duration: SetLook.dur; }
+        if root.checked: Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: Icons.check;
+            size: 11px;
+            tint: SetLook.accent;
+        }
     }
     TouchArea {
         enabled: root.enabled;
-        mouse-cursor: pointer;
+        mouse-cursor: root.enabled ? pointer : default;
         clicked => {
             root.toggled(!root.checked);
         }
     }
 }
 
-// Toggle = design name for Switch (32x18 r9, on #7C8CFF + white 14px knob right, off #2A2D33 + #8A909A knob left).
 export component Toggle inherits Switch { }
 
-// Single-line input (design: height 36, fill #16181C, 1px #24272D border, radius 8, focus = accent line,
-// placeholder #6B717C). `edited` fires on every change, `accepted` on Enter.
+// Single-line outlined text field (Settings v2: 34px, 8px radius, quiet hairline, 2px lime focus).
 export component TextField inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder;
@@ -57,16 +75,16 @@ export component TextField inherits Rectangle {
     in property <bool> password: false;
     callback edited(string);
     callback accepted(string);
-    height: 36px;
+    height: 34px;
     min-width: 80px;
     forward-focus: input;
     horizontal-stretch: 1;
-    border-radius: Theme.radius-md;
-    background: Theme.input;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.accent-line : (ta.has-hover ? Theme.border-hover : Theme.border);
-    opacity: root.enabled ? 1 : 0.6;
-    animate border-color { duration: Theme.dur-hover; }
+    border-radius: SetLook.r-sm;
+    background: SetLook.input;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? SetLook.accent : (ta.has-hover ? SetLook.hairline-strong : SetLook.hairline);
+    opacity: root.enabled ? 1 : 0.55;
+    animate border-color { duration: SetLook.dur; }
     ta := TouchArea {
         mouse-cursor: MouseCursor.text;
         clicked => {
@@ -78,8 +96,9 @@ export component TextField inherits Rectangle {
         width: parent.width - 24px;
         height: parent.height;
         text: root.placeholder;
-        color: Theme.icon-subtlest;
-        font-size: Theme.ui-base;
+        color: SetLook.muted;
+        font-family: root.mono ? SetLook.mono : SetLook.font;
+        font-size: root.mono ? SetLook.t-xs : SetLook.t-sm;
         vertical-alignment: center;
         overflow: elide;
         accessible-role: none;
@@ -90,9 +109,9 @@ export component TextField inherits Rectangle {
         height: parent.height;
         text <=> root.text;
         enabled: root.enabled;
-        color: Theme.foreground;
-        font-size: Theme.ui-base;
-        font-family: root.mono ? Theme.mono-font : "";
+        color: SetLook.fg;
+        font-size: root.mono ? SetLook.t-xs : SetLook.t-sm;
+        font-family: root.mono ? SetLook.mono : SetLook.font;
         vertical-alignment: center;
         single-line: true;
         input-type: root.password ? InputType.password : InputType.text;
@@ -107,24 +126,26 @@ export component TextField inherits Rectangle {
     }
 }
 
-// Search input with a leading magnifier (design S6 toolbar: 36px, surface, radius 8, placeholder faint).
+// Search input with leading Icons.search (Settings v2: 36px, 8px radius, 2px lime focus).
 export component SearchField inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder;
     callback edited(string);
+    callback accepted(string);
     height: 36px;
     horizontal-stretch: 1;
-    border-radius: Theme.radius-md;
-    background: Theme.input;
-    border-width: 1px;
-    border-color: si.has-focus ? Theme.accent-line : Theme.border;
-    animate border-color { duration: Theme.dur-hover; }
+    forward-focus: si;
+    border-radius: SetLook.r-sm;
+    background: SetLook.input;
+    border-width: si.has-focus ? 2px : 1px;
+    border-color: si.has-focus ? SetLook.accent : SetLook.hairline;
+    animate border-color { duration: SetLook.dur; }
     Icon {
-        x: 11px;
-        height: parent.height;
+        x: 12px;
+        y: (parent.height - self.height) / 2;
         source: Icons.search;
-        size: 15px;
-        tint: si.has-focus ? Theme.icon-subtle : Theme.icon-subtlest;
+        size: 14px;
+        tint: si.has-focus ? SetLook.fg : SetLook.muted;
     }
     TouchArea {
         mouse-cursor: MouseCursor.text;
@@ -134,32 +155,37 @@ export component SearchField inherits Rectangle {
     }
     if root.text == "": Text {
         x: 34px;
-        width: parent.width - 44px;
+        width: parent.width - 46px;
         height: parent.height;
         text: root.placeholder;
-        color: Theme.icon-subtlest;
-        font-size: Theme.ui-base;
+        color: SetLook.muted;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
         vertical-alignment: center;
         overflow: elide;
         accessible-role: none;
     }
     si := TextInput {
         x: 34px;
-        width: parent.width - 44px;
+        width: parent.width - 46px;
         height: parent.height;
         text <=> root.text;
-        color: Theme.foreground;
-        font-size: Theme.ui-base;
+        color: SetLook.fg;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
         vertical-alignment: center;
         single-line: true;
         accessible-label: root.placeholder;
         edited => {
             root.edited(self.text);
         }
+        accepted => {
+            root.accepted(self.text);
+        }
     }
 }
 
-// Multi-line editor (instructions, memory, raw JSON/TOML/markdown). Scrolls; mono when `mono`.
+// Multi-line editor (instructions, memory, raw JSON/TOML/markdown).
 export component TextArea inherits Rectangle {
     in-out property <string> text;
     in property <string> label;
@@ -167,12 +193,12 @@ export component TextArea inherits Rectangle {
     in property <bool> read-only: false;
     callback edited(string);
     min-height: 160px;
-    border-radius: Theme.radius-md;
-    background: Theme.input;
-    border-width: 1px;
-    border-color: ed.has-focus ? Theme.accent-line : Theme.border;
+    border-radius: SetLook.r-sm;
+    background: SetLook.input;
+    border-width: ed.has-focus ? 2px : 1px;
+    border-color: ed.has-focus ? SetLook.accent : SetLook.hairline;
     clip: true;
-    animate border-color { duration: Theme.dur-hover; }
+    animate border-color { duration: SetLook.dur; }
     sv := ScrollView {
         x: 1px;
         y: 1px;
@@ -194,9 +220,9 @@ export component TextArea inherits Rectangle {
             single-line: false;
             wrap: word-wrap;
             read-only: root.read-only;
-            color: Theme.foreground;
-            font-size: root.mono ? Theme.code-size + 1px : Theme.ui-base;
-            font-family: root.mono ? Theme.mono-font : "";
+            color: SetLook.fg;
+            font-size: root.mono ? Theme.code-size + 1px : SetLook.t-sm;
+            font-family: root.mono ? SetLook.mono : SetLook.font;
             accessible-label: root.label;
             edited => {
                 root.edited(self.text);

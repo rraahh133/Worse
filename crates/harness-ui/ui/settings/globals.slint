@@ -13,6 +13,8 @@ export global SettingsUi {
     in property <[NavEntry]> nav;
     // Narrow (< 720px) shows either the nav list or one page.
     in-out property <bool> narrow-nav: true;
+    // Sidebar search query; filters `nav` in Rust (`src/settings/nav.rs`).
+    in-out property <string> nav-query;
     in property <int> rev;
     in property <string> data-dir;
     in property <string> pending-data-dir;
@@ -25,6 +27,9 @@ export global SettingsUi {
     callback set-int(string, int);
     callback set-string(string, string);
     callback open-page(string);
+    callback search-nav(string);
+    callback open-first-nav();
+    callback clear-status();
     callback relocate-data-dir(string);
     callback cancel-relocation();
     // Settings S1 "Reset all settings to defaults" (app preferences only).

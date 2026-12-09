@@ -1,8 +1,8 @@
 import { Theme } from "../../theme/tokens.slint";
 import { ConfigUi, DocUi, ResRow, FormField, SettingsUi, RecallUi, RecallRow, GraphUi } from "../globals.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, SearchField, UnsupportedNotice, StatusLine } from "../parts.slint";
+import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, SearchField, UnsupportedNotice, StatusLine, SegmentedControl } from "../parts.slint";
 import { Labels } from "../labels.slint";
-import { Icons, IconButton, Segmented, MenuShell, MenuItem } from "../../components/controls.slint";
+import { Icons, IconButton, MenuShell, MenuItem } from "../../components/controls.slint";
 import { AgentDot, ConfigCopy } from "./types.slint";
 import { Pill, Btn, Dot, Hairline, DCard, CardHead, Th, Muted, AgentChip, ChipBar } from "./parts.slint";
 
@@ -15,6 +15,14 @@ export component TargetBar inherits HorizontalLayout {
     callback select-scope(string);
     spacing: 8px;
     ChipBar {
+        if root.with-harness: AgentChip {
+            agent-id: "harness";
+            text: @tr("Harness overlay");
+            active: root.agent == "harness";
+            picked => {
+                root.select-agent("harness");
+            }
+        }
         AgentChip {
             agent-id: "claude-code";
             text: "Claude Code";
@@ -33,18 +41,10 @@ export component TargetBar inherits HorizontalLayout {
         }
         AgentChip {
             agent-id: "agy";
-            text: "agy";
+            text: "Antigravity";
             active: root.agent == "agy";
             picked => {
                 root.select-agent("agy");
-            }
-        }
-        if root.with-harness: AgentChip {
-            agent-id: "harness";
-            text: "Harness";
-            active: root.agent == "harness";
-            picked => {
-                root.select-agent("harness");
             }
         }
     }
@@ -53,7 +53,8 @@ export component TargetBar inherits HorizontalLayout {
     }
     if root.with-scope: VerticalLayout {
         alignment: center;
-        Segmented {
+        SegmentedControl {
+            label: @tr("Scope");
             options: [{ id: "user", label: @tr("User") }, { id: "workspace", label: @tr("Workspace") }];
             current: root.scope;
             select(id) => {
@@ -65,11 +66,11 @@ export component TargetBar inherits HorizontalLayout {
 
 export component ImportButton inherits Rectangle {
     width: btn.preferred-width;
-    height: 28px;
+    height: 32px;
     btn := Btn {
         x: 0;
         y: 0;
-        text: "Import from Claude Code";
+        text: @tr("Import from CLI");
         clicked => {
             menu.show();
         }
@@ -183,7 +184,8 @@ export component DetailCard inherits DCard {
             sub: ConfigCopy.detail-kind(ConfigUi.concept) + (ConfigUi.raw-path != "" ? " · " + ConfigUi.raw-path : "");
             VerticalLayout {
                 alignment: center;
-                Segmented {
+                SegmentedControl {
+                    label: @tr("Editor mode");
                     options: [{ id: "form", label: @tr("Form") }, { id: "raw", label: @tr("Raw") }];
                     current: ConfigUi.raw-mode ? "raw" : "form";
                     select(id) => {

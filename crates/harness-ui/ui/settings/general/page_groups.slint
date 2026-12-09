@@ -1,21 +1,21 @@
 import { Theme } from "../../theme/tokens.slint";
-import { Look } from "../../theme/look.slint";
-import { ThinkGlyph, GlyphAnim, AsciiArt } from "../../components/ascii.slint";
-import { Button } from "../../components/controls.slint";
 import { SettingsUi } from "../globals.slint";
 import { InstallUi } from "../../components/install_ui.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, Stepper, RangeSlider, Select, SetButton, Pill, SegmentedControl, CapsLabel, Dot } from "../parts.slint";
-import { BoolRow, TextRow, SectionCaps, ThemeOption, Swatch, ThinkTile, FieldTile } from "./parts.slint";
+import { SetLook } from "../look.slint";
+import { Group, SettingRow, TextField, Select, SetButton, Pill, SegmentedControl } from "../parts.slint";
+import { BoolRow } from "./parts.slint";
 
 export component BasicsGroup inherits Group {
     in property <bool> stacked;
     in property <bool> update-ready;
     in property <string> version;
     callback restart-for-update();
+    unboxed: true;
     title: @tr("Basics");
     note: @tr("Applies immediately");
     SettingRow {
         first: true;
+        flush: true;
         stacked: root.stacked;
         title: @tr("Language");
         description: @tr("Interface language for Harness itself.");
@@ -36,6 +36,7 @@ export component BasicsGroup inherits Group {
         }
     }
     SettingRow {
+        flush: true;
         stacked: root.stacked;
         title: @tr("Send message");
         description: @tr("Which key sends from the composer.");
@@ -49,12 +50,14 @@ export component BasicsGroup inherits Group {
         }
     }
     BoolRow {
+        flush: true;
         stacked: root.stacked;
         key: "general.launchAtStartup";
         title: @tr("Launch at startup");
         description: @tr("Open Harness when you sign in.");
     }
     SettingRow {
+        flush: true;
         stacked: root.stacked;
         title: @tr("Live update channel");
         description: @tr("Nightly gets new builds a week early.");
@@ -68,6 +71,7 @@ export component BasicsGroup inherits Group {
         }
     }
     SettingRow {
+        flush: true;
         stacked: root.stacked;
         title: root.update-ready ? @tr("New build ready · v{0}", root.version) : @tr("Up to date · v{0}", root.version);
         description: root.update-ready ? @tr("Downloaded in the background. Restart to apply.") : @tr("New builds download in the background.");
@@ -91,11 +95,12 @@ export component BasicsGroup inherits Group {
             }
             if !root.update-ready: Pill {
                 text: @tr("latest");
-                tint: Theme.muted;
+                tint: SetLook.muted;
             }
         }
     }
     if InstallUi.portable: SettingRow {
+        flush: true;
         stacked: root.stacked;
         title: @tr("Install Harness");
         description: InstallUi.status != "" ? InstallUi.status : @tr("This is a portable copy. Install it for your user so it shows up in system search and the app menu. Chats and settings stay.");
@@ -116,10 +121,12 @@ export component StorageGroup inherits Group {
     in property <bool> stacked;
     in-out property <bool> moving;
     in-out property <bool> confirm-move;
+    unboxed: true;
     title: @tr("Storage");
     note: @tr("Data directory");
     SettingRow {
         first: true;
+        flush: true;
         stacked: root.stacked;
         wide: true;
         title: @tr("Data directory");
@@ -143,8 +150,7 @@ export component StorageGroup inherits Group {
         }
     }
     if root.moving: VerticalLayout {
-        padding: 16px;
-        padding-top: 0px;
+        padding-bottom: 12px;
         spacing: 8px;
         HorizontalLayout {
             spacing: 8px;
@@ -164,8 +170,9 @@ export component StorageGroup inherits Group {
         }
         Text {
             text: @tr("Harness copies its data to the new folder on the next start, verifies it, then switches. The old folder is kept until the copy is verified.");
-            font-size: Theme.ui-sm;
-            color: Theme.muted;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.muted;
             wrap: word-wrap;
         }
         if root.confirm-move: HorizontalLayout {
@@ -173,8 +180,9 @@ export component StorageGroup inherits Group {
             alignment: end;
             Text {
                 text: @tr("Move the data directory to {0}?", target.text);
-                color: Theme.foreground;
-                font-size: Theme.ui-sm;
+                font-family: SetLook.font;
+                color: SetLook.fg;
+                font-size: SetLook.t-xs;
                 vertical-alignment: center;
                 wrap: word-wrap;
                 horizontal-stretch: 1;

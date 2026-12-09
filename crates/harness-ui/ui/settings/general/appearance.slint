@@ -1,68 +1,51 @@
 import { Theme } from "../../theme/tokens.slint";
-import { Look } from "../../theme/look.slint";
-import { ThinkGlyph, GlyphAnim, AsciiArt } from "../../components/ascii.slint";
-import { Button } from "../../components/controls.slint";
 import { SettingsUi } from "../globals.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, Stepper, RangeSlider, Select, SetButton, Pill, SegmentedControl, CapsLabel, Dot } from "../parts.slint";
-import { BoolRow, SectionCaps, ThemeOption, Swatch, ThinkTile, FieldTile } from "./parts.slint";
+import { SetLook } from "../look.slint";
+import { PageHeader, Group, SettingRow, Stepper, RangeSlider, Select, Pill, SegmentedControl } from "../parts.slint";
+import { BoolRow, SectionCaps, Swatch, ThinkTile, FieldTile } from "./parts.slint";
 import { LayoutCard } from "./layout_card.slint";
 import { WallpaperRows } from "./wallpaper_rows.slint";
 
 export component AppearancePage inherits VerticalLayout {
     in property <bool> stacked;
     property <string> accent: SettingsUi.get-string("appearance.accentColor", SettingsUi.rev);
-    spacing: 20px;
+    spacing: 24px;
     PageHeader {
         title: @tr("Appearance");
-        description: @tr("Theme, accent colour, text size and motion. Changes preview live.");
+        description: @tr("Theme, accent colour, typography, density and wallpaper.");
     }
-    // Card · Theme
+    // Theme & accent (v2 frame 03: unboxed rows on canvas).
     Group {
-        title: @tr("Theme");
+        unboxed: true;
+        title: @tr("Theme & accent");
         note: @tr("Applies immediately");
-        HorizontalLayout {
-            padding: 16px;
-            spacing: 12px;
-            ThemeOption {
-                title: @tr("System");
-                kind: 0;
-                selected: Theme.pref != 1 && Theme.pref != 2;
-                picked => {
-                    SettingsUi.set-int("appearance.theme", 0);
-                }
-            }
-            ThemeOption {
-                title: @tr("Dark");
-                kind: 1;
-                selected: Theme.pref == 2;
-                picked => {
-                    SettingsUi.set-int("appearance.theme", 2);
-                }
-            }
-            ThemeOption {
-                title: @tr("Light");
-                kind: 2;
-                selected: Theme.pref == 1;
-                picked => {
-                    SettingsUi.set-int("appearance.theme", 1);
+        SettingRow {
+            first: true;
+            flush: true;
+            stacked: root.stacked;
+            title: @tr("Theme");
+            description: @tr("Follows your OS setting, or forces dark or light.");
+            SegmentedControl {
+                label: @tr("Theme");
+                options: [
+                    { id: "0", label: @tr("System") },
+                    { id: "2", label: @tr("Dark") },
+                    { id: "1", label: @tr("Light") },
+                ];
+                current: Theme.pref == 1 ? "1" : Theme.pref == 2 ? "2" : "0";
+                select(id) => {
+                    SettingsUi.set-int("appearance.theme", id == "1" ? 1 : id == "2" ? 2 : 0);
                 }
             }
         }
-    }
-    LayoutCard {
-        stacked: root.stacked;
-    }
-    Group {
-        title: @tr("Colour & type");
-        note: @tr("Per window");
         SettingRow {
-            first: true;
+            flush: true;
             stacked: root.stacked;
             wide: true;
             title: @tr("Accent colour");
-            description: @tr("Used for focus rings, active nav and the brand gradient.");
+            description: @tr("Used for primary actions, focus rings and active toggles.");
             HorizontalLayout {
-                spacing: 10px;
+                spacing: 8px;
                 alignment: end;
                 for s in [
                     { c: #c8f04a, h: "#C8F04A" },
@@ -82,11 +65,18 @@ export component AppearancePage inherits VerticalLayout {
                 }
             }
         }
+    }
+    // Typography & layout (v2 frame 03).
+    Group {
+        unboxed: true;
+        title: @tr("Typography & layout");
+        note: @tr("Per window");
         SettingRow {
+            first: true;
+            flush: true;
             stacked: root.stacked;
-            pad-y: 10px;
             title: @tr("Interface font");
-            description: @tr("Typeface for chat, sidebar and settings.");
+            description: @tr("Applies to navigation, chat text and settings.");
             Select {
                 fit: true;
                 property <string> value: SettingsUi.get-string("appearance.uiFont", SettingsUi.rev);
@@ -104,8 +94,8 @@ export component AppearancePage inherits VerticalLayout {
             }
         }
         SettingRow {
+            flush: true;
             stacked: root.stacked;
-            pad-y: 10px;
             title: @tr("Font size");
             description: @tr("Base size for chat, sidebar and settings.");
             SegmentedControl {
@@ -118,10 +108,27 @@ export component AppearancePage inherits VerticalLayout {
             }
         }
         SettingRow {
+            flush: true;
             stacked: root.stacked;
-            pad-y: 10px;
+            wide: true;
+            title: @tr("Window zoom");
+            description: @tr("Scales text and chrome across the workspace. Ctrl+= / Ctrl+- also adjust zoom.");
+            RangeSlider {
+                label: @tr("Window zoom");
+                value: SettingsUi.get-int("appearance.zoomPercent", SettingsUi.rev);
+                minimum: 80;
+                maximum: 150;
+                suffix: "%";
+                changed-value(v) => {
+                    SettingsUi.set-int("appearance.zoomPercent", v);
+                }
+            }
+        }
+        SettingRow {
+            flush: true;
+            stacked: root.stacked;
             title: @tr("Density");
-            description: @tr("Compact makes the sidebar's rows and buttons shorter.");
+            description: @tr("Adjusts vertical spacing in lists and chat turns.");
             SegmentedControl {
                 label: @tr("Density");
                 options: [{ id: "compact", label: @tr("Compact") }, { id: "comfortable", label: @tr("Comfortable") }];
@@ -131,27 +138,77 @@ export component AppearancePage inherits VerticalLayout {
                 }
             }
         }
-        BoolRow {
+    }
+    // Background & motion (v2 frame 03).
+    Group {
+        unboxed: true;
+        title: @tr("Background & motion");
+        note: @tr("Wallpaper, blur, dim and animations");
+        WallpaperRows {
             stacked: root.stacked;
-            pad-y: 10px;
-            key: "appearance.reduceMotion";
-            title: @tr("Reduce motion");
-            description: @tr("Disable transitions and animated typing.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
-            pad-y: 10px;
+            key: "appearance.reduceMotion";
+            title: @tr("Reduce motion");
+            description: @tr("Disables smooth transitions and animated typing.");
+        }
+        BoolRow {
+            flush: true;
+            stacked: root.stacked;
             key: "appearance.showTokenUsage";
             title: @tr("Show token usage in sidebar");
             description: @tr("A small ring next to each session shows context use.");
         }
+        field-box := VerticalLayout {
+            padding-top: 10px;
+            padding-bottom: 6px;
+            spacing: 8px;
+            property <string> pick: SettingsUi.get-string("appearance.backdropField", SettingsUi.rev);
+            HorizontalLayout {
+                spacing: 8px;
+                for t in [
+                    { id: "dither", title: @tr("Dither") },
+                    { id: "rain", title: @tr("Rain") },
+                    { id: "stars", title: @tr("Stars") },
+                    { id: "circuit", title: @tr("Circuit") },
+                    { id: "none", title: @tr("None") },
+                ]: FieldTile {
+                    title: t.title;
+                    id: t.id;
+                    selected: field-box.pick == t.id || (field-box.pick == "" && t.id == "dither");
+                    picked => {
+                        SettingsUi.set-string("appearance.backdropField", t.id);
+                    }
+                }
+            }
+        }
+        SettingRow {
+            flush: true;
+            stacked: root.stacked;
+            wide: true;
+            title: @tr("Backdrop motion");
+            description: @tr("When the unicode field moves. Always uses more CPU.");
+            SegmentedControl {
+                label: @tr("Backdrop motion");
+                options: [{ id: "home", label: @tr("Home only") }, { id: "always", label: @tr("Always") }, { id: "off", label: @tr("Off") }];
+                current: SettingsUi.get-string("appearance.backdropMotion", SettingsUi.rev);
+                select(id) => {
+                    SettingsUi.set-string("appearance.backdropMotion", id);
+                }
+            }
+        }
     }
-    // Card · While the agent works
+    LayoutCard {
+        stacked: root.stacked;
+    }
     Group {
+        unboxed: true;
         title: @tr("While the agent works");
         note: @tr("Unicode animation beside the status line");
         think-box := VerticalLayout {
-            padding: 16px;
+            padding-bottom: 8px;
             spacing: 8px;
             property <string> pick: SettingsUi.get-string("appearance.thinkingStyle", SettingsUi.rev);
             HorizontalLayout {
@@ -190,8 +247,8 @@ export component AppearancePage inherits VerticalLayout {
             }
         }
         SettingRow {
+            flush: true;
             stacked: root.stacked;
-            pad-y: 10px;
             title: @tr("Status words");
             description: @tr("Plain says \"Thinking…\"; Playful rotates through a few bunny-flavoured lines.");
             SegmentedControl {
@@ -204,116 +261,30 @@ export component AppearancePage inherits VerticalLayout {
             }
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
-            pad-y: 10px;
             key: "appearance.showTokenSpeed";
             title: @tr("Show generation speed (tok/s)");
-            description: @tr("While the agent writes: an estimate from the text (≈). After the turn: the exact figure for agents that report token counts.");
-        }
-    }
-    // Card · Background
-    Group {
-        title: @tr("Background");
-        note: @tr("Unicode field, wallpaper, blur and dim");
-        field-box := VerticalLayout {
-            padding: 16px;
-            spacing: 8px;
-            property <string> pick: SettingsUi.get-string("appearance.backdropField", SettingsUi.rev);
-            HorizontalLayout {
-                spacing: 8px;
-                for t in [
-                    { id: "dither", title: @tr("Dither") },
-                    { id: "rain", title: @tr("Rain") },
-                    { id: "stars", title: @tr("Stars") },
-                    { id: "circuit", title: @tr("Circuit") },
-                    { id: "none", title: @tr("None") },
-                ]: FieldTile {
-                    title: t.title;
-                    id: t.id;
-                    selected: field-box.pick == t.id || (field-box.pick == "" && t.id == "dither");
-                    picked => {
-                        SettingsUi.set-string("appearance.backdropField", t.id);
-                    }
-                }
-            }
-        }
-        SettingRow {
-            stacked: root.stacked;
-            wide: true;
-            pad-y: 10px;
-            title: @tr("Motion");
-            description: @tr("When the field moves. Always keeps it moving during chats and uses more CPU.");
-            SegmentedControl {
-                label: @tr("Motion");
-                options: [{ id: "home", label: @tr("Home only") }, { id: "always", label: @tr("Always") }, { id: "off", label: @tr("Off") }];
-                current: SettingsUi.get-string("appearance.backdropMotion", SettingsUi.rev);
-                select(id) => {
-                    SettingsUi.set-string("appearance.backdropMotion", id);
-                }
-            }
-        }
-        WallpaperRows {
-            stacked: root.stacked;
-        }
-    }
-    Group {
-        title: @tr("Preview");
-        note: @tr("Sample chat bubble");
-        HorizontalLayout {
-            padding: 16px;
-            alignment: start;
-            Rectangle {
-                background: Theme.surface;
-                border-radius: 10px;
-                VerticalLayout {
-                    padding: 12px;
-                    spacing: 8px;
-                    HorizontalLayout {
-                        alignment: start;
-                        Pill {
-                            text: "Claude Code";
-                            tint: Theme.accent-fg;
-                        }
-                    }
-                    Text {
-                        text: "cargo build -p harness-slint finished in 41s";
-                        font-size: Theme.ui-caption;
-                        color: Theme.foreground-subtle;
-                    }
-                }
-            }
+            description: @tr("While the agent writes: an estimate from the text (≈). After the turn: exact figure when reported.");
         }
     }
     SectionCaps {
-        text: @tr("ADVANCED");
+        text: @tr("Advanced");
     }
     Group {
+        unboxed: true;
         title: @tr("Window & code");
         note: @tr("Native frame needs a restart");
-        SettingRow {
-            first: true;
-            stacked: root.stacked;
-            title: @tr("Zoom");
-            description: @tr("Scales the whole window. Ctrl+= / Ctrl+- also change zoom.");
-            Stepper {
-                label: @tr("Zoom");
-                value: SettingsUi.get-int("appearance.zoomPercent", SettingsUi.rev);
-                minimum: 80;
-                maximum: 150;
-                step: 10;
-                suffix: "%";
-                changed-value(v) => {
-                    SettingsUi.set-int("appearance.zoomPercent", v);
-                }
-            }
-        }
         BoolRow {
+            first: true;
+            flush: true;
             stacked: root.stacked;
             key: "appearance.nativeFrame";
             title: @tr("Use Windows title bar");
             description: @tr("Native frame, snapping and resize borders. Takes effect after restarting Harness.");
         }
         SettingRow {
+            flush: true;
             stacked: root.stacked;
             title: @tr("Code font size");
             description: @tr("Code blocks, diffs and the file viewer.");
@@ -329,12 +300,14 @@ export component AppearancePage inherits VerticalLayout {
             }
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "appearance.wrapLines";
             title: @tr("Wrap long lines");
             description: @tr("Wrap code in chat code blocks and the file viewer instead of scrolling.");
         }
         BoolRow {
+            flush: true;
             stacked: root.stacked;
             key: "appearance.lineNumbers";
             title: @tr("Line numbers");

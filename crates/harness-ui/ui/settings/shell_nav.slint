@@ -1,22 +1,9 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Button, IconButton, Divider, Dialog } from "../components/controls.slint";
-import { SettingsUi, DiffUi, ConfigUi, DocUi, ShortcutsUi, ProjectsUi, ArchiveUi } from "globals.slint";
-import { ConfirmDialog, StatusLine } from "parts.slint";
-import { GeneralPage, AppearancePage } from "general.slint";
-import { ShortcutsPage } from "shortcuts.slint";
-import { AgentsPage, FallbackRow } from "agents.slint";
-import { ConfigPage, DocPage } from "config.slint";
+import { Icon, Icons } from "../components/controls.slint";
+import { SettingsUi, ConfigUi } from "globals.slint";
 import { Labels } from "labels.slint";
-import { ProjectsPage, ArchivePage } from "data.slint";
-import { OrchestraPage } from "orchestra.slint";
-import { InboxPage, SourceDialog, InboxUi } from "inbox.slint";
-import { ImportPage } from "import.slint";
-import { RemotePage } from "remote.slint";
-import { PerformancePage, PerformanceUi } from "performance.slint";
+import { SetLook } from "look.slint";
 
-// Nav item (design "nav · X", frame S1): 196x32, radius 8, pad [0,10], gap 10; glyph icon 12 #6B717C + label 13
-// #C9CCD2; active = fill #1C1F24, icon #7C8CFF, label #EDEEF0.
 export global NavIcons {
     pure public function of(id: string) -> image {
         if id == "general" { return Icons.settings; }
@@ -43,19 +30,122 @@ export global NavIcons {
     }
 }
 
+// Compact sidebar search input (Settings v2: 32px, 8px radius, Enter opens first match, Escape clears).
+export component NavSearchField inherits Rectangle {
+    height: 32px;
+    forward-focus: si;
+    border-radius: SetLook.r-sm;
+    background: SetLook.input-search;
+    border-width: si.has-focus ? 2px : 1px;
+    border-color: si.has-focus ? SetLook.accent : SetLook.hairline;
+    animate border-color { duration: SetLook.dur; }
+    Icon {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        source: Icons.search;
+        size: 14px;
+        tint: si.has-focus ? SetLook.fg : SetLook.muted;
+    }
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => {
+            si.focus();
+        }
+    }
+    if SettingsUi.nav-query == "": Text {
+        x: 32px;
+        width: parent.width - 44px;
+        height: parent.height;
+        text: @tr("Search settings");
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        color: SetLook.muted;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    si := TextInput {
+        x: 32px;
+        width: parent.width - (SettingsUi.nav-query != "" ? 60px : 44px);
+        height: parent.height;
+        text: SettingsUi.nav-query;
+        color: SetLook.fg;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        vertical-alignment: center;
+        single-line: true;
+        accessible-label: @tr("Search settings");
+        edited => {
+            SettingsUi.search-nav(self.text);
+        }
+        accepted => {
+            SettingsUi.open-first-nav();
+        }
+        key-pressed(event) => {
+            if event.text == Key.Escape && SettingsUi.nav-query != "" {
+                SettingsUi.search-nav("");
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if SettingsUi.nav-query != "": Rectangle {
+        x: parent.width - 26px;
+        y: (parent.height - self.height) / 2;
+        width: 22px;
+        height: 22px;
+        border-radius: SetLook.r-xs;
+        background: cta.has-hover ? SetLook.hover : transparent;
+        accessible-role: button;
+        accessible-label: @tr("Clear search");
+        accessible-action-default => {
+            SettingsUi.search-nav("");
+        }
+        Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: Icons.x;
+            size: 12px;
+            tint: SetLook.muted;
+        }
+        cta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                SettingsUi.search-nav("");
+            }
+        }
+    }
+}
+
+// Settings v2 nav item: 32px tall, 8px radius, 14px line icon, 13px Nunito Sans label,
+// subtle neutral #23262D active background (no lime fill), 2px lime keyboard focus ring.
 export component NavButton inherits Rectangle {
     in property <string> id;
     in property <bool> rail;
     in property <bool> active;
-    height: 34px;
-    border-radius: Theme.radius-md;
-    background: root.active ? Theme.raised : (ta.has-hover ? Theme.hover : transparent);
-    animate background { duration: Theme.dur-hover; }
+    callback picked(string);
+    height: 32px;
+    border-radius: SetLook.r-sm;
+    background: root.active ? SetLook.surface-active : (ta.has-hover ? SetLook.hover : transparent);
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: SetLook.accent;
+    animate background, border-color { duration: SetLook.dur; }
     accessible-role: button;
     accessible-label: Labels.page-label(root.id);
     accessible-item-selected: root.active;
     accessible-action-default => {
         SettingsUi.open-page(root.id);
+        root.picked(root.id);
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                SettingsUi.open-page(root.id);
+                root.picked(root.id);
+                return accept;
+            }
+            return reject;
+        }
     }
     HorizontalLayout {
         padding-left: root.rail ? 0px : 10px;
@@ -64,73 +154,147 @@ export component NavButton inherits Rectangle {
         alignment: root.rail ? LayoutAlignment.center : LayoutAlignment.start;
         Icon {
             source: NavIcons.of(root.id);
-            size: 18px;
-            tint: root.active ? Theme.accent-fg : Theme.icon-subtlest;
-            animate tint { duration: Theme.dur-hover; }
+            size: 14px;
+            tint: root.active ? SetLook.fg : (ta.has-hover ? SetLook.fg : SetLook.muted);
+            animate tint { duration: SetLook.dur; }
         }
         if !root.rail: Text {
             text: Labels.nav-label(root.id);
-            font-size: Theme.ui-font-size;
-            color: root.active ? Theme.foreground : Theme.foreground-subtle;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: root.active ? 600 : 400;
+            color: root.active ? SetLook.fg : (ta.has-hover ? SetLook.fg : SetLook.fg-nav);
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;
             accessible-role: none;
-            animate color { duration: Theme.dur-hover; }
+            animate color { duration: SetLook.dur; }
         }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
             SettingsUi.open-page(root.id);
+            root.picked(root.id);
         }
     }
 }
 
-// Nav group heading (design "cap · X": 10px caps #5D636D, letterSpacing 8%).
+// Legacy export kept for compatibility; v2 separates nav groups with hairlines rather than headings.
 export component NavCaption inherits Text {
     in property <int> group;
     text: Labels.group-label(root.group);
-    font-size: Theme.ui-xs;
-    font-weight: Theme.weight-semibold;
-    color: Theme.caps-label;
-    letter-spacing: 0.8px;
+    font-family: SetLook.font;
+    font-size: SetLook.t-xs;
+    font-weight: 600;
+    color: SetLook.muted;
     vertical-alignment: center;
     overflow: elide;
 }
 
-// Nav list (design "nav list": VSTACK gap 2; a 16px gap frame before each later caps label).
+// Settings v2 nav list: groups separated by 8px gap + 1px quiet hairline, no uppercase headings.
 export component Nav inherits VerticalLayout {
     in property <bool> rail;
     in property <bool> list-mode;
-    spacing: 2px;
+    callback picked(string);
+    spacing: 0px;
+    if SettingsUi.nav.length == 0: HorizontalLayout {
+        padding: 12px;
+        Text {
+            text: @tr("No matching settings");
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.muted;
+        }
+    }
     for g in [0, 1, 2]: VerticalLayout {
         spacing: 0px;
         vertical-stretch: 0;
-        if g > 0: Rectangle {
-            height: 18px;
+        if g > 0 && SettingsUi.nav-query == "": VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            padding-left: root.rail ? 6px : 8px;
+            padding-right: root.rail ? 6px : 8px;
+            Rectangle {
+                height: 1px;
+                background: SetLook.hairline;
+            }
         }
-        if !root.rail: NavCaption {
-            group: g;
-            height: 12px;
-        }
-        if root.rail && g > 0: Rectangle {
-            height: 1px;
-            background: Theme.border;
-        }
-        // Entries of other groups leave an empty, zero-height wrapper (a repeater cannot filter), so the 2px
-        // gap is padding on matching wrappers only.
         for e in SettingsUi.nav: VerticalLayout {
             vertical-stretch: 0;
-            padding-top: e.group == g ? 2px : 0px;
             if e.group == g: NavButton {
                 id: e.id;
                 rail: root.rail;
                 active: SettingsUi.page == e.id && !root.list-mode;
+                picked(id) => {
+                    root.picked(id);
+                }
             }
         }
     }
     Rectangle {
         vertical-stretch: 1;
+    }
+}
+
+// Settings v2 Extended FAB for Config list pages (MCP, Skills, Commands, Subagents), matching OrchestraFab.
+export component ConfigFab inherits Rectangle {
+    in property <string> text;
+    in property <string> label: self.text;
+    callback clicked;
+    height: 44px;
+    // 修复：独立定位的 FAB 必须由内容决定宽度，避免拉满父容器遮挡内容区。
+    width: fab-row.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: SetLook.r-md;
+    background: ta.pressed ? SetLook.accent-pressed : ta.has-hover ? SetLook.accent-hover : SetLook.accent;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: SetLook.fg;
+    drop-shadow-blur: 20px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000080;
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    fab-row := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 18px;
+        spacing: 8px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.plus;
+                size: 16px;
+                tint: SetLook.on-accent;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: 700;
+            color: SetLook.on-accent;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
     }
 }

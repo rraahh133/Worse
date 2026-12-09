@@ -2,15 +2,16 @@
 // Reuses AgLook font/motion tokens and AgLogoTile real agent marks so Agents and Orchestra feel like one product.
 import { Theme } from "../../theme/tokens.slint";
 import { Icon, Icons } from "../../components/controls.slint";
-import { AgLook, AgLogoTile } from "../agents/ui_parts.slint";
+import { SetLook } from "../look.slint";
+import { AgLogoTile } from "../agents/ui_parts.slint";
 
 export global OrLook {
-    out property <string> font: AgLook.font;
-    out property <string> mono: AgLook.mono;
-    out property <duration> dur: AgLook.dur;
+    out property <string> font: SetLook.font;
+    out property <string> mono: SetLook.mono;
+    out property <duration> dur: SetLook.dur;
 
     // M3 dark color roles derived from seed #C8F04A and neutral canvas #08090A.
-    out property <color> primary: Theme.dark ? #c8f04a : #4c6600;
+    out property <color> primary: SetLook.accent;
     out property <color> on-primary: Theme.dark ? #1a2204 : #ffffff;
     out property <color> primary-container: Theme.dark ? #32410a : #d6f570;
     out property <color> on-primary-container: Theme.dark ? #e4fb9c : #151e00;
@@ -18,26 +19,26 @@ export global OrLook {
     out property <color> on-secondary-container: Theme.dark ? #e3e9d8 : #1a2114;
 
     // M3 tonal surface-container ladder (hierarchy by tone, not borders).
-    out property <color> surface: Theme.dark ? #08090a : Theme.canvas;
+    out property <color> surface: SetLook.canvas;
     out property <color> surface-lowest: Theme.dark ? #0c0d0f : #ecebe7;
-    out property <color> surface-low: Theme.dark ? #111316 : #f7f6f2;
+    out property <color> surface-low: SetLook.sidebar;
     out property <color> surface-container: Theme.dark ? #16191d : #f1f0ec;
     out property <color> surface-high: Theme.dark ? #1d2126 : #ffffff;
-    out property <color> surface-highest: Theme.dark ? #252a31 : #e6e5e0;
+    out property <color> surface-highest: SetLook.surface-highest;
 
-    out property <color> on-surface: Theme.dark ? #f4f4f5 : Theme.foreground;
+    out property <color> on-surface: SetLook.fg;
     out property <color> on-surface-variant: Theme.dark ? #a5a8b0 : #5a5d66;
     out property <color> outline: Theme.dark ? #8e939c : #6e727c;
     out property <color> outline-variant: Theme.dark ? #2e333b : #d8d9de;
-    out property <color> error: Theme.dark ? #f2555a : Theme.destructive;
-    out property <color> success: Theme.dark ? #4bd992 : Theme.success;
+    out property <color> error: SetLook.danger;
+    out property <color> success: SetLook.success;
     out property <color> active-branch: Theme.dark ? #4bd99288 : #20996088;
 
     // M3 state layers (8% hover, 10% focus/pressed).
     out property <color> state-hover: Theme.dark ? #f4f4f514 : #08090a14;
     out property <color> state-pressed: Theme.dark ? #f4f4f51a : #08090a1a;
-    out property <color> primary-hover: Theme.dark ? #d5f56e : #3f5500;
-    out property <color> primary-pressed: Theme.dark ? #b6dc3b : #334500;
+    out property <color> primary-hover: SetLook.accent-hover;
+    out property <color> primary-pressed: SetLook.accent-pressed;
 }
 
 export component OrLogo inherits Rectangle {

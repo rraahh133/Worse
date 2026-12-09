@@ -239,9 +239,7 @@ export component SettingsShell inherits Rectangle {
                             root.confirm-reset-settings = true;
                         }
                     }
-                    if SettingsUi.page == "appearance": AppearancePage {
-                        stacked: root.stacked;
-                    }
+                    if SettingsUi.page == "appearance": AppearancePage { stacked: root.stacked; }
                     if SettingsUi.page == "agents": AgentsPage {
                         stacked: root.stacked;
                         fallback: root.fallback;
@@ -249,15 +247,9 @@ export component SettingsShell inherits Rectangle {
                             root.move-fallback(i, d);
                         }
                     }
-                    if SettingsUi.page == "orchestra": OrchestraPage {
-                        stacked: root.stacked;
-                    }
-                    if SettingsUi.page == "usage": UsagePage {
-                        stacked: root.stacked;
-                    }
-                    if SettingsUi.page == "inbox": InboxPage {
-                        stacked: root.stacked;
-                    }
+                    if SettingsUi.page == "orchestra": OrchestraPage { stacked: root.stacked; }
+                    if SettingsUi.page == "usage": UsagePage { stacked: root.stacked; }
+                    if SettingsUi.page == "inbox": InboxPage { stacked: root.stacked; }
                     if SettingsUi.page == "shortcuts": ShortcutsPage {
                         stacked: root.stacked;
                         request-reset => {
@@ -271,12 +263,8 @@ export component SettingsShell inherits Rectangle {
                             SettingsUi.set-bool("memory.workspaceMemoryEnabled", on);
                         }
                     }
-                    if SettingsUi.page == "mcp" || SettingsUi.page == "skill" || SettingsUi.page == "command" || SettingsUi.page == "hook" || SettingsUi.page == "subagent": ConfigPage {
-                        stacked: root.stacked;
-                    }
-                    if SettingsUi.page == "plugins": PluginsPage {
-                        stacked: root.stacked;
-                    }
+                    if SettingsUi.page == "mcp" || SettingsUi.page == "skill" || SettingsUi.page == "command" || SettingsUi.page == "hook" || SettingsUi.page == "subagent": ConfigPage { stacked: root.stacked; }
+                    if SettingsUi.page == "plugins": PluginsPage { stacked: root.stacked; }
                     if SettingsUi.page == "projects": ProjectsPage {
                         stacked: root.stacked;
                         add-folder => {
@@ -292,18 +280,10 @@ export component SettingsShell inherits Rectangle {
                             root.confirm-delete = id;
                         }
                     }
-                    if SettingsUi.page == "import": ImportPage {
-                        stacked: root.stacked;
-                    }
-                    if SettingsUi.page == "performance": PerformancePage {
-                        stacked: root.stacked;
-                    }
-                    if SettingsUi.page == "debug": DebugPage {
-                        stacked: root.stacked;
-                    }
-                    if SettingsUi.page == "remote": RemotePage {
-                        stacked: root.stacked;
-                    }
+                    if SettingsUi.page == "import": ImportPage { stacked: root.stacked; }
+                    if SettingsUi.page == "performance": PerformancePage { stacked: root.stacked; }
+                    if SettingsUi.page == "debug": DebugPage { stacked: root.stacked; }
+                    if SettingsUi.page == "remote": RemotePage { stacked: root.stacked; }
                 }
             }
             ThinScrollbar {

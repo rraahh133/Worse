@@ -18,6 +18,7 @@ use tokio::net::{TcpListener, TcpStream};
 use crate::{rpc, ws, Inner};
 
 mod assets;
+pub(crate) mod files;
 mod upload;
 mod util;
 
@@ -91,6 +92,7 @@ async fn route(inner: &Arc<Inner>, peer: SocketAddr, req: Request<Incoming>) -> 
         (Method::POST, "/api/v1/pair") => pair(inner, peer, req).await,
         (Method::POST, "/api/v1/rpc") => rpc_call(inner, peer, req).await,
         (Method::POST, "/api/v1/upload") => upload(inner, peer, req).await,
+        (Method::GET, "/api/v1/file") => files::file(inner, peer, &req).await,
         (Method::POST, "/api/v1/devices/revoke") => revoke(inner, peer, req).await,
         (Method::GET, other) => static_route(other),
         _ => empty(StatusCode::NOT_FOUND),

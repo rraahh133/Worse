@@ -5,6 +5,40 @@ use super::{
 };
 
 impl Hub {
+    /// Asks every live actor for its state; idle sessions (no actor) are left out. An actor that does not
+    /// answer within a second is skipped instead of holding up the list.
+    pub(super) async fn do_session_activity(
+        &self,
+    ) -> ApiResult<Vec<harness_core_api::SessionActivity>> {
+        self.check_open()?;
+        let actors: Vec<ActorTx> = self
+            .actors
+            .lock()
+            .await
+            .values()
+            .filter(|tx| !tx.is_closed())
+            .cloned()
+            .collect();
+        let mut waits = Vec::with_capacity(actors.len());
+        for tx in actors {
+            let (reply, rx) = oneshot::channel();
+            if tx.send(ActorMsg::Cmd(SessionCmd::Activity(reply))).is_ok() {
+                waits.push(rx);
+            }
+        }
+        let mut out = Vec::with_capacity(waits.len());
+        for rx in waits {
+            if let Ok(Ok(Ok(activity))) =
+                tokio::time::timeout(std::time::Duration::from_secs(1), rx).await
+            {
+                if activity.running || activity.needs_approval || activity.queued > 0 {
+                    out.push(activity);
+                }
+            }
+        }
+        Ok(out)
+    }
+
     pub(super) async fn do_turn_diff(
         &self,
         session_id: SessionId,

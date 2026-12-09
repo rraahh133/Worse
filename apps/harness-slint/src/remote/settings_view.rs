@@ -99,6 +99,18 @@ impl SettingsView for DesktopSettings {
         super::settings_rows::limits()
     }
 
+    fn orchestra(&self) -> Value {
+        current().map_or_else(|| json!({}), |s| super::orchestra_view::orchestra(&s))
+    }
+
+    fn set_decision(&self, value: &Value) -> Result<(), String> {
+        super::orchestra_view::set_decision(value)
+    }
+
+    fn action(&self, name: &str) -> Result<Value, String> {
+        super::orchestra_view::action(name)
+    }
+
     fn overview(&self) -> Value {
         let Some(s) = current() else {
             return json!({ "host": host(), "items": {} });

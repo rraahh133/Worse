@@ -71,13 +71,14 @@ pub use types::{
     AgentId, AgentInfo, AgentRuntimeState, Availability, BackgroundTask, CreateSession, ErrorClass,
     ListSessions, MemoryScope, MemoryWriteMode, PermissionDecision, PermissionOption,
     PermissionOptionKind, PermissionRequestId, PermissionRequestView, QuotaState, ResumableRun,
-    ScopeView, SendAccepted, SendMessage, SessionCost, SessionDetail, SessionId, SessionSummary,
-    SubagentStatus, SubagentView, ThoughtView, ToolCallStatus, ToolCallView, TurnAttempt, TurnDiff,
-    TurnId, TurnSegment, TurnStatus, TurnView, WorktreeInfo, WorktreeRequest,
+    ScopeView, SendAccepted, SendMessage, SessionActivity, SessionCost, SessionDetail, SessionId,
+    SessionSummary, SubagentStatus, SubagentView, ThoughtView, ToolCallStatus, ToolCallView,
+    TurnAttempt, TurnDiff, TurnId, TurnSegment, TurnStatus, TurnView, WorktreeInfo,
+    WorktreeRequest,
 };
 
 /// API version string; bumped (minor) on every additive change.
-pub const API_VERSION: &str = "0.32.0";
+pub const API_VERSION: &str = "0.33.0";
 
 /// Default body of the methods added in 0.4.0 and later.
 fn unsupported<T: Send + 'static>(name: &'static str) -> BoxFuture<'static, ApiResult<T>> {
@@ -191,6 +192,11 @@ pub trait HarnessCore: Send + Sync {
     ) -> BoxFuture<'_, ApiResult<()>> {
         let _ = (session_id, task_id);
         unsupported("stop_background_task")
+    }
+
+    /// Running / waiting-for-approval / queued state of every live session (API 0.33.0, phone list badges).
+    fn session_activity(&self) -> BoxFuture<'_, ApiResult<Vec<SessionActivity>>> {
+        unsupported("session_activity")
     }
 
     /// The run the hub stopped in the middle of, if the user can resume it (API 0.23.0).

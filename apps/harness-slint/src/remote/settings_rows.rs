@@ -39,6 +39,10 @@ const EDITABLE: &[&str] = &[
     "orchestra.maxConcurrent",
     "orchestra.autoClaim",
     "orchestra.snapToGrid",
+    "orchestra.nestedSubagents",
+    "orchestra.maxNestedPerSubagent",
+    "orchestra.defaultAgent",
+    "orchestra.instructions",
     "memory.workspaceMemoryEnabled",
 ];
 
@@ -48,9 +52,18 @@ const RANGES: &[(&str, i64, i64, i64)] = &[
     ("appearance.zoomPercent", 80, 150, 10),
     ("appearance.codeFontSize", 10, 20, 1),
     ("orchestra.maxConcurrent", 1, 65535, 1),
+    ("orchestra.maxNestedPerSubagent", 1, 65535, 1),
+];
+
+/// Text settings: (path, longest length in chars, agent-id charset only).
+const TEXTS: &[(&str, usize, bool)] = &[
+    ("orchestra.defaultAgent", 64, true),
+    ("orchestra.instructions", 8000, false),
 ];
 
 static LIMITS: RwLock<Value> = RwLock::new(Value::Null);
+/// Last "Redeem saved Codex reset" message and whether it is an error.
+static RESET: RwLock<(String, bool)> = RwLock::new((String::new(), false));
 
 /// True when a phone may write `path` (`agents.<known id>.enabled` included).
 pub(super) fn editable(settings: &Settings, path: &str) -> bool {
@@ -64,6 +77,14 @@ pub(super) fn editable(settings: &Settings, path: &str) -> bool {
 
 /// Rejects numbers outside the row's range (the stepper enforces it too, but the phone is untrusted).
 pub(super) fn check_range(path: &str, value: &Value) -> Result<(), String> {
+    if let Some(&(_, longest, id_only)) = TEXTS.iter().find(|(p, ..)| *p == path) {
+        let text = value.as_str().ok_or_else(|| format!("{path} needs text"))?;
+        let id_char = |c: char| c.is_ascii_alphanumeric() || "-_.:@".contains(c);
+        if text.chars().count() > longest || (id_only && !text.chars().all(id_char)) {
+            return Err(format!("{path} is not valid"));
+        }
+        return Ok(());
+    }
     let Some(&(_, min, max, step)) = RANGES.iter().find(|(p, ..)| *p == path) else {
         return Ok(());
     };
@@ -115,13 +136,29 @@ pub fn publish_limits(limits: Value) {
     }
 }
 
+/// Called by `plan_usage::publish` with the Codex reset status line.
+pub fn publish_reset_status(message: &str, error: bool) {
+    if let Ok(mut slot) = RESET.write() {
+        *slot = (message.to_owned(), error);
+    }
+}
+
 pub(super) fn limits() -> Value {
-    LIMITS
+    let mut rows = LIMITS
         .read()
         .ok()
         .map(|slot| slot.clone())
         .filter(Value::is_array)
-        .unwrap_or_else(|| json!([]))
+        .unwrap_or_else(|| json!([]));
+    let (message, error) = RESET.read().map(|s| s.clone()).unwrap_or_default();
+    if let Some(codex) = rows
+        .as_array_mut()
+        .and_then(|rows| rows.iter_mut().find(|row| row["id"] == "codex"))
+    {
+        codex["resetMessage"] = json!(message);
+        codex["resetError"] = json!(error);
+    }
+    rows
 }
 
 #[cfg(test)]
@@ -148,5 +185,9 @@ mod tests {
         assert!(check_range("appearance.zoomPercent", &json!("110")).is_err());
         assert!(check_range("orchestra.maxConcurrent", &json!(0)).is_err());
         assert!(check_range("general.showTodos", &json!(true)).is_ok());
+        assert!(check_range("orchestra.maxNestedPerSubagent", &json!(65535)).is_ok());
+        assert!(check_range("orchestra.defaultAgent", &json!("api-deepseek")).is_ok());
+        assert!(check_range("orchestra.defaultAgent", &json!("../x y")).is_err());
+        assert!(check_range("orchestra.instructions", &json!(7)).is_err());
     }
 }

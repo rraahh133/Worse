@@ -243,7 +243,8 @@ fn remote_limit(f: &Fetched) -> serde_json::Value {
     let used = |slot: &Option<(f32, String)>| slot.as_ref().map(|(pct, _)| f64::from(*pct));
     let reset = |slot: &Option<(f32, String)>| slot.as_ref().map(|(_, r)| r.clone());
     serde_json::json!({
-        "id": f.id, "label": f.label, "plan": f.plan, "error": f.error,
+        "id": f.id, "label": f.label, "plan": f.plan, "error": f.error, "email": f.email,
+        "resetCount": f.reset_count, "resetEligible": f.reset_eligible,
         "known": f.five.is_some() || f.week.is_some(),
         "sessionUsed": used(&f.five), "sessionReset": reset(&f.five),
         "weekUsed": used(&f.week), "weekReset": reset(&f.week),
@@ -288,6 +289,7 @@ fn publish() {
         chat.set_codex_reset_check(recovery_pending);
         chat.set_codex_reset_message(sv(&message));
         chat.set_codex_reset_error(error);
+        crate::remote::publish_reset_status(&message, error);
         crate::plan_view::render(&window, &all, &active);
     }
 }

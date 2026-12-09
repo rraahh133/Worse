@@ -42,6 +42,8 @@ use crate::session::{ActorMsg, ActorTx, SessionActor, SessionCmd};
 use crate::store::{self, SessionRow, Store};
 use crate::util::{new_id, now_ms, now_secs};
 
+#[cfg(test)]
+mod activity_tests;
 mod api;
 mod btw;
 mod ctx;

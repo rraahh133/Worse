@@ -5,11 +5,12 @@
 //! settings page. The page toggle starts the server and the relay (`relay.rs`); when Remote Control was left on,
 //! it starts again once the hub is ready (`view.rs`).
 
+mod orchestra_view;
 pub mod qr;
 mod settings_rows;
 mod settings_view;
 
-pub use settings_rows::publish_limits;
+pub use settings_rows::{publish_limits, publish_reset_status};
 pub mod tunnel;
 
 use std::cell::RefCell;

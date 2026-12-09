@@ -24,8 +24,9 @@ use super::Out;
 const MAX_STREAMS: usize = 8;
 const MAX_REQUESTS: usize = 16;
 /// Request headers a phone may set; everything else is dropped.
-const PASS_HEADERS: [header::HeaderName; 3] = [
+const PASS_HEADERS: [header::HeaderName; 4] = [
     header::CONTENT_TYPE,
+    header::RANGE,
     header::AUTHORIZATION,
     header::HeaderName::from_static("x-file-name"),
 ];
@@ -218,7 +219,12 @@ async fn request(local: SocketAddr, peer: &str, message: &Value) -> Result<Value
     let res = sender.send_request(req).await.map_err(|_| 502_u16)?;
     let status = res.status().as_u16();
     let mut headers = serde_json::Map::new();
-    for name in [header::CONTENT_TYPE, header::SET_COOKIE] {
+    for name in [
+        header::CONTENT_TYPE,
+        header::SET_COOKIE,
+        header::CONTENT_RANGE,
+        header::CONTENT_DISPOSITION,
+    ] {
         if let Some(value) = res.headers().get(&name).and_then(|v| v.to_str().ok()) {
             headers.insert(name.as_str().to_owned(), json!(value));
         }

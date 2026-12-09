@@ -46,6 +46,21 @@ pub(crate) const ALLOWED: &[&str] = &[
     "list_pulls",
     "get_machine",
     "set_machine",
+    // API 0.33.0 (phone redesign): list badges, options before a session exists, steer / retry, Orchestra,
+    // subagent control, plan-limit actions.
+    "session_activity",
+    "agent_options",
+    "steer",
+    "retry_turn",
+    "set_unread",
+    "get_orchestra",
+    "set_orchestra",
+    "stop_subagent",
+    "message_subagent",
+    "orchestra_config",
+    "set_decision",
+    "refresh_limits",
+    "redeem_codex_reset",
 ];
 
 /// Methods answered by the desktop's [`crate::SettingsView`] instead of the hub.
@@ -80,6 +95,17 @@ pub(crate) fn settings_call(
                 None => Err("settings are not available yet".to_owned()),
             })
         }
+        "orchestra_config" => Some(Ok(
+            view.map_or_else(|| json!({}), crate::SettingsView::orchestra)
+        )),
+        "set_decision" => Some(match view {
+            Some(view) => view.set_decision(params).map(|()| json!({ "saved": true })),
+            None => Err("settings are not available yet".to_owned()),
+        }),
+        "refresh_limits" | "redeem_codex_reset" => Some(match view {
+            Some(view) => view.action(method),
+            None => Err("plan limits are not available yet".to_owned()),
+        }),
         _ => None,
     }
 }
@@ -212,7 +238,10 @@ pub(crate) async fn call(
             let (session, turn) = turn(params)?;
             out(core.turn_diff(session, turn).await)
         }
-        other => Err(format!("method not allowed: {other}")),
+        other => match extra::call(core, other, params).await {
+            Some(result) => result,
+            None => Err(format!("method not allowed: {other}")),
+        },
     }
 }
 
@@ -310,6 +339,7 @@ pub(crate) fn not_allowed(method: &str) -> Value {
 }
 
 mod create;
+mod extra;
 mod params;
 
 #[cfg(test)]

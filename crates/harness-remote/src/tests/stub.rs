@@ -8,6 +8,8 @@ pub(super) const TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) struct StubCore {
     tx: broadcast::Sender<HubEvent>,
     seq: AtomicU64,
+    /// Workspace path `list_projects` reports (file route tests).
+    pub(super) project: std::sync::Mutex<Option<String>>,
 }
 
 impl StubCore {
@@ -16,6 +18,7 @@ impl StubCore {
         Arc::new(Self {
             tx,
             seq: AtomicU64::new(0),
+            project: std::sync::Mutex::new(None),
         })
     }
 
@@ -147,6 +150,38 @@ impl HarnessCore for StubCore {
         _mode: MemoryWriteMode,
     ) -> BoxFuture<'_, ApiResult<()>> {
         Box::pin(async { Ok(()) })
+    }
+
+    fn list_projects(
+        &self,
+        _request: harness_core_api::ListProjects,
+    ) -> BoxFuture<'_, ApiResult<Vec<harness_core_api::ProjectInfo>>> {
+        let path = self.project.lock().unwrap().clone();
+        Box::pin(async move {
+            Ok(path
+                .into_iter()
+                .map(|workspace_path| harness_core_api::ProjectInfo {
+                    workspace_key: "wk".to_owned(),
+                    workspace_path,
+                    sessions: 1,
+                    archived: 0,
+                    last_used: None,
+                    unused: false,
+                    removed_at: None,
+                })
+                .collect())
+        })
+    }
+
+    fn session_activity(&self) -> BoxFuture<'_, ApiResult<Vec<harness_core_api::SessionActivity>>> {
+        Box::pin(async {
+            Ok(vec![harness_core_api::SessionActivity {
+                session_id: SessionId::from("s1"),
+                running: true,
+                needs_approval: false,
+                queued: 1,
+            }])
+        })
     }
 
     fn subscribe(&self) -> EventStream {

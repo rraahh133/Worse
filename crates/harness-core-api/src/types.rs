@@ -315,3 +315,17 @@ pub enum MemoryWriteMode {
     Replace,
     Append,
 }
+
+/// Live state of one session actor, for list badges (API 0.33.0). Sessions without a live actor are idle and
+/// not listed.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionActivity {
+    pub session_id: SessionId,
+    /// A turn is running, paused or being steered.
+    pub running: bool,
+    /// At least one permission request waits for an answer.
+    pub needs_approval: bool,
+    /// Turns waiting in the queue.
+    pub queued: u32,
+}

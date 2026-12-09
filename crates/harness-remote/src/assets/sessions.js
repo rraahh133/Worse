@@ -2,40 +2,54 @@ import { bottomNav } from '/assets/settings.js';
 import { agentAvatar } from '/assets/avatar.js';
 import { openNewChat } from '/assets/newchat.js';
 
-// Session list: large title, glass search pill, agent pill tabs, project sections of inset glass cards with
-// round agent avatars (styles: sessions.css + refresh.css).
-
-const FALLBACK_GROUP = '';
-
 let root = null;
 let api = null;
 let listNode = null;
 let connDot = null;
 let connText = null;
-let tunnelChip = null;
 let searchInput = null;
 let tabsNode = null;
 
-let model = { sessions: [], statusText: '', live: false, remote: null };
+let model = { sessions: [], activity: new Map(), subCounts: new Map(), statusText: '', live: false, remote: null, host: '' };
 let query = '';
-let agentFilter = '';
+let filter = { kind: 'all', value: '' };
 let tabsKey = '';
-const collapsed = new Set();
 
-function groupKey(session) {
-  const parts = String(session.workspacePath || '').split(/[\\/]+/).filter(Boolean);
-  if (parts.length >= 2) return parts.slice(-2).join('/');
-  return parts.length ? parts[0] : FALLBACK_GROUP;
+const PR_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v12M13 6h3a2 2 0 0 1 2 2v7M15 4l-2 2 2 2"/></svg>';
+
+function projectLabel(session) {
+  const name = api.baseName(session.workspacePath);
+  return name || 'Other';
 }
 
-function projectName(key) {
-  if (!key) return 'Other';
-  const last = key.split('/').pop() || key;
-  return last.charAt(0).toUpperCase() + last.slice(1);
+function actOf(session) {
+  const live = model.activity instanceof Map ? model.activity.get(session.id) : null;
+  return {
+    running: Boolean((live && live.running) || session.running),
+    needsApproval: Boolean(live && live.needsApproval),
+    queued: Number((live && live.queued) || 0),
+    subs: Number((model.subCounts instanceof Map && model.subCounts.get(session.id)) || 0),
+  };
+}
+
+function fmtShortWhen(ms) {
+  if (!ms) return '';
+  const diff = Math.max(0, Date.now() - ms);
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'now';
+  if (mins < 60) return mins + 'm';
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + 'h';
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return days + 'd';
+  return api.fmtWhen(ms);
 }
 
 function matches(session) {
-  if (agentFilter && session.activeAgent !== agentFilter) return false;
+  const act = actOf(session);
+  if (filter.kind === 'project' && projectLabel(session) !== filter.value) return false;
+  if (filter.kind === 'running' && !act.running && !act.needsApproval) return false;
   if (!query) return true;
   const hay = [session.title, session.workspacePath, api.agentName(session.activeAgent)]
     .join('\n')
@@ -43,164 +57,137 @@ function matches(session) {
   return hay.includes(query);
 }
 
-function groupSessions(sessions) {
-  const pinned = [];
-  const folders = new Map();
-  for (const session of sessions) {
-    if (session.pinned) {
-      pinned.push(session);
-      continue;
-    }
-    const key = groupKey(session);
-    if (!folders.has(key)) folders.set(key, []);
-    folders.get(key).push(session);
-  }
-  const byNewest = (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0);
-  for (const items of folders.values()) items.sort(byNewest);
-  const groups = [];
-  if (pinned.length) groups.push({ key: null, label: 'Pinned', path: '', pinned: true, sessions: pinned });
-  const ordered = [...folders.entries()].sort((a, b) => {
-    const emptyA = a[0] === FALLBACK_GROUP ? 1 : 0;
-    const emptyB = b[0] === FALLBACK_GROUP ? 1 : 0;
-    if (emptyA !== emptyB) return emptyA - emptyB;
-    return byNewest(a[1][0], b[1][0]);
-  });
-  for (const [key, items] of ordered) {
-    const path = items[0].workspacePath || '';
-    groups.push({ key, label: projectName(key), path, pinned: false, sessions: items });
-  }
-  return groups;
-}
-
 function row(session) {
+  const act = actOf(session);
   const a = api.el('a', 'sx-row' + (session.unread ? ' is-unread' : ''));
   a.href = api.sessionHash(session.id);
-  const badge = session.running ? 'running' : session.unread ? 'unread' : '';
-  a.appendChild(agentAvatar(session.activeAgent, api.agentName(session.activeAgent), { badge }));
+  a.appendChild(agentAvatar(session.activeAgent, api.agentName(session.activeAgent)));
 
   const main = api.el('span', 'sx-main');
-  main.appendChild(
-    api.el('span', 'sx-title', session.title || api.baseName(session.workspacePath) || 'Untitled'),
+  const top = api.el('span', 'sx-row-top');
+  top.appendChild(
+    api.el('span', 'sx-title', session.title || projectLabel(session) || 'Untitled'),
   );
-  main.appendChild(api.el('span', 'sx-sub', api.agentName(session.activeAgent)));
-  a.appendChild(main);
+  const metaR = api.el('span', 'sx-row-time');
+  if (session.unread) metaR.appendChild(api.el('i', 'sx-unread-dot'));
+  metaR.appendChild(api.el('span', 'sx-when', fmtShortWhen(session.updatedAt)));
+  top.appendChild(metaR);
+  main.appendChild(top);
 
-  const side = api.el('span', 'sx-side');
-  side.appendChild(api.el('span', 'sx-when', api.fmtWhen(session.updatedAt) || ''));
-  if (session.running) side.appendChild(api.el('span', 'sx-state is-run', 'Running'));
-  else if (session.unread) side.appendChild(api.el('span', 'sx-state is-new', 'New'));
-  a.appendChild(side);
+  const sub = api.el('span', 'sx-subline');
+  const parts = [projectLabel(session), api.agentName(session.activeAgent)];
+  const hasBadges = act.running || act.needsApproval || act.queued > 0 || act.subs > 0;
+  if (!hasBadges && session.turnCount > 0) {
+    parts.push(session.turnCount + (session.turnCount === 1 ? ' turn' : ' turns'));
+  }
+  sub.appendChild(api.el('span', 'sx-sub', parts.filter(Boolean).join(' · ')));
+
+  if (act.needsApproval) {
+    const p = api.el('span', 'sx-pill is-warn');
+    p.append(api.el('i', 'sx-pdot'), api.el('span', null, 'Approval'));
+    sub.appendChild(p);
+  } else if (act.running) {
+    const p = api.el('span', 'sx-pill is-run');
+    p.append(api.el('i', 'sx-pdot'), api.el('span', null, 'Running'));
+    sub.appendChild(p);
+  }
+  if (act.queued > 0) {
+    sub.appendChild(api.el('span', 'sx-pill is-q', act.queued + ' queued'));
+  }
+  if (act.subs > 0) {
+    sub.appendChild(api.el('span', 'sx-pill is-subs', act.subs + (act.subs === 1 ? ' sub' : ' subs')));
+  }
+  main.appendChild(sub);
+  a.appendChild(main);
 
   const li = api.el('li');
   li.appendChild(a);
   return li;
 }
 
-function groupNode(group) {
+function sectionNode(label, sessions) {
   const wrap = api.el('section', 'sx-group');
-  const closed = !group.pinned && collapsed.has(group.key);
-  const head = api.el(group.pinned ? 'div' : 'button', 'sx-sec');
-  if (!group.pinned) {
-    head.type = 'button';
-    head.setAttribute('aria-expanded', closed ? 'false' : 'true');
-    head.addEventListener('click', () => {
-      if (collapsed.has(group.key)) collapsed.delete(group.key);
-      else collapsed.add(group.key);
-      paint();
-    });
-  }
-  const label = api.el('span', 'sx-sec-l');
-  label.appendChild(api.el('span', 'sx-sec-title', group.label));
-  if (group.path) label.appendChild(api.el('span', 'sx-sec-path', group.path));
-  head.appendChild(label);
-  const right = api.el('span', 'sx-sec-r');
-  right.appendChild(api.el('span', 'sx-count', String(group.sessions.length)));
-  if (!group.pinned) right.appendChild(api.el('span', 'sx-chev' + (closed ? ' is-closed' : ''), '›'));
-  head.appendChild(right);
-  const bar = api.el('div', 'sx-sec-bar');
-  bar.appendChild(head);
-  if (!group.pinned && group.path) {
-    const add = api.el('button', 'sx-sec-add');
-    add.type = 'button';
-    add.setAttribute('aria-label', 'New chat in ' + group.label);
-    add.innerHTML = PLUS;
-    add.addEventListener('click', () => newChat(group.path));
-    bar.appendChild(add);
-  }
-  wrap.appendChild(bar);
-
-  const rows = api.el('ul', 'sx-card');
-  rows.hidden = closed;
-  for (const session of group.sessions) rows.appendChild(row(session));
-  wrap.appendChild(rows);
+  wrap.appendChild(api.el('p', 'sx-cap', label));
+  const card = api.el('ul', 'sx-card');
+  for (const session of sessions) card.appendChild(row(session));
+  wrap.appendChild(card);
   return wrap;
-}
-
-const PLUS =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-
-function newChat(workspacePath) {
-  openNewChat(api, { workspacePath, sessions: model.sessions });
 }
 
 function paint() {
   if (!listNode) return;
   listNode.textContent = '';
   if (model.statusText) listNode.appendChild(api.el('p', 'sx-status', model.statusText));
-  const visible = (Array.isArray(model.sessions) ? model.sessions : []).filter(matches);
+  const all = Array.isArray(model.sessions) ? model.sessions : [];
+  const visible = all.filter(matches);
   if (!visible.length) {
     if (!model.statusText) {
       listNode.appendChild(
-        api.el('p', 'sx-empty', query || agentFilter ? 'No matching sessions' : 'No sessions yet'),
+        api.el('p', 'sx-empty', query || filter.kind !== 'all' ? 'No matching sessions' : 'No sessions yet'),
       );
     }
     return;
   }
-  for (const group of groupSessions(visible)) listNode.appendChild(groupNode(group));
+  const pinned = visible.filter((s) => s.pinned);
+  const recent = visible.filter((s) => !s.pinned);
+  if (pinned.length) listNode.appendChild(sectionNode('PINNED', pinned));
+  if (recent.length) listNode.appendChild(sectionNode('RECENT', recent));
 }
 
 function paintTabs() {
   if (!tabsNode || !api) return;
-  const names = new Map();
-  for (const session of Array.isArray(model.sessions) ? model.sessions : []) {
-    const id = session.activeAgent;
-    if (id && !names.has(id)) names.set(id, api.agentName(id));
+  const all = Array.isArray(model.sessions) ? model.sessions : [];
+  const projects = new Map();
+  let runningCount = 0;
+  for (const s of all) {
+    const p = projectLabel(s);
+    projects.set(p, (projects.get(p) || 0) + 1);
+    const act = actOf(s);
+    if (act.running || act.needsApproval) runningCount += 1;
   }
-  if (agentFilter && !names.has(agentFilter)) agentFilter = '';
-  const key = [...names.entries()].flat().join('|') + '#' + agentFilter;
+  if (filter.kind === 'project' && !projects.has(filter.value)) filter = { kind: 'all', value: '' };
+  if (filter.kind === 'running' && runningCount === 0) filter = { kind: 'all', value: '' };
+
+  const key = [all.length, runningCount, [...projects.keys()].join(','), filter.kind, filter.value].join('|');
   if (key === tabsKey) return;
   tabsKey = key;
   tabsNode.textContent = '';
-  tabsNode.hidden = names.size < 2;
-  const tab = (id, label) => {
-    const btn = api.el('button', 'sx-tab' + (agentFilter === id ? ' on' : ''));
+
+  const chip = (kind, value, label, cls) => {
+    const on = filter.kind === kind && filter.value === value;
+    const btn = api.el('button', 'sx-tab' + (cls ? ' ' + cls : '') + (on ? ' on' : ''), label);
     btn.type = 'button';
-    btn.setAttribute('aria-pressed', agentFilter === id ? 'true' : 'false');
-    if (id) btn.appendChild(agentAvatar(id, label, { small: true }));
-    btn.appendChild(api.el('span', 'sx-tab-t', label));
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.addEventListener('click', () => {
-      agentFilter = id;
+      filter = { kind, value };
       paintTabs();
       paint();
     });
     tabsNode.appendChild(btn);
   };
-  tab('', 'All');
-  for (const [id, label] of names) tab(id, label);
+
+  chip('all', '', 'All (' + all.length + ')', '');
+  for (const name of [...projects.keys()].slice(0, 6)) {
+    if (name !== 'Other' || projects.size > 1) chip('project', name, name, '');
+  }
+  if (runningCount > 0) chip('running', '', 'Running (' + runningCount + ')', 'is-live');
 }
 
 function setConnection() {
   if (!connDot || !connText) return;
   const live = Boolean(model.live);
   connDot.classList.toggle('is-off', !live);
-  let text = live ? 'Connected' : 'Reconnecting…';
-  const version = model.remote && model.remote.version;
-  if (live && version) text += ' · v' + version;
-  connText.textContent = text;
-  const tunnel =
-    (model.remote && (model.remote.tunnel || model.remote.via_tunnel)) ||
-    /trycloudflare\.com$/i.test(location.hostname);
-  tunnelChip.hidden = !tunnel;
+  const host = (model.host || '').trim().toUpperCase();
+  const via = api.relayActive ? 'Relay' : 'Direct';
+  if (!live) {
+    connText.textContent = host ? host + ' · Reconnecting…' : 'Reconnecting…';
+  } else {
+    connText.textContent = host ? host + ' · ' + via : 'Connected · ' + via;
+  }
+}
+
+function newChat(workspacePath) {
+  openNewChat(api, { workspacePath, sessions: model.sessions });
 }
 
 function build(node) {
@@ -209,22 +196,20 @@ function build(node) {
   const head = api.el('header', 'sx-head');
   const left = api.el('div', 'sx-head-l');
   left.appendChild(api.el('h1', 'sx-h1', 'Chats'));
-  const conn = api.el('div', 'sx-conn');
+  const pill = api.el('div', 'sx-host-pill');
   connDot = api.el('span', 'sx-conn-dot');
   connDot.setAttribute('aria-hidden', 'true');
   connText = api.el('span', 'sx-conn-text', 'Connecting…');
-  tunnelChip = api.el('span', 'sx-tunnel', 'via tunnel');
-  tunnelChip.hidden = true;
-  conn.append(connDot, connText, tunnelChip);
-  left.appendChild(conn);
+  pill.append(connDot, connText);
+  left.appendChild(pill);
   head.appendChild(left);
-  const avatar = api.el('button', 'sx-me');
-  avatar.type = 'button';
-  avatar.setAttribute('aria-label', 'Settings');
-  avatar.innerHTML =
-    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.4-3 4-4.5 7-4.5s5.6 1.5 7 4.5"/></svg>';
-  avatar.addEventListener('click', () => api.openSettings(''));
-  head.appendChild(avatar);
+
+  const pullsBtn = api.el('button', 'sx-pulls-btn');
+  pullsBtn.type = 'button';
+  pullsBtn.setAttribute('aria-label', 'Pull requests');
+  pullsBtn.innerHTML = PR_ICON;
+  pullsBtn.addEventListener('click', () => api.openPulls());
+  head.appendChild(pullsBtn);
   node.appendChild(head);
 
   const search = api.el('label', 'sx-search');
@@ -232,8 +217,8 @@ function build(node) {
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
   searchInput = api.el('input', 'sx-input');
   searchInput.type = 'search';
-  searchInput.placeholder = 'Search chats, projects, agents';
-  searchInput.setAttribute('aria-label', 'Search sessions');
+  searchInput.placeholder = 'Search sessions or projects';
+  searchInput.setAttribute('aria-label', 'Search sessions or projects');
   searchInput.autocomplete = 'off';
   searchInput.spellcheck = false;
   const onSearch = () => {
@@ -247,13 +232,13 @@ function build(node) {
 
   tabsNode = api.el('div', 'sx-tabs');
   tabsNode.setAttribute('role', 'toolbar');
-  tabsNode.setAttribute('aria-label', 'Filter by agent');
+  tabsNode.setAttribute('aria-label', 'Filter sessions');
   node.appendChild(tabsNode);
 
   listNode = api.el('div', 'sx-list');
   node.appendChild(listNode);
 
-  node.appendChild(bottomNav(api, 'chats', { title: 'New chat', onClick: () => newChat('') }));
+  node.appendChild(bottomNav(api, 'chats', { title: 'New chat', icon: 'plus', onClick: () => newChat('') }));
 }
 
 export function initSessions(node, viewApi) {
@@ -266,7 +251,7 @@ export function initSessions(node, viewApi) {
 
 export function renderSessions(next) {
   if (!root || !api) return;
-  model = next || { sessions: [], statusText: '', live: false, remote: null };
+  model = next || { sessions: [], activity: new Map(), subCounts: new Map(), statusText: '', live: false, remote: null, host: '' };
   if (!Array.isArray(model.sessions)) model.sessions = [];
   setConnection();
   paintTabs();

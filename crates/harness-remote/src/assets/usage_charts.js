@@ -1,4 +1,3 @@
-// Renderers for Usage view tabs: Cost, Tokens (stacked daily chart + Totals), and Limits.
 import { agentAvatar } from '/assets/avatar.js';
 
 export function num(v) {
@@ -26,7 +25,7 @@ export function fmtTokens(n) {
 
 function hexToHsl(hex) {
   const clean = String(hex || '').trim().replace(/^#/, '');
-  if (!/^[0-9a-f]{6}$/i.test(clean)) return [224, 92, 62];
+  if (!/^[0-9a-f]{6}$/i.test(clean)) return [84, 86, 58];
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
   const b = parseInt(clean.slice(4, 6), 16) / 255;
@@ -46,13 +45,12 @@ function hexToHsl(hex) {
   return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
 }
 
-// Derive per-agent palette from current theme --acc with distinct hue shifts.
 function agentPalette(count) {
   const style = getComputedStyle(document.documentElement);
-  const acc = style.getPropertyValue('--acc').trim() || '#4d7cfe';
+  const acc = style.getPropertyValue('--acc').trim() || '#c8f135';
   const light = document.documentElement.getAttribute('data-scheme') === 'light';
   const [h, s, l] = hexToHsl(acc);
-  const shifts = [0, 48, -54, 148, -126, 92, 196];
+  const shifts = [0, 56, -54, 148, -126, 92, 196];
   const sat = Math.max(54, Math.min(86, s || 72));
   const lum = light ? Math.max(40, Math.min(54, l)) : Math.max(58, Math.min(70, l));
   const out = [];
@@ -143,7 +141,6 @@ export function renderTokensTab(api, data, state, rangeLabel, emptyCard) {
   if (!rows.length) {
     return [emptyCard('No token activity', `No turns recorded in ${rangeLabel.toLowerCase()}.`)];
   }
-
   let totIn = 0;
   let totOut = 0;
   let totCacheRead = 0;
@@ -197,7 +194,6 @@ export function renderTokensTab(api, data, state, rangeLabel, emptyCard) {
     `${fmtTokens(totIn)} input · ${fmtTokens(totOut)} output`,
   );
 
-  // Daily stacked bar chart
   const chartSec = api.el('section', 'us-section');
   chartSec.appendChild(api.el('p', 'us-cap', 'Daily tokens'));
   const chartCard = api.el('div', 'us-card us-chart-card');
@@ -282,21 +278,26 @@ export function renderTokensTab(api, data, state, rangeLabel, emptyCard) {
 
 function fmtReset(resetText) {
   const clean = typeof resetText === 'string' ? resetText.trim() : '';
-  if (!clean) return '';
-  return /^resets?\b/i.test(clean) ? clean : 'Resets ' + clean;
+  return clean.replace(/^resets?\s+in\s+/i, '').replace(/^resets?\s+/i, '');
+}
+
+function toneFor(pct) {
+  if (pct >= 90) return 'err';
+  if (pct >= 75) return 'warn';
+  return 'ok';
 }
 
 function limitBar(api, label, used, resetText) {
   const pct = Math.max(0, Math.min(100, num(used)));
   const shown = Math.round(pct) + '%';
-  const tone = pct >= 90 ? 'err' : pct >= 75 ? 'warn' : 'acc';
+  const tone = toneFor(pct);
   const block = api.el('div', 'us-lim-row');
   const top = api.el('div', 'us-lim-top');
   top.appendChild(api.el('span', 'us-lim-lbl', label));
   const right = api.el('span', 'us-lim-r');
+  right.appendChild(api.el('span', 'us-lim-pct is-' + tone, shown));
   const reset = fmtReset(resetText);
   if (reset) right.appendChild(api.el('span', 'us-lim-reset', reset));
-  right.appendChild(api.el('span', 'us-lim-pct is-' + tone, shown));
   top.appendChild(right);
   const meter = api.el('div', 'us-meter');
   const fill = api.el('div', 'us-meter-fill is-' + tone);
@@ -306,7 +307,26 @@ function limitBar(api, label, used, resetText) {
   return block;
 }
 
-export function renderLimitsTab(api, data, emptyCard) {
+function collectBars(item) {
+  const bars = [];
+  if (typeof item.sessionUsed === 'number' && Number.isFinite(item.sessionUsed)) {
+    bars.push({ label: (item.sessionLabel || '').trim() || '5-hour limit', used: item.sessionUsed, reset: item.sessionReset });
+  }
+  if (typeof item.weekUsed === 'number' && Number.isFinite(item.weekUsed)) {
+    bars.push({ label: (item.weekLabel || '').trim() || 'Weekly', used: item.weekUsed, reset: item.weekReset });
+  }
+  if (typeof item.opusUsed === 'number' && Number.isFinite(item.opusUsed)) {
+    bars.push({ label: (item.opusLabel || '').trim() || 'Opus', used: item.opusUsed, reset: '' });
+  }
+  for (const bar of Array.isArray(item.bars) ? item.bars : []) {
+    if (bar && typeof bar.used === 'number' && Number.isFinite(bar.used)) {
+      bars.push({ label: (bar.label || '').trim() || 'Usage', used: bar.used, reset: bar.reset || '' });
+    }
+  }
+  return bars;
+}
+
+export function renderLimitsTab(api, data, emptyCard, opts) {
   const limits = Array.isArray(data.limits) ? data.limits : [];
   if (!limits.length) {
     return [emptyCard('No usage limits yet', 'Connect an account on the desktop or tap refresh to check quotas.')];
@@ -317,42 +337,52 @@ export function renderLimitsTab(api, data, emptyCard) {
     const card = api.el('section', 'us-card us-lim-card');
     const head = api.el('div', 'us-lim-head');
     const id = item.id || item.label || '';
-    head.append(agentAvatar(id, item.label || id, { small: true }), api.el('span', 'us-lim-name', item.label || api.agentName(id)));
-    if (item.plan) head.appendChild(api.el('span', 'us-pill', item.plan));
+    head.appendChild(agentAvatar(id, item.label || id));
+
+    const info = api.el('div', 'us-lim-info');
+    info.appendChild(api.el('div', 'us-lim-name', item.label || api.agentName(id)));
+    const subParts = [item.plan, item.email].filter((s) => typeof s === 'string' && s.trim());
+    if (subParts.length) info.appendChild(api.el('div', 'us-lim-sub', subParts.join(' · ')));
+    head.appendChild(info);
+
+    const bars = item.error ? [] : collectBars(item);
+    if (!item.error && bars.length) {
+      const peak = bars.reduce((m, b) => Math.max(m, num(b.used)), 0);
+      const tone = toneFor(peak);
+      const lbl = tone === 'err' ? 'Near limit' : tone === 'warn' ? 'High use' : 'Healthy';
+      const badge = api.el('span', 'us-status-pill is-' + tone);
+      badge.append(api.el('i', 'us-sdot'), api.el('span', null, lbl));
+      head.appendChild(badge);
+    }
     card.appendChild(head);
 
     if (item.error) {
       card.appendChild(api.el('p', 'us-lim-err', item.error));
+    } else if (bars.length) {
+      for (const b of bars) card.appendChild(limitBar(api, b.label, b.used, b.reset));
     } else {
-      let drawn = 0;
-      const hasS = typeof item.sessionUsed === 'number' && Number.isFinite(item.sessionUsed);
-      const hasW = typeof item.weekUsed === 'number' && Number.isFinite(item.weekUsed);
-      const hasO = typeof item.opusUsed === 'number' && Number.isFinite(item.opusUsed);
-      if (hasS) {
-        const lbl = (typeof item.sessionLabel === 'string' && item.sessionLabel.trim()) || 'Session';
-        card.appendChild(limitBar(api, lbl, item.sessionUsed, item.sessionReset));
-        drawn += 1;
-      }
-      if (hasW) {
-        const lbl = (typeof item.weekLabel === 'string' && item.weekLabel.trim()) || 'Weekly';
-        card.appendChild(limitBar(api, lbl, item.weekUsed, item.weekReset));
-        drawn += 1;
-      }
-      if (hasO) {
-        const lbl = (typeof item.opusLabel === 'string' && item.opusLabel.trim()) || 'Opus';
-        card.appendChild(limitBar(api, lbl, item.opusUsed, ''));
-        drawn += 1;
-      }
-      const extraBars = Array.isArray(item.bars) ? item.bars : [];
-      for (const bar of extraBars) {
-        if (!bar || typeof bar !== 'object') continue;
-        if (typeof bar.used !== 'number' || !Number.isFinite(bar.used)) continue;
-        const lbl = (typeof bar.label === 'string' && bar.label.trim()) || 'Usage';
-        card.appendChild(limitBar(api, lbl, bar.used, bar.reset));
-        drawn += 1;
-      }
-      if (!drawn) card.appendChild(api.el('p', 'us-lim-muted', 'Limits not reported for this account.'));
+      card.appendChild(api.el('p', 'us-lim-muted', 'Limits not reported for this account.'));
     }
+
+    const resetCount = typeof item.resetCount === 'number' ? item.resetCount : 0;
+    if (item.id === 'codex' && (resetCount > 0 || item.resetEligible || item.resetMessage)) {
+      const box = api.el('div', 'us-reset-box' + (item.resetError ? ' is-err' : ''));
+      const msg =
+        (item.resetMessage && item.resetMessage.trim()) ||
+        (resetCount > 0
+          ? `${resetCount} saved reset${resetCount === 1 ? '' : 's'} clears 5-hour window`
+          : 'Saved reset available for 5-hour window');
+      box.appendChild(api.el('span', 'us-reset-msg', msg));
+      if (resetCount > 0 || item.resetEligible) {
+        const btn = api.el('button', 'us-redeem-btn', opts && opts.redeeming ? 'Redeeming…' : 'Redeem');
+        btn.type = 'button';
+        btn.disabled = Boolean(opts && opts.redeeming);
+        btn.addEventListener('click', () => opts && opts.onRedeem && opts.onRedeem());
+        box.appendChild(btn);
+      }
+      card.appendChild(box);
+    }
+
     nodes.push(card);
   }
   return nodes;

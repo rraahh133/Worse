@@ -1,0 +1,268 @@
+.md-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+.md-gallery:empty { display: none; }
+
+.md-card {
+  border-radius: 16px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.md-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 6px;
+}
+.md-meta-mono {
+  font: 500 11.5px/1.2 var(--mono);
+  color: var(--fg2);
+}
+.md-zoom-pill {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--acc);
+  color: var(--acc-fg);
+  font: 600 12px/1 var(--font);
+  cursor: pointer;
+}
+.md-img-stage {
+  padding: 4px 12px 10px;
+  cursor: pointer;
+}
+.md-img {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: 11px;
+  background: var(--bg);
+}
+.md-vid-stage {
+  background: #000;
+}
+.md-vid {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+}
+
+.md-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+.md-foot-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.md-fname {
+  font: 600 13.5px/1.25 var(--mono);
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-fsub {
+  font: 400 12px/1.25 var(--font);
+  color: var(--fg2);
+}
+.md-save-btn {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--acc) 35%, transparent);
+  background: color-mix(in srgb, var(--acc) 14%, var(--bg2));
+  color: var(--acc-text, var(--acc));
+  font: 600 12.5px/1 var(--font);
+  cursor: pointer;
+}
+.md-link-btn {
+  flex: 0 0 auto;
+  border: 0;
+  background: none;
+  color: var(--acc-text, var(--acc));
+  font: 600 12.5px/1 var(--font);
+  cursor: pointer;
+  padding: 6px 4px;
+}
+
+.md-files-card > .md-file-row + .md-file-row { border-top: 1px solid var(--line); }
+.md-file-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+}
+.md-file-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  font: 700 11px/1 var(--mono);
+}
+.md-file-badge.is-pdf { background: color-mix(in srgb, var(--err) 18%, var(--bg3)); color: var(--err); }
+.md-file-badge.is-zip { background: color-mix(in srgb, var(--info) 18%, var(--bg3)); color: var(--info); }
+.md-file-badge.is-other { background: var(--bg3); color: var(--fg2); }
+.md-open-btn {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg3);
+  color: var(--fg);
+  font: 500 13px/1 var(--font);
+  cursor: pointer;
+}
+
+/* Fullscreen viewer (05b) */
+.mv-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: #07080a;
+  color: #f4f6f8;
+}
+.mv-wrap[hidden] { display: none; }
+.mv-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0d0f12;
+}
+.mv-close {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #171a1f;
+  color: #f4f6f8;
+  cursor: pointer;
+}
+.mv-meta { flex: 1 1 auto; min-width: 0; }
+.mv-name { font: 600 14.5px/1.25 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-sub { font: 400 12px/1.3 var(--font); color: #8a909a; }
+.mv-zoom {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--acc) 35%, transparent);
+  background: color-mix(in srgb, var(--acc) 16%, #131518);
+  color: var(--acc);
+  font: 600 12.5px/1 var(--mono);
+  cursor: pointer;
+}
+.mv-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  touch-action: none;
+}
+.mv-img, .mv-vid {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+  transition: transform 0.14s ease;
+}
+.mv-file-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 24px;
+  border-radius: 18px;
+  background: #131518;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+.mv-file-ext {
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #1d2025;
+  color: var(--acc);
+  font: 700 15px/1 var(--mono);
+}
+.mv-file-title { margin: 4px 0 0; font: 600 15px/1.3 var(--mono); word-break: break-all; }
+.mv-file-size { margin: 0; font: 400 13px/1.3 var(--font); color: #8a909a; }
+.mv-hint {
+  margin: 0 auto 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #15181d;
+  color: #8a909a;
+  font: 400 12px/1.2 var(--font);
+}
+.mv-strip {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.mv-thumb {
+  min-width: 56px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #171a1f;
+  color: #b4bac4;
+  font: 600 12px/1 var(--mono);
+  cursor: pointer;
+}
+.mv-thumb.on {
+  background: color-mix(in srgb, var(--acc) 18%, #171a1f);
+  border-color: color-mix(in srgb, var(--acc) 45%, transparent);
+  color: var(--acc);
+}
+.mv-bar {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 8px;
+  padding: 10px 14px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0d0f12;
+}
+.mv-btn {
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #171a1f;
+  color: #f4f6f8;
+  font: 600 14px/1 var(--font);
+  cursor: pointer;
+}
+.mv-btn.is-primary {
+  background: var(--acc);
+  border-color: transparent;
+  color: var(--acc-fg);
+}

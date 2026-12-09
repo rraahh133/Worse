@@ -15,6 +15,8 @@ const FILTERS = [
   { id: 'draft', label: 'Draft' },
 ];
 
+const BACK_SVG =
+  '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>';
 const REFRESH_SVG =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>';
 const PR_SVG =
@@ -77,6 +79,12 @@ function build(node) {
 
   const head = api.el('header', 'pr-head');
   const left = api.el('div', 'pr-head-l');
+  const backBtn = api.el('button', 'pr-refresh');
+  backBtn.type = 'button';
+  backBtn.setAttribute('aria-label', 'Back to Chats');
+  backBtn.innerHTML = BACK_SVG;
+  backBtn.addEventListener('click', () => api.closeSettings());
+  left.appendChild(backBtn);
   left.appendChild(api.el('h1', 'pr-title', 'Pulls'));
   countNode = api.el('span', 'pr-head-count', '');
   countNode.hidden = true;
@@ -98,7 +106,7 @@ function build(node) {
 
   bodyNode = api.el('div', 'pr-body');
   page.appendChild(bodyNode);
-  page.appendChild(bottomNav(api, 'pulls'));
+  page.appendChild(bottomNav(api, 'chats'));
   node.appendChild(page);
 }
 

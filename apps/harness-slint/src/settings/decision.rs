@@ -11,7 +11,7 @@ use crate::ui::{AppWindow, DecisionUi, SelectOption};
 
 /// `(id, label, model)` of the API providers in `providers.json` that can answer a decision: the
 /// OpenAI-compatible ones (a Command Code CLI key is an agent, not an endpoint).
-fn providers(home: &Path) -> Vec<(String, String, String)> {
+pub(crate) fn providers(home: &Path) -> Vec<(String, String, String)> {
     let Some(file) = std::fs::read_to_string(home.join("providers.json"))
         .ok()
         .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())

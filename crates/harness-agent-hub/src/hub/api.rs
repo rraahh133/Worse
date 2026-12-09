@@ -196,6 +196,10 @@ impl HarnessCore for Hub {
         })
     }
 
+    fn session_activity(&self) -> BoxFuture<'_, ApiResult<Vec<harness_core_api::SessionActivity>>> {
+        Box::pin(self.do_session_activity())
+    }
+
     fn respond_permission(
         &self,
         session_id: SessionId,

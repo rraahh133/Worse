@@ -56,25 +56,19 @@ pub(crate) enum SessionCmd {
     /// Active agent and the session's own choices for it (phase-9-parity.md §9.1.5).
     Prefs(oneshot::Sender<ApiResult<(AgentId, Prefs)>>),
     SetPref(PrefChange, oneshot::Sender<ApiResult<()>>),
-    /// Archive/delete (phase-9-parity.md §9.1.5a): refuses with `Busy` while a turn is running, queued or paused
-    /// or a permission is pending; otherwise answers `Ok` and the actor exits.
+    /// Archive/delete (phase-9-parity.md §9.1.5a): refuses with `Busy` while active; else exits.
     Retire(oneshot::Sender<ApiResult<()>>),
-    /// Send of a scheduled prompt: the turn carries its origin (phase-9-parity.md §9.2.1, TL-014).
     SendScheduled(
         SendMessage,
         harness_core_api::TurnOrigin,
         oneshot::Sender<ApiResult<SendAccepted>>,
     ),
-    /// Title (the actor owns `row.title`).
     Rename(String, oneshot::Sender<ApiResult<()>>),
-    /// Rewind / edit-and-resend / retry (truncate at a turn, optionally restore files, optionally resend).
     Rewind(RewindCmd, oneshot::Sender<ApiResult<RewindOutcome>>),
-    /// Undo / reapply a turn's file changes (refused while busy).
     ApplyFiles(
         harness_core_api::ApplyFileChanges,
         oneshot::Sender<ApiResult<harness_core_api::FileRestoreReport>>,
     ),
-    /// Queue edit / reorder / run-now / steer (phase-9-parity.md §9.2.5 R12).
     EditQueued(TurnId, String, oneshot::Sender<ApiResult<()>>),
     ReorderQueued(Vec<TurnId>, oneshot::Sender<ApiResult<()>>),
     RunQueuedNow(TurnId, oneshot::Sender<ApiResult<()>>),
@@ -83,6 +77,7 @@ pub(crate) enum SessionCmd {
         oneshot::Sender<ApiResult<harness_core_api::SteerAccepted>>,
     ),
     StopBackgroundTask(String, oneshot::Sender<ApiResult<()>>),
+    Activity(oneshot::Sender<ApiResult<harness_core_api::SessionActivity>>),
 }
 
 pub(crate) struct Ready {

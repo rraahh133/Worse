@@ -67,6 +67,16 @@ impl SessionActor {
             SessionCmd::StopBackgroundTask(task_id, reply) => {
                 let _ = reply.send(self.on_stop_background_task(&task_id).await);
             }
+            SessionCmd::Activity(reply) => {
+                let _ = reply.send(Ok(harness_core_api::SessionActivity {
+                    session_id: self.row.id.clone(),
+                    running: self.running.is_some()
+                        || self.paused.is_some()
+                        || self.steering.is_some(),
+                    needs_approval: !self.pending.is_empty(),
+                    queued: u32::try_from(self.queue.len()).unwrap_or(u32::MAX),
+                }));
+            }
             SessionCmd::Shutdown(reply) => {
                 let _ = reply.send(());
             }

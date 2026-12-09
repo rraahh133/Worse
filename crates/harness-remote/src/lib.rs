@@ -72,6 +72,30 @@ pub trait SettingsView: Send + Sync {
     fn limits(&self) -> serde_json::Value {
         serde_json::Value::Array(Vec::new())
     }
+
+    /// Orchestra limits and routing for the phone's Orchestra tab: settings `orchestra.*` plus the decision
+    /// model (`{maxConcurrent, nestedSubagents, …, decision: {provider, model, delegation, providers}}`).
+    /// Never carries a key.
+    fn orchestra(&self) -> serde_json::Value {
+        serde_json::Value::Object(serde_json::Map::new())
+    }
+
+    /// Changes the decision model (`{provider?, model?, delegation?}`).
+    ///
+    /// # Errors
+    /// Unknown provider, a bad value, or the file could not be written.
+    fn set_decision(&self, value: &serde_json::Value) -> Result<(), String> {
+        let _ = value;
+        Err("the decision model cannot be changed from a phone here".to_owned())
+    }
+
+    /// Desktop actions without a hub owner: `refresh_limits`, `redeem_codex_reset`.
+    ///
+    /// # Errors
+    /// The action is not available on this desktop.
+    fn action(&self, name: &str) -> Result<serde_json::Value, String> {
+        Err(format!("{name} is not available on this desktop"))
+    }
 }
 
 /// One paired device, as shown in Settings.

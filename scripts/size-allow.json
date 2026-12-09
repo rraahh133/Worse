@@ -4,7 +4,7 @@
   "skipDirs": ["target", "node_modules"],
   "extensions": [".rs", ".slint"],
   "allow": {
-    "crates/harness-core-api/src/lib.rs": { "max": 800, "reason": "the HarnessCore trait is one item; a trait cannot be split across files" },
+    "crates/harness-core-api/src/lib.rs": { "max": 820, "reason": "the HarnessCore trait is one item; a trait cannot be split across files" },
     "crates/harness-agent-hub/src/hub/api.rs": { "max": 800, "reason": "the single `impl HarnessCore for Hub`; methods only delegate to per-area modules" },
     "crates/harness-host-protocol/src/sidecar.rs": { "max": 430, "reason": "legacy Tauri stack, frozen" },
     "crates/harness-host/src/server.rs": { "max": 415, "reason": "legacy Tauri stack, frozen" },

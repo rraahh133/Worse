@@ -40,13 +40,13 @@ export component RecallItem inherits Rectangle {
             spacing: 3px;
             Text {
                 text: root.entry.text;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 color: Theme.foreground;
                 wrap: word-wrap;
             }
             Text {
                 text: root.entry.meta;
-                font-size: 11.5px;
+                font-size: 11.5px + Theme.fs-delta;
                 color: Theme.icon-subtlest;
                 overflow: elide;
             }
@@ -135,7 +135,7 @@ export component RecallBody inherits VerticalLayout {
             spacing: 10px;
             Text {
                 text: "Remember something";
-                font-size: 13.5px;
+                font-size: 13.5px + Theme.fs-delta;
                 font-weight: Theme.weight-semibold;
                 color: Theme.foreground;
             }
@@ -188,7 +188,7 @@ export component RecallBody inherits VerticalLayout {
             }
             if RecallUi.note != "": Text {
                 text: RecallUi.note;
-                font-size: 12px;
+                font-size: 12px + Theme.fs-delta;
                 color: Theme.muted;
                 wrap: word-wrap;
             }
@@ -240,7 +240,7 @@ export component RecallBody inherits VerticalLayout {
                 if RecallUi.rows.length == 0: Text {
                     height: 54px;
                     text: RecallUi.query != "" ? "No matches" : "Nothing remembered yet. Agents save memories with the memory_add tool, and every finished session leaves a digest.";
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: Theme.icon-subtlest;
                     horizontal-alignment: center;
                     vertical-alignment: center;

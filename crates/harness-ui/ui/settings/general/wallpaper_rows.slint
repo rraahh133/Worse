@@ -27,7 +27,7 @@ export component WallpaperRows inherits VerticalLayout {
             spacing: 12px;
             HorizontalLayout {
                 spacing: 14px;
-                alignment: start;
+                // 修复：alignment: start 让多余宽度留在最右侧，按钮挤在中间；默认 stretch 让文字列吃掉空白，按钮靠右。
                 // 72x48 preview thumbnail.
                 Rectangle {
                     width: 72px;

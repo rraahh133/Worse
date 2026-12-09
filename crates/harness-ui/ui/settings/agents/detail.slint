@@ -1,5 +1,6 @@
 // Frame 02: Agent detail view: header + "Use in Harness" switch, DefaultsCard,
 // DetailAccountsCard (Claude Code / Antigravity), and collapsible AdvancedSettingsCard.
+import { Theme } from "../../theme/tokens.slint";
 import { AgentsUi, AgentCard } from "../globals.slint";
 import { AgLook, AgSwitch, AgStatus, AgLogoTile, AgBackLink } from "./ui_parts.slint";
 import { DefaultsCard } from "./detail_mode.slint";
@@ -40,7 +41,7 @@ export component AgentDetailView inherits VerticalLayout {
             Text {
                 text: root.card.name;
                 font-family: AgLook.font;
-                font-size: 20px;
+                font-size: 20px + Theme.fs-delta;
                 font-weight: 600;
                 color: AgLook.fg;
                 overflow: elide;
@@ -54,7 +55,7 @@ export component AgentDetailView inherits VerticalLayout {
                 if root.card.version != "": Text {
                     text: "· v" + root.card.version;
                     font-family: AgLook.font;
-                    font-size: 14px;
+                    font-size: 14px + Theme.fs-delta;
                     color: AgLook.muted;
                     vertical-alignment: center;
                 }
@@ -66,7 +67,7 @@ export component AgentDetailView inherits VerticalLayout {
             Text {
                 text: @tr("Use in Harness");
                 font-family: AgLook.font;
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 font-weight: 600;
                 color: AgLook.fg-sub;
                 vertical-alignment: center;

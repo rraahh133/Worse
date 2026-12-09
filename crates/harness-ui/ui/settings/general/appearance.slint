@@ -100,7 +100,7 @@ export component AppearancePage inherits VerticalLayout {
             description: @tr("Base size for chat, sidebar and settings.");
             SegmentedControl {
                 label: @tr("Font size");
-                options: [{ id: "12", label: "12" }, { id: "13", label: "13" }, { id: "14", label: "14" }, { id: "15", label: "15" }];
+                options: [{ id: "12", label: "12" }, { id: "13", label: "13" }, { id: "14", label: "14" }, { id: "15", label: "15" }, { id: "16", label: "16" }, { id: "17", label: "17" }, { id: "18", label: "18" }];
                 current: SettingsUi.get-int("appearance.uiFontSize", SettingsUi.rev);
                 select(id) => {
                     SettingsUi.set-int("appearance.uiFontSize", id.to-float());

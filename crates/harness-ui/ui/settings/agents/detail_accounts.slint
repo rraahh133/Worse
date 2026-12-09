@@ -38,14 +38,14 @@ export component DetailAccountsCard inherits Rectangle {
                 Text {
                     text: @tr("Accounts & limit failover");
                     font-family: AgLook.font;
-                    font-size: 16px;
+                    font-size: 16px + Theme.fs-delta;
                     font-weight: 600;
                     color: AgLook.fg;
                 }
                 Text {
                     text: @tr("Harness uses #1 first. If it hits a usage limit, Harness switches automatically to the next signed-in account.");
                     font-family: AgLook.font;
-                    font-size: 14px;
+                    font-size: 14px + Theme.fs-delta;
                     color: AgLook.muted;
                     wrap: word-wrap;
                 }
@@ -205,7 +205,7 @@ export component DetailAccountsCard inherits Rectangle {
                     ? (AgentsUi.agy-error != "" ? AgentsUi.agy-error : @tr("Sign in opens Google in your browser and keeps each account in its own Harness profile."))
                     : (AgentsUi.account-error != "" ? AgentsUi.account-error : @tr("After adding an account, click Sign in, run /login in the console, then restart Harness."));
                 font-family: AgLook.font;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 color: (root.is-agy ? AgentsUi.agy-error != "" : AgentsUi.account-error != "") ? Theme.destructive : AgLook.muted;
                 wrap: word-wrap;
                 horizontal-stretch: 1;

@@ -19,7 +19,7 @@ component Keycap inherits Rectangle {
     border-color: Theme.border-hover;
     kt := Text {
         text: root.text;
-        font-size: 12px;
+        font-size: 12px + Theme.fs-delta;
         font-weight: Theme.weight-medium;
         color: Theme.foreground;
         horizontal-alignment: center;
@@ -36,7 +36,7 @@ component GroupHead inherits HorizontalLayout {
     padding-bottom: 6px;
     Text {
         text: root.text;
-        font-size: 11px;
+        font-size: 11px + Theme.fs-delta;
         font-weight: Theme.weight-semibold;
         letter-spacing: 0.8px;
         color: Theme.caps-label;
@@ -73,7 +73,7 @@ component BindingRow inherits VerticalLayout {
             spacing: 8px;
             Text {
                 text: Labels.command-label(root.id);
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 color: root.rec ? Theme.foreground : Theme.foreground-subtle;
                 vertical-alignment: center;
                 overflow: elide;
@@ -94,7 +94,7 @@ component BindingRow inherits VerticalLayout {
             }
             if !root.rec && root.bindings.length == 0: Text {
                 text: @tr("Unassigned");
-                font-size: 12px;
+                font-size: 12px + Theme.fs-delta;
                 color: Theme.icon-subtlest;
                 vertical-alignment: center;
             }
@@ -105,7 +105,7 @@ component BindingRow inherits VerticalLayout {
                     spacing: 4px;
                     if bi > 0: Text {
                         text: "/";
-                        font-size: 12px;
+                        font-size: 12px + Theme.fs-delta;
                         color: Theme.icon-subtlest;
                         vertical-alignment: center;
                     }
@@ -138,7 +138,7 @@ component BindingRow inherits VerticalLayout {
                     border-color: Theme.accent-fg;
                     pk := Text {
                         text: @tr("Press keys…");
-                        font-size: 12px;
+                        font-size: 12px + Theme.fs-delta;
                         font-weight: Theme.weight-medium;
                         color: Theme.accent-fg;
                         horizontal-alignment: center;
@@ -148,7 +148,7 @@ component BindingRow inherits VerticalLayout {
             }
             if root.rec: Text {
                 text: @tr("Cancel");
-                font-size: 12px;
+                font-size: 12px + Theme.fs-delta;
                 color: cta.has-hover ? Theme.foreground : Theme.muted;
                 vertical-alignment: center;
                 cta := TouchArea {
@@ -169,7 +169,7 @@ component BindingRow inherits VerticalLayout {
         spacing: 8px;
         Text {
             text: Labels.error-text(ShortcutsUi.error, ShortcutsUi.conflict);
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             color: Theme.destructive;
             vertical-alignment: center;
             wrap: word-wrap;
@@ -269,13 +269,13 @@ export component ShortcutsPage inherits VerticalLayout {
                 }
                 Text {
                     text: ShortcutsUi.key-search && ShortcutsUi.key-query != "" ? @tr("No command is bound to {0}", ShortcutsUi.display(ShortcutsUi.key-query)) : @tr("No matching commands");
-                    font-size: 14px;
+                    font-size: 14px + Theme.fs-delta;
                     color: Theme.foreground-subtle;
                     horizontal-alignment: center;
                 }
                 Text {
                     text: @tr("Try another search, or clear the search field.");
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: Theme.icon-subtlest;
                     horizontal-alignment: center;
                 }

@@ -25,7 +25,7 @@ export component RCard inherits Rectangle {
             padding-right: 16px;
             Text {
                 text: root.title;
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 font-weight: Theme.weight-semibold;
                 color: Theme.foreground;
                 vertical-alignment: center;
@@ -33,7 +33,7 @@ export component RCard inherits Rectangle {
             }
             Text {
                 text: root.note;
-                font-size: 12px;
+                font-size: 12px + Theme.fs-delta;
                 color: Theme.caps-label;
                 vertical-alignment: center;
                 overflow: elide;
@@ -75,7 +75,7 @@ export component RButton inherits Rectangle {
         padding-right: 12px;
         Text {
             text: root.text;
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             font-weight: Theme.weight-medium;
             color: root.danger ? RemoteLook.danger : Theme.foreground;
             horizontal-alignment: center;
@@ -106,12 +106,12 @@ export component ToggleRow inherits HorizontalLayout {
         alignment: center;
         Text {
             text: root.title;
-            font-size: 14px;
+            font-size: 14px + Theme.fs-delta;
             color: Theme.foreground;
         }
         Text {
             text: root.description;
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             color: Theme.muted;
             wrap: word-wrap;
         }

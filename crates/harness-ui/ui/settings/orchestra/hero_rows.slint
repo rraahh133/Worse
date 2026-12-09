@@ -1,4 +1,5 @@
 // Branched M3 72dp helper rows and ghost example rows for OrchestraHeroTree.
+import { Theme } from "../../theme/tokens.slint";
 import { Icon, Icons } from "../../components/controls.slint";
 import { OrchTeamNode } from "./types.slint";
 import { OrLook, OrLogo, OrChip } from "./look.slint";
@@ -91,7 +92,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                     Text {
                         text: root.item.headline;
                         font-family: OrLook.font;
-                        font-size: 16px;
+                        font-size: 16px + Theme.fs-delta;
                         font-weight: 600;
                         color: root.item.muted ? OrLook.on-surface-variant : OrLook.on-surface;
                         overflow: elide;
@@ -103,7 +104,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         Text {
                             text: root.item.model-label != "" ? root.item.name + " · " + root.item.model-label : root.item.name;
                             font-family: OrLook.font;
-                            font-size: 15px;
+                            font-size: 15px + Theme.fs-delta;
                             color: OrLook.on-surface-variant;
                             overflow: elide;
                             accessible-role: none;
@@ -111,7 +112,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         if root.item.role == 2: Text {
                             text: "· " + @tr("Reviewer");
                             font-family: OrLook.font;
-                            font-size: 15px;
+                            font-size: 15px + Theme.fs-delta;
                             font-weight: 600;
                             color: OrLook.success;
                             accessible-role: none;
@@ -119,7 +120,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         if root.item.role == 3: Text {
                             text: "· " + @tr("Planner");
                             font-family: OrLook.font;
-                            font-size: 15px;
+                            font-size: 15px + Theme.fs-delta;
                             font-weight: 600;
                             color: OrLook.on-secondary-container;
                             accessible-role: none;
@@ -127,7 +128,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         if root.item.depth >= 2 && root.item.parent-name != "": Text {
                             text: "· " + @tr("under {0}", root.item.parent-name);
                             font-family: OrLook.font;
-                            font-size: 15px;
+                            font-size: 15px + Theme.fs-delta;
                             color: OrLook.on-surface-variant;
                             accessible-role: none;
                         }
@@ -151,7 +152,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                         Text {
                             text: @tr("{0} running", root.item.running);
                             font-family: OrLook.font;
-                            font-size: 13px;
+                            font-size: 13px + Theme.fs-delta;
                             font-weight: 600;
                             color: OrLook.success;
                             vertical-alignment: center;
@@ -161,7 +162,7 @@ export component HelperTreeRow inherits HorizontalLayout {
                     if root.item.running == 0: Text {
                         text: root.item.muted ? @tr("Disabled") : @tr("Idle");
                         font-family: OrLook.font;
-                        font-size: 13px;
+                        font-size: 13px + Theme.fs-delta;
                         color: OrLook.on-surface-variant;
                         vertical-alignment: center;
                         accessible-role: none;
@@ -247,7 +248,7 @@ export component GhostHelperRow inherits HorizontalLayout {
                     Text {
                         text: root.title;
                         font-family: OrLook.font;
-                        font-size: 16px;
+                        font-size: 16px + Theme.fs-delta;
                         font-weight: 600;
                         color: OrLook.on-surface;
                         overflow: elide;
@@ -255,7 +256,7 @@ export component GhostHelperRow inherits HorizontalLayout {
                     Text {
                         text: root.description;
                         font-family: OrLook.font;
-                        font-size: 15px;
+                        font-size: 15px + Theme.fs-delta;
                         color: OrLook.on-surface-variant;
                         overflow: elide;
                     }

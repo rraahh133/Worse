@@ -1,4 +1,5 @@
 // Frame 04: Advanced Team Diagram (auto-arranged, read-mostly, M3 tonal nodes on #0C0D0F recessed stage).
+import { Theme } from "../../theme/tokens.slint";
 import { Icons } from "../../components/controls.slint";
 import { SettingsUi } from "../globals.slint";
 import { OrchestraUi } from "./ui.slint";
@@ -33,7 +34,7 @@ export component OrchestraDiagramView inherits VerticalLayout {
                 Text {
                     text: @tr("Team diagram");
                     font-family: OrLook.font;
-                    font-size: 24px;
+                    font-size: 24px + Theme.fs-delta;
                     font-weight: 600;
                     color: OrLook.on-surface;
                     vertical-alignment: center;
@@ -90,7 +91,7 @@ export component OrchestraDiagramView inherits VerticalLayout {
             Text {
                 text: @tr("Leader");
                 font-family: OrLook.font;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 font-weight: 600;
                 color: OrLook.on-surface-variant;
                 width: 224px * root.zoom;
@@ -99,7 +100,7 @@ export component OrchestraDiagramView inherits VerticalLayout {
             Text {
                 text: @tr("Direct helpers");
                 font-family: OrLook.font;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 font-weight: 600;
                 color: OrLook.on-surface-variant;
                 width: 244px * root.zoom;
@@ -108,7 +109,7 @@ export component OrchestraDiagramView inherits VerticalLayout {
             Text {
                 text: @tr("Nested helpers");
                 font-family: OrLook.font;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 font-weight: 600;
                 color: OrLook.on-surface-variant;
                 horizontal-stretch: 1;
@@ -200,7 +201,7 @@ export component OrchestraDiagramView inherits VerticalLayout {
                             ? OrchestraUi.selected-name + " · " + OrchestraUi.selected-headline
                             : OrchestraUi.selected-name;
                         font-family: OrLook.font;
-                        font-size: 15px;
+                        font-size: 15px + Theme.fs-delta;
                         font-weight: 600;
                         color: OrLook.on-surface;
                         vertical-alignment: center;
@@ -253,7 +254,7 @@ export component OrchestraDiagramView inherits VerticalLayout {
                     Text {
                         text: root.zoom-pct + "%";
                         font-family: OrLook.mono;
-                        font-size: 13px;
+                        font-size: 13px + Theme.fs-delta;
                         font-weight: 600;
                         color: OrLook.on-surface;
                         width: 40px;

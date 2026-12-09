@@ -39,7 +39,7 @@ export component HookRow inherits Rectangle {
                     x: 10px;
                     width: parent.width - 20px;
                     text: root.item.extra;
-                    font-size: 12px;
+                    font-size: 12px + Theme.fs-delta;
                     font-family: Theme.mono-font;
                     color: Theme.foreground-subtle;
                     vertical-alignment: center;
@@ -51,7 +51,7 @@ export component HookRow inherits Rectangle {
             width: 16px;
             xt := Text {
                 text: "✕"; font-family: "Segoe UI Symbol";
-                font-size: 12px;
+                font-size: 12px + Theme.fs-delta;
                 color: xa.has-hover ? Theme.destructive : Theme.icon-subtlest;
                 vertical-alignment: center;
                 horizontal-alignment: center;

@@ -25,7 +25,7 @@ export component ProjectsPage inherits VerticalLayout {
         spacing: 8px;
         Text {
             text: @tr("{0} projects", ProjectsUi.rows.length);
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             color: Theme.muted;
             vertical-alignment: center;
         }
@@ -135,7 +135,7 @@ export component ProjectsPage inherits VerticalLayout {
                                 }
                                 Text {
                                     text: p.name;
-                                    font-size: 13px;
+                                    font-size: 13px + Theme.fs-delta;
                                     font-weight: Theme.weight-medium;
                                     color: Theme.foreground;
                                     vertical-alignment: center;
@@ -160,7 +160,7 @@ export component ProjectsPage inherits VerticalLayout {
                             }
                             Text {
                                 text: p.short;
-                                font-size: 12px;
+                                font-size: 12px + Theme.fs-delta;
                                 color: Theme.icon-subtlest;
                                 overflow: elide;
                             }
@@ -168,7 +168,7 @@ export component ProjectsPage inherits VerticalLayout {
                         if !root.stacked: Text {
                             width: 250px;
                             text: p.path;
-                            font-size: 12px;
+                            font-size: 12px + Theme.fs-delta;
                             color: Theme.muted;
                             vertical-alignment: center;
                             overflow: elide;
@@ -176,14 +176,14 @@ export component ProjectsPage inherits VerticalLayout {
                         if !root.stacked: Text {
                             width: 100px;
                             text: p.sessions;
-                            font-size: 13px;
+                            font-size: 13px + Theme.fs-delta;
                             color: Theme.foreground-subtle;
                             vertical-alignment: center;
                         }
                         Text {
                             width: 150px;
                             text: p.last-used;
-                            font-size: 12px;
+                            font-size: 12px + Theme.fs-delta;
                             color: Theme.muted;
                             vertical-alignment: center;
                             overflow: elide;
@@ -207,7 +207,7 @@ export component ProjectsPage inherits VerticalLayout {
                                 Text {
                                     text: "✕";
                                     font-family: "Segoe UI Symbol";
-                                    font-size: 12px;
+                                    font-size: 12px + Theme.fs-delta;
                                     color: xta.has-hover ? Theme.foreground : Theme.icon-subtlest;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;

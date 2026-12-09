@@ -59,13 +59,13 @@ export component TableHead inherits HorizontalLayout {
         horizontal-stretch: 1;
         Text {
             text: root.title;
-            font-size: 14px;
+            font-size: 14px + Theme.fs-delta;
             font-weight: Theme.weight-semibold;
             color: Theme.foreground;
         }
         Text {
             text: root.sub;
-            font-size: 12px;
+            font-size: 12px + Theme.fs-delta;
             color: Theme.icon-subtlest;
         }
     }

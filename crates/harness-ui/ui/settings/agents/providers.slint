@@ -23,7 +23,7 @@ export component FallbackItem inherits VerticalLayout {
             spacing: 10px;
             Text {
                 text: "⋮⋮";
-                font-size: 12px;
+                font-size: 12px + Theme.fs-delta;
                 color: root.a.state == 0 ? Theme.icon-subtlest : AgentsLook.drag;
                 vertical-alignment: center;
                 accessible-role: none;
@@ -31,7 +31,7 @@ export component FallbackItem inherits VerticalLayout {
             Text {
                 text: root.index + 1;
                 min-width: 7px;
-                font-size: 11.5px;
+                font-size: 11.5px + Theme.fs-delta;
                 color: root.a.state == 0 ? Theme.muted : Theme.icon-subtlest;
                 vertical-alignment: center;
             }
@@ -53,13 +53,13 @@ export component FallbackItem inherits VerticalLayout {
                 horizontal-stretch: 1;
                 Text {
                     text: root.a.name;
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: root.a.state == 0 ? Theme.foreground : Theme.icon-subtlest;
                     overflow: elide;
                 }
                 Text {
                     text: AgentsLook.vendor-of(root.a.id);
-                    font-size: 11px;
+                    font-size: 11px + Theme.fs-delta;
                     color: Theme.icon-subtlest;
                     overflow: elide;
                 }
@@ -143,7 +143,7 @@ export component ProviderCard inherits Rectangle {
                 alignment: start;
                 Text {
                     text: root.p.label;
-                    font-size: 13.5px;
+                    font-size: 13.5px + Theme.fs-delta;
                     font-weight: Theme.weight-semibold;
                     color: Theme.foreground;
                     vertical-alignment: center;
@@ -171,7 +171,7 @@ export component ProviderCard inherits Rectangle {
             }
             Text {
                 text: root.p.kind == "command-code" ? "Takes turns with the other Command Code keys (round robin)" : root.p.model;
-                font-size: 11.5px;
+                font-size: 11.5px + Theme.fs-delta;
                 color: Theme.icon-subtlest;
                 overflow: elide;
             }
@@ -181,7 +181,7 @@ export component ProviderCard inherits Rectangle {
             spacing: 8px;
             Text {
                 text: root.p.kind == "command-code" ? "command-code acp" : root.p.endpoint;
-                font-size: 11px;
+                font-size: 11px + Theme.fs-delta;
                 color: Theme.icon-subtlest;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
@@ -189,14 +189,14 @@ export component ProviderCard inherits Rectangle {
             }
             Text {
                 text: !root.p.has-key ? "needs key" : !root.p.loaded ? "pending restart" : "OK";
-                font-size: 11px;
+                font-size: 11px + Theme.fs-delta;
                 color: !root.p.has-key ? Theme.warning : Theme.muted;
                 vertical-alignment: center;
             }
         }
         Text {
             text: root.p.has-key ? "key ••••" : "no key";
-            font-size: 11px;
+            font-size: 11px + Theme.fs-delta;
             color: Theme.icon-subtlest;
             vertical-alignment: center;
         }

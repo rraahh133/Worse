@@ -43,7 +43,7 @@ export component PairCard inherits RCard {
                 width: parent.width - 32px;
                 height: parent.height;
                 text: RemoteUi.has-url ? "Generate a code to show the QR" : "The QR appears once the tunnel is up";
-                font-size: 12px;
+                font-size: 12px + Theme.fs-delta;
                 color: Theme.icon-subtlest;
                 wrap: word-wrap;
                 horizontal-alignment: center;
@@ -56,13 +56,13 @@ export component PairCard inherits RCard {
             alignment: start;
             Text {
                 text: "Scan with the Harness Android app";
-                font-size: 15px;
+                font-size: 15px + Theme.fs-delta;
                 font-weight: Theme.weight-semibold;
                 color: Theme.foreground;
             }
             Text {
                 text: "Open Harness on your phone, tap “Pair device” and point the camera at the code. The device gets its own session list and can send messages to any agent that is running here.";
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 color: Theme.muted;
                 wrap: word-wrap;
             }
@@ -81,7 +81,7 @@ export component PairCard inherits RCard {
                         padding-right: 12px;
                         Text {
                             text: RemoteUi.pair-code;
-                            font-size: 22px;
+                            font-size: 22px + Theme.fs-delta;
                             font-weight: Theme.weight-semibold;
                             letter-spacing: 2px;
                             color: Theme.foreground;
@@ -91,7 +91,7 @@ export component PairCard inherits RCard {
                 }
                 Text {
                     text: RemoteUi.pair-expiry;
-                    font-size: 12px;
+                    font-size: 12px + Theme.fs-delta;
                     color: Theme.icon-subtlest;
                     vertical-alignment: center;
                 }
@@ -114,7 +114,7 @@ export component PairCard inherits RCard {
                 }
                 Text {
                     text: RemoteUi.server-state == 2 ? "Only devices on the same tunnel can use it." : "Turn on remote access to pair a device.";
-                    font-size: 12px;
+                    font-size: 12px + Theme.fs-delta;
                     color: Theme.icon-subtlest;
                     vertical-alignment: center;
                 }
@@ -152,7 +152,7 @@ export component DevicesCard inherits RCard {
                     background: Theme.accent-fg.with-alpha(0.12);
                     Text {
                         text: "▯"; font-family: "Segoe UI Symbol";
-                        font-size: 12px;
+                        font-size: 12px + Theme.fs-delta;
                         color: Theme.accent-fg;
                         horizontal-alignment: center;
                         vertical-alignment: center;
@@ -166,13 +166,13 @@ export component DevicesCard inherits RCard {
                 horizontal-stretch: 1;
                 Text {
                     text: d.name;
-                    font-size: 14px;
+                    font-size: 14px + Theme.fs-delta;
                     color: Theme.foreground;
                     overflow: elide;
                 }
                 Text {
                     text: @tr("Paired {0} · last seen {1}", d.created, d.last-seen);
-                    font-size: 12px;
+                    font-size: 12px + Theme.fs-delta;
                     color: Theme.icon-subtlest;
                     overflow: elide;
                 }
@@ -196,7 +196,7 @@ export component DevicesCard inherits RCard {
         padding-right: 16px;
         Text {
             text: RemoteUi.server-state == 2 ? @tr("No paired devices") : @tr("Start the server to see paired devices");
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             color: Theme.icon-subtlest;
             vertical-alignment: center;
             horizontal-stretch: 1;

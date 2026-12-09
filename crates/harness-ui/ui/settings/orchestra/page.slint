@@ -1,6 +1,7 @@
 // Settings › Orchestra page (Material Design 3 v3 redesign):
 // "" -> Overview (frame 01) / Empty state (frame 03), "diagram" -> Team diagram (frame 04).
 // Extended FAB and Modal Side Sheet (frame 02) are anchored at SettingsShell overlay level.
+import { Theme } from "../../theme/tokens.slint";
 import { Icons } from "../../components/controls.slint";
 import { DecisionUi } from "../globals.slint";
 import { OrchestraUi } from "./ui.slint";
@@ -40,7 +41,7 @@ export component OrchestraPage inherits Rectangle {
                 Text {
                     text: OrchestraUi.error;
                     font-family: OrLook.font;
-                    font-size: 14px;
+                    font-size: 14px + Theme.fs-delta;
                     color: OrLook.error;
                     wrap: word-wrap;
                 }
@@ -58,14 +59,14 @@ export component OrchestraPage inherits Rectangle {
                     Text {
                         text: @tr("Orchestra");
                         font-family: OrLook.font;
-                        font-size: 24px;
+                        font-size: 24px + Theme.fs-delta;
                         font-weight: 600;
                         color: OrLook.on-surface;
                     }
                     Text {
                         text: @tr("Your main agent hands specialized tasks to helper agents in parallel.");
                         font-family: OrLook.font;
-                        font-size: 15px;
+                        font-size: 15px + Theme.fs-delta;
                         color: OrLook.on-surface-variant;
                         wrap: word-wrap;
                     }

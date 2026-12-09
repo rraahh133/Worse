@@ -51,7 +51,7 @@ export component AdvancedSettingsCard inherits Rectangle {
                     Text {
                         text: @tr("Advanced settings");
                         font-family: AgLook.font;
-                        font-size: 15px;
+                        font-size: 15px + Theme.fs-delta;
                         font-weight: 600;
                         color: AgLook.fg;
                         accessible-role: none;
@@ -59,7 +59,7 @@ export component AdvancedSettingsCard inherits Rectangle {
                     Text {
                         text: @tr("Reasoning effort, custom executable path, and connection test");
                         font-family: AgLook.font;
-                        font-size: 14px;
+                        font-size: 14px + Theme.fs-delta;
                         color: AgLook.muted;
                         overflow: elide;
                         accessible-role: none;
@@ -83,7 +83,7 @@ export component AdvancedSettingsCard inherits Rectangle {
                 if root.card.auth == 1: Text {
                     text: @tr("Sign in from a terminal with this agent's login command. Harness never reads or stores agent credentials.");
                     font-family: AgLook.font;
-                    font-size: 14px;
+                    font-size: 14px + Theme.fs-delta;
                     color: Theme.warning;
                     wrap: word-wrap;
                 }
@@ -96,14 +96,14 @@ export component AdvancedSettingsCard inherits Rectangle {
                         Text {
                             text: @tr("Reasoning effort");
                             font-family: AgLook.font;
-                            font-size: 15px;
+                            font-size: 15px + Theme.fs-delta;
                             font-weight: 600;
                             color: AgLook.fg;
                         }
                         Text {
                             text: @tr("Controls how deeply the agent thinks when supported by the model.");
                             font-family: AgLook.font;
-                            font-size: 14px;
+                            font-size: 14px + Theme.fs-delta;
                             color: AgLook.muted;
                         }
                     }
@@ -133,14 +133,14 @@ export component AdvancedSettingsCard inherits Rectangle {
                             Text {
                                 text: root.card.program != "" ? root.card.program : @tr("Found on system PATH");
                                 font-family: root.card.program != "" ? AgLook.mono : AgLook.font;
-                                font-size: 14px;
+                                font-size: 14px + Theme.fs-delta;
                                 color: AgLook.fg-sub;
                                 overflow: elide;
                             }
                             Text {
                                 text: (root.card.args != "" ? root.card.args : @tr("No extra arguments")) + (root.card.env != "" ? " · " + root.card.env : "");
                                 font-family: root.card.args != "" ? AgLook.mono : AgLook.font;
-                                font-size: 13px;
+                                font-size: 13px + Theme.fs-delta;
                                 color: AgLook.muted;
                                 overflow: elide;
                             }
@@ -157,7 +157,7 @@ export component AdvancedSettingsCard inherits Rectangle {
                             Text {
                                 text: @tr("Checking");
                                 font-family: AgLook.font;
-                                font-size: 13px;
+                                font-size: 13px + Theme.fs-delta;
                                 color: AgLook.fg-sub;
                                 vertical-alignment: center;
                             }
@@ -215,7 +215,7 @@ export component AdvancedSettingsCard inherits Rectangle {
                 if root.card.restart: Text {
                     text: @tr("Restart Harness to launch this agent from the new path.");
                     font-family: AgLook.font;
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: Theme.warning;
                     wrap: word-wrap;
                 }

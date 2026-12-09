@@ -171,7 +171,7 @@ export component AgStatus inherits HorizontalLayout {
         }
         if root.kind == 1 || root.kind == 4: Text {
             text: "▲";
-            font-size: 10px;
+            font-size: 10px + Theme.fs-delta;
             color: Theme.warning;
             vertical-alignment: center;
             accessible-role: none;
@@ -195,7 +195,7 @@ export component AgStatus inherits HorizontalLayout {
         if root.kind == 5: Text {
             text: "×";
             font-family: AgLook.font;
-            font-size: 15px;
+            font-size: 15px + Theme.fs-delta;
             font-weight: 700;
             color: Theme.destructive;
             vertical-alignment: center;
@@ -300,7 +300,7 @@ export component AgBackLink inherits Rectangle {
         Text {
             text: root.text;
             font-family: AgLook.font;
-            font-size: 14px;
+            font-size: 14px + Theme.fs-delta;
             font-weight: 600;
             color: ta.has-hover ? AgLook.fg : AgLook.muted;
             vertical-alignment: center;

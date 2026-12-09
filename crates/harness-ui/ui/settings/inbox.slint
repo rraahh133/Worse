@@ -19,13 +19,13 @@ export component InboxPage inherits VerticalLayout {
         Text {
             text: @tr("Inbox");
             font-family: Theme.display-font;
-            font-size: 22px;
+            font-size: 22px + Theme.fs-delta;
             font-weight: 700;
             color: Theme.foreground;
         }
         Text {
             text: @tr("Notifications from subagents, builds and pull requests.");
-            font-size: 14px;
+            font-size: 14px + Theme.fs-delta;
             color: Theme.muted;
             wrap: word-wrap;
         }
@@ -70,7 +70,7 @@ export component InboxPage inherits VerticalLayout {
                 accessible-action-default => { InboxUi.action("mark-read", ""); }
                 mt := Text {
                     text: @tr("Mark all read");
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     font-weight: Theme.weight-semibold;
                     color: Theme.foreground;
                     accessible-role: none;

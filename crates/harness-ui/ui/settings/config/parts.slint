@@ -104,13 +104,13 @@ export component CardHead inherits Rectangle {
             horizontal-stretch: 1;
             Text {
                 text: root.title;
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 color: root.title-color;
                 overflow: elide;
             }
             if root.sub != "": Text {
                 text: root.sub;
-                font-size: 12px;
+                font-size: 12px + Theme.fs-delta;
                 color: Theme.icon-subtlest;
                 overflow: elide;
             }
@@ -126,7 +126,7 @@ export component CardHead inherits Rectangle {
 
 // Table column header text (design: caps 10 #5D636D).
 export component Th inherits Text {
-    font-size: 11px;
+    font-size: 11px + Theme.fs-delta;
     color: Theme.caps-label;
     letter-spacing: 0.4px;
     vertical-alignment: center;
@@ -134,7 +134,7 @@ export component Th inherits Text {
 }
 
 export component Muted inherits Text {
-    font-size: 12px;
+    font-size: 12px + Theme.fs-delta;
     color: Theme.foreground-subtlest;
     vertical-alignment: center;
     overflow: elide;

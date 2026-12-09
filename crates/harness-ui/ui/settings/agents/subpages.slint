@@ -1,6 +1,7 @@
 // Subviews routed from Agents overview (replacing the old 3-tab strip without losing any feature):
 // 1) AgentsStoreView ("+ Add agent" / "Browse agent directory")
 // 2) AgentsProvidersView ("Custom API endpoints & fallback order")
+import { Theme } from "../../theme/tokens.slint";
 import { AgentsUi } from "../globals.slint";
 import { SetupUi } from "../../setup.slint";
 import { FallbackRow } from "./types.slint";
@@ -30,14 +31,14 @@ export component AgentsStoreView inherits VerticalLayout {
             Text {
                 text: @tr("Add an agent");
                 font-family: AgLook.font;
-                font-size: 24px;
+                font-size: 24px + Theme.fs-delta;
                 font-weight: 600;
                 color: AgLook.fg;
             }
             Text {
                 text: @tr("Install coding agents from the ACP Registry, run guided setup for built-in CLIs, or connect a custom API endpoint.");
                 font-family: AgLook.font;
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 color: AgLook.muted;
                 wrap: word-wrap;
             }
@@ -95,14 +96,14 @@ export component AgentsProvidersView inherits VerticalLayout {
             Text {
                 text: @tr("Custom API endpoints & fallback order");
                 font-family: AgLook.font;
-                font-size: 24px;
+                font-size: 24px + Theme.fs-delta;
                 font-weight: 600;
                 color: AgLook.fg;
             }
             Text {
                 text: @tr("Bring OpenAI-compatible endpoints and choose which agent takes over when another hits its usage limit.");
                 font-family: AgLook.font;
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 color: AgLook.muted;
                 wrap: word-wrap;
             }
@@ -124,7 +125,7 @@ export component AgentsProvidersView inherits VerticalLayout {
         Text {
             text: @tr("Configured API endpoints");
             font-family: AgLook.font;
-            font-size: 14px;
+            font-size: 14px + Theme.fs-delta;
             font-weight: 600;
             color: AgLook.fg-sub;
         }
@@ -143,7 +144,7 @@ export component AgentsProvidersView inherits VerticalLayout {
                 Text {
                     text: @tr("No custom endpoints yet. Any OpenAI-compatible API with tool calling works.");
                     font-family: AgLook.font;
-                    font-size: 14px;
+                    font-size: 14px + Theme.fs-delta;
                     color: AgLook.muted;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -159,7 +160,7 @@ export component AgentsProvidersView inherits VerticalLayout {
             Text {
                 text: @tr("Automatic fallback order");
                 font-family: AgLook.font;
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 font-weight: 600;
                 color: AgLook.fg-sub;
                 horizontal-stretch: 1;
@@ -197,7 +198,7 @@ export component AgentsProvidersView inherits VerticalLayout {
                     Text {
                         text: @tr("No agent is enabled. Turn an agent on from Agents to join automatic fallback.");
                         font-family: AgLook.font;
-                        font-size: 14px;
+                        font-size: 14px + Theme.fs-delta;
                         color: AgLook.muted;
                         horizontal-alignment: center;
                         vertical-alignment: center;
@@ -208,7 +209,7 @@ export component AgentsProvidersView inherits VerticalLayout {
         Text {
             text: @tr("When an agent hits a usage limit, Harness switches automatically to the next ready agent in this order. New or removed API endpoints take effect after Harness restarts.");
             font-family: AgLook.font;
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             color: AgLook.muted;
             wrap: word-wrap;
         }

@@ -1,4 +1,5 @@
 // Priority account rows for Antigravity (agy) and Claude Code inside DetailAccountsCard.
+import { Theme } from "../../theme/tokens.slint";
 import { AgentsUi, AccountRow, AgyAccountRow } from "../globals.slint";
 import { AgLook, AgButton, AgStatus, AgSwitch } from "./ui_parts.slint";
 
@@ -10,7 +11,7 @@ component RankMark inherits Rectangle {
     Text {
         text: root.rank;
         font-family: AgLook.mono;
-        font-size: 14px;
+        font-size: 14px + Theme.fs-delta;
         font-weight: root.active ? 700 : 400;
         color: root.active ? AgLook.accent : AgLook.muted;
         horizontal-alignment: left;
@@ -61,7 +62,7 @@ export component AgyAccountItem inherits VerticalLayout {
                 Text {
                     text: root.acc.name;
                     font-family: AgLook.font;
-                    font-size: 15px;
+                    font-size: 15px + Theme.fs-delta;
                     font-weight: root.acc.active ? 600 : 500;
                     color: root.acc.enabled ? AgLook.fg : AgLook.muted;
                     overflow: elide;
@@ -84,7 +85,7 @@ export component AgyAccountItem inherits VerticalLayout {
                 if AgentsUi.agy-pending != root.acc.id && !root.acc.exhausted && !root.acc.active: Text {
                     text: !root.acc.enabled ? @tr("Off · Skipped by failover") : root.acc.signed-in ? @tr("Next backup · Signed in") : @tr("Not signed in");
                     font-family: AgLook.font;
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: AgLook.muted;
                     overflow: elide;
                 }
@@ -215,7 +216,7 @@ export component ClaudeAccountItem inherits VerticalLayout {
                 Text {
                     text: root.acc.label;
                     font-family: AgLook.font;
-                    font-size: 15px;
+                    font-size: 15px + Theme.fs-delta;
                     font-weight: root.index == 0 ? 600 : 500;
                     color: root.acc.enabled ? AgLook.fg : AgLook.muted;
                     overflow: elide;
@@ -233,7 +234,7 @@ export component ClaudeAccountItem inherits VerticalLayout {
                 if !(root.index == 0 && root.acc.auth == 0) && root.acc.auth != 1: Text {
                     text: !root.acc.enabled ? @tr("Off · Skipped by failover") : root.acc.auth == 0 ? (root.acc.loaded ? @tr("Next backup · Signed in") : @tr("Signed in · Restart to activate")) : @tr("Sign-in status unknown");
                     font-family: AgLook.font;
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: AgLook.muted;
                     overflow: elide;
                 }

@@ -172,7 +172,7 @@ export component PluginDetailView inherits VerticalLayout {
                     HorizontalLayout {
                         spacing: 8px;
                         Text {
-                            text: PluginsUi.detail.title; font-size: 16px; font-weight: Theme.weight-semibold;
+                            text: PluginsUi.detail.title; font-size: 16px + Theme.fs-delta; font-weight: Theme.weight-semibold;
                             color: Theme.foreground; vertical-alignment: center; overflow: elide;
                         }
                         if PluginsUi.detail.verified: Icon { source: Icons.circle-check; size: 14px; tint: Theme.muted; }

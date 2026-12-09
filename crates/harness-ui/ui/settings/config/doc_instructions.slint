@@ -52,7 +52,7 @@ export component InstructionsBody inherits VerticalLayout {
                     horizontal-stretch: 1;
                     Text {
                         text: DocUi.file-name != "" ? DocUi.file-name : DocUi.path;
-                        font-size: 13px;
+                        font-size: 13px + Theme.fs-delta;
                         color: Theme.foreground-subtle;
                         vertical-alignment: center;
                         overflow: elide;
@@ -73,7 +73,7 @@ export component InstructionsBody inherits VerticalLayout {
                     }
                     Text {
                         text: DocUi.path;
-                        font-size: 12px;
+                        font-size: 12px + Theme.fs-delta;
                         color: Theme.icon-subtlest;
                         vertical-alignment: center;
                         overflow: elide;
@@ -126,20 +126,20 @@ export component InstructionsBody inherits VerticalLayout {
                     horizontal-stretch: 1;
                     Text {
                         text: "Changes";
-                        font-size: 13px;
+                        font-size: 13px + Theme.fs-delta;
                         color: Theme.foreground-subtle;
                         vertical-alignment: center;
                     }
                     Text {
                         text: "+" + DocUi.added + " −" + DocUi.removed;
-                        font-size: 12px;
+                        font-size: 12px + Theme.fs-delta;
                         color: Theme.foreground-subtlest;
                         vertical-alignment: center;
                     }
                 }
                 Text {
                     text: "against saved version";
-                    font-size: 12px;
+                    font-size: 12px + Theme.fs-delta;
                     color: Theme.icon-subtlest;
                     vertical-alignment: center;
                 }
@@ -159,14 +159,14 @@ export component InstructionsBody inherits VerticalLayout {
                         Text {
                             width: 8px;
                             text: d.kind == 1 ? "+" : "-";
-                            font-size: 13px;
+                            font-size: 13px + Theme.fs-delta;
                             font-family: Theme.mono-font;
                             color: d.kind == 1 ? Theme.success : Theme.destructive;
                             vertical-alignment: center;
                         }
                         Text {
                             text: d.text;
-                            font-size: 13px;
+                            font-size: 13px + Theme.fs-delta;
                             font-family: Theme.mono-font;
                             color: d.kind == 1 ? Theme.success : Theme.destructive;
                             vertical-alignment: center;
@@ -188,7 +188,7 @@ export component InstructionsBody inherits VerticalLayout {
     }
     Text {
         text: "Instructions are injected at the top of the system prompt for every session in this project.";
-        font-size: 12px;
+        font-size: 12px + Theme.fs-delta;
         color: Theme.icon-subtlest;
         wrap: word-wrap;
     }

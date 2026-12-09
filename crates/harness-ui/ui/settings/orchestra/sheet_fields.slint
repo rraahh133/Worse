@@ -1,4 +1,5 @@
 // Sheet sub-components: v2 stacked role radio cards and M3 Outlined agent picker with floating label.
+import { Theme } from "../../theme/tokens.slint";
 import { Icon, Icons, MenuShell, MenuItem } from "../../components/controls.slint";
 import { OrchestraUi } from "./ui.slint";
 import { OrLook, OrLogo } from "./look.slint";
@@ -69,14 +70,14 @@ export component RoleRadioCard inherits Rectangle {
                 Text {
                     text: root.title;
                     font-family: OrLook.font;
-                    font-size: 15px;
+                    font-size: 15px + Theme.fs-delta;
                     font-weight: 600;
                     color: root.selected ? OrLook.on-secondary-container : OrLook.on-surface;
                 }
                 Text {
                     text: root.tech-id;
                     font-family: OrLook.mono;
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: OrLook.on-surface-variant;
                     vertical-alignment: center;
                 }
@@ -84,7 +85,7 @@ export component RoleRadioCard inherits Rectangle {
             Text {
                 text: root.description;
                 font-family: OrLook.font;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 color: OrLook.on-surface-variant;
                 wrap: word-wrap;
             }
@@ -143,7 +144,7 @@ export component SheetAgentPicker inherits Rectangle {
             Text {
                 text: OrchestraUi.sheet-agent-name != "" ? OrchestraUi.sheet-agent-name : @tr("Choose an agent");
                 font-family: OrLook.font;
-                font-size: 16px;
+                font-size: 16px + Theme.fs-delta;
                 color: OrchestraUi.sheet-agent-name != "" ? OrLook.on-surface : OrLook.on-surface-variant;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
@@ -171,7 +172,7 @@ export component SheetAgentPicker inherits Rectangle {
             x: 4px;
             text: @tr("Agent");
             font-family: OrLook.font;
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             font-weight: 600;
             color: OrLook.on-surface-variant;
         }

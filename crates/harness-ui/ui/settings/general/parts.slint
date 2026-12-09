@@ -283,7 +283,7 @@ export component FieldTile inherits Rectangle {
             y: -3px;
             frames: root.id == "rain" ? AsciiArt.rain-left[0] : root.id == "stars" ? AsciiArt.stars-left[0] : root.id == "circuit" ? AsciiArt.circuit-left[0] : AsciiArt.field-left[0];
             interval: root.id == "rain" ? 130ms : root.id == "circuit" ? 195ms : root.id == "stars" ? 325ms : 455ms;
-            font-size: 9px;
+            font-size: 9px + Theme.fs-delta;
             letter-spacing: 5px;
             color: Theme.foreground.with-alpha(root.selected ? 0.6 : 0.4);
         }

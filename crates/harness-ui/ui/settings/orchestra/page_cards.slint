@@ -20,7 +20,7 @@ component GuideStep inherits HorizontalLayout {
             background: Theme.accent-fg.with-alpha(0.16);
             Text {
                 text: root.number;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 font-weight: Theme.weight-semibold;
                 color: Theme.accent-fg;
                 horizontal-alignment: center;
@@ -33,14 +33,14 @@ component GuideStep inherits HorizontalLayout {
         spacing: 2px;
         Text {
             text: root.title;
-            font-size: 14px;
+            font-size: 14px + Theme.fs-delta;
             font-weight: Theme.weight-medium;
             color: Theme.foreground;
             wrap: word-wrap;
         }
         Text {
             text: root.body;
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             color: Theme.muted;
             wrap: word-wrap;
         }
@@ -135,7 +135,7 @@ export component DecisionCard inherits OCard {
     }
     if DecisionUi.note != "": Text {
         text: DecisionUi.note;
-        font-size: 12px;
+        font-size: 12px + Theme.fs-delta;
         color: Theme.muted;
         wrap: word-wrap;
     }
@@ -158,13 +158,13 @@ export component ConnectionsCard inherits OCard {
             }
             Text {
                 text: c.from-name;
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 color: Theme.foreground;
                 vertical-alignment: center;
             }
             Text {
                 text: "→"; font-family: "Segoe UI Symbol";
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 color: Theme.icon-subtlest;
                 vertical-alignment: center;
             }
@@ -174,7 +174,7 @@ export component ConnectionsCard inherits OCard {
             }
             Text {
                 text: c.to-name;
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 color: Theme.foreground;
                 vertical-alignment: center;
             }
@@ -192,7 +192,7 @@ export component ConnectionsCard inherits OCard {
                 accessible-action-default => { OrchestraUi.remove-edge(c.edge); }
                 Text {
                     text: "✕"; font-family: "Segoe UI Symbol";
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: xta.has-hover ? Theme.foreground : Theme.icon-subtlest;
                     accessible-role: none;
                 }
@@ -210,7 +210,7 @@ export component ConnectionsCard inherits OCard {
         padding-bottom: 11px;
         Text {
             text: @tr("No connections yet. Add agents in the team canvas above, then connect them.");
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             color: Theme.muted;
             wrap: word-wrap;
         }
@@ -261,7 +261,7 @@ export component CanvasCard inherits OCard {
         }
         if OrchestraUi.error != "": Text {
             text: OrchestraUi.error;
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             color: Theme.destructive-surface-foreground;
             wrap: word-wrap;
         }
@@ -274,13 +274,13 @@ export component CanvasCard inherits OCard {
             spacing: 10px;
             Text {
                 text: OrchestraUi.selected-name + " · " + OrchestraUi.role-label(OrchestraUi.selected-role);
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 font-weight: Theme.weight-semibold;
                 color: Theme.foreground;
             }
             Text {
                 text: @tr("Instructions are added to every new task this agent gets.");
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 color: Theme.muted;
             }
             TextArea {
@@ -302,7 +302,7 @@ export component CanvasCard inherits OCard {
                 }
                 Text {
                     text: l.name;
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: Theme.foreground-subtle;
                     vertical-alignment: center;
                     horizontal-stretch: 1;

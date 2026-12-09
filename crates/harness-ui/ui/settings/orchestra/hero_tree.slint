@@ -1,4 +1,5 @@
 // Frame 01 (Hero Team Tree) and Frame 03 (Empty State with Ghost Helpers) for Settings › Orchestra v3.
+import { Theme } from "../../theme/tokens.slint";
 import { Icon, Icons } from "../../components/controls.slint";
 import { OrchestraUi } from "./ui.slint";
 import { OrLook, OrLogo, OrButton } from "./look.slint";
@@ -50,7 +51,7 @@ export component OrchestraHeroTree inherits Rectangle {
                     Text {
                         text: OrchestraUi.primary-leader-id != "" ? OrchestraUi.primary-leader-name : @tr("No leader chosen yet");
                         font-family: OrLook.font;
-                        font-size: 16px;
+                        font-size: 16px + Theme.fs-delta;
                         font-weight: 600;
                         color: OrLook.on-surface;
                         overflow: elide;
@@ -58,7 +59,7 @@ export component OrchestraHeroTree inherits Rectangle {
                     if OrchestraUi.primary-leader-model != "": Text {
                         text: "· " + OrchestraUi.primary-leader-model;
                         font-family: OrLook.font;
-                        font-size: 15px;
+                        font-size: 15px + Theme.fs-delta;
                         color: OrLook.on-surface-variant;
                         vertical-alignment: center;
                     }
@@ -72,7 +73,7 @@ export component OrchestraHeroTree inherits Rectangle {
                                 ? @tr("Leads your chats ({0} leaders total) and hands tasks to {1} helpers below", OrchestraUi.leader-count, OrchestraUi.helper-count)
                                 : @tr("Leads your chats and hands tasks to {0} helpers below", OrchestraUi.helper-count);
                     font-family: OrLook.font;
-                    font-size: 15px;
+                    font-size: 15px + Theme.fs-delta;
                     color: OrLook.on-surface-variant;
                     wrap: word-wrap;
                 }
@@ -146,7 +147,7 @@ export component OrchestraHeroTree inherits Rectangle {
                 Text {
                     text: @tr("Pick any enabled agent from Settings › Agents");
                     font-family: OrLook.font;
-                    font-size: 15px;
+                    font-size: 15px + Theme.fs-delta;
                     color: OrLook.on-surface-variant;
                     vertical-alignment: center;
                 }

@@ -1,5 +1,6 @@
 // Settings v2 left navigation panel: 232px compact sidebar (header + Ctrl+, keycap, search, hairline-grouped
 // nav items, version/update footer) and 56px collapsed icon rail with expand toggle.
+import { Theme } from "../theme/tokens.slint";
 import { ScrollView } from "std-widgets.slint";
 import { ThinScrollbar } from "../components/thin_scrollbar.slint";
 import { Icon, Icons, IconButton } from "../components/controls.slint";
@@ -232,7 +233,7 @@ export component SettingsSidebar inherits Rectangle {
             if root.version != "": Text {
                 text: root.version;
                 font-family: SetLook.mono;
-                font-size: 11px;
+                font-size: 11px + Theme.fs-delta;
                 color: SetLook.muted;
                 horizontal-alignment: center;
                 overflow: elide;

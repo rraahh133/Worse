@@ -37,7 +37,7 @@ export component MemoryRow inherits Rectangle {
             height: 16px;
             Text {
                 text: root.title;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 color: root.selected ? Theme.foreground : Theme.foreground-subtle;
                 vertical-alignment: center;
                 overflow: elide;
@@ -51,7 +51,7 @@ export component MemoryRow inherits Rectangle {
         }
         Text {
             text: root.detail;
-            font-size: 12px;
+            font-size: 12px + Theme.fs-delta;
             color: Theme.foreground-subtlest;
             overflow: elide;
         }
@@ -120,7 +120,7 @@ export component MemoryBody inherits VerticalLayout {
                         if DocUi.entries.length == 0: Text {
                             height: 54px;
                             text: DocUi.query != "" ? @tr("No matches") : @tr("No memories yet");
-                            font-size: 13px;
+                            font-size: 13px + Theme.fs-delta;
                             color: Theme.icon-subtlest;
                             horizontal-alignment: center;
                             vertical-alignment: center;

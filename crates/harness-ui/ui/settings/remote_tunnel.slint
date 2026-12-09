@@ -32,7 +32,7 @@ export component TunnelCard inherits RCard {
                     padding-right: 8px;
                     Text {
                         text: "● " + (RemoteUi.tunnel-state == 2 ? "Connected" : RemoteUi.tunnel-state == 1 ? @tr("Starting") : RemoteUi.tunnel-state == 3 ? @tr("Error") : @tr("Off"));
-                        font-size: 12px;
+                        font-size: 12px + Theme.fs-delta;
                         font-weight: Theme.weight-medium;
                         color: root.tunnel-tone;
                     }
@@ -41,7 +41,7 @@ export component TunnelCard inherits RCard {
         }
         Text {
             text: RemoteUi.tunnel-text != "" ? RemoteUi.tunnel-text : RemoteUi.tunnel-hint;
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             color: Theme.muted;
             vertical-alignment: center;
             horizontal-stretch: 1;
@@ -49,7 +49,7 @@ export component TunnelCard inherits RCard {
         }
         Text {
             text: RemoteUi.server-text;
-            font-size: 12px;
+            font-size: 12px + Theme.fs-delta;
             color: Theme.icon-subtlest;
             vertical-alignment: center;
             overflow: elide;
@@ -75,7 +75,7 @@ export component TunnelCard inherits RCard {
                 padding-right: 12px;
                 Text {
                     text: root.url != "" ? root.url : (root.running ? "Start the tunnel to get a public URL" : "Remote access is off");
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: root.url != "" ? Theme.foreground-subtle : Theme.icon-subtlest;
                     vertical-alignment: center;
                     overflow: elide;
@@ -187,12 +187,12 @@ export component HelperCard inherits RCard {
             alignment: center;
             Text {
                 text: @tr("Raw tunnel output");
-                font-size: 14px;
+                font-size: 14px + Theme.fs-delta;
                 color: Theme.foreground;
             }
             Text {
                 text: RemoteUi.tunnel-log.length == 0 ? @tr("No output yet.") : @tr("Last {0} lines.", RemoteUi.tunnel-log.length);
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 color: Theme.muted;
             }
         }
@@ -238,7 +238,7 @@ export component HelperCard inherits RCard {
                 }
                 if RemoteUi.tunnel-log.length == 0: Text {
                     text: @tr("No output yet.");
-                    font-size: 12px;
+                    font-size: 12px + Theme.fs-delta;
                     color: Theme.icon-subtlest;
                 }
             }

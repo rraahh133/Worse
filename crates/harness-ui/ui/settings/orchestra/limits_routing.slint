@@ -1,4 +1,5 @@
 // Unboxed M3 Limits rows (discrete slider + switch) and collapsible Routing & advanced rules directly on #08090A canvas.
+import { Theme } from "../../theme/tokens.slint";
 import { Icon, Icons } from "../../components/controls.slint";
 import { Select, TextField } from "../parts.slint";
 import { SettingsUi, DecisionUi } from "../globals.slint";
@@ -25,14 +26,14 @@ component UnboxedRow inherits HorizontalLayout {
         Text {
             text: root.headline;
             font-family: OrLook.font;
-            font-size: 15px;
+            font-size: 15px + Theme.fs-delta;
             font-weight: 600;
             color: OrLook.on-surface;
         }
         if root.supporting != "": Text {
             text: root.supporting;
             font-family: OrLook.font;
-            font-size: 15px;
+            font-size: 15px + Theme.fs-delta;
             color: OrLook.on-surface-variant;
             wrap: word-wrap;
         }
@@ -60,7 +61,7 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
         Text {
             text: OrchestraUi.has-helpers ? @tr("Limits") : @tr("Defaults");
             font-family: OrLook.font;
-            font-size: 13px;
+            font-size: 13px + Theme.fs-delta;
             font-weight: 600;
             color: OrLook.on-surface-variant;
         }
@@ -265,7 +266,7 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
             Text {
                 text: DecisionUi.note;
                 font-family: OrLook.font;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 color: OrLook.on-surface-variant;
                 wrap: word-wrap;
             }
@@ -278,21 +279,21 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
             Text {
                 text: @tr("Shared helper instructions");
                 font-family: OrLook.font;
-                font-size: 15px;
+                font-size: 15px + Theme.fs-delta;
                 font-weight: 600;
                 color: OrLook.on-surface;
             }
             Text {
                 text: @tr("Appended to every delegated task across the team (Markdown).");
                 font-family: OrLook.font;
-                font-size: 15px;
+                font-size: 15px + Theme.fs-delta;
                 color: OrLook.on-surface-variant;
             }
             InstructionsBox { text: root.instr; }
             Text {
                 text: @tr("{0} lines · Markdown", OrchestraUi.line-count(root.instr));
                 font-family: OrLook.font;
-                font-size: 13px;
+                font-size: 13px + Theme.fs-delta;
                 color: OrLook.on-surface-variant;
             }
         }
@@ -307,7 +308,7 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
                 Text {
                     text: @tr("Delegation routes ({0})", OrchestraUi.connections.length);
                     font-family: OrLook.font;
-                    font-size: 15px;
+                    font-size: 15px + Theme.fs-delta;
                     font-weight: 600;
                     color: OrLook.on-surface;
                     vertical-alignment: center;
@@ -320,7 +321,7 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
                 Text {
                     text: c.from-name;
                     font-family: OrLook.font;
-                    font-size: 15px;
+                    font-size: 15px + Theme.fs-delta;
                     color: OrLook.on-surface;
                     vertical-alignment: center;
                 }
@@ -335,14 +336,14 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
                 Text {
                     text: c.to-name;
                     font-family: OrLook.font;
-                    font-size: 15px;
+                    font-size: 15px + Theme.fs-delta;
                     color: OrLook.on-surface;
                     vertical-alignment: center;
                 }
                 Text {
                     text: "· " + OrchestraUi.route-label(c.role);
                     font-family: OrLook.mono;
-                    font-size: 13px;
+                    font-size: 13px + Theme.fs-delta;
                     color: OrLook.on-surface-variant;
                     vertical-alignment: center;
                     horizontal-stretch: 1;

@@ -139,12 +139,20 @@ pub(crate) fn apply(window: &AppWindow, appearance: &AppearanceSettings) {
         path: appearance.wallpaper_path.trim().to_owned(),
         blur: appearance.wallpaper_blur.min(40),
     };
-    let changed = STATE.with(|cell| {
+    // 修复：同一个视频只改模糊时直接调整播放中的帧，不重新加载（原来每次都重新生成帧包）；
+    // 帧包还在生成时也一样，避免反复中断 ffmpeg。
+    let (changed, blur_only) = STATE.with(|cell| {
         let mut s = cell.borrow_mut();
         let changed = s.spec != spec;
+        let blur_only =
+            changed && s.spec.path == spec.path && video::is_video(Path::new(&spec.path));
         s.spec = spec.clone();
-        changed
+        (changed, blur_only)
     });
+    if blur_only {
+        video::set_blur(spec.blur);
+        return;
+    }
     if !changed {
         return;
     }
@@ -162,7 +170,8 @@ pub(crate) fn apply(window: &AppWindow, appearance: &AppearanceSettings) {
     std::thread::spawn(move || {
         let path = PathBuf::from(&spec.path);
         let result = if video::is_video(&path) {
-            video::open(&path, spec.blur).map(|(first, stream)| Loaded::Video(first, stream))
+            video::open(&path, spec.blur, generation)
+                .map(|(first, stream)| Loaded::Video(first, stream))
         } else {
             load(&path, spec.blur).map(Loaded::Frames)
         };

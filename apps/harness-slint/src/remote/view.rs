@@ -9,7 +9,7 @@ struct Cache {
     offer_url: String,
     rendered: bool,
     log: Vec<String>,
-    devices: Vec<(String, String, u64)>,
+    devices: Vec<(String, String, u64, bool)>,
     ticks: u32,
 }
 
@@ -130,9 +130,9 @@ pub(super) fn refresh(window: &AppWindow) {
             cache.rendered = has_qr;
             cache.offer_url = offer_url;
         }
-        let rows: Vec<(String, String, u64)> = devices
+        let rows: Vec<(String, String, u64, bool)> = devices
             .iter()
-            .map(|d| (d.id.clone(), d.name.clone(), d.last_seen_ms))
+            .map(|d| (d.id.clone(), d.name.clone(), d.last_seen_ms, d.online))
             .collect();
         if rows != cache.devices {
             let list: Vec<RemoteDevice> = devices
@@ -151,6 +151,12 @@ pub(super) fn refresh(window: &AppWindow) {
                         "never".to_owned()
                     } else {
                         crate::settings::date_of(i64::try_from(d.last_seen_ms).unwrap_or(0))
+                    }),
+                    online: d.online,
+                    kind: sv(match d.kind() {
+                        harness_remote::DeviceKind::Phone => "phone",
+                        harness_remote::DeviceKind::Desktop => "desktop",
+                        harness_remote::DeviceKind::Unknown => "",
                     }),
                 })
                 .collect();

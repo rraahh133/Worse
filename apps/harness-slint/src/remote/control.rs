@@ -44,6 +44,23 @@ pub fn start_server() {
     send(Cmd::Relay(settings.remote.relay_url.clone()));
 }
 
+/// Error banner "Retry now": restarts a server that failed to start, else reconnects a failed relay.
+/// 修复：重试只重跑服务器启动或中继连接，绝不启动隧道（隧道仍只由用户点击 Start tunnel 启动）。
+pub(super) fn retry() {
+    let server = snapshot().server.clone();
+    match server {
+        ServerState::Error { .. } => start_server(),
+        ServerState::Up { .. } => {
+            if let (harness_remote::RelayStatus::Error { .. }, Some(settings)) =
+                (super::relay::status(), crate::settings::current())
+            {
+                send(Cmd::Relay(settings.remote.relay_url.clone()));
+            }
+        }
+        ServerState::Off | ServerState::Starting => {}
+    }
+}
+
 /// Starts the configured tunnel for the running server.
 pub fn start_tunnel() {
     let Some(settings) = crate::settings::current() else {

@@ -1,5 +1,5 @@
 use super::{
-    ago, refresh, set_error, sv, with_ui, GhStatus, InboxSource, InboxSourceRow, InboxStatus,
+    ago, refresh, set_failed, sv, with_ui, GhStatus, InboxSource, InboxSourceRow, InboxStatus,
     InboxTicketRow, InboxTriggerRow, Ticket, TicketStatus, TriggerRecord,
 };
 use std::fmt::Write as _;
@@ -34,7 +34,7 @@ pub fn gh_install_event(status: harness_core_api::AdapterInstallStatus, message:
     }
     with_ui(|ui| ui.set_gh_installing(false));
     if status == harness_core_api::AdapterInstallStatus::Failed {
-        set_error(&message.unwrap_or_default());
+        set_failed("install-gh", "", &message.unwrap_or_default());
     }
     refresh();
 }

@@ -63,3 +63,39 @@ fn full_device_list_unpairs_the_oldest() {
     assert!(auth.device_for_token(&tokens[0]).is_none());
     assert!(auth.device_for_token(&tokens[MAX_DEVICES]).is_some());
 }
+
+#[test]
+fn connected_tracking_counts_open_connections() {
+    let auth = temp_auth("online");
+    let offer = auth.new_offer("Phone");
+    let (id, _) = auth.pair(None, Some(&offer.code), None).unwrap();
+    let online = |auth: &Auth| auth.devices().iter().any(|d| d.id == id && d.online);
+    assert!(!online(&auth));
+    auth.connected(&id);
+    auth.connected(&id);
+    assert!(online(&auth));
+    auth.disconnected(&id);
+    assert!(online(&auth), "still one connection open");
+    auth.disconnected(&id);
+    assert!(!online(&auth));
+    // An unknown id (never connected) is harmless.
+    auth.disconnected("nope");
+    assert!(!online(&auth));
+}
+
+#[test]
+fn device_kind_comes_from_the_recorded_name() {
+    use crate::DeviceKind;
+    let info = |name: &str| DeviceInfo {
+        id: String::new(),
+        name: name.to_owned(),
+        created_ms: 0,
+        last_seen_ms: 0,
+        online: false,
+    };
+    assert_eq!(info("Android · Chrome").kind(), DeviceKind::Phone);
+    assert_eq!(info("Phone").kind(), DeviceKind::Phone);
+    assert_eq!(info("Windows · Edge").kind(), DeviceKind::Desktop);
+    assert_eq!(info("macOS · Safari").kind(), DeviceKind::Desktop);
+    assert_eq!(info("Studio").kind(), DeviceKind::Unknown);
+}

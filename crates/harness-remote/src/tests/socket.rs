@@ -17,6 +17,32 @@ async fn websocket_sends_hello_then_event_frames() {
 }
 
 #[tokio::test]
+async fn an_open_websocket_marks_its_device_online() {
+    let server = Server::start().await;
+    let (device_id, cookie) = server.pair("Pixel").await;
+    let online = |server: &Server| {
+        server
+            .handle
+            .devices()
+            .iter()
+            .any(|d| d.id == device_id && d.online)
+    };
+    assert!(!online(&server));
+    let mut stream = ws_connect(server.addr, &server.host(), &cookie).await;
+    assert_eq!(ws_json(&mut stream).await["type"], json!("hello"));
+    assert!(online(&server));
+    drop(stream);
+    // The server notices the closed socket on its next read.
+    for _ in 0..100 {
+        if !online(&server) {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("device still online after the socket closed");
+}
+
+#[tokio::test]
 async fn a_text_ping_gets_a_pong_and_keeps_the_socket_open() {
     use tokio::io::AsyncWriteExt;
     let server = Server::start().await;

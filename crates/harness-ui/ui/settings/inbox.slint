@@ -74,6 +74,10 @@ export component InboxPage inherits VerticalLayout {
     // Polling / action error banner.
     if InboxUi.error != "": KitBanner {
         text: InboxUi.error;
+        action: @tr("Retry");
+        act => {
+            InboxUi.action("retry", "");
+        }
     }
     // GitHub watcher.
     VerticalLayout {

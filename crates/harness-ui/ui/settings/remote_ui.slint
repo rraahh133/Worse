@@ -8,6 +8,10 @@ export struct RemoteDevice {
     name: string,
     created: string,
     last-seen: string,
+    // An event connection is open right now (direct or through the relay).
+    online: bool,
+    // "phone" | "desktop" | "" (unknown: monitor icon), from the stored device name.
+    kind: string,
 }
 
 export global RemoteUi {
@@ -48,4 +52,6 @@ export global RemoteUi {
     callback open-url(string);
     callback new-relay-qr();
     callback reset-link();
+    // Error banner "Retry now": re-attempts the failed server start or relay connection.
+    callback retry();
 }

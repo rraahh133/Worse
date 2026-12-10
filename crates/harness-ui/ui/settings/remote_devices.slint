@@ -156,7 +156,9 @@ export component DevicesCard inherits VerticalLayout {
                         width: 7px;
                         height: 7px;
                         border-radius: 3.5px;
-                        background: RemoteLook.offline;
+                        background: d.online ? RemoteLook.online : RemoteLook.offline;
+                        accessible-role: AccessibleRole.image;
+                        accessible-label: d.online ? @tr("Online") : @tr("Offline");
                     }
                 }
                 VerticalLayout {
@@ -171,7 +173,7 @@ export component DevicesCard inherits VerticalLayout {
                         Icon {
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
-                            source: Icons.monitor;
+                            source: d.kind == "phone" ? Icons.smartphone : Icons.monitor;
                             size: 16px;
                             tint: SetLook.fg-nav;
                         }
@@ -190,7 +192,7 @@ export component DevicesCard inherits VerticalLayout {
                         overflow: elide;
                     }
                     Text {
-                        text: @tr("Paired {0} · last seen {1}", d.created, d.last-seen);
+                        text: d.online ? @tr("Paired {0} · connected now", d.created) : @tr("Paired {0} · last seen {1}", d.created, d.last-seen);
                         font-family: SetLook.font;
                         font-size: SetLook.t-xs;
                         color: SetLook.muted;

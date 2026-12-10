@@ -207,6 +207,7 @@ fn wire(window: &AppWindow) {
         }
     });
     ui.on_refresh(|| send(Cmd::Devices));
+    ui.on_retry(control::retry);
     let weak = window.as_weak();
     ui.on_copy(move |text| {
         if let Some(window) = weak.upgrade() {

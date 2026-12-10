@@ -84,6 +84,28 @@ pub(crate) fn accept_key(key: &str) -> String {
     base64::engine::general_purpose::STANDARD.encode(digest)
 }
 
+/// Marks a device online for the life of one event connection (also on early return / abort).
+struct Online {
+    inner: Arc<Inner>,
+    device: String,
+}
+
+impl Online {
+    fn new(inner: &Arc<Inner>, device: &str) -> Self {
+        inner.auth.connected(device);
+        Self {
+            inner: Arc::clone(inner),
+            device: device.to_owned(),
+        }
+    }
+}
+
+impl Drop for Online {
+    fn drop(&mut self) {
+        self.inner.auth.disconnected(&self.device);
+    }
+}
+
 /// Pushes hub events to one client until it closes, its device is revoked or the server stops.
 pub(crate) async fn serve(
     upgraded: Upgraded,
@@ -93,6 +115,7 @@ pub(crate) async fn serve(
     mut closing: watch::Receiver<bool>,
 ) {
     let mut revoked = inner.auth.revoked_rx();
+    let _online = Online::new(&inner, &device);
     let io = hyper_util::rt::TokioIo::new(upgraded);
     let (mut reader, mut writer) = tokio::io::split(io);
     if send_json(&mut writer, &json!({ "type": "hello", "seq": inner.seq() }))

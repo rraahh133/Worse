@@ -106,6 +106,40 @@ pub struct DeviceInfo {
     pub name: String,
     pub created_ms: u64,
     pub last_seen_ms: u64,
+    /// True while the device has an event connection open (direct WebSocket or through the relay).
+    pub online: bool,
+}
+
+/// Device type shown in Settings, derived from the stored name (the web client names itself
+/// `<OS> · <browser>` from its user agent; QR pairing defaults to `Phone`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeviceKind {
+    Phone,
+    Desktop,
+    Unknown,
+}
+
+impl DeviceInfo {
+    /// Phone / desktop from the recorded name (an unnamed device is shown as "Phone", so it is
+    /// one); `Unknown` when the name says neither.
+    #[must_use]
+    pub fn kind(&self) -> DeviceKind {
+        let name = self.name.to_ascii_lowercase();
+        let has = |words: &[&str]| words.iter().any(|w| name.contains(w));
+        if name.is_empty()
+            || has(&[
+                "phone", "android", "ios", "ipad", "pixel", "galaxy", "mobile",
+            ])
+        {
+            DeviceKind::Phone
+        } else if has(&[
+            "windows", "macos", "mac os", "linux", "desktop", "laptop", "macbook",
+        ]) {
+            DeviceKind::Desktop
+        } else {
+            DeviceKind::Unknown
+        }
+    }
 }
 
 /// A single-use pair offer: a long random token (for the QR / link) plus a short typed code.

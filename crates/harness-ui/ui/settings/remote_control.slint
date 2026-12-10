@@ -182,6 +182,18 @@ export component ControlCard inherits VerticalLayout {
     }
     if root.running && RemoteUi.relay-state == 3 && RemoteUi.relay-text != "": KitBanner {
         text: RemoteUi.relay-text;
+        action: @tr("Retry now");
+        act => {
+            RemoteUi.retry();
+        }
+    }
+    // Server failed to start (port in use, hub not ready): Retry starts it again.
+    if RemoteUi.server-state == 3 && RemoteUi.server-text != "": KitBanner {
+        text: RemoteUi.server-text;
+        action: @tr("Retry now");
+        act => {
+            RemoteUi.retry();
+        }
     }
     popup := PopupWindow {
         x: (root.width - 400px) / 2;

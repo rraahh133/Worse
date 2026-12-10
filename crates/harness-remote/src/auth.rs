@@ -39,12 +39,13 @@ struct Device {
 }
 
 impl Device {
-    fn info(&self) -> DeviceInfo {
+    fn info(&self, online: bool) -> DeviceInfo {
         DeviceInfo {
             id: self.id.clone(),
             name: self.name.clone(),
             created_ms: self.created_ms,
             last_seen_ms: self.last_seen_ms,
+            online,
         }
     }
 }
@@ -82,6 +83,8 @@ pub(crate) struct Auth {
     state: Mutex<State>,
     rates: Mutex<HashMap<IpAddr, Window>>,
     revoked: broadcast::Sender<String>,
+    /// Open event connections per device id (WebSocket, direct or bridged by the relay).
+    online: Mutex<HashMap<String, usize>>,
 }
 
 impl Auth {
@@ -101,6 +104,7 @@ impl Auth {
             state: Mutex::new(state),
             rates: Mutex::new(HashMap::new()),
             revoked,
+            online: Mutex::new(HashMap::new()),
         }
     }
 
@@ -112,8 +116,45 @@ impl Auth {
         self.rates.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn online(&self) -> MutexGuard<'_, HashMap<String, usize>> {
+        self.online.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub(crate) fn devices(&self) -> Vec<DeviceInfo> {
-        self.lock().devices.iter().map(Device::info).collect()
+        let online = self.online();
+        self.lock()
+            .devices
+            .iter()
+            .map(|device| device.info(online.contains_key(&device.id)))
+            .collect()
+    }
+
+    /// An event connection of device `id` opened (ids only; tokens never enter this map).
+    pub(crate) fn connected(&self, id: &str) {
+        *self.online().entry(id.to_owned()).or_insert(0) += 1;
+    }
+
+    /// An event connection of device `id` closed; the device stays online while others are open.
+    pub(crate) fn disconnected(&self, id: &str) {
+        {
+            let mut online = self.online();
+            if let Some(count) = online.get_mut(id) {
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    online.remove(id);
+                }
+            }
+        }
+        // 断开时刷新 last_seen（内存中），一分钟内最多落盘一次。
+        let now = now_ms();
+        let mut state = self.lock();
+        if let Some(device) = state.devices.iter_mut().find(|d| d.id == id) {
+            let persist = now.saturating_sub(device.last_seen_ms) > 60_000;
+            device.last_seen_ms = now;
+            if persist {
+                self.save(&state);
+            }
+        }
     }
 
     /// Creates a fresh single-use offer (token for the QR/link, code for typing).

@@ -32,6 +32,9 @@ struct State {
     /// Inbox list filter: all | unread | subagents | builds.
     filter: String,
     pending: Option<slint::Timer>,
+    /// Action (`action`, `id`) whose failure the error banner shows; `Retry` re-runs it
+    /// (None = reload status and feed).
+    retry: Option<(String, String)>,
 }
 
 thread_local! {
@@ -60,6 +63,12 @@ fn set_error(text: &str) {
     with_ui(|ui| ui.set_error(sv(text)));
 }
 
+/// 记录失败的动作，错误横幅的 Retry 会重新执行它。
+fn set_failed(action: &str, id: &str, text: &str) {
+    STATE.with(|s| s.borrow_mut().retry = Some((action.to_owned(), id.to_owned())));
+    set_error(text);
+}
+
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -85,7 +94,10 @@ fn call<T: 'static>(make: impl FnOnce(Reply<T>) -> ChatCall, done: impl FnOnce(T
     let _ = slint::spawn_local(async move {
         match answer.await.unwrap_or(Err(ApiError::ShutDown)) {
             Ok(value) => done(value),
-            Err(error) => set_error(&error.to_string()),
+            Err(error) => {
+                STATE.with(|s| s.borrow_mut().retry = None);
+                set_error(&error.to_string());
+            }
         }
     });
 }

@@ -1,7 +1,7 @@
 use super::{
     agent_label, agent_options, call, gh_command, model, now_ms, refresh, render_notices,
-    set_error, sv, window, with_ui, ApiError, ChatCall, Command, ComponentHandle, InboxSource,
-    InboxSourceInput, InboxUi, SelectOption, SharedString, STATE,
+    set_error, set_failed, sv, window, with_ui, ApiError, ChatCall, Command, ComponentHandle,
+    InboxSource, InboxSourceInput, InboxUi, SelectOption, SharedString, STATE,
 };
 
 fn source(id: &str) -> Option<InboxSource> {
@@ -174,16 +174,24 @@ pub(super) fn action_for(action: &str, id: &str) {
         "poll" => {
             with_ui(|ui| ui.set_busy(sv(&id)));
             let (reply, answer) = tokio::sync::oneshot::channel();
-            crate::bridge::send(Command::Chat(ChatCall::PollInboxNow(id, reply)));
+            crate::bridge::send(Command::Chat(ChatCall::PollInboxNow(id.clone(), reply)));
             let _ = slint::spawn_local(async move {
                 let result = answer.await.unwrap_or(Err(ApiError::ShutDown));
                 with_ui(|ui| ui.set_busy(SharedString::new()));
                 match result {
                     Ok(()) => set_error(""),
-                    Err(error) => set_error(&error.to_string()),
+                    Err(error) => set_failed("poll", &id, &error.to_string()),
                 }
                 refresh();
             });
+        }
+        // 错误横幅的 Retry：重跑失败的动作（GitHub 检查 / gh 安装），否则重新加载状态和列表。
+        "retry" => {
+            set_error("");
+            match STATE.with(|s| s.borrow_mut().retry.take()) {
+                Some((again, again_id)) => action_for(&again, &again_id),
+                None => refresh(),
+            }
         }
         "open-session" => {
             let session = STATE.with(|s| {

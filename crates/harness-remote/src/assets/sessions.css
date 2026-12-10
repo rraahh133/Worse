@@ -162,8 +162,13 @@
   color: var(--fg2);
   font: 600 11px/1.4 var(--font);
 }
+#view-list .sx-sec-add svg { display: block; }
 #view-list .sx-chev {
   margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
   color: var(--fg2);
   font-size: 18px;
   line-height: 1;
@@ -172,6 +177,10 @@
 }
 #view-list .sx-chev.is-closed { transform: none; }
 #view-list .sx-sec-add {
+  flex: 0 0 auto;
+  align-self: center;
+  margin: 0;
+  padding: 0;
   display: grid;
   place-items: center;
   width: 30px;

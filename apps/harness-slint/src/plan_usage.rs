@@ -9,11 +9,13 @@ use slint::ComponentHandle;
 use crate::ui::{AppWindow, ChatUi, PlanLimit};
 
 mod claude;
+mod claude_refresh;
 use claude::fetch_one;
 mod codex_reset;
 mod groups;
 mod reconcile;
 mod row;
+pub(crate) use claude_refresh::write_atomic;
 pub(crate) use codex_reset::redeem_codex_reset;
 use row::{now_ms, sv, title_case, to_row, window_of};
 pub(crate) use row::{parse_rfc3339, resets_in};

@@ -1,4 +1,4 @@
-//! Antigravity (agy) plan quota for the usage popover: reads each Harness agy account's login file read-only
+//! Antigravity (agy) plan quota for the usage popover: reads each Harness agy account's login file (refreshing an expiring token, see `refresh`)
 //! (`harness_agent_hub::agy_profile`), asks Cloud Code for the project and per-model quota, and groups models
 //! by family. The user's own agy login is never read. The access token only goes into the `Authorization`
 //! header; it is never logged or stored.
@@ -20,7 +20,10 @@ const CLI_VERSION: &str = "1.5.9";
 const CLI_BUILD: &str = "1021519450";
 
 mod bars;
+mod refresh;
 use bars::{group, summary_bars};
+
+const EXPIRED: &str = "Login expired; sign in to agy again";
 
 pub(crate) const AGY_ID: &str = "agy";
 
@@ -115,7 +118,7 @@ fn read_token(id: &str) -> Result<Option<String>, String> {
         .and_then(parse_rfc3339)
         .is_some_and(|at| at <= now_secs());
     if expired {
-        return Err("Login expired; run agy once to refresh it".into());
+        return Err(EXPIRED.into());
     }
     token["access_token"]
         .as_str()
@@ -151,7 +154,7 @@ async fn post(
     let status = response.status();
     if !status.is_success() {
         return Err(if status.as_u16() == 401 {
-            "Login expired; run agy once to refresh it".into()
+            EXPIRED.into()
         } else {
             format!("Usage unavailable (HTTP {})", status.as_u16())
         });
@@ -226,7 +229,7 @@ async fn fetch_quota(client: &reqwest::Client, target: &str, id: &str, label: &s
             } else {
                 let mut out = row(id, label, &error);
                 if error.starts_with("Login expired") {
-                    out.error = "Login expired; use this account once to refresh it".into();
+                    out.error = "Login expired; sign in to this account again".into();
                 }
                 out
             }
@@ -270,18 +273,44 @@ fn shown(id: &str, label: &str, plan: String, bars: &[RawBar], as_of: Option<i64
     out
 }
 
+fn login_path(id: &str) -> std::path::PathBuf {
+    agy_profile::token_path(&crate::startup::harness_home(), id)
+}
+
+/// A usable access token of account `id`.
+// 修复：闲置账号约 1 小时后令牌过期，一直显示 "Login expired"；到期前用 refresh token 自动续期。
+async fn fresh_token(client: &reqwest::Client, id: &str) -> Result<String, String> {
+    let due = read_login(id).is_some_and(|login| {
+        let token = if login.get("token").is_some() {
+            &login["token"]
+        } else {
+            &login
+        };
+        refresh::due(token, now_secs())
+    });
+    if due {
+        if let Some(token) = refresh::refresh(client, &login_path(id)).await {
+            return Ok(token);
+        }
+    }
+    read_token(id)?.ok_or_else(|| crate::plan_usage::NOT_SIGNED_IN.to_owned())
+}
+
 /// Plan name and bars of the login in `target`.
 async fn quota(client: &reqwest::Client, target: &str) -> Result<(String, Vec<RawBar>), String> {
-    let token = read_token(target)?.ok_or_else(|| crate::plan_usage::NOT_SIGNED_IN.to_owned())?;
+    let mut token = fresh_token(client, target).await?;
     // 修复：metadata 改为 agy 实际发送的枚举数值（ideType 9 = ANTIGRAVITY，pluginType 2 = GEMINI）。
-    let load = post(
-        client,
-        PROD,
-        &token,
-        "loadCodeAssist",
-        &json!({"metadata": {"ideType": 9, "platform": platform_enum(), "pluginType": 2}}),
-    )
-    .await?;
+    let meta = json!({"metadata": {"ideType": 9, "platform": platform_enum(), "pluginType": 2}});
+    let load = match post(client, PROD, &token, "loadCodeAssist", &meta).await {
+        // 令牌被提前吊销：刷新一次再试。
+        Err(error) if error == EXPIRED => {
+            token = refresh::refresh(client, &login_path(target))
+                .await
+                .ok_or(error)?;
+            post(client, PROD, &token, "loadCodeAssist", &meta).await?
+        }
+        other => other?,
+    };
     let plan = ["paidTier", "currentTier"]
         .iter()
         .find_map(|k| load[*k]["name"].as_str().filter(|n| !n.is_empty()))

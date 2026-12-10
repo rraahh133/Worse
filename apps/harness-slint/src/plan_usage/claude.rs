@@ -2,7 +2,19 @@
 
 use serde_json::Value;
 
-use super::{failed, now_ms, title_case, window_of, Account, Fetched, USAGE_URL};
+use super::{claude_refresh, failed, now_ms, title_case, window_of, Account, Fetched, USAGE_URL};
+
+const LOGIN_EXPIRED: &str = "Login expired; sign in to Claude Code again";
+
+async fn usage(client: &reqwest::Client, token: &str) -> reqwest::Result<reqwest::Response> {
+    client
+        .get(USAGE_URL)
+        .bearer_auth(token)
+        .header("anthropic-beta", "oauth-2025-04-20")
+        .header("accept", "application/json")
+        .send()
+        .await
+}
 
 pub(super) async fn fetch_one(client: &reqwest::Client, account: Account) -> Fetched {
     let email = account_email(&account).await;
@@ -49,22 +61,32 @@ async fn fetch_usage(client: &reqwest::Client, account: Account) -> Fetched {
         .as_str()
         .map(title_case)
         .unwrap_or_default();
-    let Some(token) = oauth["accessToken"].as_str().filter(|t| !t.is_empty()) else {
+    let Some(mut token) = oauth["accessToken"]
+        .as_str()
+        .filter(|t| !t.is_empty())
+        .map(str::to_owned)
+    else {
         return failed(account, super::NOT_SIGNED_IN);
     };
-    let expired = oauth["expiresAt"].as_u64().is_some_and(|ms| ms <= now_ms());
-    if expired {
-        let mut row = failed(account, "Login expired; run Claude Code once to refresh it");
-        row.plan = plan;
-        return row;
+    // 修复：闲置账号的令牌过期后一直显示 "Login expired"；像 CLI 一样用 refresh token 自动续期。
+    let mut refreshed = false;
+    if claude_refresh::due(oauth, now_ms()) {
+        if let Some(fresh) = claude_refresh::refresh(client, &path, &json).await {
+            token = fresh;
+            refreshed = true;
+        } else if oauth["expiresAt"].as_u64().is_some_and(|ms| ms <= now_ms()) {
+            let mut row = failed(account, LOGIN_EXPIRED);
+            row.plan = plan;
+            return row;
+        }
     }
-    let response = client
-        .get(USAGE_URL)
-        .bearer_auth(token)
-        .header("anthropic-beta", "oauth-2025-04-20")
-        .header("accept", "application/json")
-        .send()
-        .await;
+    let mut response = usage(client, &token).await;
+    if !refreshed && response.as_ref().is_ok_and(|r| r.status().as_u16() == 401) {
+        if let Some(fresh) = claude_refresh::refresh(client, &path, &json).await {
+            response = usage(client, &fresh).await;
+        }
+    }
+    drop(json);
     let mut row = failed(account, "");
     row.plan = plan;
     let Ok(response) = response else {
@@ -74,7 +96,7 @@ async fn fetch_usage(client: &reqwest::Client, account: Account) -> Fetched {
     let status = response.status();
     if !status.is_success() {
         row.error = if status.as_u16() == 401 {
-            "Login expired; run Claude Code once to refresh it".into()
+            LOGIN_EXPIRED.into()
         } else {
             format!("Usage unavailable (HTTP {})", status.as_u16())
         };

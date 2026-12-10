@@ -64,8 +64,11 @@ component DiscoverCard inherits Rectangle {
             }
         }
         // 修复：长描述把卡片撑宽/溢出到下一张卡片；描述放进裁剪区域，超出部分省略。
+        // 修复：子 Text 的首选高度会传给外层，长描述把按钮行挤出卡片；固定首选高度为 0，只占剩余空间。
         Rectangle {
             vertical-stretch: 1;
+            min-height: 0px;
+            preferred-height: 0px;
             clip: true;
             Text {
                 width: parent.width;

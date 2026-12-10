@@ -127,11 +127,13 @@ export component Dialog inherits Rectangle {
         }
     }
     TouchArea { }
+    // 修复：表单对话框（如 Inbox 的 Add repository）内容超出窗口高度时无法滚动；正文放进 Flickable。
+    property <length> natural: head.preferred-height + content.preferred-height + 44px;
     Glass {
         level: "strong";
         radius: Theme.radius-2xl;
         width: min(root.dialog-width, root.width - 32px);
-        height: min(body.preferred-height, root.height - 32px);
+        height: min(root.natural, root.height - 32px);
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2 + (root.shown ? 0px : 10px);
         drop-shadow-blur: Theme.shadow-lg-blur;
@@ -141,30 +143,41 @@ export component Dialog inherits Rectangle {
         transform-scale: root.shown ? 1 : 0.96;
         clip: true;
         animate opacity, transform-scale, y { duration: Theme.dur-dialog; easing: ease-out-quint; }
-        body := VerticalLayout {
+        VerticalLayout {
             padding: 22px;
-            spacing: 14px;
-            if root.title != "" || root.close-label != "": HorizontalLayout {
-                spacing: 8px;
-                Text {
-                    text: root.title;
-                    font-size: Theme.ui-lg;
-                    font-weight: Theme.weight-semibold;
-                    color: Theme.foreground;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    wrap: word-wrap;
-                }
-                if root.close-label != "": IconButton {
-                    icon: Icons.x;
-                    label: root.close-label;
-                    size: Theme.control;
-                    clicked => {
-                        root.close();
+            head := VerticalLayout {
+                if root.title != "" || root.close-label != "": HorizontalLayout {
+                    padding-bottom: 14px;
+                    spacing: 8px;
+                    Text {
+                        text: root.title;
+                        font-size: Theme.ui-lg;
+                        font-weight: Theme.weight-semibold;
+                        color: Theme.foreground;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        wrap: word-wrap;
+                    }
+                    if root.close-label != "": IconButton {
+                        icon: Icons.x;
+                        label: root.close-label;
+                        size: Theme.control;
+                        clicked => {
+                            root.close();
+                        }
                     }
                 }
             }
-            @children
+            Flickable {
+                vertical-stretch: 1;
+                content-width: self.width;
+                content-height: max(self.height, content.preferred-height);
+                content := VerticalLayout {
+                    width: parent.width;
+                    spacing: 14px;
+                    @children
+                }
+            }
         }
     }
 }

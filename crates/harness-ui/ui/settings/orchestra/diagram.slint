@@ -94,10 +94,14 @@ export component OrchestraDiagramView inherits VerticalLayout {
             color: OrLook.on-surface-variant;
             vertical-alignment: center;
         }
+        // 修复：自身宽度未定时 x 计算错乱，按钮压在 "Direct helpers" 标题上；改为整行宽度、右对齐。
         if OrchestraUi.has-team: HorizontalLayout {
-            x: parent.width - self.width - 24px;
+            x: 0px;
             y: 16px;
+            width: parent.width;
             height: 32px;
+            padding-right: 24px;
+            alignment: end;
             OrButton {
                 text: OrchestraUi.confirm-clear ? @tr("Confirm clear") : @tr("Clear team");
                 variant: OrchestraUi.confirm-clear ? "danger" : "text";

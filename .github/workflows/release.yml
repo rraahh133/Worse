@@ -125,7 +125,11 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # 修复：增量编译 + 并行任务让 runner 内存/交换耗尽而失联；CI 上关闭增量并限制并行。
       - name: Build
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_BUILD_JOBS: "2"
         run: cargo build -p harness-slint --release --bins
 
       - name: Package

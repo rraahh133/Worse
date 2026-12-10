@@ -170,6 +170,8 @@ export component Dialog inherits Rectangle {
             }
             Flickable {
                 vertical-stretch: 1;
+                // 鼠标拖动不滚动（留给白板绘制、文本选择和内部列表）；滚轮和触摸照常滚动。
+                mouse-drag-pan-enabled: false;
                 content-width: self.width;
                 content-height: max(self.height, content.preferred-height);
                 content := VerticalLayout {

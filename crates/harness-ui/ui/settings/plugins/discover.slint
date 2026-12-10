@@ -11,6 +11,9 @@ component DiscoverCard inherits Rectangle {
     in property <PluginCard> card;
     height: 160px;
     horizontal-stretch: 1;
+    // 两列等宽：首选宽度不随文字长度变化，多余空间按 stretch 平分。
+    preferred-width: 0px;
+    min-width: 220px;
     border-radius: 12px;
     background: ta.has-hover ? AgLook.surface-hi : PlLook.card;
     border-width: 1px;
@@ -60,14 +63,21 @@ component DiscoverCard inherits Rectangle {
                 }
             }
         }
-        Text {
+        // 修复：长描述把卡片撑宽/溢出到下一张卡片；描述放进裁剪区域，超出部分省略。
+        Rectangle {
             vertical-stretch: 1;
-            text: root.card.note != "" ? root.card.note : root.card.description;
-            font-family: SetLook.font;
-            font-size: SetLook.t-xs;
-            color: root.card.note-error ? SetLook.danger : root.card.note != "" ? Theme.warning : AgLook.fg-sub;
-            wrap: word-wrap;
-            overflow: elide;
+            clip: true;
+            Text {
+                width: parent.width;
+                height: parent.height;
+                vertical-alignment: top;
+                text: root.card.note != "" ? root.card.note : root.card.description;
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: root.card.note-error ? SetLook.danger : root.card.note != "" ? Theme.warning : AgLook.fg-sub;
+                wrap: word-wrap;
+                overflow: elide;
+            }
         }
         HorizontalLayout {
             spacing: 8px;
@@ -160,11 +170,12 @@ export component DiscoverView inherits VerticalLayout {
             spacing: 12px;
             if root.stacked: DiscoverCard { card: pair.left; }
             if root.stacked && pair.has-right: DiscoverCard { card: pair.right; }
+            // 修复：卡片宽度以前随文字长度变化；两列固定等宽。
             if !root.stacked: HorizontalLayout {
                 spacing: 12px;
                 DiscoverCard { card: pair.left; }
                 if pair.has-right: DiscoverCard { card: pair.right; }
-                if !pair.has-right: Rectangle { horizontal-stretch: 1; }
+                if !pair.has-right: Rectangle { horizontal-stretch: 1; preferred-width: 0px; }
             }
         }
     }

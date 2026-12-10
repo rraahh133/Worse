@@ -215,7 +215,8 @@ export component PlMenuButton inherits Rectangle {
     in property <int> items: 1;
     in property <length> menu-width: 220px;
     height: 36px;
-    min-width: 36px;
+    // 修复：空间不够时按钮被压到 36px，文字和箭头被截断。
+    min-width: root.text == "" ? 36px : row.preferred-width;
     horizontal-stretch: 0;
     border-radius: 10px;
     background: root.primary ? (ta.has-hover ? AgLook.accent-hover : AgLook.accent)
@@ -239,7 +240,7 @@ export component PlMenuButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { menu.show(); }
     }
-    HorizontalLayout {
+    row := HorizontalLayout {
         padding-left: root.text == "" ? 10px : 12px;
         padding-right: root.text == "" ? 10px : 14px;
         spacing: 8px;
@@ -275,6 +276,12 @@ export component PlMenuButton inherits Rectangle {
         width: root.menu-width;
         height: root.items * 34px + max(0, root.items - 1) * 2px + 12px;
         close-policy: close-on-click-outside;
-        MenuShell { @children }
+        // 修复：@children 穿过 PopupWindow 后不进 MenuShell 的布局，菜单项全部叠在同一位置；显式套一层纵向布局。
+        MenuShell {
+            VerticalLayout {
+                spacing: 2px;
+                @children
+            }
+        }
     }
 }

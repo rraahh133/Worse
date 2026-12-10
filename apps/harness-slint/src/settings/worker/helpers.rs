@@ -1,6 +1,6 @@
 use super::{
-    AgentConfigService, AgentKind, Concept, ConceptSupport, ConfigError, McpImport, State,
-    WritePlan,
+    AgentConfigService, AgentKind, Concept, ConceptSupport, ConfigError, ConfigTarget, McpImport,
+    State, WritePlan,
 };
 use std::fmt::Write as _;
 /// Runs `f` on the UI thread with the settings state.
@@ -49,4 +49,24 @@ pub(super) fn import_summary(import: &McpImport) -> String {
         let _ = write!(text, " (could not read {names})");
     }
     text
+}
+
+/// Folder shown beside the Subagents/Commands/Skills section heading: the real directory for the
+/// agent + scope, home shortened to `~`. Empty when the concept is file-backed or unsupported.
+pub(super) fn display_folder(
+    svc: &AgentConfigService,
+    concept: Concept,
+    target: ConfigTarget,
+) -> String {
+    let Some(dir) = svc.folder(concept, target) else {
+        return String::new();
+    };
+    let home = &svc.paths().home;
+    match dir.strip_prefix(home) {
+        Ok(rest) if !home.as_os_str().is_empty() => {
+            let parts: Vec<_> = rest.iter().map(|p| p.to_string_lossy()).collect();
+            format!("~/{}", parts.join("/"))
+        }
+        _ => dir.display().to_string(),
+    }
 }

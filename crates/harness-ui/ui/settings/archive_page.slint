@@ -2,6 +2,7 @@
 // (Session / Project / Agent / Archived / Actions with Restore + Delete links) and a "Show more" footer.
 import { Theme } from "../theme/tokens.slint";
 import { ArchiveUi } from "globals.slint";
+import { OrchestraUi } from "orchestra/ui.slint";
 import { PageHeader, SearchField, UnsupportedNotice, SetButton, Dot } from "parts.slint";
 import { SetLook } from "look.slint";
 import { AgLook } from "agents/ui_parts.slint";
@@ -104,7 +105,7 @@ export component ArchivePage inherits VerticalLayout {
                             alignment: center;
                             Dot {
                                 size: 6px;
-                                tint: a.agent == "Claude Code" ? Theme.ember : a.agent == "Codex" ? SetLook.success : a.agent == "Antigravity" ? Theme.violet : a.agent == "Harness" ? AgLook.accent : Theme.info;
+                                tint: OrchestraUi.agent-color(a.agent);
                             }
                         }
                         Text {
@@ -148,13 +149,15 @@ export component ArchivePage inherits VerticalLayout {
             }
         }
     }
-    // Footer (design: "Showing N of M archived sessions" left, "Show more" right). The total is not known on
-    // this side, so the line shows the loaded count only.
+    // Footer (design: "Showing N of M archived sessions" left, "Show more" right). "of M" only when the
+    // hub total exceeds the loaded rows.
     if ArchiveUi.rows.length > 0: HorizontalLayout {
         spacing: 12px;
         Text {
             horizontal-stretch: 1;
-            text: @tr("Showing {0} archived sessions", ArchiveUi.rows.length);
+            text: ArchiveUi.total > ArchiveUi.rows.length
+                ? @tr("Showing {0} of {1} archived sessions", ArchiveUi.rows.length, ArchiveUi.total)
+                : @tr("Showing {0} archived sessions", ArchiveUi.rows.length);
             font-family: SetLook.font;
             font-size: 12px + Theme.fs-delta;
             color: AgLook.muted;

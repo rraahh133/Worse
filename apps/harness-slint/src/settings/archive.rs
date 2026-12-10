@@ -51,11 +51,13 @@ impl State {
                 }));
                 ui.set_available(true);
                 ui.set_has_more(page.has_more);
+                ui.set_total(i32::try_from(page.total).unwrap_or(i32::MAX));
                 ui.set_rows(model(self.archive.clone()));
             }
             Err(error) => {
                 ui.set_available(false);
                 ui.set_has_more(false);
+                ui.set_total(0);
                 self.archive.clear();
                 ui.set_rows(model(Vec::new()));
                 self.status(&error, true);

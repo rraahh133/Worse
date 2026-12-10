@@ -103,6 +103,8 @@ export global ConfigUi {
     in property <bool> scope-supported: true;
     in property <bool> can-disable: true;
     in property <string> reason;
+    // Real folder of the selected agent + scope + concept ("~" for home); empty = hide.
+    in property <string> folder;
     in-out property <string> query;
     // Editor
     in property <bool> editing;
@@ -289,6 +291,8 @@ export global ArchiveUi {
     in-out property <string> query;
     in property <bool> available;
     in property <bool> has-more;
+    // Total archived sessions matching the query (hub ArchivePage.total).
+    in property <int> total;
     callback search(string);
     callback unarchive(string);
     callback delete(string);

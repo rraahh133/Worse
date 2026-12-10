@@ -39,3 +39,31 @@ async fn copies_skill_folder_to_harness() -> Result<()> {
     assert_eq!(listed.len(), 1);
     Ok(())
 }
+
+#[test]
+fn folder_follows_agent_scope_and_concept() {
+    let home = std::path::Path::new("/h");
+    let ws = PathBuf::from("/ws");
+    let paths = ConfigPaths::for_home(home, std::path::Path::new("/data"), Some(ws.clone()));
+    let svc = AgentConfigService::new(paths, Arc::new(StaticProbe::default()));
+    let t = |agent, scope| ConfigTarget { agent, scope };
+    let claude_user = t(AgentKind::ClaudeCode, Scope::User);
+    assert_eq!(
+        svc.folder(Concept::Subagent, claude_user),
+        Some(home.join(".claude").join("agents"))
+    );
+    assert_eq!(
+        svc.folder(Concept::Command, t(AgentKind::ClaudeCode, Scope::Workspace)),
+        Some(ws.join(".claude").join("commands"))
+    );
+    assert_eq!(
+        svc.folder(Concept::Command, t(AgentKind::Codex, Scope::User)),
+        Some(home.join(".codex").join("prompts"))
+    );
+    assert_eq!(
+        svc.folder(Concept::Command, t(AgentKind::Codex, Scope::Workspace)),
+        None
+    );
+    assert_eq!(svc.folder(Concept::Mcp, claude_user), None);
+    assert_eq!(svc.folder(Concept::Hook, claude_user), None);
+}

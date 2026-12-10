@@ -38,6 +38,7 @@ impl State {
         &mut self,
         seq: u64,
         support: Option<ConceptSupport>,
+        folder: &str,
         result: Result<Vec<Entry>, String>,
     ) {
         if seq != self.seq {
@@ -45,6 +46,7 @@ impl State {
         }
         let cfg = self.window.global::<ConfigUi>();
         cfg.set_loading(false);
+        cfg.set_folder(sv(folder));
         let scope = scope_of(&cfg.get_scope());
         let supported = support.as_ref().is_some_and(|c| c.user || c.workspace);
         let scope_supported = support.as_ref().is_some_and(|c| match scope {

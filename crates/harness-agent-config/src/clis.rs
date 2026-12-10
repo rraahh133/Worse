@@ -151,6 +151,41 @@ pub async fn instruction_files(
     Ok(out)
 }
 
+/// The folder that holds one file (or sub-folder) per entry of `concept`, for folder-backed concepts
+/// (skills, commands, subagents). `None` for file-backed concepts (MCP, hooks, instructions) and for
+/// combinations the CLI lacks. Same paths the list/plan calls use.
+#[must_use]
+pub fn concept_dir(
+    paths: &ConfigPaths,
+    agent: AgentKind,
+    concept: Concept,
+    scope: Scope,
+) -> Option<PathBuf> {
+    match (agent, concept) {
+        (AgentKind::ClaudeCode, Concept::Skill) => ClaudeCodeConfig { paths }
+            .base(scope)
+            .ok()
+            .map(|b| b.join("skills")),
+        (AgentKind::ClaudeCode, Concept::Command) => ClaudeCodeConfig { paths }
+            .base(scope)
+            .ok()
+            .map(|b| b.join("commands")),
+        (AgentKind::ClaudeCode, Concept::Subagent) => ClaudeCodeConfig { paths }
+            .base(scope)
+            .ok()
+            .map(|b| b.join("agents")),
+        (AgentKind::Codex, Concept::Skill) => CodexConfig { paths }
+            .base(scope)
+            .ok()
+            .map(|b| b.join("skills")),
+        (AgentKind::Codex, Concept::Command) => CodexConfig { paths }.prompts_dir(scope).ok(),
+        (AgentKind::Harness, Concept::Skill) => {
+            HarnessOverlayConfig { paths }.skills_dir(scope).ok()
+        }
+        _ => None,
+    }
+}
+
 fn single(change: crate::plan::FileChange) -> WritePlan {
     WritePlan::single(change)
 }

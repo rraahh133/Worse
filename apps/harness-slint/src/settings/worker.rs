@@ -27,7 +27,7 @@ mod helpers;
 mod plugins;
 mod reqs;
 
-use helpers::{import_summary, market_supports, message, plan_paths, post};
+use helpers::{display_folder, import_summary, market_supports, message, plan_paths, post};
 use reqs::Pending;
 pub use reqs::{DocKind, PlanOp, Req};
 
@@ -114,7 +114,8 @@ impl Worker {
                         .into_iter()
                         .find(|c| c.concept == concept);
                     let result = svc.list(concept, target).await.map_err(|e| message(&e));
-                    post(move |s| s.config_listed(seq, support, result));
+                    let folder = display_folder(&svc, concept, target);
+                    post(move |s| s.config_listed(seq, support, &folder, result));
                 }
                 Req::SkillsInstalled { seq } => {
                     let mut installed = Vec::new();

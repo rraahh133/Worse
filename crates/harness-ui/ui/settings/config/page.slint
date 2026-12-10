@@ -86,10 +86,12 @@ export component ConfigPage inherits VerticalLayout {
             if root.concept == "subagent": SectionHead {
                 title: ConfigUi.scope == "workspace" ? @tr("Workspace subagents") : @tr("User subagents");
                 count: ConfigUi.total;
+                note: ConfigUi.folder;
             }
             if root.concept == "command": SectionHead {
                 title: ConfigUi.scope == "workspace" ? @tr("Workspace commands") : @tr("User commands");
                 count: ConfigUi.total;
+                note: ConfigUi.folder;
             }
             if root.concept == "mcp": McpTable { }
             if root.concept == "subagent": SubagentTable { }

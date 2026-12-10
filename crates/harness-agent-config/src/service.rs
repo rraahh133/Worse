@@ -84,6 +84,14 @@ impl AgentConfigService {
         self.events.subscribe()
     }
 
+    /// Folder holding the entries of a folder-backed `concept` for `target` (skills, commands,
+    /// subagents); `None` when the concept is file-backed or unsupported for that agent/scope.
+    #[must_use]
+    pub fn folder(&self, concept: Concept, target: ConfigTarget) -> Option<PathBuf> {
+        Self::check_support(target, concept).ok()?;
+        crate::clis::concept_dir(&self.paths, target.agent, concept, target.scope)
+    }
+
     /// Support table for `agent` (one row per concept).
     #[must_use]
     pub fn capabilities(&self, agent: AgentKind) -> Vec<ConceptSupport> {

@@ -276,7 +276,7 @@ pub struct ProxySettings {
 #[allow(clippy::struct_excessive_bools)]
 pub struct AppearanceSettings {
     pub theme: ThemePref,
-    /// "jakarta" | "inter" | "system".
+    /// "nunito" | "jakarta" | "inter" | "system".
     pub ui_font: String,
     pub ui_font_size: u16,
     pub zoom_percent: u16,

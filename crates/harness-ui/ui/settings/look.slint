@@ -3,7 +3,8 @@
 import { Theme } from "../theme/tokens.slint";
 
 export global SetLook {
-    out property <string> font: "Nunito Sans";
+    // 修复：设置页以前写死 Nunito Sans，"Interface font" 选什么都不生效；改为跟随 Rust 传入的界面字体。
+    out property <string> font: Theme.ui-font != "" ? Theme.ui-font : "Nunito Sans";
     out property <string> mono: Theme.art-font;
     out property <duration> dur: Theme.reduce-motion ? 0ms : 100ms;
 

@@ -134,7 +134,7 @@ export component AppWindow inherits Window {
     default-font-family: root.ui-font-family;
     icon: @image-url("brand/app-icon.png");
     // Syne / Instrument Serif are Latin only: when the UI font is a system CJK face, headings use it too.
-    property <bool> latin-ui: root.ui-font-family == "Plus Jakarta Sans" || root.ui-font-family == "Inter" || root.ui-font-family == "Segoe UI" || root.ui-font-family == "";
+    property <bool> latin-ui: root.ui-font-family == "Plus Jakarta Sans" || root.ui-font-family == "Inter" || root.ui-font-family == "Nunito Sans" || root.ui-font-family == "Segoe UI" || root.ui-font-family == "";
     changed latin-ui => {
         Theme.display-font = self.latin-ui ? "Syne" : root.ui-font-family;
         Theme.serif-font = self.latin-ui ? "Instrument Serif" : root.ui-font-family;

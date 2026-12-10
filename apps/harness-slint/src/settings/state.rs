@@ -109,9 +109,9 @@ impl State {
         if slint::select_bundled_translation(bundle).is_err() {
             self.status("language unavailable", true);
         }
-        self.window.set_ui_font_family(
-            crate::bridge::ui_font_family(bundle == "zh_CN", &settings.appearance.ui_font).into(),
-        );
+        let family = crate::bridge::ui_font_family(bundle == "zh_CN", &settings.appearance.ui_font);
+        self.window.set_ui_font_family(family.into());
+        self.window.global::<Theme>().set_ui_font(family.into());
         self.window
             .global::<crate::ui::ChatUi>()
             .set_auto_compact(settings.general.auto_compact);

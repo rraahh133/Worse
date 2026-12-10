@@ -82,12 +82,13 @@ export component AppearancePage inherits VerticalLayout {
                 property <string> value: SettingsUi.get-string("appearance.uiFont", SettingsUi.rev);
                 label: @tr("Interface font");
                 options: [
+                    { id: "nunito", label: "Nunito Sans" },
                     { id: "jakarta", label: "Plus Jakarta Sans" },
                     { id: "inter", label: "Inter" },
                     { id: "system", label: @tr("System default") },
                 ];
                 current: self.value;
-                current-label: self.value == "inter" ? "Inter" : self.value == "system" ? @tr("System default") : "Plus Jakarta Sans";
+                current-label: self.value == "inter" ? "Inter" : self.value == "nunito" ? "Nunito Sans" : self.value == "system" ? @tr("System default") : "Plus Jakarta Sans";
                 select(id) => {
                     SettingsUi.set-string("appearance.uiFont", id);
                 }

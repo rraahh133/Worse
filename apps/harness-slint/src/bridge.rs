@@ -356,6 +356,8 @@ fn one_line(text: &str) -> String {
 pub(crate) fn ui_font_family(zh: bool, choice: &str) -> &'static str {
     if !zh && choice == "inter" {
         "Inter"
+    } else if !zh && choice == "nunito" {
+        "Nunito Sans"
     } else if !zh && choice != "system" {
         "Plus Jakarta Sans"
     } else if cfg!(windows) {

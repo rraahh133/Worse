@@ -104,7 +104,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config clang libgtk-3-dev libfontconfig1-dev libfreetype6-dev \
+            pkg-config clang lld libgtk-3-dev libfontconfig1-dev libfreetype6-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev \
             libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-xfixes0-dev libxrandr-dev \
             libxi-dev libxtst-dev libxdo-dev libdbus-1-dev libpipewire-0.3-dev libegl-dev \
@@ -125,12 +125,17 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      # 修复：增量编译 + 并行任务让 runner 内存/交换耗尽而失联；CI 上关闭增量并限制并行。
+      # 修复：Linux runner 编译巨大的 Slint UI（harness-ui）时优化与 256 codegen-units 导致内存/交换耗尽失联；
+      # Linux 上关闭 harness-ui 优化、限制 codegen-units=16 并改用 lld 链接器大幅降低峰值内存（依赖仍为 opt-level=3）。
       - name: Build
         env:
           CARGO_INCREMENTAL: "0"
           CARGO_BUILD_JOBS: "2"
-        run: cargo build -p harness-slint --release --bins
+          RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=lld"
+        run: >-
+          cargo build -p harness-slint --release --bins
+          --config 'profile.release.package.harness-ui.opt-level=0'
+          --config 'profile.release.codegen-units=16'
 
       - name: Package
         run: |

@@ -17,6 +17,69 @@ function childrenOf(graph, parentId, visited) {
   return out;
 }
 
+// 修复：手机图里卡片和电脑版不一致（帮手卡名字重复两遍、没有模型、没有用途行）。按电脑版的结构重画：
+// 头像 + 名字/模型，分隔线，用途（说明第一句或角色默认），底部角色 + 数量。模型通过 agent_options 取并缓存。
+const modelNames = new Map();
+const modelPending = new Set();
+
+function modelOf(api, agentId, paint) {
+  if (modelNames.has(agentId)) return modelNames.get(agentId);
+  if (!modelPending.has(agentId)) {
+    modelPending.add(agentId);
+    api.rpcSoft('agent_options', { agent: agentId }, null).then((raw) => {
+      const models = raw && raw.models ? raw.models : null;
+      const list = models && Array.isArray(models.available) ? models.available : [];
+      const id = (models && models.current) || '';
+      const hit = list.find((m) => m.id === id);
+      modelNames.set(agentId, (hit && (hit.name || hit.id)) || id || '');
+      paint();
+    });
+  }
+  return agentDefaultModel(api, agentId);
+}
+
+const ROLE_HEADLINE = {
+  orchestrator: 'Leads your chats',
+  reviewer: 'Code review and checks',
+  planner: 'Planning and research',
+};
+
+function headline(node) {
+  const first = (node.instructions || '').split(/\r?\n/).map((l) => l.trim()).find(Boolean) || '';
+  const stripped = first.replace(/^[-*# ]+/, '').trim() || first;
+  const short = stripped.split('. ')[0].replace(/\.$/, '');
+  if (short) return short.length > 64 ? short.slice(0, 63) + '…' : short;
+  return ROLE_HEADLINE[node.role] || 'General delegated tasks';
+}
+
+function nodeCard(ctx, node, opts) {
+  const { api, state, paint } = ctx;
+  const card = api.el('div', 'oc-d-card ' + opts.cls + (state.selectedId === node.id ? ' is-sel' : ''));
+  const top = api.el('div', 'oc-d-row');
+  top.appendChild(agentAvatar(node.agent, api.agentName(node.agent), opts.small ? { small: true } : undefined));
+  const info = api.el('div', 'oc-d-info');
+  info.appendChild(api.el('div', 'oc-d-title', api.agentName(node.agent)));
+  const model = modelOf(api, node.agent, paint);
+  if (model) info.appendChild(api.el('div', 'oc-d-sub', model));
+  top.appendChild(info);
+  card.appendChild(top);
+  card.appendChild(api.el('div', 'oc-d-rule'));
+  card.appendChild(api.el('div', 'oc-d-head', headline(node)));
+  const foot = api.el('div', 'oc-d-foot');
+  foot.appendChild(api.el('span', 'oc-d-role', opts.role));
+  if (opts.right) foot.appendChild(api.el('span', 'oc-d-sub', opts.right));
+  card.appendChild(foot);
+  card.addEventListener('click', () => {
+    state.selectedId = state.selectedId === node.id ? '' : node.id;
+    paint();
+  });
+  return card;
+}
+
+function countLabel(n) {
+  return n ? n + (n === 1 ? ' sub-helper' : ' sub-helpers') : '';
+}
+
 export function renderDiagram(ctx) {
   const { api, state, saveGraph, saveSetting, openLeaderPicker, openHelper, setSubview, paint } = ctx;
   const graph = state.graph || { nodes: [], edges: [] };
@@ -85,47 +148,19 @@ export function renderDiagram(ctx) {
 
   const visited = new Set(leaders.map((l) => l.id));
   if (leader) {
-    const lCard = api.el('div', 'oc-d-card oc-d-leader' + (state.selectedId === leader.id ? ' is-sel' : ''));
-    lCard.appendChild(agentAvatar(leader.agent, api.agentName(leader.agent)));
-    const info = api.el('div', 'oc-d-info');
-    const m = agentDefaultModel(api, leader.agent);
-    info.appendChild(api.el('div', 'oc-d-title', [api.agentName(leader.agent), m].filter(Boolean).join(' · ')));
-    const limTxt = cfg.maxConcurrent >= (cfg.noLimit || NO_LIMIT) ? 'No parallel limit' : 'Max ' + cfg.maxConcurrent + ' parallel';
-    info.appendChild(api.el('div', 'oc-d-sub', 'Leads your chats · ' + limTxt));
-    lCard.appendChild(info);
-    lCard.addEventListener('click', () => {
-      state.selectedId = state.selectedId === leader.id ? '' : leader.id;
-      paint();
-    });
-    canvas.appendChild(lCard);
-
     const direct = childrenOf(graph, leader.id, visited);
     const unlinked = (graph.nodes || []).filter((n) => n.role !== 'orchestrator' && !visited.has(n.id));
     const allDirect = direct.concat(unlinked);
+    const limTxt = cfg.maxConcurrent >= (cfg.noLimit || NO_LIMIT) ? 'No parallel limit' : 'Max ' + cfg.maxConcurrent + ' parallel';
+    const lCard = nodeCard(ctx, leader, { cls: 'oc-d-leader', role: 'Leader', right: countLabel(allDirect.length) || limTxt });
+    canvas.appendChild(lCard);
 
     if (allDirect.length) {
       canvas.appendChild(api.el('div', 'oc-branch-lbl', 'DIRECT HELPERS'));
       for (const h of allDirect) {
         visited.add(h.id);
         const subChildren = childrenOf(graph, h.id, visited);
-        const isSel = state.selectedId === h.id;
-        const hCard = api.el('div', 'oc-d-card oc-d-helper' + (isSel ? ' is-sel' : ''));
-        const hTop = api.el('div', 'oc-d-row');
-        hTop.appendChild(agentAvatar(h.agent, api.agentName(h.agent)));
-        const hInfo = api.el('div', 'oc-d-info');
-        const hm = agentDefaultModel(api, h.agent);
-        hInfo.appendChild(api.el('div', 'oc-d-sub', [api.agentName(h.agent), hm].filter(Boolean).join(' · ')));
-        const instTitle = (h.instructions || '').split('\n')[0].trim() || api.agentName(h.agent);
-        hInfo.appendChild(api.el('div', 'oc-d-title', instTitle.slice(0, 46)));
-        hTop.appendChild(hInfo);
-        hCard.appendChild(hTop);
-
-        const hFoot = api.el('div', 'oc-d-foot');
-        hFoot.appendChild(api.el('span', 'oc-d-role', roleTag(h.role) || 'Helper'));
-        if (subChildren.length) {
-          hFoot.appendChild(api.el('span', 'oc-d-sub', subChildren.length + (subChildren.length === 1 ? ' sub-helper' : ' sub-helpers')));
-        }
-        hCard.appendChild(hFoot);
+        const hCard = nodeCard(ctx, h, { cls: 'oc-d-helper', role: roleTag(h.role) || 'Helper', right: countLabel(subChildren.length) });
 
         if (nestedOn && !subChildren.length) {
           const addSub = api.el('button', 'oc-add-sub', '+ Add sub-helper under ' + api.agentName(h.agent));
@@ -137,26 +172,12 @@ export function renderDiagram(ctx) {
           hCard.appendChild(addSub);
         }
 
-        hCard.addEventListener('click', () => {
-          state.selectedId = isSel ? '' : h.id;
-          paint();
-        });
         canvas.appendChild(hCard);
 
         for (const sub of subChildren) {
           const sRow = api.el('div', 'oc-sub-row');
           sRow.appendChild(api.el('span', 'oc-stem is-live'));
-          const sCard = api.el('div', 'oc-d-card oc-d-subcard' + (state.selectedId === sub.id ? ' is-sel' : ''));
-          sCard.appendChild(agentAvatar(sub.agent, api.agentName(sub.agent), { small: true }));
-          const sInfo = api.el('div', 'oc-d-info');
-          const sTitle = (sub.instructions || '').split('\n')[0].trim() || api.agentName(sub.agent);
-          sInfo.appendChild(api.el('div', 'oc-d-title', sTitle.slice(0, 42)));
-          sInfo.appendChild(api.el('div', 'oc-d-sub', api.agentName(sub.agent) + ' · depth 2'));
-          sCard.appendChild(sInfo);
-          sCard.addEventListener('click', () => {
-            state.selectedId = state.selectedId === sub.id ? '' : sub.id;
-            paint();
-          });
+          const sCard = nodeCard(ctx, sub, { cls: 'oc-d-subcard', small: true, role: roleTag(sub.role) || 'Sub-helper', right: 'Depth 2' });
           sRow.appendChild(sCard);
           canvas.appendChild(sRow);
         }

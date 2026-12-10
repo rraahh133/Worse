@@ -10,7 +10,7 @@ let connText = null;
 let searchInput = null;
 let tabsNode = null;
 
-let model = { sessions: [], activity: new Map(), subCounts: new Map(), statusText: '', live: false, remote: null, host: '' };
+let model = { sessions: [], groups: [], activity: new Map(), subCounts: new Map(), statusText: '', live: false, remote: null, host: '' };
 let query = '';
 let filter = { kind: 'all', value: '' };
 let tabsKey = '';
@@ -110,19 +110,33 @@ const collapsed = new Set();
 const PLUS =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
+const GROUP_COLORS = {
+  gray: '#8b8f98', red: '#f06a6a', orange: '#f0a05a', yellow: '#e8c95a',
+  green: '#5fcf8a', blue: '#5aa8f0', purple: '#b07af0',
+};
+
 function groupSessions(sessions) {
   const byNewest = (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0);
   const pinned = sessions.filter((s) => s.pinned).sort(byNewest);
+  const groups = [];
+  if (pinned.length) groups.push({ key: null, label: 'Pinned', path: '', sessions: pinned });
+  // 侧边栏分组（桌面上建的组）排在项目前面，按桌面的顺序；空组也显示，和电脑一致。
+  const known = Array.isArray(model.groups) ? [...model.groups] : [];
+  known.sort((a, b) => (a.position || 0) - (b.position || 0));
+  const ids = new Set(known.map((g) => g.id));
+  for (const g of known) {
+    const items = sessions.filter((s) => !s.pinned && s.groupId === g.id).sort(byNewest);
+    if (!items.length && query) continue;
+    groups.push({ key: 'g:' + g.id, label: g.name || 'Group', path: '', color: GROUP_COLORS[g.color] || GROUP_COLORS.gray, sessions: items });
+  }
   const folders = new Map();
   for (const session of sessions) {
-    if (session.pinned) continue;
+    if (session.pinned || (session.groupId && ids.has(session.groupId))) continue;
     const key = session.workspacePath || '';
     if (!folders.has(key)) folders.set(key, []);
     folders.get(key).push(session);
   }
   for (const items of folders.values()) items.sort(byNewest);
-  const groups = [];
-  if (pinned.length) groups.push({ key: null, label: 'Pinned', path: '', sessions: pinned });
   const ordered = [...folders.entries()].sort((a, b) => {
     if (!a[0] !== !b[0]) return a[0] ? -1 : 1;
     return byNewest(a[1][0], b[1][0]);
@@ -148,6 +162,11 @@ function sectionNode(group) {
       paint();
     });
   }
+  if (group.color) {
+    const dot = api.el('i', 'sx-gdot');
+    dot.style.background = group.color;
+    head.appendChild(dot);
+  }
   head.appendChild(api.el('span', 'sx-cap', group.label));
   head.appendChild(api.el('span', 'sx-count', String(group.sessions.length)));
   if (!pinned) head.appendChild(api.el('span', 'sx-chev' + (closed ? ' is-closed' : ''), '›'));
@@ -164,6 +183,7 @@ function sectionNode(group) {
   const card = api.el('ul', 'sx-card');
   card.hidden = closed;
   for (const session of group.sessions) card.appendChild(row(session));
+  if (!group.sessions.length) card.appendChild(api.el('li', 'sx-gempty', 'No chats in this group'));
   wrap.appendChild(card);
   return wrap;
 }

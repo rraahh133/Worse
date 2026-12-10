@@ -152,6 +152,8 @@
   text-align: left;
   cursor: pointer;
 }
+#view-list .sx-gdot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
+#view-list .sx-gempty { padding: 14px; color: var(--fg2); font: 400 13px/1.3 var(--font); }
 #view-list .sx-sec .sx-cap { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #view-list .sx-count {
   padding: 1px 7px;

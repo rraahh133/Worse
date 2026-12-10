@@ -61,6 +61,8 @@ pub(crate) const ALLOWED: &[&str] = &[
     "set_decision",
     "refresh_limits",
     "redeem_codex_reset",
+    // 修复：手机列表不显示侧边栏分组（list_groups 不在白名单里）。只读。
+    "list_groups",
 ];
 
 /// Methods answered by the desktop's [`crate::SettingsView`] instead of the hub.
@@ -124,6 +126,7 @@ pub(crate) async fn call(
 ) -> Result<Value, String> {
     match method {
         "list_agents" => out(core.list_agents().await),
+        "list_groups" => out(core.list_groups().await),
         "get_fallback_order" => out(core.get_fallback_order().await),
         "list_sessions" => {
             let request: ListSessions = parse(params)?;

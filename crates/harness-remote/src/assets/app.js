@@ -414,12 +414,14 @@ async function loadList() {
   show('list');
   if (!state.sessions.length) setListStatus('Loading…');
   try {
-    const [sessions, activity, overview] = await Promise.all([
+    const [sessions, activity, overview, groups] = await Promise.all([
       rpc('list_sessions', {}),
       rpcSoft('session_activity', {}, []),
       state.host ? Promise.resolve(null) : rpcSoft('settings_overview', {}, null),
+      rpcSoft('list_groups', {}, []),
       loadAgents(),
     ]);
+    state.groups = Array.isArray(groups) ? groups : [];
     const all = Array.isArray(sessions) ? sessions : [];
     const subCounts = new Map();
     for (const s of all) {
@@ -447,6 +449,7 @@ async function loadList() {
 function renderList() {
   renderSessions({
     sessions: state.sessions,
+    groups: state.groups || [],
     activity: state.activity,
     subCounts: state.subCounts,
     host: state.host,

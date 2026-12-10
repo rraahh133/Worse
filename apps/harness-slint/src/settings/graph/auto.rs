@@ -28,7 +28,7 @@ pub(super) fn start(ctx: &Ctx) {
         loop {
             if due(&ctx, failed_at) {
                 let workspace = ctx.root();
-                let steps: Vec<Step> = vec![Box::new(move || build_command(&workspace))];
+                let steps: Vec<Step> = vec![Box::new(move || build_command(&workspace, true))];
                 run(
                     &ctx,
                     steps,

@@ -111,7 +111,7 @@ pub fn install(window: &AppWindow, home: &Path, workspace: &Path) {
         } else {
             Vec::new()
         };
-        steps.push(Box::new(move || build_command(&workspace)));
+        steps.push(Box::new(move || build_command(&workspace, false)));
         run(
             &c,
             steps,
@@ -134,7 +134,7 @@ pub fn install(window: &AppWindow, home: &Path, workspace: &Path) {
         };
         let mut steps = installer.steps();
         let workspace = c.root();
-        steps.push(Box::new(move || build_command(&workspace)));
+        steps.push(Box::new(move || build_command(&workspace, false)));
         run(
             &c,
             steps,
@@ -176,8 +176,9 @@ fn spawn(work: impl FnOnce() + Send + 'static) {
 }
 
 /// `graphify update <workspace>`: Graphify's code-only pass, run through `graphify::SHIM` in Graphify's own
-/// Python so one unreadable file cannot abort the build.
-fn build_command(workspace: &Path) -> Result<Command, String> {
+/// Python so one unreadable file cannot abort the build. `background` (the automatic refresh) runs it with
+/// only two parser processes, so it never competes with the user's work.
+fn build_command(workspace: &Path, background: bool) -> Result<Command, String> {
     let program = graphify::cli().ok_or(
         "graphify was installed but is not found yet. Restart Harness, then press Build graph.",
     )?;
@@ -196,6 +197,12 @@ fn build_command(workspace: &Path) -> Result<Command, String> {
         .env("GRAPHIFY_NO_TIPS", "1")
         .env("PYTHONIOENCODING", "utf-8")
         .env("PYTHONUTF8", "1");
+    // 修复：Graphify 默认按 CPU 核数开解析进程，自动更新时一次冒出几十个 Python；限制进程数（自动更新只用 2 个）。
+    if std::env::var_os("GRAPHIFY_MAX_WORKERS").is_none() {
+        let cores = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
+        let workers = if background { 2 } else { (cores / 2).clamp(1, 8) };
+        command.env("GRAPHIFY_MAX_WORKERS", workers.to_string());
+    }
     Ok(command)
 }
 

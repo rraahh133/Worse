@@ -74,6 +74,11 @@ opt-level = 2
 [profile.dev.package.harness-graph-view]
 opt-level = 3
 
+# The generated Slint UI is huge: with full debug info its rlib grows past 4 GiB, the limit of the archive
+# format, and every debug link of harness-slint (tests included) fails. Line tables are enough for backtraces.
+[profile.dev.package.harness-ui]
+debug = "line-tables-only"
+
 [profile.quick.package.harness-graph-view]
 opt-level = 3
 

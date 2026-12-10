@@ -18,7 +18,6 @@ pub(crate) struct Server {
 }
 
 /// Runs the server until stdin closes.
-#[must_use]
 pub fn run() -> ExitCode {
     let Some(home) = std::env::var_os("HARNESS_HOME").filter(|v| !v.is_empty()) else {
         eprintln!("harness browser-mcp: HARNESS_HOME is not set");

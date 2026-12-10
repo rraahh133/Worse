@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 
 /// "No limit" of `orchestra.maxConcurrent` / `orchestra.maxNestedPerSubagent`.
 pub(super) const NO_LIMIT: u16 = u16::MAX;
+/// Value a limit takes when "No limit" is switched off (same as `OrLimit.after-unlimited` on the desktop).
+const AFTER_UNLIMITED: u16 = 8;
 
 pub(super) fn orchestra(s: &Settings) -> Value {
     let home = crate::startup::harness_home();
@@ -22,6 +24,7 @@ pub(super) fn orchestra(s: &Settings) -> Value {
         "nestedSubagents": o.nested_subagents,
         "maxNestedPerSubagent": o.max_nested_per_subagent,
         "noLimit": NO_LIMIT,
+        "afterUnlimited": AFTER_UNLIMITED,
         "defaultAgent": o.default_agent,
         "defaultMode": o.default_mode,
         "autoClaim": o.auto_claim,

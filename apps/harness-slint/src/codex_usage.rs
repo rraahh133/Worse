@@ -158,7 +158,7 @@ fn auth_path() -> Result<PathBuf, String> {
         .filter(|home| !home.is_empty())
         .or_else(|| std::env::var_os("HOME").filter(|home| !home.is_empty()))
         .map(|home| PathBuf::from(home).join(".codex").join("auth.json"))
-        .ok_or_else(|| "Cannot find Codex login".into())
+        .ok_or_else(|| crate::plan_usage::NO_CODEX_LOGIN.into())
 }
 
 #[allow(clippy::too_many_lines, clippy::cast_possible_truncation)]

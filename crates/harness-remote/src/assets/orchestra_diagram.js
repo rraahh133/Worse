@@ -1,5 +1,5 @@
 import { agentAvatar } from '/assets/avatar.js';
-import { agentDefaultModel } from '/assets/orchestra.js';
+import { agentDefaultModel, NO_LIMIT, roleTag } from '/assets/orchestra.js';
 
 function childrenOf(graph, parentId, visited) {
   const out = [];
@@ -90,7 +90,7 @@ export function renderDiagram(ctx) {
     const info = api.el('div', 'oc-d-info');
     const m = agentDefaultModel(api, leader.agent);
     info.appendChild(api.el('div', 'oc-d-title', [api.agentName(leader.agent), m].filter(Boolean).join(' · ')));
-    const limTxt = cfg.maxConcurrent >= (cfg.noLimit || 65535) ? 'No parallel limit' : 'Max ' + cfg.maxConcurrent + ' parallel';
+    const limTxt = cfg.maxConcurrent >= (cfg.noLimit || NO_LIMIT) ? 'No parallel limit' : 'Max ' + cfg.maxConcurrent + ' parallel';
     info.appendChild(api.el('div', 'oc-d-sub', 'Leads your chats · ' + limTxt));
     lCard.appendChild(info);
     lCard.addEventListener('click', () => {
@@ -121,7 +121,7 @@ export function renderDiagram(ctx) {
         hCard.appendChild(hTop);
 
         const hFoot = api.el('div', 'oc-d-foot');
-        hFoot.appendChild(api.el('span', 'oc-d-role', h.role === 'reviewer' ? 'Reviewer' : h.role === 'planner' ? 'Planner' : 'Helper'));
+        hFoot.appendChild(api.el('span', 'oc-d-role', roleTag(h.role) || 'Helper'));
         if (subChildren.length) {
           hFoot.appendChild(api.el('span', 'oc-d-sub', subChildren.length + (subChildren.length === 1 ? ' sub-helper' : ' sub-helpers')));
         }

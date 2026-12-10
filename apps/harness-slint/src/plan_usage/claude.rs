@@ -36,7 +36,7 @@ async fn fetch_usage(client: &reqwest::Client, account: Account) -> Fetched {
     let bytes = match tokio::fs::read(&path).await {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return failed(account, "Not signed in");
+            return failed(account, super::NOT_SIGNED_IN);
         }
         Err(_) => return failed(account, "Cannot read login"),
     };
@@ -50,7 +50,7 @@ async fn fetch_usage(client: &reqwest::Client, account: Account) -> Fetched {
         .map(title_case)
         .unwrap_or_default();
     let Some(token) = oauth["accessToken"].as_str().filter(|t| !t.is_empty()) else {
-        return failed(account, "Not signed in");
+        return failed(account, super::NOT_SIGNED_IN);
     };
     let expired = oauth["expiresAt"].as_u64().is_some_and(|ms| ms <= now_ms());
     if expired {

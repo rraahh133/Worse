@@ -32,9 +32,10 @@ fn family(id: &str) -> Option<usize> {
 
 /// Rows of accounts that are simply not signed in (or a CLI that is not installed) are not shown.
 fn hidden(error: &str) -> bool {
-    error == "Not signed in"
-        || error == "Cannot find Codex login"
-        || error.starts_with("Cannot start Codex")
+    // 修复：以前直接比对各模块里写死的错误文字，文字一改这些行就不再隐藏；改用共享常量。
+    error == super::NOT_SIGNED_IN
+        || error == super::NO_CODEX_LOGIN
+        || error.starts_with(super::CODEX_START_FAILED)
 }
 
 fn tone(value: f32) -> i32 {

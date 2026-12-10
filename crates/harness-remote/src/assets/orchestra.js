@@ -8,7 +8,8 @@ let root = null;
 let api = null;
 let seq = 0;
 
-const NO_LIMIT = 65535;
+export const NO_LIMIT = 65535;
+const AFTER_UNLIMITED = 8;
 const state = {
   subview: 'list',
   loading: false,
@@ -46,7 +47,8 @@ function helpersOf(graph, leaderId) {
   return direct.concat(rest);
 }
 
-function roleTag(role) {
+/** Display name of a helper role; plain helpers ("subagent") get none. */
+export function roleTag(role) {
   if (role === 'reviewer') return 'Reviewer';
   if (role === 'planner') return 'Planner';
   return '';
@@ -244,13 +246,15 @@ function paintList() {
   }
   body.appendChild(teamCard);
 
-  const cfg = state.config || {
-    maxConcurrent: NO_LIMIT,
-    nestedSubagents: false,
-    maxNestedPerSubagent: 2,
-    noLimit: NO_LIMIT,
-  };
+  // 修复：配置还没加载时不再用写死的默认值（显示 "No limit" 等假数据），先显示加载中。
+  if (!state.config) {
+    body.appendChild(api.el('p', 'oc-empty', 'Loading limits…'));
+    return finishPage(page, body, leader);
+  }
+  const cfg = state.config;
   const noLimVal = cfg.noLimit || NO_LIMIT;
+  // Value picked when "No limit" is switched off; the desktop uses the same one (OrLimit.after-unlimited).
+  const afterUnlimited = cfg.afterUnlimited || AFTER_UNLIMITED;
   const maxNoLimit = cfg.maxConcurrent >= noLimVal;
 
   const limSec = api.el('section', 'oc-sec');
@@ -265,12 +269,12 @@ function paintList() {
   );
   const noLimBtn = api.el('button', 'oc-nolim' + (maxNoLimit ? ' on' : ''), (maxNoLimit ? '✓ ' : '') + 'No limit');
   noLimBtn.type = 'button';
-  noLimBtn.addEventListener('click', () => saveSetting('orchestra.maxConcurrent', maxNoLimit ? 4 : noLimVal).catch((e) => api.toast(e.message)));
+  noLimBtn.addEventListener('click', () => saveSetting('orchestra.maxConcurrent', maxNoLimit ? afterUnlimited : noLimVal).catch((e) => api.toast(e.message)));
   r1Top.append(r1Text, noLimBtn);
   r1.appendChild(r1Top);
   if (!maxNoLimit) {
     const c = api.el('div', 'oc-limit-ctrl');
-    c.appendChild(makeStepper(Math.max(1, cfg.maxConcurrent || 4), '', 1, (n) => saveSetting('orchestra.maxConcurrent', n).catch((e) => api.toast(e.message))));
+    c.appendChild(makeStepper(Math.max(1, cfg.maxConcurrent), '', 1, (n) => saveSetting('orchestra.maxConcurrent', n).catch((e) => api.toast(e.message))));
     r1.appendChild(c);
   }
   limSec.appendChild(r1);
@@ -289,11 +293,11 @@ function paintList() {
   if (nestedOn) {
     const c = api.el('div', 'oc-limit-ctrl');
     if (!nestedNoLim) {
-      c.appendChild(makeStepper(Math.max(1, cfg.maxNestedPerSubagent || 2), 'each', 1, (n) => saveSetting('orchestra.maxNestedPerSubagent', n).catch((e) => api.toast(e.message))));
+      c.appendChild(makeStepper(Math.max(1, cfg.maxNestedPerSubagent), 'each', 1, (n) => saveSetting('orchestra.maxNestedPerSubagent', n).catch((e) => api.toast(e.message))));
     }
     const nb = api.el('button', 'oc-nolim' + (nestedNoLim ? ' on' : ''), (nestedNoLim ? '✓ ' : '') + 'No limit');
     nb.type = 'button';
-    nb.addEventListener('click', () => saveSetting('orchestra.maxNestedPerSubagent', nestedNoLim ? 2 : noLimVal).catch((e) => api.toast(e.message)));
+    nb.addEventListener('click', () => saveSetting('orchestra.maxNestedPerSubagent', nestedNoLim ? afterUnlimited : noLimVal).catch((e) => api.toast(e.message)));
     c.appendChild(nb);
     r2.appendChild(c);
   }
@@ -311,6 +315,10 @@ function paintList() {
   limSec.appendChild(row3);
 
   body.appendChild(limSec);
+  return finishPage(page, body, leader);
+}
+
+function finishPage(page, body, leader) {
   page.appendChild(body);
   page.appendChild(
     bottomNav(api, 'orchestra', {

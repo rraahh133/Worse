@@ -18,6 +18,11 @@ pub(crate) use codex_reset::redeem_codex_reset;
 use row::{now_ms, sv, title_case, to_row, window_of};
 pub(crate) use row::{parse_rfc3339, resets_in};
 
+/// Account errors that mean "nothing to show" (not signed in / CLI missing); Settings › Usage hides those rows.
+pub(crate) const NOT_SIGNED_IN: &str = "Not signed in";
+pub(crate) const NO_CODEX_LOGIN: &str = "Cannot find Codex login";
+pub(crate) const CODEX_START_FAILED: &str = "Cannot start Codex";
+
 const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
 const MIN_INTERVAL: Duration = Duration::from_secs(30);
 

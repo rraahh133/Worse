@@ -29,7 +29,7 @@ impl AppServer {
         command.creation_flags(0x0800_0000);
         let mut child = command
             .spawn()
-            .map_err(|error| format!("Cannot start Codex: {error}"))?;
+            .map_err(|error| format!("{}: {error}", crate::plan_usage::CODEX_START_FAILED))?;
         let input = child.stdin.take().ok_or("Codex stdin unavailable")?;
         let output = child.stdout.take().ok_or("Codex stdout unavailable")?;
         let mut app_server = Self {

@@ -102,7 +102,7 @@ fn read_login(id: &str) -> Option<Value> {
 
 fn read_token(id: &str) -> Result<Option<String>, String> {
     let Some(json) = read_login(id) else {
-        return Err("Not signed in".into());
+        return Err(crate::plan_usage::NOT_SIGNED_IN.into());
     };
     // The file holds the same JSON agy keeps in the credential store (`token` + `id_token_email`).
     let token = if json.get("token").is_some() {
@@ -121,7 +121,7 @@ fn read_token(id: &str) -> Result<Option<String>, String> {
         .as_str()
         .filter(|t| !t.is_empty())
         .map(|t| Some(t.to_owned()))
-        .ok_or_else(|| "Not signed in".into())
+        .ok_or_else(|| crate::plan_usage::NOT_SIGNED_IN.into())
 }
 
 fn now_secs() -> i64 {
@@ -272,7 +272,7 @@ fn shown(id: &str, label: &str, plan: String, bars: &[RawBar], as_of: Option<i64
 
 /// Plan name and bars of the login in `target`.
 async fn quota(client: &reqwest::Client, target: &str) -> Result<(String, Vec<RawBar>), String> {
-    let token = read_token(target)?.ok_or_else(|| "Not signed in".to_owned())?;
+    let token = read_token(target)?.ok_or_else(|| crate::plan_usage::NOT_SIGNED_IN.to_owned())?;
     // 修复：metadata 改为 agy 实际发送的枚举数值（ideType 9 = ANTIGRAVITY，pluginType 2 = GEMINI）。
     let load = post(
         client,

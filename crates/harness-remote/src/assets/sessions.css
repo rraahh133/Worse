@@ -138,6 +138,48 @@
     calc(var(--sx-pad) + env(safe-area-inset-left));
 }
 #view-list .sx-group { margin-top: 14px; }
+#view-list .sx-sec-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+#view-list .sx-sec {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#view-list .sx-sec .sx-cap { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-list .sx-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg2);
+  color: var(--fg2);
+  font: 600 11px/1.4 var(--font);
+}
+#view-list .sx-chev {
+  margin-left: auto;
+  color: var(--fg2);
+  font-size: 18px;
+  line-height: 1;
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+#view-list .sx-chev.is-closed { transform: none; }
+#view-list .sx-sec-add {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg2);
+  color: var(--fg2);
+  cursor: pointer;
+}
 #view-list .sx-cap {
   margin: 0 0 8px 4px;
   color: var(--fg2);

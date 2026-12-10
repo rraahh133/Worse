@@ -105,11 +105,65 @@ function row(session) {
   return li;
 }
 
-function sectionNode(label, sessions) {
+// 修复：重新设计后项目分类变成了顶部筛选标签，来回切换很麻烦；恢复为列表里按项目分组（可折叠，带新建按钮）。
+const collapsed = new Set();
+const PLUS =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+
+function groupSessions(sessions) {
+  const byNewest = (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0);
+  const pinned = sessions.filter((s) => s.pinned).sort(byNewest);
+  const folders = new Map();
+  for (const session of sessions) {
+    if (session.pinned) continue;
+    const key = session.workspacePath || '';
+    if (!folders.has(key)) folders.set(key, []);
+    folders.get(key).push(session);
+  }
+  for (const items of folders.values()) items.sort(byNewest);
+  const groups = [];
+  if (pinned.length) groups.push({ key: null, label: 'Pinned', path: '', sessions: pinned });
+  const ordered = [...folders.entries()].sort((a, b) => {
+    if (!a[0] !== !b[0]) return a[0] ? -1 : 1;
+    return byNewest(a[1][0], b[1][0]);
+  });
+  for (const [key, items] of ordered) {
+    groups.push({ key, label: projectLabel(items[0]), path: key, sessions: items });
+  }
+  return groups;
+}
+
+function sectionNode(group) {
   const wrap = api.el('section', 'sx-group');
-  wrap.appendChild(api.el('p', 'sx-cap', label));
+  const pinned = group.key === null;
+  const closed = !pinned && !query && collapsed.has(group.key);
+  const bar = api.el('div', 'sx-sec-bar');
+  const head = api.el(pinned ? 'div' : 'button', 'sx-sec');
+  if (!pinned) {
+    head.type = 'button';
+    head.setAttribute('aria-expanded', closed ? 'false' : 'true');
+    head.addEventListener('click', () => {
+      if (collapsed.has(group.key)) collapsed.delete(group.key);
+      else collapsed.add(group.key);
+      paint();
+    });
+  }
+  head.appendChild(api.el('span', 'sx-cap', group.label));
+  head.appendChild(api.el('span', 'sx-count', String(group.sessions.length)));
+  if (!pinned) head.appendChild(api.el('span', 'sx-chev' + (closed ? ' is-closed' : ''), '›'));
+  bar.appendChild(head);
+  if (!pinned && group.path) {
+    const add = api.el('button', 'sx-sec-add');
+    add.type = 'button';
+    add.setAttribute('aria-label', 'New chat in ' + group.label);
+    add.innerHTML = PLUS;
+    add.addEventListener('click', () => newChat(group.path));
+    bar.appendChild(add);
+  }
+  wrap.appendChild(bar);
   const card = api.el('ul', 'sx-card');
-  for (const session of sessions) card.appendChild(row(session));
+  card.hidden = closed;
+  for (const session of group.sessions) card.appendChild(row(session));
   wrap.appendChild(card);
   return wrap;
 }
@@ -128,10 +182,7 @@ function paint() {
     }
     return;
   }
-  const pinned = visible.filter((s) => s.pinned);
-  const recent = visible.filter((s) => !s.pinned);
-  if (pinned.length) listNode.appendChild(sectionNode('PINNED', pinned));
-  if (recent.length) listNode.appendChild(sectionNode('RECENT', recent));
+  for (const group of groupSessions(visible)) listNode.appendChild(sectionNode(group));
 }
 
 function paintTabs() {
@@ -166,10 +217,9 @@ function paintTabs() {
     tabsNode.appendChild(btn);
   };
 
+  tabsNode.hidden = runningCount === 0;
+  if (runningCount === 0) return;
   chip('all', '', 'All (' + all.length + ')', '');
-  for (const name of [...projects.keys()].slice(0, 6)) {
-    if (name !== 'Other' || projects.size > 1) chip('project', name, name, '');
-  }
   if (runningCount > 0) chip('running', '', 'Running (' + runningCount + ')', 'is-live');
 }
 

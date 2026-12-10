@@ -7,6 +7,12 @@ license.workspace = true
 description = "Harness Slint UI: the compiled .slint components and bundled translations."
 build = "build.rs"
 
+# The crate has no tests; building its (huge, generated) code a second time as a test harness ran the CI
+# runner out of memory.
+[lib]
+test = false
+doctest = false
+
 [features]
 default = []
 automation = ["slint/mcp"]

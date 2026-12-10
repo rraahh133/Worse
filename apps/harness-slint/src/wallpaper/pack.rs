@@ -13,8 +13,8 @@ use image::codecs::jpeg::JpegEncoder;
 use image::{ExtendedColorType, ImageFormat, RgbaImage};
 
 const MAGIC: &[u8; 4] = b"HWP1";
-/// JPEG quality: the frames are blurred, so artefacts do not show.
-const QUALITY: u8 = 82;
+/// JPEG quality: high enough that an unblurred wallpaper shows no artefacts.
+const QUALITY: u8 = 90;
 
 /// A pack being written; nothing appears at the target until `finish`.
 pub(super) struct Writer {

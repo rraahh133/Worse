@@ -81,9 +81,8 @@ impl Orchestra {
             if self.nodes[..i].iter().any(|n| n.id == node.id) {
                 return Err(format!("duplicate node id {}", node.id));
             }
-            if self.nodes[..i].iter().any(|n| n.agent == node.agent) {
-                return Err(format!("{} is on the canvas twice", node.agent));
-            }
+            // 修复：同一个 agent 不能出现两次，Orchestrator 无法把同一 agent（同一账号）加为自己的子代理；
+            // 现在节点按 id 区分，同一 agent 可以有多个节点。
             if node.instructions.chars().count() > MAX_ORCHESTRA_INSTRUCTIONS {
                 return Err(format!(
                     "instructions are limited to {MAX_ORCHESTRA_INSTRUCTIONS} characters"

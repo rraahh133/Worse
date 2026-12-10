@@ -1,5 +1,5 @@
 //! Video wallpaper (MP4, `WebM`, MOV, MKV, AVI, M4V). The first time a video is chosen, the user's ffmpeg
-//! turns it into a pack (`pack.rs`): small frames, already slowed to the wallpaper frame rate, stored as
+//! turns it into a pack (`pack.rs`): frames of at most Full HD, already slowed to the wallpaper frame rate, stored as
 //! JPEGs. The blur is not baked in: the worker applies it per frame (`soften`), so moving the blur slider
 //! never runs ffmpeg again. One pack serves both renderers. A worker thread reads and decodes the frames (and, with
 //! the CPU renderer, scales them to the window, see `fit.rs`) into a one-slot channel; the UI timer takes one
@@ -22,9 +22,10 @@ use super::{Frame, BLUR_BASE, GENERATION, STATE};
 use crate::media::probe;
 use crate::ui::{AppWindow, ArtClock, Look, Theme};
 
-/// Widest frame and frames a second of a pack. The picture is blurred and stretched over the window, so a
-/// small frame is enough.
-const PACK_WIDTH: u32 = 640;
+/// Widest frame and frames a second of a pack. Full HD, so a sharp (unblurred) wallpaper still looks sharp;
+/// the frames stay on disk and only one is decoded at a time.
+// 修复：原来帧包只有 640 宽（假设总会模糊），模糊设为 0 时 4K 视频看起来像 480p。
+const PACK_WIDTH: u32 = 1920;
 const PACK_FPS: u32 = 15;
 /// Shortest time between two frames on screen with the CPU renderer (it repaints the whole window per frame).
 const CPU_FRAME_MS: u32 = 100;

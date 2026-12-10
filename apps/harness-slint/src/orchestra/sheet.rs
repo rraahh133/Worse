@@ -39,12 +39,18 @@ impl SheetState {
                     .map(|n| n.id.clone())
                     .unwrap_or_default()
             };
-        let addable: Vec<&(String, String, bool)> = agents
+        // 默认选画布上还没有的 agent；已有的也可以选（同一 agent 作为自己的子代理）。
+        let unused: Vec<&(String, String, bool)> = agents
             .iter()
             .filter(|a| !graph.nodes.iter().any(|n| n.agent.as_str() == a.0))
             .collect();
+        let addable: Vec<&(String, String, bool)> = agents.iter().collect();
         let picked = if agent_hint.is_empty() {
-            addable.iter().find(|a| a.2).or_else(|| addable.first())
+            unused
+                .iter()
+                .find(|a| a.2)
+                .or_else(|| addable.iter().find(|a| a.2))
+                .or_else(|| addable.first())
         } else {
             addable
                 .iter()
@@ -193,28 +199,17 @@ impl SheetState {
                         parent.clone_from(&first_lead.0);
                     }
                 }
-                let node_id = if let Some(existing) = graph
-                    .nodes
-                    .iter_mut()
-                    .find(|n| n.agent.as_str() == self.agent)
-                {
-                    existing.role = role_of(self.role);
-                    self.instructions
-                        .trim()
-                        .clone_into(&mut existing.instructions);
-                    existing.id.clone()
-                } else {
-                    let id = self.agent.clone();
-                    graph.nodes.push(OrchestraNode {
-                        id: id.clone(),
-                        agent: self.agent.as_str().into(),
-                        role: role_of(self.role),
-                        x: 260.0,
-                        y: 40.0,
-                        instructions: self.instructions.trim().to_owned(),
-                    });
-                    id
-                };
+                // 修复：原来选了已在画布上的 agent 会改写那个节点（Orchestrator 变成子代理后从列表消失）；
+                // 现在总是新建节点，同一 agent 可以同时是 Orchestrator 和它的子代理。
+                let node_id = crate::orchestra::fresh_id(graph, &self.agent);
+                graph.nodes.push(OrchestraNode {
+                    id: node_id.clone(),
+                    agent: self.agent.as_str().into(),
+                    role: role_of(self.role),
+                    x: 260.0,
+                    y: 40.0,
+                    instructions: self.instructions.trim().to_owned(),
+                });
                 if !parent.is_empty() && parent != node_id {
                     let exists = graph.edges.iter().any(|e| {
                         (e.from == parent && e.to == node_id)

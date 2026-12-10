@@ -150,7 +150,7 @@ pub(super) fn render() {
             .collect();
         let addable: Vec<OrchAgent> = agents
             .iter()
-            .filter(|a| !s.graph.nodes.iter().any(|n| n.agent.as_str() == a.0))
+            // 修复：已在画布上的 agent 原来从列表中消失，无法把同一 agent 加为子代理；现在全部列出。
             .map(|a| OrchAgent {
                 id: sv(&a.0),
                 name: sv(&if a.2 {

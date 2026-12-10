@@ -107,6 +107,19 @@ fn index(value: i32) -> Option<usize> {
 }
 
 #[allow(clippy::too_many_lines)]
+/// A node id for `agent` not used on the canvas yet: the agent id, else `agent#2`, `agent#3`, …
+/// (the same agent may be on the canvas more than once, e.g. as its own subagent).
+pub(crate) fn fresh_id(graph: &Orchestra, agent: &str) -> String {
+    let taken = |id: &str| graph.nodes.iter().any(|n| n.id == id);
+    if !taken(agent) {
+        return agent.to_owned();
+    }
+    (2..=graph.nodes.len() + 1)
+        .map(|n| format!("{agent}#{n}"))
+        .find(|id| !taken(id))
+        .unwrap_or_default()
+}
+
 pub fn install(window: &AppWindow) {
     STATE.with(|s| s.borrow_mut().window = Some(window.as_weak()));
     let ui = window.global::<OrchestraUi>();
@@ -125,9 +138,7 @@ fn install_graph_callbacks(ui: &OrchestraUi<'_>) {
     ui.on_add_node(|agent, x, y| {
         edit(true, |s| {
             let agent = agent.to_string();
-            if s.graph.nodes.iter().any(|n| n.agent.as_str() == agent) {
-                return;
-            }
+            let id = fresh_id(&s.graph, &agent);
             let offset = f32::from(u8::try_from(s.graph.nodes.len() % 8).unwrap_or(0)) * 16.0;
             let role = if s.graph.orchestrator().is_none() {
                 OrchestraRole::Orchestrator
@@ -135,14 +146,14 @@ fn install_graph_callbacks(ui: &OrchestraUi<'_>) {
                 OrchestraRole::Subagent
             };
             s.graph.nodes.push(OrchestraNode {
-                id: agent.clone(),
+                id: id.clone(),
                 agent: agent.as_str().into(),
                 role,
                 x: x + offset,
                 y: y + offset,
                 instructions: String::new(),
             });
-            s.selected = agent;
+            s.selected = id;
         });
     });
     ui.on_move_node(|i, x, y| {

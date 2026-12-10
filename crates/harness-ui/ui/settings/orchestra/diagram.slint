@@ -82,40 +82,23 @@ export component OrchestraDiagramView inherits VerticalLayout {
         background: OrLook.surface-lowest;
         clip: true;
 
-        HorizontalLayout {
-            x: 24px;
+        // 修复：列标题原来用自己的宽度排布，与节点列（layout.rs 的 TIER_*_X）错位；现在按同样的 x 定位。
+        for h[i] in [@tr("Leader"), @tr("Direct helpers"), @tr("Nested helpers")]: Text {
+            x: (i == 0 ? 28 : i == 1 ? 288 : 560) * root.zoom * 1px;
             y: 16px;
-            width: parent.width - 48px;
             height: 32px;
-            spacing: 16px;
-            Text {
-                text: @tr("Leader");
-                font-family: OrLook.font;
-                font-size: 13px + Theme.fs-delta;
-                font-weight: 600;
-                color: OrLook.on-surface-variant;
-                width: 224px * root.zoom;
-                vertical-alignment: center;
-            }
-            Text {
-                text: @tr("Direct helpers");
-                font-family: OrLook.font;
-                font-size: 13px + Theme.fs-delta;
-                font-weight: 600;
-                color: OrLook.on-surface-variant;
-                width: 244px * root.zoom;
-                vertical-alignment: center;
-            }
-            Text {
-                text: @tr("Nested helpers");
-                font-family: OrLook.font;
-                font-size: 13px + Theme.fs-delta;
-                font-weight: 600;
-                color: OrLook.on-surface-variant;
-                horizontal-stretch: 1;
-                vertical-alignment: center;
-            }
-            if OrchestraUi.has-team: OrButton {
+            text: h;
+            font-family: OrLook.font;
+            font-size: 13px + Theme.fs-delta;
+            font-weight: 600;
+            color: OrLook.on-surface-variant;
+            vertical-alignment: center;
+        }
+        if OrchestraUi.has-team: HorizontalLayout {
+            x: parent.width - self.width - 24px;
+            y: 16px;
+            height: 32px;
+            OrButton {
                 text: OrchestraUi.confirm-clear ? @tr("Confirm clear") : @tr("Clear team");
                 variant: OrchestraUi.confirm-clear ? "danger" : "text";
                 h: 32px;
@@ -207,23 +190,33 @@ export component OrchestraDiagramView inherits VerticalLayout {
                         vertical-alignment: center;
                         overflow: elide;
                     }
-                    OrButton {
-                        text: @tr("Edit");
-                        variant: "text";
-                        h: 36px;
-                        clicked => { OrchestraUi.open-edit-helper(OrchestraUi.selected-idx); }
+                    // 修复：36px 的按钮在 48px 的条里贴顶，文字偏上；放进居中的 VerticalLayout。
+                    VerticalLayout {
+                        alignment: center;
+                        OrButton {
+                            text: @tr("Edit");
+                            variant: "text";
+                            h: 36px;
+                            clicked => { OrchestraUi.open-edit-helper(OrchestraUi.selected-idx); }
+                        }
                     }
-                    if root.nested-on || OrchestraUi.selected-role == 0: OrButton {
-                        text: OrchestraUi.selected-role == 0 ? @tr("Add helper") : @tr("Add sub-helper");
-                        variant: "text";
-                        h: 36px;
-                        clicked => { OrchestraUi.open-add-helper(OrchestraUi.selected); }
+                    if root.nested-on || OrchestraUi.selected-role == 0: VerticalLayout {
+                        alignment: center;
+                        OrButton {
+                            text: OrchestraUi.selected-role == 0 ? @tr("Add helper") : @tr("Add sub-helper");
+                            variant: "text";
+                            h: 36px;
+                            clicked => { OrchestraUi.open-add-helper(OrchestraUi.selected); }
+                        }
                     }
-                    if OrchestraUi.selected-has-links: OrButton {
-                        text: @tr("Disconnect");
-                        variant: "danger";
-                        h: 36px;
-                        clicked => { OrchestraUi.disconnect-selected(); }
+                    if OrchestraUi.selected-has-links: VerticalLayout {
+                        alignment: center;
+                        OrButton {
+                            text: @tr("Disconnect");
+                            variant: "danger";
+                            h: 36px;
+                            clicked => { OrchestraUi.disconnect-selected(); }
+                        }
                     }
                 }
             }

@@ -5,6 +5,7 @@ use harness_core_api::{Orchestra, OrchestraNode, OrchestraRole};
 
 use super::role_int;
 
+/// Column x of each tier; `ui/settings/orchestra/diagram.slint` places the column titles at the same x.
 pub const TIER_LEAD_X: f32 = 28.0;
 pub const TIER_DIRECT_X: f32 = 288.0;
 pub const TIER_NESTED_X: f32 = 560.0;

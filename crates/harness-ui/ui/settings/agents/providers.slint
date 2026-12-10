@@ -15,6 +15,11 @@ export component FallbackItem inherits VerticalLayout {
     callback move(int, int);
     property <bool> ready: root.a.state == 0;
     property <bool> dim-row: root.a.state != 0;
+    // 修复：账号（Claude Code · Main、agy · rkp）原来没有厂商标签；按 logo 归属补上（设计稿）。
+    property <string> logo: AgentLogo.key(root.a.id);
+    property <string> vendor: AgentsLook.vendor-of(root.a.id) != "" && root.a.id != "agy" ? AgentsLook.vendor-of(root.a.id)
+        : root.logo == "claude" ? "Anthropic" : root.logo == "codex" ? "OpenAI"
+        : root.logo == "antigravity" || root.logo == "gemini" ? "Google" : "";
     property <color> status-fg: root.a.state == 0 ? SetLook.success
         : root.a.state == 1 ? SetLook.muted : Theme.warning;
     property <color> status-bg: root.a.state == 0 ? #4bd9921a
@@ -84,8 +89,8 @@ export component FallbackItem inherits VerticalLayout {
                     vertical-alignment: center;
                     overflow: elide;
                 }
-                if AgentsLook.vendor-of(root.a.id) != "": Text {
-                    text: AgentsLook.vendor-of(root.a.id);
+                if root.vendor != "": Text {
+                    text: root.vendor;
                     font-family: SetLook.font;
                     font-size: SetLook.t-xs;
                     color: SetLook.muted;
@@ -115,8 +120,10 @@ export component FallbackItem inherits VerticalLayout {
             }
             VerticalLayout {
                 alignment: center;
+                // 修复：状态标签原来没有固定宽度，会吃掉整行的剩余空间；按设计稿收成紧凑的标签。
                 Rectangle {
                     height: 24px;
+                    horizontal-stretch: 0;
                     border-radius: SetLook.r-sm;
                     background: root.status-bg;
                     HorizontalLayout {
@@ -163,6 +170,7 @@ export component FallbackItem inherits VerticalLayout {
                     Icon {
                         x: 8px;
                         y: 8px;
+                        height: 12px;
                         source: Icons.x;
                         size: 12px;
                         tint: rm-ta.has-hover ? SetLook.fg : SetLook.muted;
@@ -321,6 +329,7 @@ export component ProviderCard inherits VerticalLayout {
                         Icon {
                             x: 9px;
                             y: 9px;
+                            height: 14px;
                             source: Icons.ellipsis;
                             size: 14px;
                             tint: ov-ta.has-hover ? SetLook.fg : SetLook.muted;

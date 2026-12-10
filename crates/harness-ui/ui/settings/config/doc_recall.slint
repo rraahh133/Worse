@@ -2,7 +2,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../../theme/tokens.slint";
 import { ConfigUi, DocUi, ResRow, FormField, SettingsUi, RecallUi, RecallRow, GraphUi } from "../globals.slint";
 import { GraphCanvas } from "../graph_canvas.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, SearchField, UnsupportedNotice, StatusLine } from "../parts.slint";
+import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, SearchField, UnsupportedNotice, StatusLine, SegmentedControl } from "../parts.slint";
 import { Labels } from "../labels.slint";
 import { SkillBrowse } from "../skills.slint";
 import { Icons, IconButton, Segmented, MenuShell, MenuItem } from "../../components/controls.slint";
@@ -84,7 +84,7 @@ export component RecallBody inherits VerticalLayout {
         SettingRow {
             first: true;
             title: "Recall in new sessions";
-            description: "A new session starts with your pinned memories, the memories related to the request and the latest sessions of the project, whichever agent runs it.";
+            description: "Start new sessions with pinned memories, related facts and recent project digests, whichever agent runs it.";
             Switch {
                 label: "Recall in new sessions";
                 checked: RecallUi.auto-recall;
@@ -117,11 +117,11 @@ export component RecallBody inherits VerticalLayout {
         }
         SettingRow {
             title: "Hand-over history";
-            description: "How much of the earlier conversation an agent gets when it joins a session (another agent, a failover, or a restart it cannot resume). It stays in that agent's context and is re-read on every turn, so a smaller hand-over uses less of your plan. Newest turns stay word for word; older ones are summarised.";
-            Segmented {
+            description: "How much prior conversation an agent receives when joining a session or after failover. Newest turns stay word for word; older ones are summarised.";
+            SegmentedControl {
+                label: "Hand-over history";
                 options: [{ id: "16000", label: "Short" }, { id: "40000", label: "Normal" }, { id: "120000", label: "Full" }];
                 current: RecallUi.handover <= 16000 ? "16000" : RecallUi.handover <= 40000 ? "40000" : "120000";
-                chip-pad: 12px;
                 select(id) => {
                     RecallUi.set-handover(id.to-float());
                 }
@@ -150,7 +150,8 @@ export component RecallBody inherits VerticalLayout {
             }
             HorizontalLayout {
                 spacing: 8px;
-                Segmented {
+                SegmentedControl {
+                    label: "Memory kind";
                     options: [
                         { id: "fact", label: "Fact" },
                         { id: "preference", label: "Preference" },
@@ -158,15 +159,14 @@ export component RecallBody inherits VerticalLayout {
                         { id: "howto", label: "How-to" },
                     ];
                     current: RecallUi.draft-kind;
-                    chip-pad: 12px;
                     select(id) => {
                         RecallUi.draft-kind = id;
                     }
                 }
-                Segmented {
+                SegmentedControl {
+                    label: "Memory scope";
                     options: [{ id: "project", label: "This project" }, { id: "global", label: "Everywhere" }];
                     current: RecallUi.draft-global ? "global" : "project";
-                    chip-pad: 12px;
                     select(id) => {
                         RecallUi.draft-global = id == "global";
                     }
@@ -207,10 +207,10 @@ export component RecallBody inherits VerticalLayout {
         }
         VerticalLayout {
             alignment: center;
-            Segmented {
+            SegmentedControl {
+                label: "Filter";
                 options: [{ id: "all", label: "All" }, { id: "memories", label: "Memories" }, { id: "sessions", label: "Sessions" }];
                 current: RecallUi.filter;
-                chip-pad: 12px;
                 select(id) => {
                     RecallUi.filter = id;
                     RecallUi.refresh();

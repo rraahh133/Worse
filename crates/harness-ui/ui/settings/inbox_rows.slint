@@ -1,49 +1,35 @@
+// Inbox rows (FigCraft settings-inbox-a): notice rows, GitHub watcher repository rows, open ticket rows and the
+// filter segment. Colours come from SetLook; shared primitives from inbox/kit.slint.
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Button, IconButton, Divider, Card, Tag, Dialog } from "../components/controls.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, Select, SelectOption, StatusLine } from "parts.slint";
+import { Icon, Icons } from "../components/controls.slint";
+import { Switch } from "parts.slint";
+import { SetLook } from "look.slint";
 import { InboxTicketRow, InboxSourceRow, InboxNotice, InboxUi } from "./inbox_ui.slint";
+import { KitPill, KitButton, KitIconButton, KitEmpty, CardHead } from "./inbox/kit.slint";
+export { CardHead }
 
 export component Caption inherits Text {
-    font-size: Theme.ui-xs;
-    color: Theme.icon-subtlest;
+    font-family: SetLook.font;
+    font-size: SetLook.t-xs;
+    color: SetLook.muted;
     overflow: elide;
 }
 
-// Card header (design S4: 13 semibold + 11 faint hint, 15/16 padding).
-export component CardHead inherits HorizontalLayout {
-    in property <string> title;
-    in property <string> hint;
-    height: 46px;
-    padding-left: 16px;
-    padding-right: 16px;
-    alignment: space-between;
-    Text {
-        text: root.title;
-        font-size: Theme.ui-caption;
-        font-weight: Theme.weight-semibold;
-        color: Theme.foreground;
-        vertical-alignment: center;
-    }
-    if root.hint != "": Text {
-        text: root.hint;
-        font-size: Theme.ui-xs;
-        color: Theme.icon-subtlest;
-        vertical-alignment: center;
-    }
-}
-
-// Agent colour tile (design S4 "chip": 28px, radius 8, agent colour at 12%, initial in the colour).
+// Agent tile (28px, radius 8, agent colour at 12%, initial in the colour).
 export component AgentChip inherits Rectangle {
     in property <string> initial;
-    in property <color> tint: Theme.accent-fg;
+    in property <color> tint: SetLook.accent;
     width: 28px;
     height: 28px;
-    border-radius: Theme.radius-md;
+    border-radius: SetLook.r-sm;
     background: root.tint.with-alpha(0.12);
+    border-width: 1px;
+    border-color: root.tint.with-alpha(0.18);
     Text {
         text: root.initial;
-        font-size: Theme.ui-xs;
-        font-weight: Theme.weight-semibold;
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        font-weight: 600;
         color: root.tint;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -51,43 +37,56 @@ export component AgentChip inherits Rectangle {
     }
 }
 
+// Repository row of the GitHub watcher card: repo + mono folder, detail line, Check now, switch, tools.
 export component SourceRow inherits Rectangle {
     in property <InboxSourceRow> item;
-    background: hta.has-hover ? Theme.surface-hover : transparent;
-    animate background { duration: Theme.dur-hover; }
+    background: hta.has-hover ? SetLook.hover-subtle : transparent;
+    animate background { duration: SetLook.dur; }
     hta := TouchArea { }
     HorizontalLayout {
-        min-height: 58px;
+        min-height: 62px;
         padding-left: 16px;
         padding-right: 12px;
-        padding-top: 10px;
-        padding-bottom: 10px;
-        spacing: 12px;
-        VerticalLayout {
-            alignment: center;
-            AgentChip {
-                initial: "◎";
-                tint: root.item.failing ? Theme.destructive : Theme.accent-fg;
-            }
-        }
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 8px;
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 3px;
-            Text {
-                text: root.item.repo;
-                font-size: Theme.ui-caption;
-                font-weight: Theme.weight-semibold;
-                color: Theme.foreground;
-                overflow: elide;
-            }
-            Caption {
-                text: root.item.folder;
-                font-family: Theme.mono-font;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.item.repo;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-md;
+                    font-weight: 500;
+                    color: SetLook.fg;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 0;
+                }
+                Caption {
+                    text: root.item.folder;
+                    font-family: SetLook.mono;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
             }
             Caption {
                 text: root.item.detail;
-                color: root.item.failing ? Theme.destructive : Theme.icon-subtlest;
+                color: root.item.failing ? SetLook.danger : SetLook.muted;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            KitButton {
+                height: 28px;
+                text: InboxUi.busy == root.item.id ? @tr("Checking…") : @tr("Check now");
+                enabled: InboxUi.enabled && root.item.enabled && InboxUi.busy == "";
+                clicked => {
+                    InboxUi.action("poll", root.item.id);
+                }
             }
         }
         VerticalLayout {
@@ -100,24 +99,13 @@ export component SourceRow inherits Rectangle {
                 }
             }
         }
-        VerticalLayout {
-            alignment: center;
-            Button {
-                text: InboxUi.busy == root.item.id ? @tr("Checking…") : @tr("Check now");
-                size: "sm";
-                enabled: InboxUi.enabled && root.item.enabled && InboxUi.busy == "";
-                clicked => {
-                    InboxUi.action("poll", root.item.id);
-                }
-            }
-        }
         if root.item.has-router: VerticalLayout {
             alignment: center;
-            IconButton {
+            KitIconButton {
+                flat: true;
+                size: 28px;
                 icon: Icons.network;
                 label: @tr("Open router");
-                size: Theme.control-sm;
-                icon-size: Theme.icon-xs;
                 clicked => {
                     InboxUi.action("open-router", root.item.id);
                 }
@@ -125,11 +113,11 @@ export component SourceRow inherits Rectangle {
         }
         VerticalLayout {
             alignment: center;
-            IconButton {
+            KitIconButton {
+                flat: true;
+                size: 28px;
                 icon: Icons.pencil;
                 label: @tr("Edit {0}", root.item.repo);
-                size: Theme.control-sm;
-                icon-size: Theme.icon-xs;
                 clicked => {
                     InboxUi.action("edit", root.item.id);
                 }
@@ -137,11 +125,11 @@ export component SourceRow inherits Rectangle {
         }
         VerticalLayout {
             alignment: center;
-            IconButton {
+            KitIconButton {
+                flat: true;
+                size: 28px;
                 icon: Icons.trash-2;
                 label: @tr("Remove {0}", root.item.repo);
-                size: Theme.control-sm;
-                icon-size: Theme.icon-xs;
                 clicked => {
                     InboxUi.action("remove", root.item.id);
                 }
@@ -150,41 +138,56 @@ export component SourceRow inherits Rectangle {
     }
 }
 
+// Open ticket row: title + status pill, meta / PR / error lines, Open session · Post · Stop · discard.
 export component TicketRow inherits Rectangle {
     in property <InboxTicketRow> item;
-    background: hta.has-hover ? Theme.surface-hover : transparent;
-    animate background { duration: Theme.dur-hover; }
+    property <color> tone: root.item.tone == "success" ? SetLook.success
+        : root.item.tone == "danger" || root.item.tone == "destructive" ? SetLook.danger
+        : root.item.tone == "warning" ? Theme.warning
+        : root.item.tone == "progress" ? Theme.progress-surface-foreground
+        : root.item.tone == "accent" || root.item.tone == "info" ? SetLook.accent
+        : SetLook.muted;
+    background: hta.has-hover ? SetLook.hover-subtle : transparent;
+    animate background { duration: SetLook.dur; }
     hta := TouchArea { }
     HorizontalLayout {
-        min-height: 60px;
+        min-height: 62px;
         padding-left: 16px;
-        padding-right: 12px;
-        padding-top: 10px;
-        padding-bottom: 10px;
-        spacing: 12px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 8px;
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 3px;
+            spacing: 4px;
             HorizontalLayout {
-                spacing: 6px;
-                alignment: start;
+                spacing: 8px;
                 Text {
                     text: root.item.title;
-                    font-size: Theme.ui-caption;
-                    font-weight: Theme.weight-medium;
-                    color: Theme.foreground;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-md;
+                    font-weight: 500;
+                    color: SetLook.fg;
                     overflow: elide;
-                    horizontal-stretch: 1;
                     vertical-alignment: center;
+                    horizontal-stretch: 0;
                 }
-                if root.item.shadow: Tag {
-                    text: @tr("Shadow");
-                    tone: "neutral";
+                if root.item.shadow: VerticalLayout {
+                    alignment: center;
+                    KitPill {
+                        text: @tr("Shadow");
+                    }
                 }
-                Tag {
-                    text: root.item.status;
-                    tone: root.item.tone;
+                if root.item.status != "": VerticalLayout {
+                    alignment: center;
+                    KitPill {
+                        text: root.item.status;
+                        tint: root.tone;
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
                 }
             }
             Caption {
@@ -192,18 +195,19 @@ export component TicketRow inherits Rectangle {
             }
             if root.item.pr != "": Caption {
                 text: root.item.pr;
-                color: Theme.accent-fg;
+                color: SetLook.accent;
             }
             if root.item.error != "": Caption {
                 text: root.item.error;
-                color: Theme.destructive;
+                color: SetLook.danger;
+                wrap: word-wrap;
             }
         }
         if root.item.has-session: VerticalLayout {
             alignment: center;
-            Button {
+            KitButton {
+                height: 28px;
                 text: @tr("Open session");
-                size: "sm";
                 clicked => {
                     InboxUi.action("open-session", root.item.id);
                 }
@@ -211,10 +215,10 @@ export component TicketRow inherits Rectangle {
         }
         if root.item.can-post: VerticalLayout {
             alignment: center;
-            Button {
+            KitButton {
+                height: 28px;
+                variant: "soft";
                 text: root.item.shadow ? @tr("Promote") : @tr("Post");
-                variant: "primary";
-                size: "sm";
                 clicked => {
                     InboxUi.action("post", root.item.id);
                 }
@@ -222,9 +226,9 @@ export component TicketRow inherits Rectangle {
         }
         if root.item.can-stop: VerticalLayout {
             alignment: center;
-            Button {
+            KitButton {
+                height: 28px;
                 text: @tr("Stop");
-                size: "sm";
                 clicked => {
                     InboxUi.action("stop", root.item.id);
                 }
@@ -232,11 +236,11 @@ export component TicketRow inherits Rectangle {
         }
         if root.item.can-discard: VerticalLayout {
             alignment: center;
-            IconButton {
+            KitIconButton {
+                flat: true;
+                size: 28px;
                 icon: Icons.trash-2;
                 label: @tr("Discard {0}", root.item.title);
-                size: Theme.control-sm;
-                icon-size: Theme.icon-xs;
                 clicked => {
                     InboxUi.action("discard", root.item.id);
                 }
@@ -245,57 +249,81 @@ export component TicketRow inherits Rectangle {
     }
 }
 
-export component Empty inherits VerticalLayout {
-    in property <string> text;
-    in property <image> icon: Icons.inbox;
-    padding: 32px;
-    spacing: 4px;
-    alignment: center;
-    HorizontalLayout {
-        alignment: center;
-        Icon {
-            source: root.icon;
-            size: 20px;
-            tint: Theme.icon-subtlest;
-        }
-    }
-    Text {
-        text: root.text;
-        font-size: Theme.ui-sm;
-        color: Theme.icon-subtlest;
-        horizontal-alignment: center;
-        wrap: word-wrap;
-    }
+// Empty card body (kept as the page-level name; wraps the kit empty state).
+export component Empty inherits KitEmpty {
+    padding-top: 20px;
+    padding-bottom: 20px;
 }
 
-// Segment of the S4 toolbar: 26 tall, pad [0,6], r6, 12px; active #1C1F24 + #EDEEF0.
+// Segment of the filter control: label + muted count; active = raised segment.
 export component FilterSeg inherits Rectangle {
     in property <string> id;
     in property <string> text;
-    width: max(82px, ft.preferred-width + 12px);
-    height: 26px;
+    in property <int> count;
+    property <bool> active: InboxUi.filter == root.id;
+    width: row.preferred-width;
+    height: 28px;
     border-radius: 6px;
-    background: InboxUi.filter == root.id ? Theme.surface-hover : (fta.has-hover ? Theme.surface-hover.with-alpha(0.5) : transparent);
+    background: root.active ? SetLook.seg-active : (fta.has-hover ? SetLook.hover : transparent);
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: SetLook.accent;
+    animate background { duration: SetLook.dur; }
     accessible-role: tab;
     accessible-label: root.text;
-    accessible-item-selected: InboxUi.filter == root.id;
+    accessible-item-selected: root.active;
     accessible-action-default => { InboxUi.action("filter", root.id); }
-    ft := Text {
-        text: root.text;
-        font-size: 13px + Theme.fs-delta;
-        color: InboxUi.filter == root.id ? Theme.foreground : Theme.muted;
-        accessible-role: none;
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                InboxUi.action("filter", root.id);
+                return accept;
+            }
+            return reject;
+        }
     }
     fta := TouchArea {
         mouse-cursor: pointer;
         clicked => { InboxUi.action("filter", root.id); }
     }
+    row := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: root.active ? 600 : 500;
+            color: root.active ? SetLook.fg : SetLook.fg-nav;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        Text {
+            text: root.count;
+            font-family: SetLook.font;
+            font-size: 12px + Theme.fs-delta;
+            color: root.active ? SetLook.fg-nav : SetLook.muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
 }
 
+// Notification row: unread dot, agent tile, title + meta, status pill, mono time.
 export component NoticeRow inherits Rectangle {
     in property <InboxNotice> item;
-    height: 56px;
-    background: nta.has-hover && root.item.can-open ? Theme.surface-hover : (root.item.unread ? Theme.input : transparent);
+    height: 57px;
+    background: nta.has-hover && root.item.can-open ? SetLook.hover : (root.item.unread ? SetLook.hover-subtle : transparent);
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-enabled: root.item.can-open;
+    accessible-label: root.item.title;
+    accessible-description: root.item.meta;
+    accessible-action-default => {
+        if root.item.can-open {
+            InboxUi.action("open-notice", root.item.id);
+        }
+    }
     nta := TouchArea {
         mouse-cursor: root.item.can-open ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
@@ -305,7 +333,7 @@ export component NoticeRow inherits Rectangle {
         }
     }
     HorizontalLayout {
-        padding-left: 16px;
+        padding-left: 14px;
         padding-right: 16px;
         spacing: 12px;
         VerticalLayout {
@@ -314,7 +342,7 @@ export component NoticeRow inherits Rectangle {
                 width: 6px;
                 height: 6px;
                 border-radius: 3px;
-                background: root.item.unread ? Theme.accent-fg : transparent;
+                background: root.item.unread ? SetLook.accent : transparent;
             }
         }
         VerticalLayout {
@@ -330,36 +358,28 @@ export component NoticeRow inherits Rectangle {
             spacing: 3px;
             Text {
                 text: root.item.title;
-                font-size: 14px + Theme.fs-delta;
-                color: Theme.foreground;
+                font-family: SetLook.font;
+                font-size: SetLook.t-md;
+                font-weight: root.item.unread ? 500 : 400;
+                color: SetLook.fg;
                 overflow: elide;
             }
-            Text {
+            Caption {
                 text: root.item.meta;
-                font-size: 12px + Theme.fs-delta;
-                color: Theme.icon-subtlest;
-                overflow: elide;
             }
         }
         if root.item.pill != "": VerticalLayout {
             alignment: center;
-            Rectangle {
-                height: 19px;
-                width: pt.preferred-width + 16px;
-                border-radius: 999px;
-                background: root.item.pill-tint.with-alpha(0.12);
-                pt := Text {
-                    text: root.item.pill;
-                    font-size: 12px + Theme.fs-delta;
-                    font-weight: Theme.weight-semibold;
-                    color: root.item.pill-tint;
-                }
+            KitPill {
+                text: root.item.pill;
+                tint: root.item.pill-tint;
             }
         }
         if root.item.trailing != "": Text {
             text: root.item.trailing;
-            font-size: 12px + Theme.fs-delta;
-            color: Theme.icon-subtlest;
+            font-family: SetLook.mono;
+            font-size: SetLook.t-xs;
+            color: SetLook.muted;
             vertical-alignment: center;
         }
     }

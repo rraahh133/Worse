@@ -1,13 +1,9 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../../theme/tokens.slint";
-import { ConfigUi, DocUi, ResRow, FormField, SettingsUi, RecallUi, RecallRow, GraphUi } from "../globals.slint";
-import { GraphCanvas } from "../graph_canvas.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, SearchField, UnsupportedNotice, StatusLine } from "../parts.slint";
-import { Labels } from "../labels.slint";
-import { SkillBrowse } from "../skills.slint";
-import { Icons, IconButton, Segmented, MenuShell, MenuItem } from "../../components/controls.slint";
-import { ConfigCopy, AgentDot } from "./types.slint";
-import { Pill, Btn, Dot, Hairline, DCard, CardHead, Th, Muted, AgentChip, ChipBar } from "./parts.slint";
+import { DocUi, RecallUi, GraphUi } from "../globals.slint";
+import { PageHeader } from "../parts.slint";
+import { Icons } from "../../components/controls.slint";
+import { SkIconButton } from "../skills/parts.slint";
+import { AgentChip, ChipBar } from "./parts.slint";
 import { TargetBar } from "./card.slint";
 
 import { InstructionsBody } from "./doc_instructions.slint";
@@ -23,22 +19,26 @@ export component DocPage inherits VerticalLayout {
     // Memory page: a tab that is not a MEMORY.md document: "recall" (Harness's own local memory) or "graph"
     // (the project's Graphify graph); "" = the document of the picked scope.
     property <string> extra: "";
-    spacing: 20px;
+    spacing: 16px;
     PageHeader {
         title: DocUi.kind == "memory" ? "Memory" : "Instructions";
-        description: DocUi.kind == "memory" ? "Durable facts Harness remembers across sessions. Scoped to a project or shared globally." : "Project instructions steers every session in this workspace. Global instructions apply to all projects.";
+        description: DocUi.kind == "memory" ? "Durable facts Harness remembers across sessions. Scoped to a project or shared globally." : "Project instructions steer every session in this workspace. Global instructions apply to all projects.";
     }
-    // Instructions: agent switcher. Memory is Harness-wide, so its switcher picks the scope instead.
+    // Instructions: agent chips + Global / Project scope (design settings-instructions-a).
     if DocUi.kind == "instructions": TargetBar {
         agent: DocUi.agent;
         scope: DocUi.scope;
-        with-scope: false;
+        user-label: DocUi.scope == "user" && DocUi.file-name != "" ? "Global · " + DocUi.file-name : "Global";
+        workspace-label: DocUi.scope == "workspace" && DocUi.file-name != "" ? "Project · " + DocUi.file-name : "Project";
         select-agent(id) => {
             DocUi.select-agent(id);
         }
+        select-scope(id) => {
+            DocUi.select-scope(id);
+        }
     }
     if DocUi.kind == "memory": HorizontalLayout {
-        alignment: start;
+        spacing: 10px;
         ChipBar {
             AgentChip {
                 agent-id: "harness";
@@ -78,6 +78,22 @@ export component DocPage inherits VerticalLayout {
                 picked => {
                     root.extra = "graph";
                     GraphUi.refresh();
+                }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        if root.extra == "": VerticalLayout {
+            alignment: center;
+            SkIconButton {
+                text: @tr("New memory");
+                has-icon: true;
+                icon: Icons.plus;
+                primary: true;
+                enabled: DocUi.supported;
+                clicked => {
+                    DocUi.new-entry();
                 }
             }
         }

@@ -1,0 +1,357 @@
+// Settings v2 page kit shared by Inbox, Remote and Shortcuts (FigCraft settings-inbox / -remote / -shortcuts):
+// bordered card, section heading with a count chip, tinted status pill, buttons, error banner, empty state.
+// Every colour comes from SetLook (dark + light variants).
+import { Theme } from "../../theme/tokens.slint";
+import { Icon, Icons } from "../../components/controls.slint";
+import { SetLook } from "../look.slint";
+
+// Rounded card (surface, 1px hairline, 12px radius) whose children stack vertically.
+export component KitCard inherits Rectangle {
+    background: SetLook.surface;
+    border-radius: SetLook.r-md;
+    border-width: 1px;
+    border-color: SetLook.hairline;
+    clip: true;
+    VerticalLayout {
+        padding: 1px;
+        @children
+    }
+}
+
+// 1px hairline between card rows.
+export component KitRule inherits Rectangle {
+    height: 1px;
+    background: SetLook.hairline-soft;
+    accessible-role: none;
+}
+
+// Small grey count chip next to a section heading ("2", "1 repository").
+export component KitCount inherits Rectangle {
+    in property <string> text;
+    in property <bool> mono: false;
+    height: 20px;
+    width: ct.preferred-width + 16px;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: SetLook.surface-active;
+    ct := Text {
+        text: root.text;
+        font-family: root.mono ? SetLook.mono : SetLook.font;
+        font-size: 12px + Theme.fs-delta;
+        font-weight: 500;
+        color: SetLook.fg-nav;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// Section heading above a card: title + optional count chip on the left, @children on the right.
+export component KitSection inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> count;
+    in property <bool> mono-count: false;
+    min-height: 32px;
+    spacing: 10px;
+    Text {
+        text: root.title;
+        font-family: SetLook.font;
+        font-size: SetLook.t-md;
+        font-weight: 500;
+        color: SetLook.fg;
+        vertical-alignment: center;
+    }
+    if root.count != "": VerticalLayout {
+        alignment: center;
+        KitCount {
+            text: root.count;
+            mono: root.mono-count;
+        }
+    }
+    Rectangle {
+        horizontal-stretch: 1;
+    }
+    @children
+}
+
+// Tinted status pill (6px radius): "Done", "Review", "Ready to post", "Connected to relay".
+export component KitPill inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: SetLook.muted;
+    in property <bool> dot: false;
+    height: 24px;
+    width: row.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: root.tint.with-alpha(0.13);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    row := HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 7px;
+        if root.dot: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: root.tint;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            font-weight: 500;
+            color: root.tint;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// Button. variant: "secondary" | "primary" (lime) | "soft" (lime text on a lime tint) | "danger" (red tint).
+export component KitButton inherits Rectangle {
+    in property <string> text;
+    in property <string> label: self.text;
+    in property <string> variant: "secondary";
+    in property <bool> enabled: true;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    callback clicked;
+    property <bool> hot: ta.has-hover && root.enabled;
+    property <color> fg: root.variant == "primary" ? SetLook.on-accent
+        : root.variant == "soft" ? SetLook.accent
+        : root.variant == "danger" ? SetLook.danger
+        : SetLook.fg;
+    height: 32px;
+    min-width: row.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: SetLook.r-sm;
+    background: root.variant == "primary" ? (ta.pressed ? SetLook.accent-pressed : root.hot ? SetLook.accent-hover : SetLook.accent)
+        : root.variant == "soft" ? SetLook.accent.with-alpha(root.hot ? 0.2 : 0.12)
+        : root.variant == "danger" ? (root.hot ? SetLook.danger-bg-hover : SetLook.danger-bg)
+        : (root.hot ? SetLook.surface-active : SetLook.surface-high);
+    border-width: fs.has-focus ? 2px : root.variant == "secondary" ? 1px : 0px;
+    border-color: fs.has-focus ? SetLook.accent : root.hot ? SetLook.hairline-strong : SetLook.hairline;
+    opacity: root.enabled ? 1 : 0.45;
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+    row := HorizontalLayout {
+        padding-left: root.has-icon ? 10px : 14px;
+        padding-right: 14px;
+        spacing: 6px;
+        alignment: center;
+        if root.has-icon: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: 16px;
+                tint: root.fg;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: root.variant == "secondary" ? 500 : 600;
+            color: root.fg;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// Square bordered icon button (toolbar "search by key", row edit pencil when `flat`).
+export component KitIconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> flat: false;
+    in property <length> size: 36px;
+    callback clicked;
+    width: root.size;
+    height: root.size;
+    border-radius: SetLook.r-sm;
+    background: root.active ? SetLook.accent.with-alpha(0.14) : ta.has-hover ? SetLook.surface-active : root.flat ? transparent : SetLook.surface-high;
+    border-width: fs.has-focus ? 2px : root.flat ? 0px : 1px;
+    border-color: fs.has-focus || root.active ? SetLook.accent : SetLook.hairline;
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checked: root.active;
+    accessible-action-default => {
+        root.clicked();
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: root.size >= 32px ? 16px : 14px;
+        tint: root.active ? SetLook.accent : ta.has-hover ? SetLook.fg : SetLook.fg-nav;
+    }
+}
+
+// Red error banner (danger tint, 12px radius) with an optional trailing text action.
+export component KitBanner inherits Rectangle {
+    in property <string> text;
+    in property <string> action;
+    callback act();
+    min-height: 46px;
+    border-radius: SetLook.r-md;
+    background: SetLook.danger-bg;
+    border-width: 1px;
+    border-color: SetLook.danger.with-alpha(0.3);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 16px;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: SetLook.danger-fg-soft;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        if root.action != "": Text {
+            text: root.action;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: 500;
+            color: SetLook.danger;
+            vertical-alignment: center;
+            accessible-role: button;
+            accessible-label: root.action;
+            accessible-action-default => {
+                root.act();
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.act();
+                }
+            }
+        }
+    }
+}
+
+// Centered empty state: optional 40px icon tile, title, muted line.
+export component KitEmpty inherits VerticalLayout {
+    in property <string> title;
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: true;
+    padding-top: 28px;
+    padding-bottom: 28px;
+    padding-left: 24px;
+    padding-right: 24px;
+    spacing: 8px;
+    alignment: center;
+    if root.has-icon: HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: SetLook.surface-high;
+            border-width: 1px;
+            border-color: SetLook.hairline-strong;
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                source: root.icon;
+                size: 18px;
+                tint: SetLook.fg-nav;
+            }
+        }
+    }
+    if root.title != "": Text {
+        text: root.title;
+        font-family: SetLook.font;
+        font-size: SetLook.t-md;
+        font-weight: 600;
+        color: SetLook.fg;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if root.text != "": Text {
+        text: root.text;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        color: SetLook.muted;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+// Card header strip (title + faint hint), used by the Inbox recent-trigger list.
+export component CardHead inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> hint;
+    height: 44px;
+    padding-left: 16px;
+    padding-right: 16px;
+    alignment: space-between;
+    Text {
+        text: root.title;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        font-weight: 600;
+        color: SetLook.fg;
+        vertical-alignment: center;
+    }
+    if root.hint != "": Text {
+        text: root.hint;
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        color: SetLook.muted;
+        vertical-alignment: center;
+    }
+}

@@ -2,6 +2,7 @@ import { Theme } from "../theme/tokens.slint";
 import { Divider } from "../components/controls.slint";
 import { SettingRow, Switch, TextField } from "parts.slint";
 import { SettingsUi } from "globals.slint";
+import { SetLook } from "look.slint";
 import { RemoteDevice, RemoteUi } from "./remote_ui.slint";
 import { RemoteLook, RCard, Sep, RButton, ToggleRow, FieldRow } from "./remote_parts.slint";
 
@@ -33,7 +34,7 @@ export component TunnelCard inherits RCard {
                     Text {
                         text: "● " + (RemoteUi.tunnel-state == 2 ? "Connected" : RemoteUi.tunnel-state == 1 ? @tr("Starting") : RemoteUi.tunnel-state == 3 ? @tr("Error") : @tr("Off"));
                         font-size: 12px + Theme.fs-delta;
-                        font-weight: Theme.weight-medium;
+                        font-weight: 500;
                         color: root.tunnel-tone;
                     }
                 }
@@ -42,7 +43,7 @@ export component TunnelCard inherits RCard {
         Text {
             text: RemoteUi.tunnel-text != "" ? RemoteUi.tunnel-text : RemoteUi.tunnel-hint;
             font-size: 13px + Theme.fs-delta;
-            color: Theme.muted;
+            color: SetLook.muted;
             vertical-alignment: center;
             horizontal-stretch: 1;
             overflow: elide;
@@ -50,7 +51,7 @@ export component TunnelCard inherits RCard {
         Text {
             text: RemoteUi.server-text;
             font-size: 12px + Theme.fs-delta;
-            color: Theme.icon-subtlest;
+            color: SetLook.muted;
             vertical-alignment: center;
             overflow: elide;
             max-width: 320px;
@@ -66,17 +67,17 @@ export component TunnelCard inherits RCard {
         Rectangle {
             height: 34px;
             horizontal-stretch: 1;
-            background: Theme.surface;
+            background: SetLook.input;
             border-radius: 8px;
             border-width: 1px;
-            border-color: Theme.border;
+            border-color: SetLook.hairline;
             HorizontalLayout {
                 padding-left: 12px;
                 padding-right: 12px;
                 Text {
                     text: root.url != "" ? root.url : (root.running ? "Start the tunnel to get a public URL" : "Remote access is off");
                     font-size: 13px + Theme.fs-delta;
-                    color: root.url != "" ? Theme.foreground-subtle : Theme.icon-subtlest;
+                    color: root.url != "" ? SetLook.fg-nav : SetLook.muted;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -188,12 +189,12 @@ export component HelperCard inherits RCard {
             Text {
                 text: @tr("Raw tunnel output");
                 font-size: 14px + Theme.fs-delta;
-                color: Theme.foreground;
+                color: SetLook.fg;
             }
             Text {
                 text: RemoteUi.tunnel-log.length == 0 ? @tr("No output yet.") : @tr("Last {0} lines.", RemoteUi.tunnel-log.length);
                 font-size: 13px + Theme.fs-delta;
-                color: Theme.muted;
+                color: SetLook.muted;
             }
         }
         if root.tunnel-running: VerticalLayout {
@@ -220,10 +221,10 @@ export component HelperCard inherits RCard {
         padding-right: 16px;
         padding-bottom: 16px;
         Rectangle {
-            background: Theme.canvas;
+            background: SetLook.surface-low;
             border-radius: 8px;
             border-width: 1px;
-            border-color: Theme.border;
+            border-color: SetLook.hairline;
             accessible-role: AccessibleRole.text;
             accessible-label: @tr("Raw tunnel output");
             VerticalLayout {
@@ -233,13 +234,13 @@ export component HelperCard inherits RCard {
                     text: line;
                     font-family: Theme.mono-font;
                     font-size: Theme.code-size;
-                    color: Theme.foreground-subtle;
+                    color: SetLook.fg-nav;
                     wrap: word-wrap;
                 }
                 if RemoteUi.tunnel-log.length == 0: Text {
                     text: @tr("No output yet.");
                     font-size: 12px + Theme.fs-delta;
-                    color: Theme.icon-subtlest;
+                    color: SetLook.muted;
                 }
             }
         }

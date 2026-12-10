@@ -1,8 +1,10 @@
 // Remote page: the Remote Control card (switch, device name, QR through the relay) and Paired devices on top;
 // Advanced keeps the relay URL, manual pairing, the own tunnel and its helper settings.
 import { Theme } from "../theme/tokens.slint";
-import { Divider } from "../components/controls.slint";
-import { SettingRow, Switch, TextField } from "parts.slint";
+import { Divider, Icon, Icons } from "../components/controls.slint";
+import { PageHeader, SettingRow, Switch, TextField } from "parts.slint";
+import { SetLook } from "look.slint";
+import { KitBanner } from "./inbox/kit.slint";
 import { SettingsUi } from "globals.slint";
 import { RemoteDevice, RemoteUi } from "./remote_ui.slint";
 export { RemoteDevice, RemoteUi }
@@ -18,48 +20,79 @@ export component RemotePage inherits VerticalLayout {
     property <bool> tunnel-running: RemoteUi.tunnel-state == 1 || RemoteUi.tunnel-state == 2;
     property <string> bin: SettingsUi.get-string("remote.tunnelBin", SettingsUi.rev);
     property <string> url: RemoteUi.has-url ? RemoteUi.public-url : RemoteUi.local-url;
-    property <color> tunnel-tone: RemoteUi.tunnel-state == 2 ? Theme.success : RemoteUi.tunnel-state == 1 ? Theme.warning : RemoteUi.tunnel-state == 3 ? RemoteLook.danger : Theme.icon-subtlest;
+    property <color> tunnel-tone: RemoteUi.tunnel-state == 2 ? SetLook.success : RemoteUi.tunnel-state == 1 ? Theme.warning : RemoteUi.tunnel-state == 3 ? RemoteLook.danger : SetLook.muted;
     spacing: 16px;
-    // Title block (design: h1 22 + 13px subtitle, gap 6).
-    VerticalLayout {
-        spacing: 6px;
-        Text {
-            text: @tr("Remote");
-            font-family: Theme.display-font;
-            font-size: 22px + Theme.fs-delta;
-            font-weight: 700;
-            color: Theme.foreground;
-        }
-        Text {
-            text: "Continue your work from your phone or another computer.";
-            font-size: 14px + Theme.fs-delta;
-            color: Theme.muted;
-            wrap: word-wrap;
-        }
+    PageHeader {
+        title: @tr("Remote");
+        description: "Continue your work from your phone or another computer.";
     }
-    if RemoteUi.note != "": Text {
+    if RemoteUi.note != "": KitBanner {
         text: RemoteUi.note;
-        font-size: 13px + Theme.fs-delta;
-        color: Theme.destructive-surface-foreground;
-        wrap: word-wrap;
     }
     ControlCard {
         running: root.running;
     }
     DevicesCard { }
     // ---- Advanced: own relay, manual pairing, own tunnel ----
-    HorizontalLayout {
-        alignment: start;
-        Text {
-            text: (RemoteUi.advanced-open ? "▾ " : "▸ ") + "Advanced";
-            font-size: 13px + Theme.fs-delta;
-            font-weight: Theme.weight-medium;
-            color: Theme.muted;
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
+    Rectangle {
+        min-height: 48px;
+        border-radius: SetLook.r-md;
+        border-width: fs.has-focus ? 2px : 1px;
+        border-color: fs.has-focus ? SetLook.accent : SetLook.hairline;
+        background: adv-ta.has-hover ? SetLook.surface-mid : SetLook.surface;
+        animate background { duration: SetLook.dur; }
+        accessible-role: button;
+        accessible-label: "Advanced";
+        accessible-expandable: true;
+        accessible-expanded: RemoteUi.advanced-open;
+        accessible-action-default => {
+            RemoteUi.advanced-open = !RemoteUi.advanced-open;
+        }
+        fs := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == " " {
                     RemoteUi.advanced-open = !RemoteUi.advanced-open;
+                    return accept;
                 }
+                return reject;
+            }
+        }
+        adv-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                RemoteUi.advanced-open = !RemoteUi.advanced-open;
+            }
+        }
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 16px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 10px;
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: RemoteUi.advanced-open ? Icons.chevron-down : Icons.chevron-right;
+                    size: 16px;
+                    tint: SetLook.fg-nav;
+                }
+            }
+            Text {
+                text: "Advanced";
+                font-family: SetLook.font;
+                font-size: SetLook.t-md;
+                font-weight: 500;
+                color: SetLook.fg;
+                vertical-alignment: center;
+            }
+            Text {
+                text: "Custom relay URL, manual pairing and cloudflared tunnel helper";
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                color: SetLook.muted;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
             }
         }
     }

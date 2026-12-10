@@ -25,9 +25,9 @@ export global ConfigCopy {
     pure public function subtitle(concept: string) -> string {
         if concept == "mcp" { return "Model Context Protocol servers exposed to agents in this session."; }
         if concept == "skill" { return "Skills are loaded on demand and count against context usage. Toggle to expose a skill to this agent."; }
-        if concept == "command" { return "Slash commands available in the composer. Type / to invoke."; }
-        if concept == "hook" { return "Shell commands that run on agent lifecycle events. Matchers are regex against the tool name."; }
-        if concept == "subagent" { return "Reusable subagent definitions. The orchestrator delegates to these when a task can run in parallel."; }
+        if concept == "command" { return "Custom slash commands are prompt templates stored as markdown files."; }
+        if concept == "hook" { return "Hooks run shell commands on agent events. Workspace hooks run with your permissions; only add hooks you trust."; }
+        if concept == "subagent" { return "Specialised agents with their own prompt, tools and model."; }
         return Labels.concept-intro(concept);
     }
     pure public function new-label(concept: string) -> string {

@@ -239,7 +239,8 @@ export component SettingsShell inherits Rectangle {
                 x: parent.width - self.width - 32px;
                 y: parent.height - self.height - 24px;
             }
-            if root.is-config-list && ConfigUi.supported && ConfigUi.scope-supported && !ConfigUi.editing: ConfigFab {
+            // 修复：Subagents/Commands 页头已有 New 按钮，浮动按钮只留给 MCP，避免重复。
+            if SettingsUi.page == "mcp" && ConfigUi.supported && ConfigUi.scope-supported && !ConfigUi.editing: ConfigFab {
                 x: parent.width - self.width - 32px;
                 y: parent.height - self.height - 24px;
                 text: Labels.new-label(ConfigUi.concept);

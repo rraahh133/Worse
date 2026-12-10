@@ -1,55 +1,89 @@
+// Settings v2 data-page primitives shared by Projects and Archive (FigCraft settings-projects / settings-archive):
+// bordered table card, card head (title left, note right), sentence-case column labels, hairline rules, undo strip,
+// text links, small tags, a mono count pill and the empty-state card. Colours come from SetLook / AgLook.
 import { Theme } from "../theme/tokens.slint";
 import { Icon, Icons } from "../components/controls.slint";
-import { ProjectsUi, ArchiveUi } from "globals.slint";
-import { PageHeader, SearchField, UnsupportedNotice, SetButton, Pill, Dot, CapsLabel } from "parts.slint";
+import { SetLook } from "look.slint";
+import { AgLook } from "agents/ui_parts.slint";
 
-// Card head (design "head": 44px, pad 16, title 13 #EDEEF0 + sub 11 #6B717C, gap 2).
+// Bordered table card (design: 12 radius, #131518 surface, #232730 hairline).
+export component DtCard inherits Rectangle {
+    background: AgLook.surface;
+    border-radius: SetLook.r-md;
+    border-width: 1px;
+    border-color: AgLook.border;
+    clip: true;
+    VerticalLayout {
+        padding: 1px;
+        @children
+    }
+}
+
+// Card head (design "head": 48px, pad 16, title 14 semibold left, note 12 muted right; extra controls after).
 export component TableHead inherits HorizontalLayout {
     in property <string> title;
     in property <string> sub;
-    height: 44px;
+    in property <bool> sub-mono;
+    height: 48px;
     padding-left: 16px;
     padding-right: 16px;
-    VerticalLayout {
-        alignment: center;
-        spacing: 2px;
-        Text {
-            text: root.title;
-            font-size: 14px + Theme.fs-delta;
-            font-weight: Theme.weight-semibold;
-            color: Theme.foreground;
-        }
-        Text {
-            text: root.sub;
-            font-size: 12px + Theme.fs-delta;
-            color: Theme.icon-subtlest;
-        }
+    spacing: 10px;
+    Text {
+        text: root.title;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        font-weight: 600;
+        color: AgLook.fg;
+        vertical-alignment: center;
+        overflow: elide;
     }
+    Text {
+        horizontal-stretch: 1;
+        text: root.sub;
+        font-family: root.sub-mono ? SetLook.mono : SetLook.font;
+        font-size: 12px + Theme.fs-delta;
+        color: AgLook.muted;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    @children
+}
+
+// Sentence-case column label (design: 12 muted, 500).
+export component ColHead inherits Text {
+    font-family: SetLook.font;
+    font-size: 12px + Theme.fs-delta;
+    font-weight: 500;
+    color: AgLook.muted;
+    vertical-alignment: center;
+    overflow: elide;
 }
 
 export component Rule inherits Rectangle {
     height: 1px;
-    background: Theme.border;
+    background: AgLook.rule;
     accessible-role: none;
 }
 
-// Undo bar (surface, radius 10, 16px side padding).
+// Undo strip (design "Undo removal strip": surface-hi, 10 radius, text 13 + accent link right).
 export component ActionBar inherits Rectangle {
     in property <string> text;
-    border-radius: Theme.radius-lg;
-    background: Theme.surface;
+    border-radius: 10px;
+    background: AgLook.surface-hi;
     border-width: 1px;
-    border-color: Theme.border;
+    border-color: AgLook.border;
     HorizontalLayout {
         padding-left: 16px;
-        padding-right: 12px;
-        padding-top: 8px;
-        padding-bottom: 8px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
         spacing: 12px;
         Text {
             text: root.text;
-            font-size: 13px + Theme.fs-delta;
-            color: Theme.foreground-subtle;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: AgLook.fg;
             vertical-alignment: center;
             horizontal-stretch: 1;
             overflow: elide;
@@ -58,11 +92,13 @@ export component ActionBar inherits Rectangle {
     }
 }
 
-// Small text link (design archive "Restore" accent / "Delete" red, 11px).
+// Text link (design archive "Restore" accent / "Delete" red, 13 medium).
 export component LinkText inherits Text {
-    in property <color> tint: Theme.accent-fg;
+    in property <color> tint: AgLook.accent;
     callback clicked();
-    font-size: 12px + Theme.fs-delta;
+    font-family: SetLook.font;
+    font-size: SetLook.t-xs;
+    font-weight: 500;
     color: lta.has-hover ? root.tint.brighter(0.2) : root.tint;
     vertical-alignment: center;
     accessible-role: button;
@@ -78,32 +114,189 @@ export component LinkText inherits Text {
     }
 }
 
-// Empty card body.
+// Small status tag (design "Open" green / "Unused" grey: 20px, 5 radius, 12px).
+export component DtTag inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: AgLook.muted;
+    height: 20px;
+    preferred-width: tt.preferred-width + 14px;
+    min-width: self.preferred-width;
+    max-width: self.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 5px;
+    background: root.tint.with-alpha(0.13);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    tt := Text {
+        text: root.text;
+        font-family: SetLook.font;
+        font-size: 12px + Theme.fs-delta;
+        font-weight: 500;
+        color: root.tint;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// Mono count pill (design "142 sessions": info tint, mono 12).
+export component MonoPill inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Theme.info;
+    height: 22px;
+    preferred-width: mt.preferred-width + 16px;
+    min-width: self.preferred-width;
+    max-width: self.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: root.tint.with-alpha(0.14);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    mt := Text {
+        text: root.text;
+        font-family: SetLook.mono;
+        font-size: 12px + Theme.fs-delta;
+        color: root.tint;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// Primary action with a leading icon (design "+ Add folder": 36px, 10 radius, accent fill).
+export component DtButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    callback clicked;
+    height: 36px;
+    preferred-width: bl.preferred-width;
+    min-width: self.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 10px;
+    background: ta.pressed ? AgLook.accent-pressed : ta.has-hover ? AgLook.accent-hover : AgLook.accent;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: AgLook.fg;
+    animate background { duration: SetLook.dur; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    bl := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 16px;
+        spacing: 8px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                size: 16px;
+                tint: AgLook.on-accent;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: 600;
+            color: AgLook.on-accent;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// Empty-state body (design: title 15 semibold + hint 13 muted, centred, no icon).
 export component EmptyBody inherits VerticalLayout {
     in property <image> icon;
     in property <string> title;
     in property <string> hint;
-    padding: 32px;
-    spacing: 4px;
+    padding-top: 32px;
+    padding-bottom: 32px;
+    padding-left: 24px;
+    padding-right: 24px;
+    spacing: 8px;
     alignment: center;
-    HorizontalLayout {
-        alignment: center;
-        Icon {
-            source: root.icon;
-            size: 20px;
-            tint: Theme.icon-subtlest;
-        }
-    }
     Text {
         text: root.title;
-        font-size: 14px + Theme.fs-delta;
-        color: Theme.foreground-subtle;
+        font-family: SetLook.font;
+        font-size: SetLook.t-md;
+        font-weight: 600;
+        color: AgLook.fg;
         horizontal-alignment: center;
+        wrap: word-wrap;
     }
     Text {
         text: root.hint;
-        font-size: 13px + Theme.fs-delta;
-        color: Theme.icon-subtlest;
+        font-family: SetLook.font;
+        font-size: SetLook.t-xs;
+        color: AgLook.muted;
         horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+// Standalone empty card (design "Empty projects state" / "Empty archive state").
+export component EmptyCard inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+    background: AgLook.surface;
+    border-radius: SetLook.r-md;
+    border-width: 1px;
+    border-color: AgLook.border;
+    EmptyBody {
+        title: root.title;
+        hint: root.hint;
+    }
+}
+
+// Remove "x" icon button (design: 24px, muted, hover fills).
+export component DtIconButton inherits Rectangle {
+    in property <image> icon: Icons.x;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: ta.has-hover && root.enabled ? SetLook.hover : transparent;
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: 16px;
+        tint: ta.has-hover ? AgLook.fg : AgLook.muted;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
     }
 }

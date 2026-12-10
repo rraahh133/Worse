@@ -1,0 +1,184 @@
+// Settings › Import › Detected sessions card (FigCraft settings-import-a): head with inline mono counts and the
+// Select all switch, search field, Session / Project / Turns / Last active / State table with checkboxes.
+import { Theme } from "../../theme/tokens.slint";
+import { Switch, SearchField, SetButton } from "../parts.slint";
+import { SetLook } from "../look.slint";
+import { AgLook } from "../agents/ui_parts.slint";
+import { ImportUi } from "../import_ui.slint";
+import { CheckBox, Rule, DtCard, ColHead, DtTag, TableHead } from "../import_parts.slint";
+import { EmptyBody } from "../data_parts.slint";
+
+export component ImportSessionsCard inherits DtCard {
+    in property <bool> stacked;
+    TableHead {
+        title: @tr("Detected sessions");
+        sub: ImportUi.query != "" ? @tr("{0} matching · {1} selected", ImportUi.rows.length, ImportUi.selected) : @tr("{0} sessions · {1} selected", ImportUi.rows.length, ImportUi.selected);
+        Text {
+            text: @tr("Select all");
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: AgLook.fg-sub;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                label: @tr("Select all");
+                checked: ImportUi.all-selected;
+                toggled(on) => {
+                    ImportUi.select-all(on);
+                }
+            }
+        }
+    }
+    Rule { }
+    // Search by session name, session id or project folder.
+    HorizontalLayout {
+        padding-top: 16px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-bottom: 8px;
+        spacing: 8px;
+        SearchField {
+            text <=> ImportUi.query;
+            placeholder: @tr("Search sessions by name, ID or project…");
+            edited(text) => {
+                ImportUi.search(text);
+            }
+        }
+        if ImportUi.query != "": VerticalLayout {
+            alignment: center;
+            SetButton {
+                text: @tr("Clear");
+                clicked => {
+                    ImportUi.query = "";
+                    ImportUi.search("");
+                }
+            }
+        }
+    }
+    // Column labels (design: sentence case; Turns / Last active / State right-aligned).
+    HorizontalLayout {
+        height: 36px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 16px;
+        Rectangle {
+            width: 18px;
+        }
+        ColHead {
+            text: @tr("Session");
+            preferred-width: 0px;
+            horizontal-stretch: 2;
+        }
+        if !root.stacked: ColHead {
+            text: @tr("Project");
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+        }
+        if !root.stacked: ColHead {
+            text: @tr("Turns");
+            width: 56px;
+            horizontal-alignment: right;
+        }
+        if !root.stacked: ColHead {
+            text: @tr("Last active");
+            width: 100px;
+            horizontal-alignment: right;
+        }
+        ColHead {
+            text: @tr("State");
+            width: 76px;
+            horizontal-alignment: right;
+        }
+    }
+    for r[i] in ImportUi.rows: VerticalLayout {
+        Rule { }
+        Rectangle {
+            height: 45px;
+            background: rta.has-hover && !r.imported ? SetLook.hover-subtle : transparent;
+            animate background { duration: SetLook.dur; }
+            rta := TouchArea {
+                enabled: !r.imported;
+                mouse-cursor: pointer;
+                clicked => {
+                    ImportUi.toggle(r.key);
+                }
+            }
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    CheckBox {
+                        checked: r.selected;
+                        enabled: !r.imported;
+                        label: @tr("Select {0}", r.title);
+                        toggled => {
+                            ImportUi.toggle(r.key);
+                        }
+                    }
+                }
+                Text {
+                    preferred-width: 0px;
+                    horizontal-stretch: 2;
+                    text: r.title;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    font-weight: r.imported ? 400 : 500;
+                    color: r.imported ? AgLook.muted : AgLook.fg;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if !root.stacked: Text {
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    text: r.project;
+                    font-family: SetLook.font;
+                    font-size: 12px + Theme.fs-delta;
+                    color: AgLook.muted;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if !root.stacked: Text {
+                    width: 56px;
+                    text: r.turns;
+                    font-family: SetLook.font;
+                    font-size: 12px + Theme.fs-delta;
+                    color: r.imported ? AgLook.muted : AgLook.fg-sub;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+                if !root.stacked: Text {
+                    width: 100px;
+                    text: r.active;
+                    font-family: SetLook.font;
+                    font-size: 12px + Theme.fs-delta;
+                    color: AgLook.muted;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    width: 76px;
+                    alignment: end;
+                    VerticalLayout {
+                        alignment: center;
+                        DtTag {
+                            text: r.imported ? @tr("Imported") : @tr("New");
+                            tint: r.imported ? SetLook.success : AgLook.accent;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if ImportUi.rows.length == 0: VerticalLayout {
+        Rule { }
+        EmptyBody {
+            title: ImportUi.busy != "" ? @tr("Looking for sessions…") : ImportUi.query != "" ? @tr("No sessions match \"{0}\"", ImportUi.query) : @tr("No sessions found");
+            hint: @tr("Harness looks in ~/.claude, ~/.codex and the ZCode history folders.");
+        }
+    }
+}

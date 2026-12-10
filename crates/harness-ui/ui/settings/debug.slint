@@ -1,10 +1,15 @@
 // Debug page: debug mode switch plus a viewer of what Harness sent to agents (each prompt with the context
 // Harness injected, session setup, MCP servers, process launches) and the token usage agents reported.
 // Rust (`debug_view.rs`) reads `<home>/logs/debug.jsonl` and fills `DebugUi`.
-import { ListView, ScrollView } from "std-widgets.slint";
+// Settings v2 layout: switch card, then a traffic card (filter segments + actions, mono summary, record
+// list, JSON detail, log path). Parts: debug/parts.slint.
+import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
+import { SetLook } from "look.slint";
+import { SettingsUi } from "globals.slint";
 import { PageHeader, Group, StatusLine, SetButton, SegmentedControl } from "parts.slint";
 import { BoolRow } from "general/parts.slint";
+import { DebugCard, RecordRow, DetailView, EmptyBlock } from "debug/parts.slint";
 
 export struct DebugRow {
     time: string,
@@ -30,102 +35,59 @@ export global DebugUi {
     callback clear();
 }
 
-component RecordRow inherits Rectangle {
-    in property <DebugRow> item;
-    in property <bool> active;
-    callback picked();
-    height: 30px;
-    border-radius: Theme.radius-sm;
-    background: root.active ? Theme.raised : (ta.has-hover ? Theme.hover : transparent);
-    accessible-role: list-item;
-    accessible-label: root.item.kind + " " + root.item.title;
-    accessible-action-default => {
-        root.picked();
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
+component Actions inherits HorizontalLayout {
+    spacing: 8px;
+    SetButton {
+        text: @tr("Refresh");
+        variant: "secondary";
         clicked => {
-            root.picked();
+            DebugUi.refresh();
         }
     }
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 10px;
-        Text {
-            text: root.item.time;
-            width: 62px;
-            font-size: 12px + Theme.fs-delta;
-            font-family: Theme.mono-font;
-            color: Theme.icon-subtlest;
-            vertical-alignment: center;
+    SetButton {
+        text: @tr("Show in folder");
+        variant: "secondary";
+        clicked => {
+            DebugUi.reveal();
         }
-        Text {
-            text: root.item.kind;
-            width: 54px;
-            font-size: 12px + Theme.fs-delta;
-            font-weight: Theme.weight-semibold;
-            color: root.item.kind == "prompt" ? Theme.accent : Theme.foreground-subtle;
-            vertical-alignment: center;
-        }
-        Text {
-            text: root.item.agent;
-            width: 110px;
-            font-size: 13px + Theme.fs-delta;
-            color: Theme.foreground-subtle;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-        Text {
-            text: root.item.title;
-            horizontal-stretch: 1;
-            font-size: 13px + Theme.fs-delta;
-            color: Theme.foreground;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-        Text {
-            text: root.item.size;
-            font-size: 12px + Theme.fs-delta;
-            font-family: Theme.mono-font;
-            color: root.item.warn ? Theme.destructive : Theme.muted;
-            vertical-alignment: center;
-            horizontal-alignment: right;
+    }
+    SetButton {
+        text: @tr("Clear");
+        variant: "destructive";
+        clicked => {
+            DebugUi.clear();
         }
     }
 }
 
 export component DebugPage inherits VerticalLayout {
     in property <bool> stacked;
-    spacing: 20px;
+    property <bool> on: SettingsUi.get-bool("general.debugMode", SettingsUi.rev);
+    spacing: 16px;
     init => {
         DebugUi.refresh();
     }
 
     PageHeader {
         title: @tr("Debug");
-        description: @tr("See exactly what Harness sends to your agents: every prompt with the context Harness adds (memory, recall, hand-over, hints), session setup and MCP servers, and the token usage each agent reports.");
+        description: @tr("See what Harness sends to your agents: prompts with injected context, session setup, MCP servers, and token usage.");
     }
 
     Group {
-        title: @tr("Debug mode");
-        note: @tr("Off by default");
         BoolRow {
             first: true;
             stacked: root.stacked;
             key: "general.debugMode";
             title: @tr("Record agent traffic");
-            description: @tr("Writes each prompt, session setup and usage report to logs/debug.jsonl in your data folder. Keys and environment values are blanked. Turn it off when you are done: prompts can be large.");
+            description: root.on
+                ? @tr("Writes prompts, session setup and usage reports to logs/debug.jsonl. Keys and env values are blanked.")
+                : @tr("Off by default. Turn on before reproducing an issue, then turn off when finished: prompts can be large.");
         }
     }
 
-    Rectangle {
-        background: Theme.card;
-        border-radius: 12px;
-        border-width: 1px;
-        border-color: Theme.card-border;
+    DebugCard {
         VerticalLayout {
-            padding: 14px;
+            padding: 16px;
             spacing: 12px;
             HorizontalLayout {
                 spacing: 8px;
@@ -145,54 +107,43 @@ export component DebugPage inherits VerticalLayout {
                 Rectangle {
                     horizontal-stretch: 1;
                 }
-                SetButton {
-                    text: @tr("Refresh");
-                    variant: "secondary";
-                    clicked => {
-                        DebugUi.refresh();
-                    }
-                }
-                SetButton {
-                    text: @tr("Show in folder");
-                    variant: "ghost";
-                    clicked => {
-                        DebugUi.reveal();
-                    }
-                }
-                SetButton {
-                    text: @tr("Clear");
-                    variant: "ghost";
-                    clicked => {
-                        DebugUi.clear();
-                    }
-                }
+                if !root.stacked: Actions { }
             }
+            if root.stacked: Actions { }
             if DebugUi.summary != "": Text {
                 text: DebugUi.summary;
-                font-size: 13px + Theme.fs-delta;
-                font-family: Theme.mono-font;
-                color: Theme.foreground;
+                font-family: SetLook.mono;
+                font-size: SetLook.t-xs;
+                color: SetLook.fg-nav;
                 wrap: word-wrap;
             }
             StatusLine {
                 text: DebugUi.status;
             }
-            Rectangle {
-                height: 260px;
-                border-radius: Theme.radius-md;
+            if DebugUi.rows.length == 0: EmptyBlock {
+                title: @tr("Nothing recorded yet");
+                text: @tr("Turn on debug mode, send a message to an agent, then click Refresh to inspect the traffic.");
+            }
+            if DebugUi.rows.length > 0: Rectangle {
+                height: min(340px, DebugUi.rows.length * 40px + 16px);
+                border-radius: SetLook.r-sm;
                 border-width: 1px;
-                border-color: Theme.border;
-                if DebugUi.rows.length == 0: Text {
-                    text: @tr("Nothing recorded yet. Turn on debug mode, send a message, then Refresh.");
-                    font-size: 13px + Theme.fs-delta;
-                    color: Theme.muted;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    wrap: word-wrap;
-                }
+                border-color: SetLook.hairline;
+                background: SetLook.surface-low;
+                clip: true;
                 ListView {
+                    x: 8px;
+                    y: 8px;
+                    width: parent.width - 16px;
+                    height: parent.height - 16px;
                     for row[i] in DebugUi.rows: RecordRow {
-                        item: row;
+                        time: row.time;
+                        kind: row.kind;
+                        agent: row.agent;
+                        title: row.title;
+                        size: row.size;
+                        warn: row.warn;
+                        compact: root.stacked;
                         active: i == DebugUi.selected;
                         picked => {
                             DebugUi.select(i);
@@ -200,35 +151,14 @@ export component DebugPage inherits VerticalLayout {
                     }
                 }
             }
-            if DebugUi.detail != "": Rectangle {
-                height: 460px;
-                border-radius: Theme.radius-md;
-                border-width: 1px;
-                border-color: Theme.border;
-                background: Theme.background;
-                ScrollView {
-                    content-width: self.visible-width;
-                    content-height: detail.preferred-height + 24px;
-                    detail := TextInput {
-                        x: 12px;
-                        y: 12px;
-                        width: parent.visible-width - 24px;
-                        text: DebugUi.detail;
-                        read-only: true;
-                        wrap: word-wrap;
-                        single-line: false;
-                        font-size: 13px + Theme.fs-delta;
-                        font-family: Theme.mono-font;
-                        color: Theme.foreground;
-                        selection-background-color: Theme.accent.with-alpha(0.35);
-                    }
-                }
+            if DebugUi.detail != "": DetailView {
+                text: DebugUi.detail;
             }
             if DebugUi.path != "": Text {
                 text: DebugUi.path;
+                font-family: SetLook.mono;
                 font-size: 12px + Theme.fs-delta;
-                font-family: Theme.mono-font;
-                color: Theme.icon-subtlest;
+                color: SetLook.muted;
                 overflow: elide;
             }
         }

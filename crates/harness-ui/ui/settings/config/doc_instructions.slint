@@ -1,109 +1,181 @@
-import { ScrollView } from "std-widgets.slint";
+// Settings v2 Instructions body (designs settings-instructions-a/-b): editor card with file bar, line-numbered
+// editor and size footer; unsaved changes card; over-budget and unsupported-scope states.
 import { Theme } from "../../theme/tokens.slint";
-import { ConfigUi, DocUi, ResRow, FormField, SettingsUi, RecallUi, RecallRow, GraphUi } from "../globals.slint";
-import { GraphCanvas } from "../graph_canvas.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, SearchField, UnsupportedNotice, StatusLine } from "../parts.slint";
+import { DocUi } from "../globals.slint";
+import { SetLook } from "../look.slint";
+import { UnsupportedNotice, StatusLine } from "../parts.slint";
 import { Labels } from "../labels.slint";
-import { SkillBrowse } from "../skills.slint";
-import { Icons, IconButton, Segmented, MenuShell, MenuItem } from "../../components/controls.slint";
-import { ConfigCopy, AgentDot } from "./types.slint";
-import { Pill, Btn, Dot, Hairline, DCard, CardHead, Th, Muted, AgentChip, ChipBar } from "./parts.slint";
-import { TargetBar } from "./card.slint";
+import { Pill, Btn, Hairline, DCard } from "./parts.slint";
+import { CodeEditor } from "./doc_editor.slint";
 
-import { CodeEditor, ScopeTab } from "./doc_editor.slint";
-
-export component InstructionsBody inherits VerticalLayout {
-    spacing: 20px;
-    // Scope tabs + underline.
+// Over-budget banner (design -b: danger fill, soft red label).
+component BudgetError inherits Rectangle {
+    in property <string> text;
+    border-radius: SetLook.r-sm;
+    background: SetLook.danger-bg;
+    border-width: 1px;
+    border-color: SetLook.danger.with-alpha(0.25);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
     HorizontalLayout {
-        spacing: 18px;
-        alignment: start;
-        ScopeTab {
-            text: DocUi.scope == "user" && DocUi.file-name != "" ? "Global · " + DocUi.file-name : "Global";
-            active: DocUi.scope == "user";
-            picked => {
-                DocUi.select-scope("user");
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.danger-fg-soft;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}
+
+component ChangesCard inherits DCard {
+    VerticalLayout {
+        HorizontalLayout {
+            height: 44px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 10px;
+            Text {
+                text: @tr("Changes");
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                font-weight: 500;
+                color: SetLook.fg;
+                vertical-alignment: center;
+            }
+            Text {
+                text: "+" + DocUi.added + "  −" + DocUi.removed;
+                font-family: SetLook.mono;
+                font-size: 12px + Theme.fs-delta;
+                color: SetLook.fg-nav;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: @tr("Against saved version");
+                font-family: SetLook.font;
+                font-size: 12px + Theme.fs-delta;
+                color: SetLook.muted;
+                vertical-alignment: center;
             }
         }
-        ScopeTab {
-            text: DocUi.scope == "workspace" && DocUi.file-name != "" ? "Project · " + DocUi.file-name : "Project";
-            active: DocUi.scope == "workspace";
-            picked => {
-                DocUi.select-scope("workspace");
+        Hairline { }
+        VerticalLayout {
+            padding-top: 6px;
+            padding-bottom: 6px;
+            for d in DocUi.changes: Rectangle {
+                height: 28px;
+                background: (d.kind == 1 ? SetLook.success : SetLook.danger).with-alpha(0.10);
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 12px;
+                    Text {
+                        width: 8px;
+                        text: d.kind == 1 ? "+" : "−";
+                        font-family: SetLook.mono;
+                        font-size: SetLook.t-xs;
+                        color: d.kind == 1 ? SetLook.success : SetLook.danger;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: d.text;
+                        font-family: SetLook.mono;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.fg;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                }
             }
         }
     }
-    Hairline { }
+}
+
+export component InstructionsBody inherits VerticalLayout {
+    property <string> size-text: (round(DocUi.bytes / 102.4) / 10) + " / " + (DocUi.limit / 1024) + " KB";
+    spacing: 16px;
     if !DocUi.supported: UnsupportedNotice {
         title: @tr("{0} has no instructions file for this scope", Labels.agent-name(DocUi.agent));
         reason: DocUi.error;
     }
     if DocUi.supported: DCard {
         VerticalLayout {
-            // Editor bar: file + unsaved chip | Discard + Write changes.
+            // Editor bar: mono file name + unsaved badge + path | Discard + Write changes.
             HorizontalLayout {
-                height: 42px;
-                padding-left: 14px;
-                padding-right: 14px;
-                spacing: 10px;
+                height: 52px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 8px;
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: 10px;
                     alignment: start;
                     horizontal-stretch: 1;
                     Text {
                         text: DocUi.file-name != "" ? DocUi.file-name : DocUi.path;
-                        font-size: 13px + Theme.fs-delta;
-                        color: Theme.foreground-subtle;
+                        font-family: SetLook.mono;
+                        font-size: SetLook.t-xs;
+                        font-weight: 700;
+                        color: SetLook.fg;
                         vertical-alignment: center;
                         overflow: elide;
                     }
                     if !DocUi.exists: VerticalLayout {
                         alignment: center;
                         Pill {
-                            text: "new file";
+                            text: @tr("New file");
                             tint: Theme.info;
                         }
                     }
                     if DocUi.dirty: VerticalLayout {
                         alignment: center;
                         Pill {
-                            text: (DocUi.added + DocUi.removed) + " unsaved";
+                            text: @tr("{0} unsaved", DocUi.added + DocUi.removed);
                             tint: Theme.warning;
                         }
                     }
                     Text {
                         text: DocUi.path;
+                        font-family: SetLook.mono;
                         font-size: 12px + Theme.fs-delta;
-                        color: Theme.icon-subtlest;
+                        color: SetLook.muted;
                         vertical-alignment: center;
                         overflow: elide;
                         horizontal-stretch: 1;
                     }
                 }
-                Btn {
-                    compact: true;
-                    text: "Discard";
-                    enabled: DocUi.dirty;
-                    y: (parent.height - self.height) / 2;
-                    clicked => {
-                        DocUi.revert();
+                VerticalLayout {
+                    alignment: center;
+                    Btn {
+                        text: @tr("Discard");
+                        enabled: DocUi.dirty;
+                        clicked => {
+                            DocUi.revert();
+                        }
                     }
                 }
-                Btn {
-                    compact: true;
-                    primary: true;
-                    text: "Write changes";
-                    y: (parent.height - self.height) / 2;
-                    label: @tr("Save instructions");
-                    enabled: DocUi.dirty && DocUi.bytes <= DocUi.limit;
-                    clicked => {
-                        DocUi.save();
+                VerticalLayout {
+                    alignment: center;
+                    Btn {
+                        primary: true;
+                        text: @tr("Write changes");
+                        label: @tr("Save instructions");
+                        enabled: DocUi.dirty && DocUi.bytes <= DocUi.limit;
+                        clicked => {
+                            DocUi.save();
+                        }
                     }
                 }
             }
             Hairline { }
             CodeEditor {
-                height: 240px;
+                height: 260px;
                 label: @tr("Instructions content");
                 lines: DocUi.line-count;
                 text <=> DocUi.text;
@@ -111,86 +183,41 @@ export component InstructionsBody inherits VerticalLayout {
                     DocUi.edited(v);
                 }
             }
-        }
-    }
-    if DocUi.supported && DocUi.dirty: DCard {
-        VerticalLayout {
+            Hairline { }
+            // Footer: size budget + line count | where the file goes.
             HorizontalLayout {
                 height: 40px;
-                padding-left: 14px;
-                padding-right: 14px;
-                spacing: 10px;
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    horizontal-stretch: 1;
-                    Text {
-                        text: "Changes";
-                        font-size: 13px + Theme.fs-delta;
-                        color: Theme.foreground-subtle;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        text: "+" + DocUi.added + " −" + DocUi.removed;
-                        font-size: 12px + Theme.fs-delta;
-                        color: Theme.foreground-subtlest;
-                        vertical-alignment: center;
-                    }
-                }
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 12px;
                 Text {
-                    text: "against saved version";
+                    text: root.size-text + " · " + (DocUi.line-count == 1 ? @tr("1 line") : @tr("{0} lines", DocUi.line-count));
+                    font-family: SetLook.mono;
                     font-size: 12px + Theme.fs-delta;
-                    color: Theme.icon-subtlest;
+                    color: DocUi.bytes > DocUi.limit ? SetLook.danger : SetLook.muted;
                     vertical-alignment: center;
                 }
-            }
-            Hairline { }
-            VerticalLayout {
-                padding-top: 6px;
-                padding-bottom: 8px;
-                spacing: 1px;
-                for d in DocUi.changes: Rectangle {
-                    height: 22px;
-                    background: (d.kind == 1 ? Theme.success : Theme.destructive).with-alpha(0.12);
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 8px;
-                        Text {
-                            width: 8px;
-                            text: d.kind == 1 ? "+" : "-";
-                            font-size: 13px + Theme.fs-delta;
-                            font-family: Theme.mono-font;
-                            color: d.kind == 1 ? Theme.success : Theme.destructive;
-                            vertical-alignment: center;
-                        }
-                        Text {
-                            text: d.text;
-                            font-size: 13px + Theme.fs-delta;
-                            font-family: Theme.mono-font;
-                            color: d.kind == 1 ? Theme.success : Theme.destructive;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
-                    }
+                Text {
+                    text: DocUi.scope == "workspace"
+                        ? @tr("Injected at the top of the system prompt for every session in this project.")
+                        : @tr("Injected at the top of the system prompt for every session in every project.");
+                    font-family: SetLook.font;
+                    font-size: 12px + Theme.fs-delta;
+                    color: SetLook.muted;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                    horizontal-stretch: 1;
+                    overflow: elide;
                 }
             }
         }
     }
+    if DocUi.supported && DocUi.bytes > DocUi.limit: BudgetError {
+        text: @tr("{0} — over the size budget. Trim instructions before writing changes.", root.size-text);
+    }
+    if DocUi.supported && DocUi.dirty: ChangesCard { }
     if DocUi.supported && (DocUi.error != "" || DocUi.saved != ""): StatusLine {
         text: DocUi.error != "" ? DocUi.error : DocUi.saved;
         error: DocUi.error != "";
     }
-    if DocUi.supported && DocUi.bytes > DocUi.limit: StatusLine {
-        text: @tr("{0} / {1} KB — over the size budget", round(DocUi.bytes / 102.4) / 10, DocUi.limit / 1024);
-        error: true;
-    }
-    Text {
-        text: "Instructions are injected at the top of the system prompt for every session in this project.";
-        font-size: 12px + Theme.fs-delta;
-        color: Theme.icon-subtlest;
-        wrap: word-wrap;
-    }
 }
-

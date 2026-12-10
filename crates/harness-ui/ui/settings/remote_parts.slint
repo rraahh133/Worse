@@ -2,39 +2,46 @@ import { Theme } from "../theme/tokens.slint";
 import { Divider } from "../components/controls.slint";
 import { SettingRow, Switch, TextField } from "parts.slint";
 import { SettingsUi } from "globals.slint";
+import { SetLook } from "look.slint";
+import { KitButton } from "./inbox/kit.slint";
 
 export global RemoteLook {
-    out property <color> danger: Theme.destructive;
-    out property <color> offline: #3A3E45;
+    out property <color> danger: SetLook.danger;
+    out property <color> offline: SetLook.muted;
+    out property <color> online: SetLook.success;
 }
 
-// Card (design S5: #111215, 1px #24272D, radius 12; header 40 tall pad [14,16,10,16], 13 title + 11 caps note).
+// Card (settings v2: surface, 1px hairline, radius 12); optional in-card header (title + muted note).
 export component RCard inherits Rectangle {
     in property <string> title;
     in property <string> note;
-    background: Theme.card;
-    border-radius: 12px;
+    background: SetLook.surface;
+    border-radius: SetLook.r-md;
     border-width: 1px;
-    border-color: Theme.border;
+    border-color: SetLook.hairline;
     clip: true;
     VerticalLayout {
-        HorizontalLayout {
+        padding: 1px;
+        if root.title != "": HorizontalLayout {
             padding-top: 14px;
             padding-bottom: 10px;
             padding-left: 16px;
             padding-right: 16px;
+            spacing: 12px;
             Text {
                 text: root.title;
-                font-size: 14px + Theme.fs-delta;
-                font-weight: Theme.weight-semibold;
-                color: Theme.foreground;
+                font-family: SetLook.font;
+                font-size: SetLook.t-md;
+                font-weight: 500;
+                color: SetLook.fg;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
             Text {
                 text: root.note;
+                font-family: SetLook.font;
                 font-size: 12px + Theme.fs-delta;
-                color: Theme.caps-label;
+                color: SetLook.muted;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -45,51 +52,13 @@ export component RCard inherits Rectangle {
 
 export component Sep inherits Rectangle {
     height: 1px;
-    background: Theme.border;
+    background: SetLook.hairline-soft;
 }
 
-// Raised button (design: pad [7,12], #1C1F24, 1px #2A2D33, radius 8, 12px text); `danger` = red tint.
-export component RButton inherits Rectangle {
-    in property <string> text;
+// Card button; `danger` = red tint (Revoke, Reset link).
+export component RButton inherits KitButton {
     in property <bool> danger: false;
-    in property <bool> enabled: true;
-    callback clicked;
-    height: root.danger ? 29px : 31px;
-    horizontal-stretch: 0;
-    border-radius: 8px;
-    background: root.danger ? RemoteLook.danger.with-alpha(ta.has-hover ? 0.2 : 0.12) : (ta.has-hover && root.enabled ? Theme.border-hover : Theme.raised);
-    border-width: 1px;
-    border-color: root.danger ? RemoteLook.danger.with-alpha(0.45) : Theme.border-hover;
-    opacity: root.enabled ? 1 : 0.5;
-    animate background { duration: Theme.dur-hover; }
-    accessible-role: button;
-    accessible-label: root.text;
-    accessible-enabled: root.enabled;
-    accessible-action-default => {
-        if root.enabled {
-            root.clicked();
-        }
-    }
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        Text {
-            text: root.text;
-            font-size: 13px + Theme.fs-delta;
-            font-weight: Theme.weight-medium;
-            color: root.danger ? RemoteLook.danger : Theme.foreground;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-    }
-    ta := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
-        }
-    }
+    variant: root.danger ? "danger" : "secondary";
 }
 
 export component ToggleRow inherits HorizontalLayout {
@@ -101,18 +70,22 @@ export component ToggleRow inherits HorizontalLayout {
     padding-right: 16px;
     spacing: 16px;
     VerticalLayout {
-        spacing: 3px;
+        spacing: 2px;
         horizontal-stretch: 1;
         alignment: center;
         Text {
             text: root.title;
-            font-size: 14px + Theme.fs-delta;
-            color: Theme.foreground;
+            font-family: SetLook.font;
+            font-size: SetLook.t-md;
+            font-weight: 500;
+            color: SetLook.fg;
+            wrap: word-wrap;
         }
-        Text {
+        if root.description != "": Text {
             text: root.description;
-            font-size: 13px + Theme.fs-delta;
-            color: Theme.muted;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: SetLook.muted;
             wrap: word-wrap;
         }
     }
@@ -127,7 +100,9 @@ export component FieldRow inherits SettingRow {
     in property <string> placeholder;
     in property <bool> numeric: false;
     property <string> stored: SettingsUi.get-string(root.key, SettingsUi.rev);
-    below: true;
+    in property <bool> side: false;
+    below: !root.side;
+    wide: root.side;
     HorizontalLayout {
         spacing: 8px;
         field := TextField {

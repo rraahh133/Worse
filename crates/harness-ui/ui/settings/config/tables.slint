@@ -5,7 +5,7 @@ import { SetLook } from "../look.slint";
 import { Switch } from "../parts.slint";
 import { ConfigCopy } from "./types.slint";
 import { Pill, Dot, DCard } from "./parts.slint";
-import { RowBg, GroupRow, EmptyBody } from "./list_row.slint";
+import { RowBg, GroupRow, EmptyBody, IconTile, RowChevron } from "./list_row.slint";
 
 // Settings v2 frame 04 list surface: leading 36x36 icon tile, headline + live/status dot + mono command, trailing switch.
 export component McpTable inherits DCard {
@@ -100,12 +100,14 @@ export component McpTable inherits DCard {
     }
 }
 
+// Settings v2 Subagents list (design settings-subagents-a): fork tile, name + "· model" mono, description,
+// trailing switch and chevron.
 export component SubagentTable inherits DCard {
     VerticalLayout {
         if ConfigUi.rows.length == 0: EmptyBody { }
         for r[i] in ConfigUi.rows: RowBg {
             index: i;
-            height: 64px;
+            height: 68px;
             selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
             clicked => {
                 ConfigUi.edit(r.name);
@@ -113,43 +115,35 @@ export component SubagentTable inherits DCard {
             HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
-                spacing: 14px;
-                alignment: start;
-                Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    width: 36px;
-                    height: 36px;
-                    border-radius: SetLook.r-sm;
-                    background: SetLook.surface-high;
-                    border-width: 1px;
-                    border-color: SetLook.hairline-soft;
-                    Icon {
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        source: Icons.git-fork;
-                        size: 16px;
-                        tint: SetLook.fg-nav;
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    IconTile {
+                        icon: Icons.git-fork;
+                        dim: !r.enabled;
+                        tint: r.enabled ? SetLook.fg-nav : SetLook.muted;
                     }
                 }
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
-                    spacing: 2px;
+                    spacing: 3px;
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
                         Text {
                             text: r.name;
                             font-family: SetLook.font;
-                            font-size: SetLook.t-md;
-                            font-weight: 600;
+                            font-size: SetLook.t-sm;
+                            font-weight: 500;
                             color: r.enabled ? SetLook.fg : SetLook.muted;
+                            vertical-alignment: center;
                             overflow: elide;
                         }
-                        if r.detail != "": Text {
-                            text: "· " + r.detail;
+                        Text {
+                            text: "·  " + (r.detail != "" ? r.detail : @tr("inherits model"));
                             font-family: SetLook.mono;
-                            font-size: SetLook.t-xs;
+                            font-size: 12px + Theme.fs-delta;
                             color: SetLook.muted;
                             vertical-alignment: center;
                             overflow: elide;
@@ -174,17 +168,20 @@ export component SubagentTable inherits DCard {
                         }
                     }
                 }
+                RowChevron { }
             }
         }
     }
 }
 
+// Settings v2 Commands list (design settings-commands-a): terminal tile, "/name" mono + argument hint,
+// description, scope badge ("Workspace" lime, "User" blue, "Built-in" grey) and chevron when editable.
 export component CommandTable inherits DCard {
     VerticalLayout {
         if ConfigUi.rows.length == 0: EmptyBody { }
         for r[i] in ConfigUi.rows: RowBg {
             index: i;
-            height: 60px;
+            height: 64px;
             selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
             clickable: !r.builtin;
             clicked => {
@@ -193,36 +190,25 @@ export component CommandTable inherits DCard {
             HorizontalLayout {
                 padding-left: 16px;
                 padding-right: 16px;
-                spacing: 14px;
-                alignment: start;
-                Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    width: 36px;
-                    height: 36px;
-                    border-radius: SetLook.r-sm;
-                    background: SetLook.surface-high;
-                    border-width: 1px;
-                    border-color: SetLook.hairline-soft;
-                    Icon {
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        source: Icons.square-terminal;
-                        size: 16px;
-                        tint: SetLook.fg-nav;
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    IconTile {
+                        icon: Icons.square-terminal;
                     }
                 }
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
-                    spacing: 2px;
+                    spacing: 3px;
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: start;
                         Text {
                             text: "/" + r.name;
                             font-family: SetLook.mono;
-                            font-size: SetLook.t-sm;
-                            font-weight: 600;
+                            font-size: SetLook.t-xs;
+                            font-weight: 700;
                             color: SetLook.fg;
                             vertical-alignment: center;
                             overflow: elide;
@@ -230,7 +216,7 @@ export component CommandTable inherits DCard {
                         if r.detail != "": Text {
                             text: r.detail;
                             font-family: SetLook.mono;
-                            font-size: SetLook.t-xs;
+                            font-size: 12px + Theme.fs-delta;
                             color: SetLook.muted;
                             vertical-alignment: center;
                             overflow: elide;
@@ -247,11 +233,12 @@ export component CommandTable inherits DCard {
                 VerticalLayout {
                     alignment: center;
                     Pill {
-                        small: true;
-                        text: r.builtin ? "built-in" : ConfigCopy.scope-name(r.scope);
-                        tint: r.builtin ? SetLook.muted : ConfigCopy.scope-tint(r.scope);
+                        text: r.builtin ? @tr("Built-in") : r.scope == "user" ? @tr("User") : r.scope == "local" ? @tr("Local") : @tr("Workspace");
+                        neutral: r.builtin;
+                        tint: ConfigCopy.scope-tint(r.scope);
                     }
                 }
+                if !r.builtin: RowChevron { }
             }
         }
     }

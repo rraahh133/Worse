@@ -1,20 +1,26 @@
+// Settings › Import primitives (FigCraft settings-import-a): checkbox, card head with an inline mono note,
+// hairline rule (shared with Projects / Archive) and the scan-state tag.
 import { Theme } from "../theme/tokens.slint";
 import { Icon, Icons } from "../components/controls.slint";
-import { PageHeader, StatusLine, SetButton, Pill, Dot, CapsLabel, Switch, SegmentedControl, SearchField } from "parts.slint";
+import { SetLook } from "look.slint";
+import { AgLook } from "agents/ui_parts.slint";
+import { Rule, DtCard, ColHead, DtTag } from "./data_parts.slint";
+export { Rule, DtCard, ColHead, DtTag }
 
-// Checkbox (design "check · on": 16px, radius 4, accent fill + white tick; off = 1px #2A2D33 border).
+// Checkbox (design "check · on": 18px, radius 4, accent fill + dark tick; off = 1px control border).
 export component CheckBox inherits Rectangle {
     in property <bool> checked;
     in property <bool> enabled: true;
     in property <string> label;
     callback toggled();
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     border-radius: 4px;
-    border-width: root.checked ? 0px : 1px;
-    border-color: Theme.border-hover;
-    background: root.checked ? Theme.accent-fg : transparent;
-    opacity: root.enabled ? 1 : 0.5;
+    border-width: fs.has-focus ? 2px : root.checked ? 0px : 1px;
+    border-color: fs.has-focus ? AgLook.fg : ta.has-hover && root.enabled ? AgLook.border-ctl-hover : AgLook.border-ctl;
+    background: root.checked ? AgLook.accent : transparent;
+    opacity: root.enabled ? 1 : 0.4;
+    animate background { duration: SetLook.dur; }
     accessible-role: checkbox;
     accessible-label: root.label;
     accessible-checkable: true;
@@ -25,12 +31,24 @@ export component CheckBox inherits Rectangle {
             root.toggled();
         }
     }
-    if root.checked: Icon {
-        source: Icons.check;
-        size: 11px;
-        tint: #ffffff;
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return {
+                root.toggled();
+                return accept;
+            }
+            return reject;
+        }
     }
-    TouchArea {
+    if root.checked: Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: Icons.check;
+        size: 13px;
+        tint: AgLook.on-accent;
+    }
+    ta := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => {
@@ -39,35 +57,34 @@ export component CheckBox inherits Rectangle {
     }
 }
 
-export component Rule inherits Rectangle {
-    height: 1px;
-    background: Theme.border;
-    accessible-role: none;
-}
-
-// Card head (design "head": 44px, pad 16, title 13 + sub 11 #6B717C).
+// Card head (design: 48px, pad 16, title 14 semibold, mono note right after it, then controls on the right).
 export component TableHead inherits HorizontalLayout {
     in property <string> title;
     in property <string> sub;
-    height: 44px;
+    in property <bool> sub-mono: true;
+    // false: note sits on the far right (Source card "Detected agent history folders").
+    in property <bool> sub-inline: true;
+    height: 48px;
     padding-left: 16px;
     padding-right: 16px;
     spacing: 10px;
-    VerticalLayout {
-        alignment: center;
-        spacing: 2px;
+    Text {
+        text: root.title;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        font-weight: 600;
+        color: AgLook.fg;
+        vertical-alignment: center;
+    }
+    Text {
         horizontal-stretch: 1;
-        Text {
-            text: root.title;
-            font-size: 14px + Theme.fs-delta;
-            font-weight: Theme.weight-semibold;
-            color: Theme.foreground;
-        }
-        Text {
-            text: root.sub;
-            font-size: 12px + Theme.fs-delta;
-            color: Theme.icon-subtlest;
-        }
+        text: root.sub;
+        font-family: root.sub-mono ? SetLook.mono : SetLook.font;
+        font-size: 12px + Theme.fs-delta;
+        color: AgLook.muted;
+        horizontal-alignment: root.sub-inline ? TextHorizontalAlignment.left : TextHorizontalAlignment.right;
+        vertical-alignment: center;
+        overflow: elide;
     }
     @children
 }

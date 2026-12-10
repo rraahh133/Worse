@@ -1,0 +1,119 @@
+// Settings › Import › Source card (FigCraft settings-import-a): detected history folders + Scan, scan summary
+// with the amber "already imported" tag, and the source filter segments.
+import { Theme } from "../../theme/tokens.slint";
+import { StatusLine, Dot, SegmentedControl } from "../parts.slint";
+import { SetLook } from "../look.slint";
+import { AgLook, AgButton } from "../agents/ui_parts.slint";
+import { ImportUi } from "../import_ui.slint";
+import { Rule, DtCard, DtTag, TableHead } from "../import_parts.slint";
+
+export component ImportSourceCard inherits DtCard {
+    in property <bool> stacked;
+    TableHead {
+        title: @tr("Source");
+        sub: @tr("Detected agent history folders");
+        sub-mono: false;
+        sub-inline: false;
+    }
+    Rule { }
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        // Folder row (design: 36px field with a green dot and mono paths, then Scan).
+        HorizontalLayout {
+            spacing: 12px;
+            Rectangle {
+                height: 36px;
+                horizontal-stretch: 1;
+                border-radius: SetLook.r-sm;
+                background: SetLook.input;
+                border-width: 1px;
+                border-color: AgLook.border;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Dot {
+                            size: 6px;
+                            tint: ImportUi.count-all > 0 ? SetLook.success : AgLook.muted;
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: "~/.claude/projects  ·  ~/.codex/sessions  ·  ZCode history";
+                        font-family: SetLook.mono;
+                        font-size: 12px + Theme.fs-delta;
+                        color: AgLook.fg-sub;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+            AgButton {
+                text: ImportUi.busy != "" ? @tr("Scanning…") : @tr("Scan");
+                enabled: ImportUi.busy == "";
+                size: SetLook.t-xs;
+                clicked => {
+                    ImportUi.refresh();
+                }
+            }
+        }
+        // Scan summary + source filter (stacked: filter wraps under the summary).
+        HorizontalLayout {
+            spacing: 10px;
+            Text {
+                text: ImportUi.busy != "" ? ImportUi.busy : @tr("Found {0} sessions", ImportUi.count-all);
+                font-family: SetLook.font;
+                font-size: 12px + Theme.fs-delta;
+                color: AgLook.muted;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if ImportUi.imported-count > 0: VerticalLayout {
+                alignment: center;
+                DtTag {
+                    text: @tr("{0} already imported", ImportUi.imported-count);
+                    tint: Theme.warning;
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            if !root.stacked: SegmentedControl {
+                label: @tr("Source");
+                options: [
+                    { id: "all", label: @tr("All {0}", ImportUi.count-all) },
+                    { id: "claude-code", label: @tr("Claude Code {0}", ImportUi.count-claude) },
+                    { id: "codex", label: @tr("Codex {0}", ImportUi.count-codex) },
+                    { id: "zcode", label: @tr("ZCode {0}", ImportUi.count-zcode) },
+                ];
+                current: ImportUi.filter;
+                select(id) => {
+                    ImportUi.set-filter(id);
+                }
+            }
+        }
+        if root.stacked: HorizontalLayout {
+            alignment: start;
+            SegmentedControl {
+                label: @tr("Source");
+                options: [
+                    { id: "all", label: @tr("All {0}", ImportUi.count-all) },
+                    { id: "claude-code", label: @tr("Claude Code {0}", ImportUi.count-claude) },
+                    { id: "codex", label: @tr("Codex {0}", ImportUi.count-codex) },
+                    { id: "zcode", label: @tr("ZCode {0}", ImportUi.count-zcode) },
+                ];
+                current: ImportUi.filter;
+                select(id) => {
+                    ImportUi.set-filter(id);
+                }
+            }
+        }
+        if ImportUi.busy == "" && ImportUi.status != "": StatusLine {
+            text: ImportUi.status;
+            error: ImportUi.status-error;
+        }
+    }
+}

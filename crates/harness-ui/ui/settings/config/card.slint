@@ -6,11 +6,15 @@ import { Icons, IconButton, MenuShell, MenuItem } from "../../components/control
 import { AgentDot, ConfigCopy } from "./types.slint";
 import { Pill, Btn, Dot, Hairline, DCard, CardHead, Th, Muted, AgentChip, ChipBar } from "./parts.slint";
 
+// Agent chips (left) + scope segmented control (right), designs settings-subagents/-commands/-hooks.
 export component TargetBar inherits HorizontalLayout {
     in property <string> agent;
     in property <string> scope;
     in property <bool> with-harness: false;
     in property <bool> with-scope: true;
+    // Optional label override of the workspace scope segment (Instructions: "Project · CLAUDE.md").
+    in property <string> user-label: @tr("User");
+    in property <string> workspace-label: @tr("Workspace");
     callback select-agent(string);
     callback select-scope(string);
     spacing: 8px;
@@ -55,7 +59,7 @@ export component TargetBar inherits HorizontalLayout {
         alignment: center;
         SegmentedControl {
             label: @tr("Scope");
-            options: [{ id: "user", label: @tr("User") }, { id: "workspace", label: @tr("Workspace") }];
+            options: [{ id: "user", label: root.user-label }, { id: "workspace", label: root.workspace-label }];
             current: root.scope;
             select(id) => {
                 root.select-scope(id);
@@ -182,6 +186,7 @@ export component DetailCard inherits DCard {
         CardHead {
             title: ConfigUi.is-new ? Labels.new-label(ConfigUi.concept) : (ConfigUi.concept == "command" ? "/" + ConfigUi.edit-name : ConfigUi.edit-name);
             sub: ConfigCopy.detail-kind(ConfigUi.concept) + (ConfigUi.raw-path != "" ? " · " + ConfigUi.raw-path : "");
+            inline-sub: true;
             VerticalLayout {
                 alignment: center;
                 SegmentedControl {
@@ -245,6 +250,7 @@ export component DetailCard inherits DCard {
                     }
                 }
                 if !ConfigUi.is-new: Btn {
+                    danger: true;
                     text: ConfigUi.concept == "mcp" ? "Remove" : "Delete";
                     clicked => {
                         ConfigUi.remove(ConfigUi.edit-name);

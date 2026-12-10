@@ -1,0 +1,213 @@
+// Settings › Performance primitives (Settings v2): bordered card with header strip, capture-track row,
+// mono kind chip, Record / Stop button, live recording banner and truncation warning.
+import { Theme } from "../../theme/tokens.slint";
+import { SetLook } from "../look.slint";
+import { CardHeader, RowDivider } from "../parts.slint";
+
+// Tonal card with a 44px header strip (title left, muted note right) and a hairline under it.
+export component PerfCard inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+    background: SetLook.surface;
+    border-radius: SetLook.r-md;
+    border-width: 1px;
+    border-color: SetLook.hairline-soft;
+    clip: true;
+    VerticalLayout {
+        padding: 1px;
+        CardHeader {
+            title: root.title;
+            note: root.note;
+        }
+        RowDivider { }
+        @children
+    }
+}
+
+// Small mono tag on a raised tile ("slice", "counter").
+export component KindChip inherits Rectangle {
+    in property <string> text;
+    height: 22px;
+    preferred-width: kt.preferred-width + 14px;
+    min-width: self.preferred-width;
+    max-width: self.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: SetLook.surface-high;
+    kt := Text {
+        text: root.text;
+        font-family: SetLook.mono;
+        font-size: 12px + Theme.fs-delta;
+        color: SetLook.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+// "frame   How long each UI frame took to render   [slice]"
+export component TrackRow inherits VerticalLayout {
+    in property <string> name;
+    in property <string> detail;
+    in property <string> kind;
+    in property <bool> first;
+    in property <bool> stacked;
+    if !root.first: RowDivider { }
+    HorizontalLayout {
+        min-height: 48px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 12px;
+        Text {
+            text: root.name;
+            width: root.stacked ? 150px : 220px;
+            font-family: SetLook.mono;
+            font-size: SetLook.t-xs;
+            font-weight: 600;
+            color: SetLook.fg;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.detail;
+            horizontal-stretch: 1;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.fg-nav;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        VerticalLayout {
+            alignment: center;
+            KindChip {
+                text: root.kind;
+            }
+        }
+    }
+}
+
+// Solid action button: lime "● Record" or red "Stop and save" (design uses filled red, unlike SetButton).
+export component RecordButton inherits Rectangle {
+    in property <bool> recording;
+    callback clicked;
+    property <bool> hot: ta.has-hover;
+    property <color> fg: SetLook.on-accent;
+    height: 36px;
+    preferred-width: row.preferred-width;
+    min-width: self.preferred-width;
+    max-width: self.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: SetLook.r-sm;
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: SetLook.fg;
+    background: root.recording
+        ? (ta.pressed ? SetLook.danger.darker(0.2) : root.hot ? SetLook.danger.brighter(0.08) : SetLook.danger)
+        : (ta.pressed ? SetLook.accent-pressed : root.hot ? SetLook.accent-hover : SetLook.accent);
+    accessible-role: button;
+    accessible-label: root.recording ? @tr("Stop and save") : @tr("Record");
+    accessible-action-default => {
+        root.clicked();
+    }
+    animate background { duration: SetLook.dur; }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    row := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        if !root.recording: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 3.5px;
+                background: root.fg;
+            }
+        }
+        Text {
+            text: root.recording ? @tr("Stop and save") : @tr("Record");
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: 600;
+            color: root.fg;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// "● Recording" red pill.
+export component RecordingPill inherits Rectangle {
+    height: 26px;
+    preferred-width: pr.preferred-width;
+    min-width: self.preferred-width;
+    max-width: self.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    background: SetLook.danger-bg;
+    accessible-role: text;
+    accessible-label: @tr("Recording");
+    pr := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 3.5px;
+                background: SetLook.danger;
+            }
+        }
+        Text {
+            text: @tr("Recording");
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            font-weight: 500;
+            color: SetLook.danger;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// Red-tinted inline notice (buffer truncation, recording errors).
+export component DangerNotice inherits Rectangle {
+    in property <string> text;
+    background: SetLook.danger-bg;
+    border-radius: SetLook.r-sm;
+    border-width: 1px;
+    border-color: SetLook.danger.with-alpha(0.22);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.danger-fg-soft;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}

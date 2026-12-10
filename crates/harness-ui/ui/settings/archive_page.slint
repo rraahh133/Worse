@@ -1,8 +1,11 @@
+// Settings › Archive (FigCraft settings-archive-a/b): search field, "Archived sessions" table card
+// (Session / Project / Agent / Archived / Actions with Restore + Delete links) and a "Show more" footer.
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons } from "../components/controls.slint";
-import { ProjectsUi, ArchiveUi } from "globals.slint";
-import { PageHeader, SearchField, UnsupportedNotice, SetButton, Pill, Dot, CapsLabel } from "parts.slint";
-import { LinkText, Rule, EmptyBody, TableHead } from "./data_parts.slint";
+import { ArchiveUi } from "globals.slint";
+import { PageHeader, SearchField, UnsupportedNotice, SetButton, Dot } from "parts.slint";
+import { SetLook } from "look.slint";
+import { AgLook } from "agents/ui_parts.slint";
+import { LinkText, Rule, TableHead, DtCard, ColHead, EmptyCard } from "./data_parts.slint";
 
 export component ArchivePage inherits VerticalLayout {
     in property <bool> stacked;
@@ -16,7 +19,6 @@ export component ArchivePage inherits VerticalLayout {
         title: @tr("Archiving needs the hub archive API");
         reason: @tr("Harness sessions cannot be archived yet; this page lists archived sessions once the hub supports it.");
     }
-    // Toolbar (design: search 34 tall fills the row).
     SearchField {
         placeholder: @tr("Search archived sessions…");
         text <=> ArchiveUi.query;
@@ -24,145 +26,142 @@ export component ArchivePage inherits VerticalLayout {
             ArchiveUi.search(q);
         }
     }
-    Rectangle {
-        background: Theme.card;
-        border-radius: 12px;
-        border-width: 1px;
-        border-color: Theme.card-border;
-        clip: true;
-        VerticalLayout {
-            padding: 1px;
-            TableHead {
-                title: @tr("Archived sessions");
-                sub: @tr("{0} sessions", ArchiveUi.rows.length);
+    if ArchiveUi.rows.length == 0: EmptyCard {
+        title: ArchiveUi.query != "" ? @tr("No archived sessions match \"{0}\"", ArchiveUi.query) : @tr("No archived sessions");
+        hint: @tr("Archiving a session from the sidebar moves it here without deleting its transcript.");
+    }
+    if ArchiveUi.rows.length > 0: DtCard {
+        TableHead {
+            title: @tr("Archived sessions");
+            sub: @tr("{0} sessions", ArchiveUi.rows.length);
+            sub-mono: true;
+        }
+        Rule { }
+        // Column labels (design: 36px, sentence case, Actions right-aligned).
+        HorizontalLayout {
+            height: 36px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 16px;
+            ColHead {
+                text: @tr("Session");
+                preferred-width: 0px;
+                horizontal-stretch: 1;
             }
+            if !root.stacked: ColHead {
+                text: @tr("Project");
+                width: 120px;
+            }
+            if !root.stacked: ColHead {
+                text: @tr("Agent");
+                width: 120px;
+            }
+            ColHead {
+                text: @tr("Archived");
+                width: 100px;
+            }
+            ColHead {
+                text: @tr("Actions");
+                width: 110px;
+                horizontal-alignment: right;
+            }
+        }
+        for a[i] in ArchiveUi.rows: VerticalLayout {
             Rule { }
-            // Columns 250 / 150 / 120 / 130 / 140 (actions right-aligned).
-            VerticalLayout {
-                padding-top: 4px;
+            Rectangle {
+                height: 52px;
+                background: ata.has-hover ? SetLook.hover-subtle : transparent;
+                animate background { duration: SetLook.dur; }
+                ata := TouchArea { }
                 HorizontalLayout {
-                    height: 30px;
                     padding-left: 16px;
                     padding-right: 16px;
-                    CapsLabel {
-                        text: @tr("SESSION");
-                        min-width: root.stacked ? 0px : 250px;
-                        max-width: root.stacked ? 100000px : 250px;
-                        horizontal-stretch: root.stacked ? 1 : 0;
-                    }
-                    if !root.stacked: CapsLabel {
-                        text: @tr("PROJECT");
-                        width: 150px;
-                    }
-                    if !root.stacked: CapsLabel {
-                        text: @tr("AGENT");
-                        width: 120px;
-                    }
-                    CapsLabel {
-                        text: @tr("ARCHIVED");
-                        width: 130px;
-                    }
-                    CapsLabel {
-                        text: @tr("ACTIONS");
-                        width: 140px;
-                        horizontal-alignment: right;
-                    }
-                    if !root.stacked: Rectangle {
+                    spacing: 16px;
+                    Text {
+                        preferred-width: 0px;
                         horizontal-stretch: 1;
+                        text: a.title;
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-xs;
+                        font-weight: 500;
+                        color: AgLook.fg;
+                        vertical-alignment: center;
+                        overflow: elide;
                     }
-                }
-                Rule { }
-            }
-            VerticalLayout {
-                padding-bottom: 8px;
-                for a[i] in ArchiveUi.rows: Rectangle {
-                    height: 48px;
-                    background: ata.has-hover ? Theme.hover : (Math.mod(i, 2) == 0 ? Theme.surface : transparent);
-                    animate background { duration: Theme.dur-hover; }
-                    ata := TouchArea { }
-                    HorizontalLayout {
-                        padding-left: 16px;
-                        padding-right: 16px;
-                        Text {
-                            min-width: root.stacked ? 0px : 250px;
-                            max-width: root.stacked ? 100000px : 250px;
-                            horizontal-stretch: root.stacked ? 1 : 0;
-                            text: a.title;
-                            font-size: 13px + Theme.fs-delta;
-                            color: Theme.foreground-subtle;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        if !root.stacked: Text {
-                            width: 150px;
-                            text: a.project;
-                            font-size: 12px + Theme.fs-delta;
-                            color: Theme.muted;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        if !root.stacked: HorizontalLayout {
-                            width: 120px;
-                            spacing: 6px;
-                            alignment: start;
-                            VerticalLayout {
-                                alignment: center;
-                                Dot {
-                                    size: 6px;
-                                    tint: a.agent == "Claude Code" ? Theme.ember : a.agent == "Codex" ? Theme.success : a.agent == "Harness" ? Theme.accent-fg : Theme.info;
-                                }
-                            }
-                            Text {
-                                text: a.agent;
-                                font-size: 12px + Theme.fs-delta;
-                                color: Theme.foreground-subtle;
-                                vertical-alignment: center;
-                                overflow: elide;
+                    if !root.stacked: Text {
+                        width: 120px;
+                        text: a.project;
+                        font-family: SetLook.font;
+                        font-size: 12px + Theme.fs-delta;
+                        color: AgLook.muted;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if !root.stacked: HorizontalLayout {
+                        width: 120px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            Dot {
+                                size: 6px;
+                                tint: a.agent == "Claude Code" ? Theme.ember : a.agent == "Codex" ? SetLook.success : a.agent == "Antigravity" ? Theme.violet : a.agent == "Harness" ? AgLook.accent : Theme.info;
                             }
                         }
                         Text {
-                            width: 130px;
-                            text: a.updated;
-                            font-size: 12px + Theme.fs-delta;
-                            color: Theme.icon-subtlest;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        HorizontalLayout {
-                            width: 140px;
-                            spacing: 10px;
-                            alignment: end;
-                            LinkText {
-                                text: @tr("Restore");
-                                tint: Theme.accent-fg;
-                                clicked => {
-                                    ArchiveUi.unarchive(a.id);
-                                }
-                            }
-                            LinkText {
-                                text: @tr("Delete");
-                                tint: Theme.destructive;
-                                clicked => {
-                                    root.request-delete(a.id);
-                                }
-                            }
-                        }
-                        if !root.stacked: Rectangle {
                             horizontal-stretch: 1;
+                            text: a.agent;
+                            font-family: SetLook.font;
+                            font-size: 12px + Theme.fs-delta;
+                            color: AgLook.fg-sub;
+                            vertical-alignment: center;
+                            overflow: elide;
                         }
                     }
-                }
-                if ArchiveUi.rows.length == 0: EmptyBody {
-                    icon: Icons.archive;
-                    title: @tr("No archived sessions");
-                    hint: @tr("Archiving a session from the sidebar moves it here.");
+                    Text {
+                        width: 100px;
+                        text: a.updated;
+                        font-family: SetLook.font;
+                        font-size: 12px + Theme.fs-delta;
+                        color: AgLook.muted;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    HorizontalLayout {
+                        width: 110px;
+                        spacing: 14px;
+                        alignment: end;
+                        LinkText {
+                            text: @tr("Restore");
+                            clicked => {
+                                ArchiveUi.unarchive(a.id);
+                            }
+                        }
+                        LinkText {
+                            text: @tr("Delete");
+                            tint: SetLook.danger;
+                            clicked => {
+                                root.request-delete(a.id);
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-    if ArchiveUi.has-more: HorizontalLayout {
-        alignment: center;
-        SetButton {
+    // Footer (design: "Showing N of M archived sessions" left, "Show more" right). The total is not known on
+    // this side, so the line shows the loaded count only.
+    if ArchiveUi.rows.length > 0: HorizontalLayout {
+        spacing: 12px;
+        Text {
+            horizontal-stretch: 1;
+            text: @tr("Showing {0} archived sessions", ArchiveUi.rows.length);
+            font-family: SetLook.font;
+            font-size: 12px + Theme.fs-delta;
+            color: AgLook.muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if ArchiveUi.has-more: SetButton {
             text: @tr("Show more");
             clicked => {
                 ArchiveUi.more();

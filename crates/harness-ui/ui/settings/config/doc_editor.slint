@@ -1,15 +1,6 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../../theme/tokens.slint";
-import { ConfigUi, DocUi, ResRow, FormField, SettingsUi, RecallUi, RecallRow, GraphUi } from "../globals.slint";
-import { GraphCanvas } from "../graph_canvas.slint";
-import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, SearchField, UnsupportedNotice, StatusLine } from "../parts.slint";
-import { Labels } from "../labels.slint";
-import { SkillBrowse } from "../skills.slint";
-import { Icons, IconButton, Segmented, MenuShell, MenuItem } from "../../components/controls.slint";
-import { ConfigCopy, AgentDot } from "./types.slint";
-import { Pill, Btn, Dot, Hairline, DCard, CardHead, Th, Muted, AgentChip, ChipBar } from "./parts.slint";
-import { TargetBar } from "./card.slint";
-
+import { SetLook } from "../look.slint";
 
 export component CodeEditor inherits Rectangle {
     in-out property <string> text;
@@ -28,33 +19,41 @@ export component CodeEditor inherits Rectangle {
         width: parent.width;
         height: parent.height;
         content-height: max(self.visible-height, ed.preferred-height + 30px);
-        content-width: max(self.visible-width, ed.preferred-width + 60px);
+        content-width: max(self.visible-width, ed.preferred-width + 76px);
         TouchArea {
             mouse-cursor: MouseCursor.text;
             clicked => {
                 ed.focus();
             }
         }
+        // Gutter divider (design: line numbers | hairline | text).
+        Rectangle {
+            x: 44px;
+            y: 0;
+            width: 1px;
+            height: max(sv.visible-height, ed.preferred-height + 30px);
+            background: SetLook.hairline-soft;
+        }
         for i in root.lines: Text {
             x: 0;
             y: 14px + i * root.line-h;
-            width: 34px;
+            width: 30px;
             height: root.line-h;
             text: i + 1;
             font-size: 13px + Theme.fs-delta;
             font-family: Theme.mono-font;
-            color: Theme.icon-subtlest;
+            color: SetLook.muted;
             horizontal-alignment: right;
             accessible-role: none;
         }
         ed := TextInput {
-            x: 44px;
+            x: 60px;
             y: 14px;
-            width: max(sv.visible-width - 58px, self.preferred-width);
+            width: max(sv.visible-width - 74px, self.preferred-width);
             text <=> root.text;
             single-line: false;
             wrap: no-wrap;
-            color: Theme.foreground-subtle;
+            color: SetLook.fg;
             font-size: 13px + Theme.fs-delta;
             font-family: Theme.mono-font;
             selection-background-color: Theme.text-selection;

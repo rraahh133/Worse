@@ -3,19 +3,27 @@ import { SetLook } from "../look.slint";
 import { ConfigUi, DocUi, ResRow, FormField, SettingsUi, RecallUi, RecallRow, GraphUi } from "../globals.slint";
 import { ConfigCopy, AgentDot } from "./types.slint";
 
+// Settings v2 badge (designs settings-commands/-hooks: 20px tall, radius 5, tinted 14% fill, 12px label).
+// `neutral` = grey raised badge ("Built-in").
 export component Pill inherits Rectangle {
     in property <string> text;
     in property <color> tint: Theme.accent-fg;
     in property <bool> small: false;
-    height: root.small ? 16px : 18px;
+    in property <bool> neutral: false;
+    in property <bool> mono: false;
+    height: root.small ? 18px : 22px;
     preferred-width: t.preferred-width + (root.small ? 12px : 16px);
     horizontal-stretch: 0;
-    border-radius: self.height / 2;
-    background: root.tint.with-alpha(0.12);
+    border-radius: 5px;
+    background: root.neutral ? SetLook.surface-high : root.tint.with-alpha(0.14);
+    border-width: root.neutral ? 1px : 0px;
+    border-color: SetLook.hairline;
     t := Text {
         text: root.text;
-        font-size: root.small ? 10px : 11px;
-        color: root.tint;
+        font-family: root.mono ? SetLook.mono : SetLook.font;
+        font-size: root.small ? 11px + Theme.fs-delta : 12px + Theme.fs-delta;
+        font-weight: 500;
+        color: root.neutral ? SetLook.fg-nav : root.tint;
         vertical-alignment: center;
         horizontal-alignment: center;
     }
@@ -28,6 +36,8 @@ export component Btn inherits Rectangle {
     in property <bool> primary: false;
     in property <bool> enabled: true;
     in property <bool> compact: false;
+    // Destructive secondary button (design: red label on a dark red fill).
+    in property <bool> danger: false;
     in property <string> label: root.text;
     callback clicked;
     height: root.compact ? 28px : 32px;
@@ -36,8 +46,9 @@ export component Btn inherits Rectangle {
     border-radius: SetLook.r-sm;
     background: root.primary
         ? (ta.pressed ? SetLook.accent-pressed : ta.has-hover && root.enabled ? SetLook.accent-hover : SetLook.accent)
+        : root.danger ? (ta.has-hover && root.enabled ? SetLook.danger-bg-hover : SetLook.danger-bg)
         : (ta.has-hover && root.enabled ? SetLook.surface-high : SetLook.surface-mid);
-    border-width: root.primary ? 0px : 1px;
+    border-width: root.primary || root.danger ? 0px : 1px;
     border-color: ta.has-hover && root.enabled ? SetLook.hairline-strong : SetLook.hairline;
     opacity: root.enabled ? 1 : 0.45;
     animate background, border-color { duration: SetLook.dur; }
@@ -54,7 +65,7 @@ export component Btn inherits Rectangle {
         font-family: SetLook.font;
         font-size: SetLook.t-sm;
         font-weight: root.primary ? 600 : 500;
-        color: root.primary ? SetLook.on-accent : SetLook.fg;
+        color: root.primary ? SetLook.on-accent : root.danger ? SetLook.danger : SetLook.fg;
         vertical-alignment: center;
         horizontal-alignment: center;
     }
@@ -92,27 +103,54 @@ export component DCard inherits Rectangle {
 export component CardHead inherits Rectangle {
     in property <string> title;
     in property <string> sub;
-    in property <color> title-color: Theme.foreground;
+    in property <color> title-color: SetLook.fg;
+    // Sub text inline after the title (design: "Nightly release channel  Project · saved") instead of below it.
+    in property <bool> inline-sub: false;
     height: 44px;
     HorizontalLayout {
         padding-left: 16px;
         padding-right: 16px;
         spacing: 10px;
-        VerticalLayout {
+        if !root.inline-sub: VerticalLayout {
             alignment: center;
             spacing: 2px;
             horizontal-stretch: 1;
             Text {
                 text: root.title;
-                font-size: 14px + Theme.fs-delta;
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                font-weight: 500;
                 color: root.title-color;
                 overflow: elide;
             }
             if root.sub != "": Text {
                 text: root.sub;
+                font-family: SetLook.font;
                 font-size: 12px + Theme.fs-delta;
-                color: Theme.icon-subtlest;
+                color: SetLook.muted;
                 overflow: elide;
+            }
+        }
+        if root.inline-sub: HorizontalLayout {
+            spacing: 8px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                font-weight: 500;
+                color: root.title-color;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                text: root.sub;
+                font-family: SetLook.font;
+                font-size: 12px + Theme.fs-delta;
+                color: SetLook.muted;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
             }
         }
         HorizontalLayout {
@@ -142,20 +180,21 @@ export component Muted inherits Text {
 
 // ---- agent switcher ------------------------------------------------------------------------------------------
 
-// One agent segment in the Primer-style scope bar (Settings v2 frame 04).
+// Standalone agent / tab chip with a coloured dot (designs settings-instructions/-subagents: 32 tall, radius 8,
+// card fill + hairline; active = raised fill + strong hairline, label fg).
 export component AgentChip inherits Rectangle {
     in property <string> agent-id;
     in property <string> text;
     in property <bool> active;
     in property <color> dot: AgentDot.color-of(root.agent-id);
     callback picked;
-    height: 24px;
+    height: 32px;
     preferred-width: row.preferred-width;
     horizontal-stretch: 0;
-    border-radius: SetLook.r-xs;
-    background: root.active ? SetLook.seg-active : (ta.has-hover ? SetLook.hover-subtle : transparent);
-    border-width: root.active ? 1px : 0px;
-    border-color: SetLook.hairline-strong;
+    border-radius: SetLook.r-sm;
+    background: root.active ? SetLook.surface-active : (ta.has-hover ? SetLook.surface-high : SetLook.surface);
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? SetLook.accent : root.active ? SetLook.hairline-strong : SetLook.hairline;
     animate background, border-color { duration: SetLook.dur; }
     accessible-role: radio-button;
     accessible-label: root.text;
@@ -163,19 +202,13 @@ export component AgentChip inherits Rectangle {
     accessible-action-default => {
         root.picked();
     }
-    row := HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 6px;
-        alignment: center;
-        Text {
-            text: root.text;
-            font-family: SetLook.font;
-            font-size: SetLook.t-sm;
-            font-weight: root.active ? 600 : 400;
-            color: root.active ? SetLook.fg : (ta.has-hover ? SetLook.fg-nav : SetLook.muted);
-            vertical-alignment: center;
-            accessible-role: none;
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.picked();
+                return accept;
+            }
+            return reject;
         }
     }
     ta := TouchArea {
@@ -184,20 +217,36 @@ export component AgentChip inherits Rectangle {
             root.picked();
         }
     }
+    row := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Dot {
+                tint: root.dot;
+            }
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            font-weight: root.active ? 600 : 500;
+            color: root.active ? SetLook.fg : (ta.has-hover ? SetLook.fg-nav : SetLook.muted);
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
 }
 
-// Primer-style inset scope tray (Settings v2 frame 04: 32px tall, pad 4, gap 2, 8px radius).
+// Row of standalone chips (8px gap, no tray).
 export component ChipBar inherits Rectangle {
     height: 32px;
     preferred-width: chips.preferred-width;
     horizontal-stretch: 0;
-    border-radius: SetLook.r-sm;
-    background: SetLook.surface-low;
-    border-width: 1px;
-    border-color: SetLook.hairline;
     chips := HorizontalLayout {
-        padding: 4px;
-        spacing: 2px;
+        spacing: 8px;
         @children
     }
 }

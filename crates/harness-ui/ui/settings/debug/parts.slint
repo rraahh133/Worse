@@ -1,0 +1,149 @@
+// Settings › Debug primitives (Settings v2): bordered card, traffic record row, JSON detail viewer and
+// "Nothing recorded yet" empty block.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../../theme/tokens.slint";
+import { SetLook } from "../look.slint";
+
+export component DebugCard inherits Rectangle {
+    background: SetLook.surface;
+    border-radius: SetLook.r-md;
+    border-width: 1px;
+    border-color: SetLook.hairline-soft;
+    clip: true;
+}
+
+// "01:02:14  prompt  Claude Code  Turn 12 · +recall(4) …  18.4 KB"
+export component RecordRow inherits Rectangle {
+    in property <string> time;
+    in property <string> kind;
+    in property <string> agent;
+    in property <string> title;
+    in property <string> size;
+    in property <bool> warn;
+    in property <bool> active;
+    in property <bool> compact;
+    callback picked();
+    height: 40px;
+    border-radius: SetLook.r-sm;
+    background: root.active ? SetLook.surface-active : (ta.has-hover ? SetLook.hover-subtle : transparent);
+    accessible-role: list-item;
+    accessible-label: root.kind + " " + root.title;
+    accessible-action-default => {
+        root.picked();
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.picked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 14px;
+        Text {
+            text: root.time;
+            width: 66px;
+            font-family: SetLook.mono;
+            font-size: 12px + Theme.fs-delta;
+            color: SetLook.muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.kind;
+            width: 58px;
+            font-family: SetLook.mono;
+            font-size: 12px + Theme.fs-delta;
+            font-weight: 700;
+            color: root.kind == "prompt" ? SetLook.accent : SetLook.fg;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if !root.compact: Text {
+            text: root.agent;
+            width: 102px;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.fg-nav;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.title;
+            horizontal-stretch: 1;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.fg;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.size;
+            font-family: SetLook.mono;
+            font-size: 12px + Theme.fs-delta;
+            color: root.warn ? SetLook.danger : SetLook.muted;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+    }
+}
+
+// Read-only, selectable pretty-printed JSON of the picked record.
+export component DetailView inherits Rectangle {
+    in property <string> text;
+    height: min(460px, detail.preferred-height + 32px);
+    border-radius: SetLook.r-sm;
+    border-width: 1px;
+    border-color: SetLook.hairline;
+    background: SetLook.surface-low;
+    clip: true;
+    ScrollView {
+        content-width: self.visible-width;
+        content-height: detail.preferred-height + 32px;
+        detail := TextInput {
+            x: 16px;
+            y: 16px;
+            width: parent.visible-width - 32px;
+            text: root.text;
+            read-only: true;
+            wrap: word-wrap;
+            single-line: false;
+            font-size: SetLook.t-xs;
+            font-family: SetLook.mono;
+            color: SetLook.fg;
+            selection-background-color: SetLook.accent.with-alpha(0.35);
+        }
+    }
+}
+
+export component EmptyBlock inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    min-height: 110px;
+    border-radius: SetLook.r-sm;
+    border-width: 1px;
+    border-color: SetLook.hairline;
+    background: SetLook.surface-low;
+    VerticalLayout {
+        alignment: center;
+        padding: 20px;
+        spacing: 6px;
+        Text {
+            text: root.title;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: 600;
+            color: SetLook.fg;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.text;
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.muted;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}

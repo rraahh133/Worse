@@ -1,12 +1,17 @@
+// Settings v2 Hooks (design settings-hooks-a): one card per event; rows = matcher badge, command field, remove.
 import { Theme } from "../../theme/tokens.slint";
+import { Icon, Icons } from "../../components/controls.slint";
 import { ConfigUi, ResRow } from "../globals.slint";
-import { Pill, Hairline, DCard, CardHead } from "./parts.slint";
+import { SetLook } from "../look.slint";
+import { Pill, Hairline, DCard } from "./parts.slint";
 import { EmptyBody } from "./list_row.slint";
 
 export component HookRow inherits Rectangle {
     in property <ResRow> item;
-    height: 40px;
-    background: ta.has-hover || (ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == root.item.name) ? Theme.surface-hover.with-alpha(0.6) : Theme.surface.with-alpha(0);
+    property <bool> selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == root.item.name;
+    height: 48px;
+    background: root.selected ? SetLook.surface-active : ta.has-hover ? SetLook.hover-subtle : transparent;
+    animate background { duration: SetLook.dur; }
     ta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -18,12 +23,14 @@ export component HookRow inherits Rectangle {
         padding-right: 16px;
         spacing: 16px;
         HorizontalLayout {
-            width: 140px;
+            width: 136px;
             alignment: start;
             VerticalLayout {
                 alignment: center;
                 Pill {
                     text: root.item.detail != "" ? root.item.detail : ".*";
+                    mono: true;
+                    neutral: root.item.detail == "" || root.item.detail == ".*" || root.item.detail == "*";
                     tint: Theme.info;
                 }
             }
@@ -32,62 +39,103 @@ export component HookRow inherits Rectangle {
             alignment: center;
             horizontal-stretch: 1;
             Rectangle {
-                height: 23px;
+                height: 32px;
                 border-radius: 6px;
-                background: Theme.surface;
+                background: SetLook.input;
+                border-width: 1px;
+                border-color: SetLook.hairline;
+                clip: true;
                 Text {
-                    x: 10px;
-                    width: parent.width - 20px;
+                    x: 12px;
+                    width: parent.width - 24px;
                     text: root.item.extra;
+                    font-family: SetLook.mono;
                     font-size: 12px + Theme.fs-delta;
-                    font-family: Theme.mono-font;
-                    color: Theme.foreground-subtle;
+                    color: SetLook.fg;
                     vertical-alignment: center;
                     overflow: elide;
                 }
             }
         }
-        Rectangle {
-            width: 16px;
-            xt := Text {
-                text: "✕"; font-family: "Segoe UI Symbol";
-                font-size: 12px + Theme.fs-delta;
-                color: xa.has-hover ? Theme.destructive : Theme.icon-subtlest;
-                vertical-alignment: center;
-                horizontal-alignment: center;
-            }
-            xa := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 26px;
+                height: 26px;
+                border-radius: 6px;
+                background: xa.has-hover ? SetLook.danger-bg : transparent;
+                accessible-role: button;
+                accessible-label: @tr("Remove hook {0}", root.item.name);
+                accessible-action-default => {
                     ConfigUi.remove(root.item.name);
+                }
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.x;
+                    size: 15px;
+                    tint: xa.has-hover ? SetLook.danger : SetLook.muted;
+                }
+                xa := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        ConfigUi.remove(root.item.name);
+                    }
                 }
             }
         }
     }
 }
 
+// Event card header: mono event name, hook count, "Active" badge.
+component HookHead inherits HorizontalLayout {
+    in property <string> event;
+    in property <int> count;
+    height: 44px;
+    padding-left: 16px;
+    padding-right: 16px;
+    spacing: 8px;
+    Text {
+        text: root.event;
+        font-family: SetLook.mono;
+        font-size: SetLook.t-xs;
+        font-weight: 700;
+        color: SetLook.fg;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        text: root.count == 1 ? @tr("1 hook") : @tr("{0} hooks", root.count);
+        font-family: SetLook.font;
+        font-size: 12px + Theme.fs-delta;
+        color: SetLook.muted;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    VerticalLayout {
+        alignment: center;
+        Pill {
+            text: @tr("Active");
+            tint: SetLook.success;
+        }
+    }
+}
+
 export component HookCards inherits VerticalLayout {
-    spacing: 20px;
+    spacing: 16px;
     if ConfigUi.groups.length == 0: DCard {
         EmptyBody { }
     }
     for g in ConfigUi.groups: DCard {
         VerticalLayout {
-            CardHead {
-                title: g.name;
-                sub: g.count == 1 ? "1 hook" : g.count + " hooks";
-                VerticalLayout {
-                    alignment: center;
-                    Pill {
-                        text: "active";
-                        tint: Theme.success;
-                    }
-                }
+            HookHead {
+                event: g.name;
+                count: g.count;
             }
             Hairline { }
             VerticalLayout {
-                padding-top: 6px;
-                padding-bottom: 8px;
+                padding-top: 4px;
+                padding-bottom: 4px;
                 for r in ConfigUi.rows: VerticalLayout {
                     if r.group == g.name: HookRow {
                         item: r;

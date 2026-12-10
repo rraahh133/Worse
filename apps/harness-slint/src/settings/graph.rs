@@ -200,7 +200,11 @@ fn build_command(workspace: &Path, background: bool) -> Result<Command, String> 
     // 修复：Graphify 默认按 CPU 核数开解析进程，自动更新时一次冒出几十个 Python；限制进程数（自动更新只用 2 个）。
     if std::env::var_os("GRAPHIFY_MAX_WORKERS").is_none() {
         let cores = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
-        let workers = if background { 2 } else { (cores / 2).clamp(1, 8) };
+        let workers = if background {
+            2
+        } else {
+            (cores / 2).clamp(1, 8)
+        };
         command.env("GRAPHIFY_MAX_WORKERS", workers.to_string());
     }
     Ok(command)

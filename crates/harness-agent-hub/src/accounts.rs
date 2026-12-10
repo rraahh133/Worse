@@ -124,6 +124,13 @@ pub(crate) async fn apply(config: &mut HubConfig) {
         spec.env
             .push((CLAUDE_CONFIG_ENV.into(), dir.to_string_lossy().into_owned()));
         config.agent_kinds.insert(id.clone(), AgentKind::ClaudeCode);
+        // 修复：默认 effort/model/mode 只存在 claude-code 下，额外账号（如 Main）没有自己的设置，子代理就用了
+        // CLI 自带的 xhigh；账号没有自己的默认值时沿用 Claude Code 的。
+        if !config.agent_defaults.contains_key(&id) {
+            if let Some(defaults) = config.agent_defaults.get(&base.id).cloned() {
+                config.agent_defaults.insert(id.clone(), defaults);
+            }
+        }
         let position = config
             .default_fallback_order
             .iter()

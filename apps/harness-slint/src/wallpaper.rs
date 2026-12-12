@@ -35,6 +35,8 @@ use crate::ui::{AppWindow, ArtClock, Look, Theme};
 
 mod decode;
 mod fit;
+#[cfg(windows)]
+mod mf;
 pub(crate) use fit::{resized, scrolled};
 mod video;
 

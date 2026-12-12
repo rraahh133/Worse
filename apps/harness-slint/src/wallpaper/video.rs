@@ -48,7 +48,7 @@ pub(super) fn set_blur(blur: u16) {
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
-fn soften(image: image::RgbaImage, blur: u16) -> image::RgbaImage {
+pub(super) fn soften(image: image::RgbaImage, blur: u16) -> image::RgbaImage {
     let (w, h) = image.dimensions();
     let sigma = f32::from(blur) * w as f32 / BLUR_BASE;
     if sigma < 0.3 || w == 0 || h == 0 {
@@ -75,15 +75,31 @@ pub(super) fn is_video(path: &Path) -> bool {
 
 /// A playing video wallpaper: the frames its worker prepares (dropping it ends the worker).
 pub(super) struct Stream {
-    child: Child,
-    frames: Receiver<SharedPixelBuffer<Rgba8Pixel>>,
-    interval_ms: u32,
+    /// The ffmpeg decoder, when the video is not played natively.
+    pub(super) child: Option<Child>,
+    pub(super) frames: Receiver<SharedPixelBuffer<Rgba8Pixel>>,
+    pub(super) interval_ms: u32,
 }
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Some(child) = &mut self.child {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+/// A decoded frame, blurred by the current setting and (CPU renderer) fitted to the window.
+pub(super) fn prepare(image: RgbaImage) -> SharedPixelBuffer<Rgba8Pixel> {
+    let image = soften(image, BLUR.load(Ordering::Relaxed));
+    match super::fit::target() {
+        Some(size) => super::fit::cover(&image, size),
+        None => SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+            image.as_raw(),
+            image.width(),
+            image.height(),
+        ),
     }
 }
 
@@ -193,15 +209,21 @@ fn make_copy(
 
 /// Starts the video; returns its first frame (with the frosted copy) and the stream of the next ones.
 pub(super) fn open(path: &Path, blur: u16, generation: u64) -> Result<(Frame, Stream), String> {
-    let ffmpeg = probe::tool("ffmpeg")
-        .ok_or_else(|| "video wallpapers need ffmpeg installed (on PATH)".to_owned())?;
-    let info = probe::info(path).ok_or_else(|| "not a video ffmpeg can read".to_owned())?;
-    let gpu = crate::gpu_rendering();
-    let (max_w, max_fps) = if gpu {
+    let (max_w, max_fps) = if crate::gpu_rendering() {
         (GPU_WIDTH, GPU_FPS)
     } else {
         (CPU_WIDTH, CPU_FPS)
     };
+    set_blur(blur);
+    // Windows: Media Foundation plays the original with the GPU decoder (like wallpaper engines); ffmpeg only
+    // when Windows cannot decode the file.
+    #[cfg(windows)]
+    if let Ok(played) = super::mf::play(path, blur, max_w, max_fps) {
+        return Ok(played);
+    }
+    let ffmpeg = probe::tool("ffmpeg")
+        .ok_or_else(|| "video wallpapers need ffmpeg installed (on PATH)".to_owned())?;
+    let info = probe::info(path).ok_or_else(|| "not a video ffmpeg can read".to_owned())?;
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let fps = (info.fps.round() as u32).clamp(1, max_fps);
     let (w, h) = out_size(info.width, info.height, max_w);
@@ -252,16 +274,7 @@ pub(super) fn open(path: &Path, blur: u16, generation: u64) -> Result<(Frame, St
             let Some(image) = RgbaImage::from_raw(w, h, buf.clone()) else {
                 break;
             };
-            let image = soften(image, BLUR.load(Ordering::Relaxed));
-            let frame = match super::fit::target() {
-                Some(size) => super::fit::cover(&image, size),
-                None => SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
-                    image.as_raw(),
-                    image.width(),
-                    image.height(),
-                ),
-            };
-            if tx.send(frame).is_err() {
+            if tx.send(prepare(image)).is_err() {
                 break;
             }
         }
@@ -269,7 +282,7 @@ pub(super) fn open(path: &Path, blur: u16, generation: u64) -> Result<(Frame, St
     Ok((
         first,
         Stream {
-            child,
+            child: Some(child),
             frames: rx,
             interval_ms,
         },

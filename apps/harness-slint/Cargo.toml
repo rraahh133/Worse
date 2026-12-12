@@ -81,6 +81,7 @@ cpal = "0.17.3"
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5.4"
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Security_Credentials"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
 
 # Same lints as the workspace, except `unsafe_code` is `deny` instead of `forbid`: Slint's generated code
 # (`slint::include_modules!`, vtable macros) carries `#[allow(unsafe_code)]`, which `forbid` rejects.

@@ -1,13 +1,15 @@
-//! Video wallpaper (MP4, `WebM`, MOV, MKV, AVI, M4V), played the way desktop wallpaper engines do: one ffmpeg
-//! decodes the whole file in an endless loop on the GPU's video decoder (`-hwaccel auto`, software when there is
-//! none) at the video's own frame rate (capped), already scaled, into a pipe. A worker thread applies the blur
+//! Video wallpaper (MP4, `WebM`, MOV, MKV, AVI, M4V), played live like a desktop wallpaper engine. The first
+//! time a video is chosen, ffmpeg writes a small copy (at most Full HD, at most 30 fps, no audio) to
+//! `<HARNESS_HOME>/cache/wallpaper/`. Playing, one single-threaded ffmpeg decodes that copy in an endless loop
+//! into a pipe (about 80 MB, little CPU; decoding a 4K original took about 500 MB). A worker thread applies the blur
 //! (`soften`, so the slider never restarts ffmpeg) and, with the CPU renderer, scales to the window (`fit.rs`),
 //! then hands frames over a one-slot channel; the UI timer takes one per tick. While the window is hidden or
 //! unfocused, or the user is scrolling with the CPU renderer, the timer takes nothing: the channel fills, the
 //! worker blocks and ffmpeg blocks on its pipe, so a paused video costs nothing.
 
+use std::hash::{Hash, Hasher};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, TryRecvError};
@@ -17,7 +19,7 @@ use image::RgbaImage;
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer, TimerMode};
 
 use super::decode::compose;
-use super::{Frame, BLUR_BASE, STATE};
+use super::{Frame, BLUR_BASE, GENERATION, STATE};
 use crate::media::probe;
 use crate::ui::{AppWindow, ArtClock, Look, Theme};
 
@@ -28,6 +30,8 @@ const GPU_WIDTH: u32 = 1920;
 const GPU_FPS: u32 = 30;
 const CPU_WIDTH: u32 = 960;
 const CPU_FPS: u32 = 10;
+/// Changes when the copy's encoding does, so old copies are rebuilt.
+const COPY_VERSION: u32 = 1;
 
 /// Blur of the playing video (the setting); read by the frame worker for every frame.
 static BLUR: AtomicU16 = AtomicU16::new(0);
@@ -97,24 +101,98 @@ fn filter(fps: u32, (w, h): (u32, u32)) -> String {
     format!("fps={fps},scale={w}:{h}")
 }
 
-/// Removes the frame packs and copies earlier builds cached (they are no longer used).
-fn prune_cache() {
-    let dir = crate::startup::harness_home()
+fn cache_dir() -> PathBuf {
+    crate::startup::harness_home()
         .join("cache")
-        .join("wallpaper");
-    let Ok(entries) = std::fs::read_dir(dir) else {
+        .join("wallpaper")
+}
+
+/// The small copy of `path` at `size` and `fps`; changes when the file does.
+fn copy_path(path: &Path, size: (u32, u32), fps: u32) -> Result<PathBuf, String> {
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (
+        COPY_VERSION,
+        path,
+        meta.len(),
+        meta.modified().ok(),
+        size,
+        fps,
+    )
+        .hash(&mut hasher);
+    Ok(cache_dir().join(format!("{:016x}.mp4", hasher.finish())))
+}
+
+/// Keeps only `keep` in the cache (older copies and the frame packs of earlier builds go).
+fn prune(keep: &Path) {
+    let Ok(entries) = std::fs::read_dir(cache_dir()) else {
         return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().is_some_and(|e| e == "hwp" || e == "mp4") && path.is_file() {
+        let old = path
+            .extension()
+            .is_some_and(|e| e == "hwp" || e == "mp4" || e == "tmp");
+        if path != keep && old && path.is_file() {
             let _ = std::fs::remove_file(path);
         }
     }
 }
 
+/// Writes the small copy of `source` (scaled, slowed, no audio) to `target` once; a newer wallpaper cancels it.
+fn make_copy(
+    ffmpeg: &Path,
+    source: &Path,
+    target: &Path,
+    (w, h): (u32, u32),
+    fps: u32,
+    generation: u64,
+) -> Result<(), String> {
+    std::fs::create_dir_all(cache_dir()).map_err(|e| e.to_string())?;
+    let tmp = target.with_extension("tmp");
+    let mut child = probe::command(ffmpeg)
+        .args(["-v", "error", "-y", "-threads", "2", "-i"])
+        .arg(source)
+        .args(["-an", "-sn", "-vf", &filter(fps, (w, h))])
+        .args([
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads", "2",
+        ])
+        .args([
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            "-f",
+            "mp4",
+        ])
+        .arg(&tmp)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("ffmpeg could not start: {e}"))?;
+    let ok = loop {
+        if GENERATION.load(Ordering::SeqCst) != generation {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = std::fs::remove_file(&tmp);
+            return Err("cancelled".to_owned());
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
+            Err(e) => return Err(e.to_string()),
+        }
+    };
+    if ok && std::fs::rename(&tmp, target).is_ok() {
+        Ok(())
+    } else {
+        let _ = std::fs::remove_file(&tmp);
+        Err("ffmpeg could not convert the video".to_owned())
+    }
+}
+
 /// Starts the video; returns its first frame (with the frosted copy) and the stream of the next ones.
-pub(super) fn open(path: &Path, blur: u16) -> Result<(Frame, Stream), String> {
+pub(super) fn open(path: &Path, blur: u16, generation: u64) -> Result<(Frame, Stream), String> {
     let ffmpeg = probe::tool("ffmpeg")
         .ok_or_else(|| "video wallpapers need ffmpeg installed (on PATH)".to_owned())?;
     let info = probe::info(path).ok_or_else(|| "not a video ffmpeg can read".to_owned())?;
@@ -127,22 +205,27 @@ pub(super) fn open(path: &Path, blur: u16) -> Result<(Frame, Stream), String> {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let fps = (info.fps.round() as u32).clamp(1, max_fps);
     let (w, h) = out_size(info.width, info.height, max_w);
-    std::thread::spawn(prune_cache);
+    // 修复：直接循环解码 4K 原片时 ffmpeg 占用约 500 MB 内存（硬解也一样）。第一次先转成小副本，
+    // 之后单线程软解副本：约 80 MB、CPU 很低。
+    let copy = copy_path(path, (w, h), fps)?;
+    if !copy.is_file() {
+        make_copy(ffmpeg, path, &copy, (w, h), fps, generation)?;
+    }
+    prune(&copy);
     let mut child = probe::command(ffmpeg)
         .args([
             "-v",
             "error",
-            "-hwaccel",
-            "auto",
             "-threads",
-            "2",
+            "1",
+            "-filter_threads",
+            "1",
             "-stream_loop",
             "-1",
             "-i",
         ])
-        .arg(path)
-        .args(["-an", "-sn", "-vf", &filter(fps, (w, h))])
-        .args(["-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"])
+        .arg(&copy)
+        .args(["-an", "-sn", "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"])
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()

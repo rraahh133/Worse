@@ -35,7 +35,6 @@ use crate::ui::{AppWindow, ArtClock, Look, Theme};
 
 mod decode;
 mod fit;
-mod pack;
 pub(crate) use fit::{resized, scrolled};
 mod video;
 
@@ -170,8 +169,7 @@ pub(crate) fn apply(window: &AppWindow, appearance: &AppearanceSettings) {
     std::thread::spawn(move || {
         let path = PathBuf::from(&spec.path);
         let result = if video::is_video(&path) {
-            video::open(&path, spec.blur, generation)
-                .map(|(first, stream)| Loaded::Video(first, stream))
+            video::open(&path, spec.blur).map(|(first, stream)| Loaded::Video(first, stream))
         } else {
             load(&path, spec.blur).map(Loaded::Frames)
         };

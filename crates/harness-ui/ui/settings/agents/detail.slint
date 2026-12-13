@@ -2,7 +2,7 @@
 // DetailAccountsCard (Claude Code / Antigravity), and collapsible AdvancedSettingsCard.
 import { Theme } from "../../theme/tokens.slint";
 import { AgentsUi, AgentCard } from "../globals.slint";
-import { AgLook, AgSwitch, AgStatus, AgLogoTile, AgBackLink } from "./ui_parts.slint";
+import { AgLook, AgSwitch, AgStatus, AgLogoTile, AgBackLink, AgButton } from "./ui_parts.slint";
 import { DefaultsCard } from "./detail_mode.slint";
 import { DetailAccountsCard } from "./detail_accounts.slint";
 import { AdvancedSettingsCard } from "./detail_advanced.slint";
@@ -92,5 +92,41 @@ export component AgentDetailView inherits VerticalLayout {
     }
     AdvancedSettingsCard {
         card: root.card;
+    }
+    // 新功能：自定义 API 提供商可在详情页直接删除（以前只能回到 endpoints 列表的 ⋯ 菜单）；点两次确认，防误删。
+    VerticalLayout {
+        spacing: 0px;
+        for p in AgentsUi.providers: VerticalLayout {
+            if p.id == root.card.id: row := HorizontalLayout {
+                property <bool> confirm: false;
+                spacing: 10px;
+                alignment: end;
+                if row.confirm: Text {
+                    text: @tr("Remove {0}? Its key and settings are deleted.", root.card.name);
+                    font-family: AgLook.font;
+                    font-size: 13px + Theme.fs-delta;
+                    color: AgLook.muted;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if row.confirm: AgButton {
+                    text: @tr("Cancel");
+                    variant: "ghost";
+                    clicked => { row.confirm = false; }
+                }
+                AgButton {
+                    text: row.confirm ? @tr("Remove") : @tr("Remove provider");
+                    variant: "danger";
+                    clicked => {
+                        if row.confirm {
+                            AgentsUi.remove-provider(p.id);
+                            AgentsUi.close-view();
+                        } else {
+                            row.confirm = true;
+                        }
+                    }
+                }
+            }
+        }
     }
 }

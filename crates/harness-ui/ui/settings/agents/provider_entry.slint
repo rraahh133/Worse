@@ -233,7 +233,8 @@ export component CustomApiEntryCard inherits Rectangle {
                 background: AgLook.surface-hi;
                 border-width: 1px;
                 border-color: #323742;
-                Icon { x: 9px; y: 9px; source: Icons.cable; size: 18px; tint: SetLook.accent; }
+                // 修复：Icon 没有固定高度时会被拉到 36px，图像掉到左下角；显式给高度。
+                Icon { x: 9px; y: 9px; height: 18px; source: Icons.cable; size: 18px; tint: SetLook.accent; }
             }
         }
         VerticalLayout {
@@ -280,22 +281,15 @@ export component CustomApiEntryCard inherits Rectangle {
                 }
             }
         }
-        HorizontalLayout {
-            spacing: 6px;
-            alignment: center;
-            Text {
-                text: @tr("Configure");
-                font-family: AgLook.font;
-                font-size: 14px + Theme.fs-delta;
-                font-weight: 600;
-                color: ta.has-hover ? AgLook.fg : AgLook.fg-sub;
-                vertical-alignment: center;
-                accessible-role: none;
-            }
-            VerticalLayout {
-                alignment: center;
-                Icon { source: Icons.chevron-right; size: 14px; tint: ta.has-hover ? SetLook.fg : SetLook.muted; }
-            }
+        // 与上方 "Browse ›" 同样式：文字自带 ›，右边缘对齐。
+        Text {
+            text: @tr("Configure ›");
+            font-family: AgLook.font;
+            font-size: 14px + Theme.fs-delta;
+            font-weight: 600;
+            color: ta.has-hover ? AgLook.fg : AgLook.fg-sub;
+            vertical-alignment: center;
+            accessible-role: none;
         }
     }
 }

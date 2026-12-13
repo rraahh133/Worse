@@ -222,10 +222,12 @@ export component ProviderCard inherits VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
                 spacing: 4px;
+                // 整理：以前名称、模型和每行都一样的 "Custom · OpenAI-compatible" 挤在一行，名称被截成 "Su…"；
+                // 现在第一行只放名称（Command Code 才加标签），第二行放 模型 · 端点，右侧只留状态。
                 HorizontalLayout {
                     spacing: 8px;
-                    alignment: start;
                     Text {
+                        horizontal-stretch: 1;
                         text: root.p.label;
                         font-family: SetLook.font;
                         font-size: SetLook.t-md;
@@ -234,15 +236,7 @@ export component ProviderCard inherits VerticalLayout {
                         vertical-alignment: center;
                         overflow: elide;
                     }
-                    if root.p.kind != "command-code" && root.p.model != "": Text {
-                        text: root.p.model;
-                        font-family: SetLook.mono;
-                        font-size: SetLook.t-xs;
-                        color: SetLook.fg-nav;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    Rectangle {
+                    if root.p.kind == "command-code": Rectangle {
                         height: 20px;
                         y: (parent.height - self.height) / 2;
                         border-radius: SetLook.r-xs;
@@ -251,7 +245,7 @@ export component ProviderCard inherits VerticalLayout {
                             padding-left: 8px;
                             padding-right: 8px;
                             Text {
-                                text: root.p.kind == "command-code" ? @tr("Command Code key") : @tr("Custom · OpenAI-compatible");
+                                text: @tr("Command Code key");
                                 font-family: SetLook.font;
                                 font-size: 11px + Theme.fs-delta;
                                 color: SetLook.muted;
@@ -260,28 +254,38 @@ export component ProviderCard inherits VerticalLayout {
                         }
                     }
                 }
-                Text {
-                    text: root.p.kind == "command-code" ? @tr("Round-robin key for command-code acp") : root.p.endpoint;
-                    font-family: SetLook.mono;
-                    font-size: SetLook.t-xs;
-                    color: SetLook.muted;
-                    overflow: elide;
+                HorizontalLayout {
+                    spacing: 6px;
+                    if root.p.kind != "command-code" && root.p.model != "": Text {
+                        max-width: 220px;
+                        text: root.p.model;
+                        font-family: SetLook.mono;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.fg-nav;
+                        overflow: elide;
+                    }
+                    if root.p.kind != "command-code" && root.p.model != "": Text {
+                        text: "·";
+                        font-size: SetLook.t-xs;
+                        color: SetLook.muted;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.p.kind == "command-code" ? @tr("Round-robin key for command-code acp") : root.p.endpoint;
+                        font-family: SetLook.mono;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.muted;
+                        overflow: elide;
+                    }
                 }
             }
             HorizontalLayout {
-                spacing: 12px;
+                spacing: 8px;
                 alignment: end;
-                Text {
-                    text: root.p.has-key ? "key ••••" : @tr("no key");
-                    font-family: SetLook.mono;
-                    font-size: SetLook.t-xs;
-                    color: SetLook.muted;
-                    vertical-alignment: center;
-                }
                 VerticalLayout {
                     alignment: center;
                     Rectangle {
-                        width: 116px;
+                        min-width: 64px;
                         height: 24px;
                         border-radius: SetLook.r-sm;
                         background: root.st-bg;
@@ -303,7 +307,6 @@ export component ProviderCard inherits VerticalLayout {
                                 font-weight: 600;
                                 color: root.st-fg;
                                 vertical-alignment: center;
-                                overflow: elide;
                             }
                         }
                     }

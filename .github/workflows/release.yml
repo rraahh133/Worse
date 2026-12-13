@@ -166,12 +166,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" dist/Worse-Harness-linux-x64.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
 
-  macos:
+  # 修复：两个架构在同一个 job 里串行编译，arm64 就要 ~100 分钟，x86_64 超过 150 分钟上限被取消。
+  # 现在两个架构并行各跑一个 job，并像 Linux 一样关闭 harness-ui 优化、codegen-units=16 来缩短编译。
+  macos-build:
     needs: release
     if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.platforms == 'all' || contains(github.event.inputs.platforms, 'macos') }}
     runs-on: ${{ github.event.inputs.macos_runner || 'macos-15' }}
-    # Two release builds (arm64 + x86_64) run back to back, ~50 min each.
     timeout-minutes: 150
+    strategy:
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -180,15 +184,38 @@ jobs:
       - name: Toolchain
         run: |
           rustup update stable
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustup target add ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
 
-      - name: Build arm64
-        run: cargo build -p harness-slint --release --target aarch64-apple-darwin
+      - name: Build
+        env:
+          CARGO_INCREMENTAL: "0"
+        run: >-
+          cargo build -p harness-slint --release --target ${{ matrix.target }}
+          --config 'profile.release.package.harness-ui.opt-level=0'
+          --config 'profile.release.codegen-units=16'
 
-      - name: Build x86_64
-        run: cargo build -p harness-slint --release --target x86_64-apple-darwin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harness-slint-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/harness-slint
+
+  macos:
+    needs: macos-build
+    runs-on: ${{ github.event.inputs.macos_runner || 'macos-15' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: harness-slint-*
+          path: target/bins
 
       - name: Bundle
         run: |
@@ -197,8 +224,8 @@ jobs:
           app=dist/Harness.app
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           lipo -create \
-            target/aarch64-apple-darwin/release/harness-slint \
-            target/x86_64-apple-darwin/release/harness-slint \
+            target/bins/harness-slint-aarch64-apple-darwin/harness-slint \
+            target/bins/harness-slint-x86_64-apple-darwin/harness-slint \
             -output "$app/Contents/MacOS/harness-slint"
           chmod +x "$app/Contents/MacOS/harness-slint"
           # App icon for Finder, Spotlight and Launchpad.

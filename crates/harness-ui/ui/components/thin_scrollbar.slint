@@ -12,7 +12,12 @@ export component ThinScrollbar inherits Rectangle {
     /// The user dragged or clicked the bar (lists use it like a `ListView` / `ScrollView` `scrolled`).
     callback scrolled();
     property <length> max-scroll: max(1px, root.content-height - root.visible-height);
-    property <length> thumb-h: max(32px, root.height * root.visible-height / max(1px, root.content-height));
+    // 修复：聊天列表是虚拟化的，content-height 只是估算，拖动时行被测量、更早消息被加载都会让它变化；以前按
+    // “起点 content-y + 位移 × 当前比例” 计算，比例每次都变，滑块脱离指针、来回乱跳。现在拖动时滑块直接跟随指针
+    // （按轨道比例换算 content-y），并在按住期间冻结滑块高度。
+    property <length> natural-h: max(32px, root.height * root.visible-height / max(1px, root.content-height));
+    property <length> frozen-h: 32px;
+    property <length> thumb-h: ta.pressed ? root.frozen-h : root.natural-h;
     property <length> travel: max(1px, root.height - root.thumb-h);
     property <length> thumb-y: root.travel * max(0, min(1, -root.content-y / root.max-scroll));
     property <bool> hot: ta.has-hover || ta.pressed;
@@ -20,21 +25,29 @@ export component ThinScrollbar inherits Rectangle {
     visible: root.content-height > root.visible-height + 1px;
 
     ta := TouchArea {
-        property <length> start;
+        // Pointer offset inside the thumb where it was grabbed.
+        property <length> grab;
         mouse-cursor: default;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.frozen-h = root.natural-h;
+            }
+        }
         changed pressed => {
             if self.pressed {
-                // 点在滑块外：先把滑块中心移到点击处，再从这里开始拖动。
+                // 点在滑块外：滑块中心移到点击处，再从这里开始拖动。
                 if self.pressed-y < root.thumb-y || self.pressed-y > root.thumb-y + root.thumb-h {
-                    root.content-y = -root.max-scroll * max(0, min(1, (self.pressed-y - root.thumb-h / 2) / root.travel));
+                    self.grab = root.thumb-h / 2;
+                    root.content-y = -root.max-scroll * max(0, min(1, (self.pressed-y - self.grab) / root.travel));
+                } else {
+                    self.grab = self.pressed-y - root.thumb-y;
                 }
-                self.start = root.content-y;
                 root.scrolled();
             }
         }
         moved => {
             if self.pressed {
-                root.content-y = max(-root.max-scroll, min(0px, self.start - (self.mouse-y - self.pressed-y) * root.max-scroll / root.travel));
+                root.content-y = -root.max-scroll * max(0, min(1, (self.mouse-y - self.grab) / root.travel));
                 root.scrolled();
             }
         }

@@ -5,6 +5,7 @@ import { AgentsUi } from "../globals.slint";
 import { SetLook } from "../look.slint";
 import { SetButton } from "../parts.slint";
 import { FallbackRow } from "./types.slint";
+import { AgLook } from "./ui_parts.slint";
 
 export component RowMoveBtn inherits Rectangle {
     in property <image> icon;
@@ -197,10 +198,12 @@ export component CustomApiEntryCard inherits Rectangle {
         : root.fallback.length == 2 ? @tr("Fallback: {0} → {1}", root.fallback[0].name, root.fallback[1].name)
         : root.fallback.length == 1 ? @tr("Fallback: {0}", root.fallback[0].name)
         : @tr("No fallback agents enabled");
-    border-radius: SetLook.r-md;
-    background: ta.has-hover ? SetLook.surface-high : SetLook.surface-mid;
+    // 修复：这张卡片以前用另一套尺寸（40px 图标、16/20 内边距、不同字号和底色），和上面 "More agents" 卡片的图标、文字对不齐；
+    // 现在用同一套外观（AgLook、36px 图标、20px 左内边距、14px 间距、15/14px 字号）。
+    border-radius: 16px;
+    background: ta.has-hover ? AgLook.surface-hi : AgLook.surface;
     border-width: fs.has-focus ? 2px : 1px;
-    border-color: fs.has-focus ? SetLook.accent : SetLook.hairline-strong;
+    border-color: fs.has-focus ? AgLook.accent : AgLook.border;
     animate background, border-color { duration: SetLook.dur; }
     accessible-role: button;
     accessible-label: @tr("Custom API endpoints & fallback order");
@@ -216,42 +219,42 @@ export component CustomApiEntryCard inherits Rectangle {
         clicked => { root.open(); }
     }
     HorizontalLayout {
-        padding-top: 16px;
-        padding-bottom: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
         padding-left: 20px;
         padding-right: 20px;
-        spacing: 16px;
+        spacing: 14px;
         VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 40px;
-                height: 40px;
-                border-radius: SetLook.r-sm;
-                background: SetLook.surface-high;
+                width: 36px;
+                height: 36px;
+                border-radius: 10px;
+                background: AgLook.surface-hi;
                 border-width: 1px;
-                border-color: SetLook.hairline;
-                Icon { x: 11px; y: 11px; source: Icons.cable; size: 18px; tint: SetLook.accent; }
+                border-color: #323742;
+                Icon { x: 9px; y: 9px; source: Icons.cable; size: 18px; tint: SetLook.accent; }
             }
         }
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 4px;
+            spacing: 2px;
             Text {
                 text: @tr("Custom API endpoints & fallback order");
-                font-family: SetLook.font;
-                font-size: SetLook.t-md;
+                font-family: AgLook.font;
+                font-size: 15px + Theme.fs-delta;
                 font-weight: 600;
-                color: SetLook.fg;
+                color: AgLook.fg;
                 overflow: elide;
                 accessible-role: none;
             }
             Text {
                 text: @tr("Connect OpenAI-compatible models or set which agent takes over at a limit.");
-                font-family: SetLook.font;
-                font-size: SetLook.t-xs;
-                color: SetLook.muted;
-                wrap: word-wrap;
+                font-family: AgLook.font;
+                font-size: 14px + Theme.fs-delta;
+                color: AgLook.muted;
+                overflow: elide;
                 accessible-role: none;
             }
             HorizontalLayout {
@@ -269,8 +272,8 @@ export component CustomApiEntryCard inherits Rectangle {
                 }
                 Text {
                     text: root.ep-summary + " · " + root.fb-summary;
-                    font-family: SetLook.mono;
-                    font-size: SetLook.t-xs;
+                    font-family: AgLook.font;
+                    font-size: 13px + Theme.fs-delta;
                     color: SetLook.fg-nav;
                     overflow: elide;
                     accessible-role: none;
@@ -282,10 +285,10 @@ export component CustomApiEntryCard inherits Rectangle {
             alignment: center;
             Text {
                 text: @tr("Configure");
-                font-family: SetLook.font;
-                font-size: SetLook.t-sm;
+                font-family: AgLook.font;
+                font-size: 14px + Theme.fs-delta;
                 font-weight: 600;
-                color: ta.has-hover ? SetLook.fg : SetLook.fg-nav;
+                color: ta.has-hover ? AgLook.fg : AgLook.fg-sub;
                 vertical-alignment: center;
                 accessible-role: none;
             }

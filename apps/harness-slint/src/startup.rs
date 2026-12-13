@@ -292,6 +292,7 @@ pub(super) fn helper_mode() -> Option<ExitCode> {
         helpers::FLAG_DELEGATE => Some(helpers::run_delegate_mcp()),
         helpers::FLAG_TOOL_GATEWAY => Some(helpers::run_tool_gateway()),
         helpers::FLAG_CONNECTOR_MCP => Some(helpers::run_connector_mcp(args)),
+        helpers::FLAG_FIGCRAFT_MCP => Some(harness_agent_hub::figcraft_proxy::run(args)),
         helpers::FLAG_API_AGENT => Some(harness_api_agent::run()),
         helpers::FLAG_COMPUTER_MCP => Some(computer_mcp::run()),
         helpers::FLAG_BROWSER_MCP => Some(harness_browser::run_mcp()),

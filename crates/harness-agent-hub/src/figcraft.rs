@@ -2,8 +2,8 @@
 //!
 //! Owner of `<home>/plugins/figcraft.json` (`{"cli": "<…>/figcraft-cli.exe", "port": 7979}`). Agents talk to
 //! `figcraft-cli mcp --attach PORT`; the user watches the work in the FigCraft window, which must already listen on
-//! that port (`figcraft --control PORT`, started from the folder of the CLI). The hub starts the window before it
-//! hands the server to an agent, so the CLI never fails with "can't reach the FigCraft app".
+//! that port (`figcraft --control PORT`, started from the folder of the CLI). The window opens on the agent's first
+//! FigCraft tool call (`figcraft_proxy`), not when a conversation starts.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -163,12 +163,32 @@ pub fn args(setup: &Setup, cwd: &str) -> Vec<String> {
     }
 }
 
-/// ACP entry of the FigCraft server for a new session in `cwd`. Live mode starts the FigCraft window first when it
-/// is not open; headless mode needs no window.
-pub async fn mcp_server(home: &Path, cwd: &str) -> Option<Value> {
+/// ACP entry of the FigCraft server for a new session in `cwd`. Live mode goes through Harness's lazy proxy
+/// ([`crate::figcraft_proxy`]), which opens the FigCraft window only when the agent first calls a FigCraft tool;
+/// headless mode needs no window.
+pub async fn mcp_server(
+    home: &Path,
+    cwd: &str,
+    launch: &crate::helpers::HelperLaunch,
+) -> Option<Value> {
     let setup = active(home).await?;
     if !setup.headless {
-        if let Err(error) = ensure_app(&setup).await {
+        if let crate::helpers::HelperLaunch::SelfExe { program } = launch {
+            return Some(json!({
+                "name": SERVER,
+                "command": program.to_string_lossy(),
+                "args": [
+                    crate::helpers::FLAG_FIGCRAFT_MCP,
+                    setup.cli.to_string_lossy(),
+                    setup.port.to_string(),
+                    cwd,
+                ],
+                "env": []
+            }));
+        }
+        // 开发构建（独立二进制）没有代理模式：沿用旧行为，先打开窗口。
+        let started = setup.clone();
+        if let Ok(Err(error)) = tokio::task::spawn_blocking(move || start_app(&started)).await {
             tracing::warn!(%error, "FigCraft window not started");
         }
     }
@@ -180,20 +200,21 @@ pub async fn mcp_server(home: &Path, cwd: &str) -> Option<Value> {
     }))
 }
 
-async fn listening(port: u16) -> bool {
-    let connect = tokio::net::TcpStream::connect(("127.0.0.1", port));
-    matches!(
-        tokio::time::timeout(Duration::from_millis(400), connect).await,
-        Ok(Ok(_))
-    )
+fn listening(port: u16) -> bool {
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(400)).is_ok()
 }
 
 /// Starts `figcraft --control PORT` (detached, in the CLI's folder) unless something already listens on the port,
-/// then waits for the port. One start at a time, so parallel sessions open one window.
-async fn ensure_app(setup: &Setup) -> Result<(), String> {
-    static STARTING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-    let _guard = STARTING.lock().await;
-    if listening(setup.port).await {
+/// then waits for the port. One start at a time per process, so parallel sessions open one window.
+///
+/// # Errors
+///
+/// The app cannot be started or does not open its port in time.
+pub fn start_app(setup: &Setup) -> Result<(), String> {
+    static STARTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = STARTING.lock();
+    if listening(setup.port) {
         return Ok(());
     }
     let app = setup.app();
@@ -216,12 +237,12 @@ async fn ensure_app(setup: &Setup) -> Result<(), String> {
     command
         .spawn()
         .map_err(|e| format!("{}: {e}", app.display()))?;
-    let deadline = tokio::time::Instant::now() + START_WAIT;
-    while tokio::time::Instant::now() < deadline {
-        if listening(setup.port).await {
+    let deadline = std::time::Instant::now() + START_WAIT;
+    while std::time::Instant::now() < deadline {
+        if listening(setup.port) {
             return Ok(());
         }
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        std::thread::sleep(Duration::from_millis(300));
     }
     Err(format!(
         "FigCraft did not open port {} within {}s",

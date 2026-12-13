@@ -36,6 +36,7 @@ mod error;
 mod factcheck;
 mod failure;
 pub mod figcraft;
+pub mod figcraft_proxy;
 mod files;
 mod gh;
 pub mod graphify;

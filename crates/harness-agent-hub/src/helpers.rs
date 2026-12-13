@@ -28,6 +28,8 @@ pub const FLAG_BROWSER_MCP: &str = "--browser-mcp";
 pub const FLAG_TOOL_GATEWAY: &str = "--tool-gateway";
 /// Mode flag of a connector bridge (`<exe> --connector-mcp <id>`, `docs/plans/connectors.md`).
 pub const FLAG_CONNECTOR_MCP: &str = harness_connectors::FLAG_CONNECTOR_MCP;
+/// Mode flag of the lazy FigCraft proxy (`<exe> --figcraft-mcp <cli> <port> <cwd>`, `figcraft_proxy`).
+pub const FLAG_FIGCRAFT_MCP: &str = "--figcraft-mcp";
 
 /// A helper process Harness starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

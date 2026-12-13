@@ -269,8 +269,9 @@ impl HubCtx {
             &self.config.helpers.args(connector),
         )
         .await;
-        // FigCraft 插件：先打开用户可见的 FigCraft 窗口，再让 agent 以 --attach 连接它。
-        let figcraft = crate::figcraft::mcp_server(&self.config.home, cwd).await;
+        // FigCraft 插件：经 Harness 代理启动，第一次调用 FigCraft 工具时才打开窗口。
+        let figcraft =
+            crate::figcraft::mcp_server(&self.config.home, cwd, &self.config.helpers).await;
         match harness_agent_config::overlay::servers(&self.config.home, agent.as_str()).await {
             Ok(mut extra) => {
                 if figcraft.is_some() {

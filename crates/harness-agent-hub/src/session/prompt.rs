@@ -5,6 +5,10 @@ use super::{
     AgentId, ContextTurn, MemoryTarget, SessionActor, ToolContent, TurnId, TurnView, Value,
 };
 
+/// Reply text of an earlier turn that was stopped before it wrote anything (its tool calls still count).
+const NO_REPLY: &str =
+    "(no written reply: the turn was stopped; its tool calls below show the work done)";
+
 impl SessionActor {
     #[allow(clippy::too_many_lines)]
     pub(super) async fn prompt_blocks(
@@ -24,7 +28,15 @@ impl SessionActor {
         let earlier = |include: &dyn Fn(&TurnView) -> bool| -> Vec<ContextTurn> {
             self.turns
                 .iter()
-                .filter(|t| t.seq < seq && !t.assistant_text.is_empty() && include(t))
+                // 修复：被停止（cancelled）的轮次常常只有工具调用、没有文字回复；以前因 assistant_text 为空被整轮丢掉，
+                // 换 agent（如 agy → DeepSeek）后新 agent 收不到任何历史，连最初的需求都不知道。现在保留这些轮次。
+                .filter(|t| {
+                    t.seq < seq
+                        && (!t.assistant_text.is_empty()
+                            || !t.tool_calls.is_empty()
+                            || !t.user_text.trim().is_empty())
+                        && include(t)
+                })
                 .map(|t| ContextTurn {
                     seq: t.seq,
                     agent: t
@@ -32,7 +44,11 @@ impl SessionActor {
                         .as_ref()
                         .map_or_else(String::new, |a| self.ctx.display_name(a)),
                     user: queue::user_with_steers(t),
-                    assistant: t.assistant_text.clone(),
+                    assistant: if t.assistant_text.trim().is_empty() {
+                        NO_REPLY.to_owned()
+                    } else {
+                        t.assistant_text.clone()
+                    },
                     tools: tool_digests(&t.tool_calls),
                 })
                 .collect()

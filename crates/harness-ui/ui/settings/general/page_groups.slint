@@ -59,20 +59,6 @@ export component BasicsGroup inherits Group {
     SettingRow {
         flush: true;
         stacked: root.stacked;
-        title: @tr("Live update channel");
-        description: @tr("Nightly gets every new Windows build as soon as it is made.");
-        SegmentedControl {
-            label: @tr("Live update channel");
-            options: [{ id: "stable", label: @tr("Stable") }, { id: "nightly", label: @tr("Nightly") }];
-            current: SettingsUi.get-bool("updates.previewChannel", SettingsUi.rev) ? "nightly" : "stable";
-            select(id) => {
-                SettingsUi.set-bool("updates.previewChannel", id == "nightly");
-            }
-        }
-    }
-    SettingRow {
-        flush: true;
-        stacked: root.stacked;
         title: root.update-ready ? @tr("New build ready · v{0}", root.version) : @tr("Up to date · v{0}", root.version);
         description: root.update-ready ? @tr("Downloaded in the background. Restart to apply.") : @tr("New builds download in the background.");
         HorizontalLayout {

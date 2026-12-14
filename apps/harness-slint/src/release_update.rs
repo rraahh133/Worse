@@ -1,11 +1,8 @@
 //! Release update: checks the newest GitHub release, downloads the build for this platform in the background,
-//! replaces the installed executable and raises `update-ready` so the UI offers a restart. With the Nightly
-//! channel on (Windows x64 only) the rolling `nightly` prerelease is used instead (`nightly.rs`).
-
-mod nightly;
+//! replaces the installed executable and raises `update-ready` so the UI offers a restart.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::Duration;
 
 const LATEST_URL: &str = "https://api.github.com/repos/rraahh133/Worse/releases/latest";
@@ -81,10 +78,7 @@ fn marker() -> PathBuf {
         .join("release-installed.txt")
 }
 
-pub fn watch(
-    window: slint::Weak<crate::ui::AppWindow>,
-    store: Arc<harness_settings::SettingsStore>,
-) {
+pub fn watch(window: slint::Weak<crate::ui::AppWindow>) {
     if std::env::var_os(NO_UPDATE_ENV).is_some_and(|v| !v.is_empty())
         || std::env::var_os("HARNESS_UI_CORE").is_some_and(|v| !v.is_empty())
         || cfg!(feature = "automation")
@@ -110,16 +104,8 @@ pub fn watch(
             };
             std::thread::sleep(FIRST_CHECK);
             loop {
-                // 设置页的 Nightly 开关：每次检查时读取，切换后下一轮生效。
-                // 修复：Nightly 用户以前收不到更新的稳定版；夜间版无更新时再查稳定版（只升不降）。
-                let result = if store.snapshot().updates.preview_channel {
-                    match runtime.block_on(nightly::check(&target)) {
-                        Ok(false) => runtime.block_on(check(&package, &target)),
-                        other => other,
-                    }
-                } else {
-                    runtime.block_on(check(&package, &target))
-                };
+                // 已移除 Nightly 通道：所有用户都只走正式 Release。
+                let result = runtime.block_on(check(&package, &target));
                 match result {
                     Ok(true) => {
                         let weak = window.clone();
@@ -342,7 +328,7 @@ fn install(
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755));
     }
-    let moved = nightly::free_running_exe(target)?;
+    let moved = free_running_exe(target)?;
     if let Err(error) = std::fs::rename(&staged, target) {
         let _ = std::fs::remove_file(&staged);
         if let Some(old) = moved {
@@ -354,6 +340,25 @@ fn install(
     let _ = std::fs::write(marker(), tag);
     remember(target);
     Ok(())
+}
+
+/// Moves the running installed exe aside to `<exe>.old` (Windows lets a running exe be renamed, not
+/// overwritten); `cleanup_replaced_exe` deletes it on the next start. Portable installs run from a shadow copy,
+/// so their exe is free.
+fn free_running_exe(target: &Path) -> Result<Option<PathBuf>, String> {
+    #[cfg(windows)]
+    if crate::install::is_installed() {
+        if let Some(name) = target.file_name() {
+            let mut old = name.to_os_string();
+            old.push(".old");
+            let old = target.with_file_name(old);
+            let _ = std::fs::remove_file(&old);
+            std::fs::rename(target, &old).map_err(|e| format!("{}: {e}", target.display()))?;
+            return Ok(Some(old));
+        }
+    }
+    let _ = target;
+    Ok(None)
 }
 
 #[cfg(test)]

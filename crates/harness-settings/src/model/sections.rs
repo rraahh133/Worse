@@ -28,7 +28,8 @@ impl Default for NotificationSettings {
     }
 }
 
-/// Update channel.
+/// Update settings. `preview_channel` is no longer read (the Nightly channel was removed); kept so old
+/// settings.json files load unchanged.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UpdateSettings {

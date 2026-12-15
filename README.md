@@ -10,24 +10,33 @@
   <a href="https://github.com/rraahh133/Worse/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/rraahh133/Worse/total?style=flat-square&labelColor=08090a&color=f4f4f5"></a>
 </p>
 
-# Worse Harness: a desktop GUI for Claude Code, Codex and other AI coding agents
+<h1 align="center">Every coding agent. One window. No waiting on limits.</h1>
 
-**Run Claude Code, Codex, Antigravity and any OpenAI-compatible coding agent side by side in one native
-desktop app.** Worse Harness (Harness for short) runs the coding agents you already use (Claude Code,
-Codex, Antigravity, Command Code, a Hermes gateway, or any OpenAI-compatible model such as DeepSeek) in
-one fast Rust app, keeps every conversation in one place, and moves work to another agent when one of
-them hits its usage limit.
+<p align="center">
+  <b>Worse Harness</b> runs Claude Code, Codex, Antigravity, Command Code and any OpenAI-compatible model<br>
+  side by side in one native Rust app, hands a session to the next agent when one hits its usage limit,<br>
+  and lets agents delegate work to each other while you watch.
+</p>
 
 <p align="center">
   <a href="https://github.com/rraahh133/Worse/releases/latest/download/Worse-Harness-windows-x64-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%20x64-c8f04a?style=for-the-badge&labelColor=08090a"></a>
   <a href="https://github.com/rraahh133/Worse/releases/latest/download/Worse-Harness-macos-universal.dmg"><img alt="Download for macOS" src="https://img.shields.io/badge/Download-macOS-f4f4f5?style=for-the-badge&labelColor=08090a"></a>
   <a href="https://github.com/rraahh133/Worse/releases/latest/download/Worse-Harness-linux-x64.tar.gz"><img alt="Download for Linux" src="https://img.shields.io/badge/Download-Linux%20x64-f4f4f5?style=for-the-badge&labelColor=08090a"></a>
-  <br><sub><a href="https://rraahh133.github.io/Worse/">Website</a> · <a href="#why-not-just-use-the-cli">Why not just use the CLI?</a> · <a href="https://github.com/rraahh133/Worse/discussions">Discussions</a></sub>
+  <br><sub><a href="https://rraahh133.github.io/Worse/">Website</a> · <a href="#showcase">Showcase</a> · <a href="#why-not-just-use-the-cli">Why not just use the CLI?</a> · <a href="https://github.com/rraahh133/Worse/discussions">Discussions</a></sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home-dark.webp" alt="Harness on an empty session: the block wordmark, the ASCII bunny and four starters" width="100%">
+  <img src="docs/screenshots/hero-blackhole.webp" alt="A session over a black hole wallpaper: the plan, a code block, the team of subagents and the side panel, all on frosted glass" width="100%">
 </p>
+
+<table>
+  <tr>
+    <td align="center" width="25%"><b>🔀 Failover</b><br><sub>A limit hit moves the session to the next agent or account, transcript intact.</sub></td>
+    <td align="center" width="25%"><b>🧩 Widget grid</b><br><sub>Chats, live code, terminal, git, browser: drag them where you want.</sub></td>
+    <td align="center" width="25%"><b>🎼 Orchestra</b><br><sub>Agents spawn subagents; you see the whole team as a live diagram.</sub></td>
+    <td align="center" width="25%"><b>🌌 Live wallpapers</b><br><sub>Pictures, GIFs or looping videos behind frosted-glass panes.</sub></td>
+  </tr>
+</table>
 
 <a href="https://slint.dev"><img src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg" alt="Made with Slint" height="44"></a>
 
@@ -39,71 +48,81 @@ them hits its usage limit.
 
 ## Contents
 
-- [Screenshots](#screenshots)
+- [Showcase](#showcase)
 - [Concept](#concept)
 - [Why not just use the CLI?](#why-not-just-use-the-cli)
 - [Features](#features)
-- [How it works](#how-it-works)
 - [Supported agents](#supported-agents)
-- [Platforms](#platforms)
 - [Getting started](#getting-started)
 - [Remote access from your phone](#remote-access-from-your-phone)
+- [How it works](#how-it-works)
 - [Configuration and data](#configuration-and-data)
-- [Project layout](#project-layout)
 - [Development](#development)
-- [Design principles](#design-principles)
 - [Credits](#credits)
 - [License](#license)
 
 ---
 
-## Screenshots
+## Showcase
+
+### Your desk, your layout
 
 <p align="center">
-  <img src="docs/screenshots/home-anim.gif" alt="The empty session in motion: the lit letter walks through the wordmark and the bunny flicks an ear" width="760"><br>
-  <sub>In motion: the lit letter walks through the wordmark, the dither field shimmers, the bunny flicks an ear.</sub>
+  <img src="docs/screenshots/widgets-grid.webp" alt="The widget grid: sessions, the chat, a terminal and the overview with running subagents, each a glass widget over a monochrome wallpaper" width="100%">
 </p>
+
+Switch from the classic three-pane window to a **widget grid**: sessions, chat, live code, terminal, git,
+files, overview, work documents and Harness's own **browser** are widgets you drag by their header and
+resize on a 12×12 grid. Pin **extra chat widgets** to other sessions and follow several agents at once;
+drop a subagent card on a chat widget to watch it there. Presets (Classic, IDE, Studio, Code focus) are
+one click away in the top bar.
+
+### A wallpaper engine, not just a background
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/chat-dark.webp" alt="A session: flat tool rows, a code block and the floating glass composer"><br><sub>A session: tool calls as flat rows, replies as plain text, the composer on glass.</sub></td>
-    <td width="50%"><img src="docs/screenshots/chat-panel-dark.webp" alt="The same session with the side panel open"><br><sub>Side panel open: overview, git, terminal and files beside the chat.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/home-light.webp" alt="The empty session in the light theme"><br><sub>Light theme: paper instead of near-black, ink instead of white.</sub></td>
-    <td width="50%"><img src="docs/screenshots/settings-dark.webp" alt="Settings, General page"><br><sub>Settings open as a dialog over the session.</sub></td>
+    <td width="50%"><img src="docs/screenshots/home-blackhole.webp" alt="The empty session over a black hole wallpaper"></td>
+    <td width="50%"><img src="docs/screenshots/appearance-wallpaper.webp" alt="Appearance settings: theme, accent colour, font, density and the wallpaper card with blur"></td>
   </tr>
 </table>
 
-**Watching the agents work**
+Pick a picture, an animated GIF/WebP or a **looping video** (MP4, WebM, MOV, MKV, …). Videos play like
+a wallpaper engine: on Windows they are decoded on the GPU through Media Foundation at their own frame
+rate (up to 30 fps), elsewhere through ffmpeg. Blur and dim are sliders, the panes turn into frosted
+glass, and playback rests while the window is in the background. Accent colour, fonts, density, ten
+"thinking" animations and five unicode fields (Dither, Rain, Stars, Circuit, none) finish the look.
+
+### Orchestra: the team on one canvas
+
+<p align="center">
+  <img src="docs/screenshots/orchestra-diagram.webp" alt="Orchestra: two orchestrator sessions with their subagents as cards, progress bars, a subagent waiting for approval and the detail pane" width="100%">
+</p>
+
+Any agent can delegate: Claude Code hands routine edits to DeepSeek, Codex runs the tests, and the
+**Orchestra** draws who works for whom, live: progress, the step in flight, who waits for your approval.
+Message or stop a subagent from its card and set how many run at once. In PRD mode the agent writes a
+plan as phases and task cards, and the **PRD** page shows their status live while the team works.
+
+### Watch the agents work
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/live-code-dark.webp" alt="The Live tab follows the file the agent is about to change; the chat shows the changed lines under each edit"><br><sub>Live code: the side pane follows the file the agent reads or edits and marks the lines; each edit shows its first changed lines in the chat.</sub></td>
-    <td width="50%"><img src="docs/screenshots/screen-live-dark.webp" alt="The Screen view: the agent's last screenshot with its named pointer and a list of its actions"><br><sub>Computer use: the screen the agent sees, its pointer with its name on it, and what it clicked, typed and pressed.</sub></td>
+    <td width="50%"><img src="docs/screenshots/live-code-dark.webp" alt="The Live tab follows the file the agent is about to change; the chat shows the changed lines under each edit"><br><sub><b>Live code</b>: the side pane follows the file the agent reads or edits and marks the lines.</sub></td>
+    <td width="50%"><img src="docs/screenshots/screen-live-dark.webp" alt="The Screen view: the agent's last screenshot with its named pointer and a list of its actions"><br><sub><b>Computer use</b>: the screen the agent sees, its named pointer, and what it clicked and typed.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/team-dark.webp" alt="The team strip: one lane per subagent with its current step and the steps before"><br><sub>Team: one lane per subagent with the step in progress, the steps before it, and who waits for an approval.</sub></td>
-    <td width="50%"><img src="docs/screenshots/wallpaper-dark.webp" alt="A wallpaper behind the window with frosted glass panels and the dither field on top"><br><sub>Your own background: a picture or an animated GIF, blurred and dimmed to taste; the panes turn into frosted glass.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/appearance-dark.webp" alt="Appearance settings: thinking animations and background choices"><br><sub>Appearance: ten "thinking" animations and five unicode fields, each previewed in motion.</sub></td>
-    <td width="50%"><img src="docs/screenshots/command-code-keys-dark.webp" alt="The provider dialog with the Command Code keys preset"><br><sub>Several Command Code API keys: sessions take them in turn, and a key at its limit is skipped.</sub></td>
+    <td width="50%"><img src="docs/screenshots/agents-settings.webp" alt="Agents settings: installed agents with their state, more agents to set up and custom API endpoints"><br><sub><b>Agents</b>: every CLI and API endpoint in one list, with login state and the fallback order.</sub></td>
+    <td width="50%"><img src="docs/screenshots/remote-phone.webp" alt="The phone client: pairing screen and a session"><br><sub><b>Phone</b>: pair once, then follow and steer sessions from anywhere.</sub></td>
   </tr>
 </table>
 
-<p align="center">
-  <img src="docs/screenshots/remote-phone.webp" alt="The phone client: pairing screen and a session" width="520"><br>
-  <sub>The phone client served by Harness: pair once, then follow and steer sessions from your phone.</sub>
-</p>
-
-The look is monochrome on purpose: near-black, white primary actions, grey hairlines, glass panes with a
-light rim, and one small accent. The texture is type: a dither field of `# % * :` behind the chat, a block
-wordmark whose lit letter walks through the name, and glyph spinners (`░▒▓█`) instead of rotating icons.
-With reduced motion on, the art stays and the animation stops.
+The look is monochrome on purpose: near-black, white primary actions, glass panes with a light rim and
+one small accent. The texture is type: a dither field of `# % * :` behind the chat, a block wordmark
+whose lit letter walks through the name, and glyph spinners (`░▒▓█`) instead of rotating icons. With
+reduced motion on, the art stays and the animation stops.
 
 <p align="center">
-  <img src="docs/brand/mascot-hero.svg" alt="The Worse Harness bunny, unimpressed by a carrot on a stick" width="170"><br>
+  <img src="docs/brand/mascot-hero.svg" alt="The Worse Harness bunny, unimpressed by a carrot on a stick" width="150"><br>
   <sub>The mascot: a deadpan bunny in a hi-vis harness. In the app it lives as <code>( -.-)</code> and naps in empty lists.</sub>
 </p>
 
@@ -201,8 +220,9 @@ between agents, hit limits, or want them to work as a team.
 
 **Orchestration**
 - **Orchestra**: route work between agents, background tasks, live subagent panel.
-- **Subagents** (`harness-delegate` MCP): up to four concurrent children per session, results
-  pushed back to the parent, path claims to avoid edit conflicts.
+- **Subagents** (`harness-delegate` MCP): as many concurrent children as you allow (Settings ›
+  Orchestra), results pushed back to the parent, path claims to avoid edit conflicts.
+- **PRD mode**: the agent writes the plan as phases and task cards; the PRD page shows their status live.
 - **Board**: kanban cards linked to sessions, optional GitHub Project sync.
 - **Inbox**: turn incoming items (for example GitHub issues) into agent tasks.
 - **Scheduled prompts**: run a prompt on a schedule.
@@ -217,7 +237,12 @@ between agents, hit limits, or want them to work as a team.
 - The built-in API agent loads `AGENTS.md`/`CLAUDE.md` from the project automatically and keeps
   its system prompt stable for prompt caching.
 
-**Workspace panels**
+**Workspace and widgets**
+- Snap layouts (Classic, Sessions on the right, Focus, IDE, Studio, Code focus) and a free **widget
+  grid**: sessions, chat, live code, terminal, git, files, overview, work documents and a browser as
+  widgets you drag and resize; extra chat widgets pinned to other sessions.
+- **Browser widget**: Harness's own browser (separate profile) that agents drive, shown live, with the
+  network requests it made.
 - Diff ("turn changes"), Git, file tree with fast search, integrated terminal (PTY), plan usage.
 - Codex plan usage from the signed-in local Codex account; percentages show quota used.
 
@@ -226,10 +251,10 @@ between agents, hit limits, or want them to work as a team.
   Bunny, or a different one every turn) and plain or playful status words.
 - Unicode field at the window edges: Dither, Rain, Stars, Circuit or none; moving on the home
   screen only, always, or never.
-- Wallpaper: a picture or an animated GIF / WebP behind the window with blur and dim sliders. The
-  panes show a frosted copy of it, so they read as glass. An animated wallpaper repaints the whole
-  window for every frame; it rests while the window is not focused, and **GPU rendering**
-  (Settings → General) makes it cheap.
+- Wallpaper: a picture, an animated GIF / WebP or a looping video (MP4, WebM, MOV, MKV, AVI, M4V)
+  behind the window with blur and dim sliders. Videos are decoded on the GPU with Media Foundation on
+  Windows and through ffmpeg elsewhere; playback rests while the window is not focused. The panes show
+  a frosted copy, so they read as glass.
 
 **App**
 - Live update on Windows: the app runs from a shadow copy, so a new build can be installed while
@@ -349,13 +374,6 @@ cargo build -p harness-slint --profile quick   # target/quick/harness-slint
 Harness opens the current directory (or the last workspace) as the project. Use
 **New session ▾ → Open folder…** to work in another folder.
 
-#### macOS (from CI artifacts)
-
-Download `Harness-macos-universal.zip` from the
-[macos-release workflow](.github/workflows/macos.yml) artifacts, unzip, then right-click
-`Harness.app` → **Open** the first time (the build is ad-hoc signed, not notarized). If macOS still
-blocks it: `xattr -dr com.apple.quarantine Harness.app`.
-
 ## Remote access from your phone
 
 Harness can serve a small mobile web client from inside the app:
@@ -370,6 +388,9 @@ checks, an RPC allowlist and body size caps. The Android app in `apps/harness-mo
 WebView around the same client. Details: [docs/plans/remote-contract.md](docs/plans/remote-contract.md).
 
 ## Configuration and data
+
+<details>
+<summary>Data folder and environment switches</summary>
 
 All state lives under `HARNESS_HOME` (default `~/.harness`):
 
@@ -398,7 +419,12 @@ Useful environment switches:
 | `HARNESS_MACHINE_GLIDE=0` | in computer use, jump the pointer to its target instead of gliding |
 | `HARNESS_PROVIDER_KIND=hermes\|openai` | for one provider process: skip the question whether its endpoint is a Hermes gateway |
 
+</details>
+
 ## Project layout
+
+<details>
+<summary>Crates and apps in this repository</summary>
 
 ```text
 apps/
@@ -423,6 +449,7 @@ docs/
 scripts/e2e/            End-to-end gates (Node)
 ```
 
+</details>
 
 ## Development
 
@@ -446,6 +473,9 @@ Android client: JDK 17+, then `cd apps/harness-mobile && ./gradlew assembleDebug
 - **Small modules.** Files stay roughly under 300 lines, split by responsibility.
 
 ## Credits
+
+<details>
+<summary>The projects, fonts and icons Harness builds on</summary>
 
 Worse Harness stands on the shoulders of these projects. Thank you to their authors and contributors.
 
@@ -510,6 +540,8 @@ art frames are generated by `scripts/ui/gen-ascii-art.mjs`.
 
 Product names and trademarks belong to their owners. Worse Harness is not affiliated with or endorsed by
 Anthropic, OpenAI, Google, Z.ai, DeepSeek, Cloudflare or Zed Industries.
+
+</details>
 
 ## License
 

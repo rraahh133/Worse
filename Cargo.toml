@@ -61,6 +61,14 @@ module_name_repetitions = "allow"
 # Fast test builds for manual testing (`cargo build -p harness-slint --profile quick`, output target/quick/).
 # Incremental and many codegen units, so a rebuild after a small change only recompiles what changed.
 # Official releases still use `--release`.
+# target/ grew past 200 GB, mostly debug info and incremental caches. Line tables still give file:line in
+# backtraces; dependencies (never stepped through) carry no debug info at all.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.quick]
 inherits = "release"
 opt-level = 0

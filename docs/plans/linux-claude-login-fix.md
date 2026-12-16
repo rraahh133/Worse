@@ -65,7 +65,10 @@ Reported on Omarchy (Arch + Hyprland), Settings › Agents › Claude Code:
 - Hub `do_test_agent`: 20 s limit on spawn + `initialize`. On timeout return
   `Connection error: no ACP reply from <program> (is this the ACP adapter?)`, so "Checking" always ends.
 
-### Step 6 (decision for you): existing `~/.claude` login
+### Step 6 (declined): existing `~/.claude` login
+
+Decision: not done. The Default account keeps its own Harness profile.
+
 - The Default account uses its own Harness profile on purpose, so an existing `claude` login in `~/.claude` is
   not used. Option: a "Use my existing Claude login (~/.claude)" toggle that runs the Default account without
   `CLAUDE_CONFIG_DIR`. Harness still never opens the credentials file. Skip it if you prefer separate profiles.

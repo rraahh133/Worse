@@ -57,12 +57,35 @@ pub(super) static RELAUNCH: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex
 
 pub(super) fn install_restart_for_update(window: &ui::AppWindow, workspace: &Path) {
     let dir = workspace.to_path_buf();
+    let weak = slint::ComponentHandle::as_weak(window);
     window.on_restart_for_update(move || {
         if let Ok(mut slot) = RELAUNCH.lock() {
             *slot = Some(dir.clone());
         }
+        // 修复：Omarchy（Wayland）上事件循环退出后窗口仍然映射着，合成器把它标成 "Not responding"；先隐藏窗口。
+        if let Some(window) = weak.upgrade() {
+            let _ = slint::ComponentHandle::hide(&window);
+        }
         let _ = slint::quit_event_loop();
     });
+}
+
+/// True once "Restart" for an update was pressed (before `relaunch` consumes it).
+pub(super) fn restarting() -> bool {
+    RELAUNCH.lock().is_ok_and(|slot| slot.is_some())
+}
+
+/// Ends the process without exit handlers. On Linux `exit` can hang in native teardown (GL/Wayland/font
+/// threads still holding locks) after an update restart, leaving a frozen window that had to be killed.
+// 修复：Omarchy 上更新后重启卡死（Not responding，只能 kill）；新实例已启动后，旧进程直接 SIGKILL 自己。
+pub(super) fn hard_exit() -> ! {
+    #[cfg(unix)]
+    {
+        let _ = std::process::Command::new("kill")
+            .args(["-KILL", &std::process::id().to_string()])
+            .status();
+    }
+    std::process::exit(0)
 }
 
 pub(super) fn relaunch() {

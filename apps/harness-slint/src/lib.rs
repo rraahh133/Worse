@@ -190,11 +190,14 @@ pub fn run() -> ExitCode {
     release_update::watch(window.as_weak());
     let result = window.run();
     panels::trace("main: event loop returned");
-    std::thread::spawn(|| {
-        std::thread::sleep(std::time::Duration::from_secs(8));
+    let restarting = startup::restarting();
+    // A restart for an update waits less: the window is already hidden and the user waits for the new one.
+    let grace = std::time::Duration::from_secs(if restarting { 4 } else { 8 });
+    std::thread::spawn(move || {
+        std::thread::sleep(grace);
         panels::trace("main: shutdown watchdog fired");
         relaunch();
-        std::process::exit(0);
+        startup::hard_exit();
     });
     remote::shutdown();
     settings::teardown();
@@ -208,6 +211,9 @@ pub fn run() -> ExitCode {
         return ExitCode::FAILURE;
     }
     relaunch();
+    if restarting {
+        startup::hard_exit();
+    }
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

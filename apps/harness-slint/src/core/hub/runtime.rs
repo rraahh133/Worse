@@ -262,9 +262,9 @@ pub(super) async fn accounts_call(
 ) {
     let done = match call {
         crate::core::AccountsCall::List => Ok(()),
-        crate::core::AccountsCall::Add(label) => core
+        crate::core::AccountsCall::Add { base, label } => core
             .add_account(api::AddAccount {
-                base: api::AgentId::new("claude-code"),
+                base: api::AgentId::new(base),
                 label,
             })
             .await

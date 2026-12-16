@@ -231,9 +231,10 @@ export global AgentsUi {
     in property <[AccountRow]> accounts;
     in-out property <string> account-label;
     in property <string> account-error;
-    // Codex: error of the last "Sign in" (opening the login console).
-    in property <string> login-error;
     callback add-account(string);
+    // Codex accounts (Default = your own ~/.codex, then one CODEX_HOME per extra account).
+    in property <[AccountRow]> codex-accounts;
+    callback add-codex-account(string);
     callback remove-account(string);
     callback login-account(string);
     callback refresh-accounts();
@@ -257,8 +258,6 @@ export global AgentsUi {
     callback pick-program(string);
     callback clear-program(string);
     callback clear-cli-path(string);
-    // Opens a console running the agent's own login command (Codex: `codex login`).
-    callback login-agent(string);
     callback refresh();
     in-out property <string> open-agent;
     // Agents redesign navigation: "" overview, "detail" single agent, "store" directory, "providers" API/fallback.

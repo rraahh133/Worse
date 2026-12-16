@@ -9,6 +9,8 @@ export component DetailAccountsCard inherits Rectangle {
     in property <string> agent-id;
     property <bool> is-agy: root.agent-id == "agy";
     property <bool> is-claude: root.agent-id == "claude-code";
+    // 新功能：Codex 多账号，和 Claude 共用同一套行组件。
+    property <bool> is-codex: root.agent-id == "codex";
     property <bool> adding: false;
     // 修复：保留 3 秒二次确认，防止误点登出或删除整个账号配置目录。
     property <string> armed;
@@ -118,13 +120,17 @@ export component DetailAccountsCard inherits Rectangle {
                         root.adding = false;
                     }
                 }
-                if root.is-claude: TextField {
+                if !root.is-agy: TextField {
                     horizontal-stretch: 1;
                     text <=> AgentsUi.account-label;
                     placeholder: @tr("Account name, e.g. Work");
                     label: @tr("New account name");
                     accepted(text) => {
-                        AgentsUi.add-account(text);
+                        if root.is-codex {
+                            AgentsUi.add-codex-account(text);
+                        } else {
+                            AgentsUi.add-account(text);
+                        }
                         root.adding = false;
                     }
                 }
@@ -138,6 +144,8 @@ export component DetailAccountsCard inherits Rectangle {
                         clicked => {
                             if root.is-agy {
                                 AgentsUi.agy-add(AgentsUi.agy-label);
+                            } else if root.is-codex {
+                                AgentsUi.add-codex-account(AgentsUi.account-label);
                             } else {
                                 AgentsUi.add-account(AgentsUi.account-label);
                             }
@@ -175,9 +183,10 @@ export component DetailAccountsCard inherits Rectangle {
                 }
             }
         }
-        if root.is-claude: VerticalLayout {
-            for acc[i] in AgentsUi.accounts: ClaudeAccountItem {
+        if !root.is-agy: VerticalLayout {
+            for acc[i] in (root.is-codex ? AgentsUi.codex-accounts : AgentsUi.accounts): ClaudeAccountItem {
                 acc: acc;
+                default-id: root.agent-id;
                 index: i;
                 armed: root.armed;
                 arm-remove(key) => {
@@ -203,7 +212,9 @@ export component DetailAccountsCard inherits Rectangle {
             Text {
                 text: root.is-agy
                     ? (AgentsUi.agy-error != "" ? AgentsUi.agy-error : @tr("Sign in opens Google in your browser and keeps each account in its own Harness profile."))
-                    : (AgentsUi.account-error != "" ? AgentsUi.account-error : @tr("After adding an account, click Sign in, run /login in the console, then restart Harness."));
+                    : (AgentsUi.account-error != "" ? AgentsUi.account-error
+                        : root.is-codex ? @tr("After adding an account, click Sign in, finish `codex login` in the console, then restart Harness. Default is your own Codex login (~/.codex).")
+                        : @tr("After adding an account, click Sign in, run /login in the console, then restart Harness."));
                 font-family: AgLook.font;
                 font-size: 13px + Theme.fs-delta;
                 color: (root.is-agy ? AgentsUi.agy-error != "" : AgentsUi.account-error != "") ? Theme.destructive : AgLook.muted;

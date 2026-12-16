@@ -186,6 +186,8 @@ export component AgyAccountItem inherits VerticalLayout {
 
 export component ClaudeAccountItem inherits VerticalLayout {
     in property <AccountRow> acc;
+    // Id of the built-in agent's own account (`claude-code`, `codex`): it cannot be removed.
+    in property <string> default-id: "claude-code";
     in property <int> index;
     in property <string> armed;
     callback arm-remove(string);
@@ -272,7 +274,7 @@ export component ClaudeAccountItem inherits VerticalLayout {
                         }
                     }
                 }
-                if root.acc.id != "claude-code": VerticalLayout {
+                if root.acc.id != root.default-id: VerticalLayout {
                     alignment: center;
                     AgButton {
                         text: root.armed == "rm:" + root.acc.id ? @tr("Confirm remove") : @tr("Remove");
@@ -289,7 +291,7 @@ export component ClaudeAccountItem inherits VerticalLayout {
                         }
                     }
                 }
-                if root.acc.id != "claude-code": VerticalLayout {
+                if root.acc.id != root.default-id: VerticalLayout {
                     alignment: center;
                     AgSwitch {
                         label: @tr("Use {0}", root.acc.label);

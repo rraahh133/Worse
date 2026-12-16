@@ -2,8 +2,7 @@
 //! Agents page counts as an agent's CLI rather than its ACP adapter. Harness never reads the credentials;
 //! it only watches the login file's timestamp to refresh the status.
 
-use super::{with_state, AgentsUi, AppWindow, ComponentHandle, SharedString};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The agent's own CLI program name (`claude`, `codex`), when it has one besides the ACP adapter.
 pub(super) fn cli_name(id: &str) -> Option<&'static str> {
@@ -43,29 +42,15 @@ pub(super) fn resolve_cli(name: &str, custom: Option<String>) -> String {
         .unwrap_or_else(|| name.to_owned())
 }
 
-/// Codex's login file: `$CODEX_HOME/auth.json`, else `~/.codex/auth.json`.
-fn codex_auth_file() -> Option<PathBuf> {
-    let env = |key: &str| {
-        std::env::var_os(key)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    };
-    let home = env("CODEX_HOME").or_else(|| {
-        env("HOME")
-            .or_else(|| env("USERPROFILE"))
-            .map(|h| h.join(".codex"))
-    })?;
-    Some(home.join("auth.json"))
-}
-
-/// Opens a console running `<cli> login` (stays open afterwards).
-fn open_login(cli: &str) -> std::io::Result<()> {
+/// Opens a console running `<cli> login` with `CODEX_HOME=<codex_home>` (stays open afterwards).
+fn open_login(cli: &str, codex_home: &str) -> std::io::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let child = std::process::Command::new("cmd")
             .args(["/C", "start", "Codex login", "cmd", "/K", cli, "login"])
+            .env("CODEX_HOME", codex_home)
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()?;
         super::accounts::reap(child);
@@ -73,54 +58,26 @@ fn open_login(cli: &str) -> std::io::Result<()> {
     }
     #[cfg(not(windows))]
     {
-        let script = format!("{} login", super::terminal::sh_quote(cli));
+        use super::terminal::sh_quote;
+        let script = format!(
+            "CODEX_HOME={} {} login",
+            sh_quote(codex_home),
+            sh_quote(cli)
+        );
         super::accounts::reap(super::terminal::open(&script)?);
         Ok(())
     }
 }
 
-/// Re-reads the Agents overview once `file` is written, so "Signed in" shows without a restart.
-fn watch(file: PathBuf) {
-    const EVERY: std::time::Duration = std::time::Duration::from_secs(2);
-    const ROUNDS: u32 = 450; // 15 minutes
-    let stamp = move || std::fs::metadata(&file).and_then(|m| m.modified()).ok();
-    let before = stamp();
-    std::thread::spawn(move || {
-        for _ in 0..ROUNDS {
-            std::thread::sleep(EVERY);
-            let now = stamp();
-            if now.is_some() && now != before {
-                std::thread::sleep(EVERY);
-                let _ = slint::invoke_from_event_loop(|| {
-                    crate::bridge::send(crate::core::Command::AgentsOverview);
-                });
-                return;
-            }
-        }
-    });
-}
-
-pub(super) fn wire(window: &AppWindow) {
-    window.global::<AgentsUi>().on_login_agent(|id| {
-        if id.as_str() != "codex" {
-            return;
-        }
-        with_state(|s| {
-            let ui = s.window.global::<AgentsUi>();
-            let cli = resolve_cli("codex", s.settings.agent("codex").cli_path);
-            match open_login(&cli) {
-                Ok(()) => {
-                    ui.set_login_error(SharedString::new());
-                    if let Some(file) = codex_auth_file() {
-                        watch(file);
-                    }
-                }
-                Err(error) => ui.set_login_error(
-                    format!("open console: {error}. Or run `codex login` in a terminal.").into(),
-                ),
-            }
-        });
-    });
+/// Signs a Codex account in: a console runs `codex login` with the account's `CODEX_HOME`; the account list
+/// refreshes once `auth.json` is written. Harness never reads the file.
+// 新功能：Codex 多账号，每个账号在自己的 CODEX_HOME 里登录（Default = 用户自己的 ~/.codex）。
+pub(super) fn sign_in_codex(codex_home: &str, custom_cli: Option<String>) -> std::io::Result<()> {
+    std::fs::create_dir_all(codex_home)?;
+    let cli = resolve_cli("codex", custom_cli);
+    open_login(&cli, codex_home)?;
+    super::accounts::watch_file(Path::new(codex_home).join("auth.json"));
+    Ok(())
 }
 
 #[cfg(test)]

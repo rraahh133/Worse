@@ -151,8 +151,10 @@ pub fn accounts(result: &Result<Vec<api::AccountInfo>, String>) {
         let mut cell = cell.borrow_mut();
         let s = cell.as_mut()?;
         if let Ok(rows) = result {
+            // Codex 账号没有 Claude 用量：只取 Claude Code 的账号。
             s.accounts = rows
                 .iter()
+                .filter(|a| a.base.as_str() == "claude-code")
                 .map(|a| Account {
                     id: a.id.as_str().to_owned(),
                     label: a.label.clone(),

@@ -17,22 +17,25 @@ pub fn accounts(result: Result<Vec<api::AccountInfo>, String>) {
             }
             Err(error) => ui.set_account_error(error.into()),
         }
-        let rows: Vec<AccountRow> = s
-            .accounts
-            .iter()
-            .map(|a| AccountRow {
-                id: a.id.0.clone().into(),
-                label: a.label.clone().into(),
-                auth: match a.auth {
-                    api::AuthPresence::Present => 0,
-                    api::AuthPresence::Absent => 1,
-                    api::AuthPresence::Unknown => 2,
-                },
-                loaded: a.loaded,
-                enabled: s.settings.agent(&a.id.0).enabled,
-            })
-            .collect();
-        ui.set_accounts(model(rows));
+        let rows = |base: &str| -> Vec<AccountRow> {
+            s.accounts
+                .iter()
+                .filter(|a| a.base.as_str() == base)
+                .map(|a| AccountRow {
+                    id: a.id.0.clone().into(),
+                    label: a.label.clone().into(),
+                    auth: match a.auth {
+                        api::AuthPresence::Present => 0,
+                        api::AuthPresence::Absent => 1,
+                        api::AuthPresence::Unknown => 2,
+                    },
+                    loaded: a.loaded,
+                    enabled: s.settings.agent(&a.id.0).enabled,
+                })
+                .collect()
+        };
+        ui.set_accounts(model(rows("claude-code")));
+        ui.set_codex_accounts(model(rows("codex")));
     });
 }
 
@@ -89,13 +92,12 @@ pub(super) fn open_account_login(dir: &str, cli: &str) -> std::io::Result<()> {
     }
 }
 
-/// Watches the profile's `.credentials.json` while the login console is open and re-lists the accounts as soon
-/// as the CLI writes (or rewrites) it, so "Signed in" shows without a restart or a refresh click.
+/// Watches a login file (`.credentials.json`, Codex `auth.json`) while the login console is open and re-lists
+/// the accounts as soon as the CLI writes (or rewrites) it, so "Signed in" shows without a restart or a refresh.
 // 修复：在控制台里 /login 之后列表仍显示 "Not signed in"，因为没人重新读取；现在轮询登录文件，变化即刷新。
-fn watch_login(dir: &std::path::Path) {
+pub(super) fn watch_file(file: std::path::PathBuf) {
     const EVERY: std::time::Duration = std::time::Duration::from_secs(2);
     const ROUNDS: u32 = 450; // 15 minutes
-    let file = dir.join(".credentials.json");
     let stamp = move || std::fs::metadata(&file).and_then(|m| m.modified()).ok();
     let before = stamp();
     std::thread::spawn(move || {
@@ -109,11 +111,31 @@ fn watch_login(dir: &std::path::Path) {
                     crate::bridge::send(crate::core::Command::Accounts(
                         crate::core::AccountsCall::List,
                     ));
+                    crate::bridge::send(crate::core::Command::AgentsOverview);
                 });
                 return;
             }
         }
     });
+}
+
+/// Sends "add an account of `base`" and clears the name field.
+fn add_account(base: &str, label: &str) {
+    let label = label.trim().to_owned();
+    if label.is_empty() {
+        return;
+    }
+    with_state(|s| {
+        s.window
+            .global::<AgentsUi>()
+            .set_account_label(SharedString::new());
+    });
+    crate::bridge::send(crate::core::Command::Accounts(
+        crate::core::AccountsCall::Add {
+            base: base.to_owned(),
+            label,
+        },
+    ));
 }
 
 /// Waits for the launcher on a thread so it is reaped (it exits as soon as the console is open).
@@ -126,20 +148,8 @@ pub(super) fn reap(mut child: std::process::Child) {
 #[allow(clippy::too_many_lines)]
 pub(super) fn wire(window: &AppWindow) {
     let agents = window.global::<AgentsUi>();
-    agents.on_add_account(|label| {
-        let label = label.trim().to_owned();
-        if label.is_empty() {
-            return;
-        }
-        with_state(|s| {
-            s.window
-                .global::<AgentsUi>()
-                .set_account_label(SharedString::new());
-        });
-        crate::bridge::send(crate::core::Command::Accounts(
-            crate::core::AccountsCall::Add(label),
-        ));
-    });
+    agents.on_add_account(|label| add_account("claude-code", &label));
+    agents.on_add_codex_account(|label| add_account("codex", &label));
     agents.on_remove_account(|id| {
         crate::bridge::send(crate::core::Command::Accounts(
             crate::core::AccountsCall::Remove(id.to_string()),
@@ -148,21 +158,26 @@ pub(super) fn wire(window: &AppWindow) {
     agents.on_login_account(|id| {
         with_state(|s| {
             let ui = s.window.global::<AgentsUi>();
-            let Some(dir) = s
+            let Some((dir, base)) = s
                 .accounts
                 .iter()
                 .find(|a| a.id.as_str() == id.as_str())
-                .map(|a| a.profile_dir.clone())
+                .map(|a| (a.profile_dir.clone(), a.base.as_str().to_owned()))
             else {
                 return;
             };
-            let cli =
-                super::agent_login::resolve_cli("claude", s.settings.agent("claude-code").cli_path);
-            match open_account_login(&dir, &cli) {
-                Ok(()) => {
-                    ui.set_account_error(SharedString::new());
-                    watch_login(std::path::Path::new(&dir));
-                }
+            let opened = if base == "codex" {
+                super::agent_login::sign_in_codex(&dir, s.settings.agent("codex").cli_path)
+            } else {
+                let cli = super::agent_login::resolve_cli(
+                    "claude",
+                    s.settings.agent("claude-code").cli_path,
+                );
+                open_account_login(&dir, &cli)
+                    .map(|()| watch_file(std::path::Path::new(&dir).join(".credentials.json")))
+            };
+            match opened {
+                Ok(()) => ui.set_account_error(SharedString::new()),
                 Err(error) => ui.set_account_error(format!("open console: {error}").into()),
             }
         });

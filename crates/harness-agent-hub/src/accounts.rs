@@ -1,9 +1,11 @@
-//! Extra Claude Code accounts as agent profiles (phase-9-parity.md §9.6).
+//! Extra Claude Code and Codex accounts as agent profiles (phase-9-parity.md §9.6).
 //!
 //! Owner: the hub owns `<home>/accounts.json` and `<home>/accounts/<id>/`. Each account is an extra agent that runs
-//! the `claude-code` adapter with `CLAUDE_CONFIG_DIR` pointing at its profile, so quota and failover work per
-//! account with the existing machinery. Credentials are never opened: the login happens inside the CLI and
-//! "signed in" is the existence of `.credentials.json`.
+//! the base adapter (`claude-code` with `CLAUDE_CONFIG_DIR`, `codex` with `CODEX_HOME`) pointing at its profile,
+//! so quota and failover work per account with the existing machinery. Credentials are never opened: the login
+//! happens inside the CLI and "signed in" is the existence of its login file (`.credentials.json`, `auth.json`).
+//! The Default Claude account has its own Harness profile; the Default Codex account is the user's own
+//! `CODEX_HOME` (`~/.codex`), which `codex login` signs in.
 
 use std::path::{Path, PathBuf};
 
@@ -20,7 +22,10 @@ pub const ACCOUNTS_FILE: &str = "accounts.json";
 pub const ACCOUNTS_DIR: &str = "accounts";
 /// Env var Claude Code reads its config dir from.
 pub const CLAUDE_CONFIG_ENV: &str = "CLAUDE_CONFIG_DIR";
+/// Env var Codex reads its home (login, config) from.
+pub const CODEX_HOME_ENV: &str = "CODEX_HOME";
 const BASE_CLAUDE: &str = "claude-code";
+const BASE_CODEX: &str = "codex";
 const LABEL_MAX: usize = 40;
 const SLUG_MAX: usize = 24;
 
@@ -28,6 +33,41 @@ const SLUG_MAX: usize = 24;
 pub(crate) struct AccountsFile {
     #[serde(default)]
     pub claude: Vec<AccountEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub codex: Vec<AccountEntry>,
+}
+
+/// The agent CLIs that have accounts: base agent id, profile env var and kind.
+#[derive(Clone, Copy)]
+struct Flavor {
+    base: &'static str,
+    env: &'static str,
+    kind: AgentKind,
+}
+
+const CLAUDE: Flavor = Flavor {
+    base: BASE_CLAUDE,
+    env: CLAUDE_CONFIG_ENV,
+    kind: AgentKind::ClaudeCode,
+};
+const CODEX: Flavor = Flavor {
+    base: BASE_CODEX,
+    env: CODEX_HOME_ENV,
+    kind: AgentKind::Codex,
+};
+
+fn flavor_of(base: &str) -> Option<Flavor> {
+    [CLAUDE, CODEX].into_iter().find(|f| f.base == base)
+}
+
+impl AccountsFile {
+    fn entries_mut(&mut self, flavor: Flavor) -> &mut Vec<AccountEntry> {
+        if flavor.base == BASE_CODEX {
+            &mut self.codex
+        } else {
+            &mut self.claude
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -110,7 +150,27 @@ pub(crate) async fn apply(config: &mut HubConfig) {
         default_dir.to_string_lossy().into_owned(),
     ));
     let base = base.clone();
-    for entry in file.claude {
+    add_agents(config, CLAUDE, &base, file.claude).await;
+    // 新功能：Codex 也支持多账号（每个账号一个 CODEX_HOME），额度用完时按顺序切换，和 Claude 一样。
+    if let Some(codex) = config
+        .agents
+        .iter()
+        .find(|a| a.id.as_str() == BASE_CODEX)
+        .cloned()
+    {
+        add_agents(config, CODEX, &codex, file.codex).await;
+    }
+}
+
+/// Adds one agent per account of `flavor`, cloned from `base` with the account's profile, after the last agent
+/// of the same kind in the default order.
+async fn add_agents(
+    config: &mut HubConfig,
+    flavor: Flavor,
+    base: &AgentSpec,
+    entries: Vec<AccountEntry>,
+) {
+    for entry in entries {
         let id = AgentId::new(entry.id.clone());
         if config.agents.iter().any(|a| a.id == id) {
             continue;
@@ -120,10 +180,10 @@ pub(crate) async fn apply(config: &mut HubConfig) {
         let mut spec: AgentSpec = base.clone();
         spec.id = id.clone();
         spec.display_name = format!("{} · {}", base.display_name, entry.label);
-        spec.env.retain(|(k, _)| k != CLAUDE_CONFIG_ENV);
+        spec.env.retain(|(k, _)| k != flavor.env);
         spec.env
-            .push((CLAUDE_CONFIG_ENV.into(), dir.to_string_lossy().into_owned()));
-        config.agent_kinds.insert(id.clone(), AgentKind::ClaudeCode);
+            .push((flavor.env.into(), dir.to_string_lossy().into_owned()));
+        config.agent_kinds.insert(id.clone(), flavor.kind);
         // 修复：默认 effort/model/mode 只存在 claude-code 下，额外账号（如 Main）没有自己的设置，子代理就用了
         // CLI 自带的 xhigh；账号没有自己的默认值时沿用 Claude Code 的。
         if !config.agent_defaults.contains_key(&id) {
@@ -134,7 +194,9 @@ pub(crate) async fn apply(config: &mut HubConfig) {
         let position = config
             .default_fallback_order
             .iter()
-            .rposition(|a| is_claude(config, a))
+            .rposition(|a| {
+                a.as_str() == flavor.base || config.agent_kinds.get(a) == Some(&flavor.kind)
+            })
             .map_or(config.default_fallback_order.len(), |i| i + 1);
         config.default_fallback_order.insert(position, id);
         config.agents.push(spec);
@@ -153,23 +215,42 @@ pub(crate) async fn prepare_profile(profile: &Path) {
     }
 }
 
-async fn auth_of(probe: &crate::config::SharedAuthProbe, home: &Path, dir: &Path) -> AuthPresence {
+async fn auth_of(
+    probe: &crate::config::SharedAuthProbe,
+    home: &Path,
+    flavor: Flavor,
+    dir: &Path,
+) -> AuthPresence {
     let Some(mut paths) = ConfigPaths::from_env(home, None).ok() else {
         return AuthPresence::Unknown;
     };
-    paths.claude_json = dir.join(".claude.json");
-    paths.claude_dir = dir.to_path_buf();
-    match probe.0.probe(AgentKind::ClaudeCode, &paths).await {
+    if flavor.base == BASE_CODEX {
+        paths.codex_home = dir.to_path_buf();
+    } else {
+        paths.claude_json = dir.join(".claude.json");
+        paths.claude_dir = dir.to_path_buf();
+    }
+    match probe.0.probe(flavor.kind, &paths).await {
         AuthState::Present => AuthPresence::Present,
         AuthState::Absent => AuthPresence::Absent,
         AuthState::Unknown => AuthPresence::Unknown,
     }
 }
 
-/// Login presence of an agent whose spec sets `CLAUDE_CONFIG_DIR` (account agents), else `None`.
+/// Login presence of an agent whose spec sets `CLAUDE_CONFIG_DIR` / `CODEX_HOME` (account agents), else `None`.
 pub(crate) async fn auth_for_spec(config: &HubConfig, spec: &AgentSpec) -> Option<AuthPresence> {
-    let (_, dir) = spec.env.iter().find(|(k, _)| k == CLAUDE_CONFIG_ENV)?;
-    Some(auth_of(&config.auth_probe, &config.home, Path::new(dir)).await)
+    let (flavor, dir) = [CLAUDE, CODEX].into_iter().find_map(|f| {
+        spec.env
+            .iter()
+            .find(|(k, _)| k == f.env)
+            .map(|(_, dir)| (f, dir.clone()))
+    })?;
+    Some(auth_of(&config.auth_probe, &config.home, flavor, Path::new(&dir)).await)
+}
+
+/// The Default Codex account's folder: the user's own `CODEX_HOME` (`~/.codex`).
+fn codex_default_dir(home: &Path) -> PathBuf {
+    ConfigPaths::from_env(home, None).map_or_else(|_| home.join(".codex"), |p| p.codex_home)
 }
 
 pub(crate) async fn list(
@@ -177,31 +258,42 @@ pub(crate) async fn list(
     loaded: &(dyn Fn(&AgentId) -> bool + Sync),
 ) -> Result<Vec<AccountInfo>, ApiError> {
     let file = load(&config.home).await?;
-    let mut out = Vec::with_capacity(file.claude.len() + 1);
-    // The built-in Claude Code agent's own profile, listed first so it can be signed in like any account.
-    let default = AccountEntry {
-        id: BASE_CLAUDE.into(),
+    let mut out = Vec::with_capacity(file.claude.len() + file.codex.len() + 2);
+    // The built-in agents' own profiles, listed first so they can be signed in like any account.
+    let default = |id: &str| AccountEntry {
+        id: id.into(),
         label: "Default".into(),
     };
-    out.push(info(config, default, loaded).await);
+    out.push(info(config, CLAUDE, default(BASE_CLAUDE), loaded).await);
     for entry in file.claude {
-        out.push(info(config, entry, loaded).await);
+        out.push(info(config, CLAUDE, entry, loaded).await);
+    }
+    if config.agents.iter().any(|a| a.id.as_str() == BASE_CODEX) {
+        out.push(info(config, CODEX, default(BASE_CODEX), loaded).await);
+        for entry in file.codex {
+            out.push(info(config, CODEX, entry, loaded).await);
+        }
     }
     Ok(out)
 }
 
 async fn info(
     config: &HubConfig,
+    flavor: Flavor,
     entry: AccountEntry,
     loaded: &(dyn Fn(&AgentId) -> bool + Sync),
 ) -> AccountInfo {
     let id = AgentId::new(entry.id.clone());
-    let dir = profile_dir(&config.home, &entry.id);
+    let dir = if entry.id == BASE_CODEX {
+        codex_default_dir(&config.home)
+    } else {
+        profile_dir(&config.home, &entry.id)
+    };
     AccountInfo {
         loaded: loaded(&id),
-        auth: auth_of(&config.auth_probe, &config.home, &dir).await,
+        auth: auth_of(&config.auth_probe, &config.home, flavor, &dir).await,
         profile_dir: dir.to_string_lossy().into_owned(),
-        base: AgentId::new(BASE_CLAUDE),
+        base: AgentId::new(flavor.base),
         label: entry.label,
         id,
     }
@@ -212,11 +304,11 @@ pub(crate) async fn add(
     request: AddAccount,
     loaded: &(dyn Fn(&AgentId) -> bool + Sync),
 ) -> Result<AccountInfo, ApiError> {
-    if request.base.as_str() != BASE_CLAUDE {
+    let Some(flavor) = flavor_of(request.base.as_str()) else {
         return Err(ApiError::InvalidArgument(format!(
-            "accounts are only supported for {BASE_CLAUDE}"
+            "accounts are only supported for {BASE_CLAUDE} and {BASE_CODEX}"
         )));
-    }
+    };
     let label = request.label.trim().to_owned();
     if label.is_empty() || label.chars().count() > LABEL_MAX {
         return Err(ApiError::InvalidArgument(format!(
@@ -225,9 +317,10 @@ pub(crate) async fn add(
     }
     let mut file = load(&config.home).await?;
     let taken = |id: &str| {
-        file.claude.iter().any(|e| e.id == id) || config.agents.iter().any(|a| a.id.as_str() == id)
+        file.claude.iter().chain(&file.codex).any(|e| e.id == id)
+            || config.agents.iter().any(|a| a.id.as_str() == id)
     };
-    let stem = format!("{BASE_CLAUDE}-{}", slug(&label));
+    let stem = format!("{}-{}", flavor.base, slug(&label));
     let mut id = stem.clone();
     let mut n = 2;
     while taken(&id) {
@@ -238,13 +331,13 @@ pub(crate) async fn add(
         id: id.clone(),
         label,
     };
-    file.claude.push(entry.clone());
+    file.entries_mut(flavor).push(entry.clone());
     save(&config.home, &file).await?;
     let dir = profile_dir(&config.home, &id);
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| ApiError::Storage(format!("{}: {e}", dir.display())))?;
-    Ok(info(config, entry, loaded).await)
+    Ok(info(config, flavor, entry, loaded).await)
 }
 
 /// Removes an account and deletes its profile (login, history). The Default account stays (it is the
@@ -259,10 +352,18 @@ pub(crate) async fn remove(config: &HubConfig, id: &AgentId) -> Result<(), ApiEr
             Err(e) => Err(ApiError::Storage(format!("sign out: {e}"))),
         };
     }
+    if id.as_str() == BASE_CODEX {
+        // Default Codex 账号是用户自己的 ~/.codex 登录，Harness 不删除它。
+        return Err(ApiError::InvalidArgument(
+            "the Default Codex account is your own Codex login; sign out with `codex logout`"
+                .into(),
+        ));
+    }
     let mut file = load(&config.home).await?;
-    let before = file.claude.len();
+    let before = file.claude.len() + file.codex.len();
     file.claude.retain(|e| e.id != id.as_str());
-    if file.claude.len() == before {
+    file.codex.retain(|e| e.id != id.as_str());
+    if file.claude.len() + file.codex.len() == before {
         return Err(ApiError::NotFound(format!("account {id}")));
     }
     save(&config.home, &file).await?;

@@ -211,7 +211,6 @@ fn wire(window: &AppWindow) {
     shortcuts::wire(window);
     agents::wire(window);
     accounts::wire(window);
-    agent_login::wire(window);
     agy::wire(window);
     agent_store::wire(window);
     presets::install(window);

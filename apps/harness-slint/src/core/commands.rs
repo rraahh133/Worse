@@ -153,8 +153,11 @@ pub enum Command {
 #[derive(Debug, Clone)]
 pub enum AccountsCall {
     List,
-    /// Adds a Claude Code account with this label.
-    Add(String),
+    /// Adds an account of `base` (`claude-code` or `codex`) with this label.
+    Add {
+        base: String,
+        label: String,
+    },
     Remove(AgentId),
 }
 

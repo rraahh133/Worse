@@ -145,7 +145,7 @@ impl State {
             .map_or((None, None), |(p, h)| (p.as_deref(), h.as_deref()));
         let install_cmd = install_command(id, pkg, hint);
         let account = id.starts_with("agy-account-")
-            || (id != "claude-code" && self.accounts.iter().any(|a| a.id.0 == id));
+            || (id != "claude-code" && id != "codex" && self.accounts.iter().any(|a| a.id.0 == id));
         AgentCard {
             id: sv(id),
             name: sv(name),

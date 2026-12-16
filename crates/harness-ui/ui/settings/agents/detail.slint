@@ -61,6 +61,20 @@ export component AgentDetailView inherits VerticalLayout {
                 }
             }
         }
+        // 修复：Codex 详情页没有登录入口（只有一句 "Sign in from a terminal"）；现在像 Claude 一样有 Sign in 按钮。
+        if root.card.id == "codex" && root.card.installed: VerticalLayout {
+            alignment: center;
+            AgButton {
+                text: root.card.auth == 0 ? @tr("Re-auth") : @tr("Sign in");
+                variant: root.card.auth == 0 ? "secondary" : "primary";
+                h: 32px;
+                pad-h: 14px;
+                size: 13px;
+                clicked => {
+                    AgentsUi.login-agent(root.card.id);
+                }
+            }
+        }
         HorizontalLayout {
             spacing: 10px;
             alignment: end;
@@ -83,6 +97,13 @@ export component AgentDetailView inherits VerticalLayout {
                 }
             }
         }
+    }
+    if root.card.id == "codex" && AgentsUi.login-error != "": Text {
+        text: AgentsUi.login-error;
+        font-family: AgLook.font;
+        font-size: 13px + Theme.fs-delta;
+        color: Theme.warning;
+        wrap: word-wrap;
     }
     DefaultsCard {
         card: root.card;

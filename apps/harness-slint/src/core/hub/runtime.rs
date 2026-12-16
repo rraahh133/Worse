@@ -26,14 +26,13 @@ pub(super) async fn hub_config(home: &Path, store: &SettingsStore) -> Result<Hub
         // 修复：Linux 上用户把 Claude CLI 路径填进了适配器路径；CLI 路径单独保存，经环境变量交给 ACP 适配器。
         let cli = prefs.cli_path.unwrap_or_default();
         let cli = cli.trim();
-        if !cli.is_empty() {
-            spec.env.retain(|(k, _)| k != crate::settings::CLI_PATH_ENV);
-            spec.env
-                .push((crate::settings::CLI_PATH_ENV.to_owned(), cli.to_owned()));
+        if let Some(var) = crate::settings::cli_env(spec.id.as_str()).filter(|_| !cli.is_empty()) {
+            spec.env.retain(|(k, _)| k != var);
+            spec.env.push((var.to_owned(), cli.to_owned()));
         }
         applied.insert(
             spec.id.as_str().to_owned(),
-            crate::settings::launch_key(custom, cli),
+            crate::settings::launch_key(spec.id.as_str(), custom, cli),
         );
     }
     crate::settings::programs_applied(applied);

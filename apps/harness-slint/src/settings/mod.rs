@@ -10,6 +10,7 @@
 //! uses. Each page is a submodule holding its own `impl State` block and its own Slint callbacks (`wire`).
 
 mod accounts;
+mod agent_login;
 pub mod agent_store;
 mod agents;
 mod agents_modes;
@@ -194,9 +195,9 @@ pub fn patch_setting(path: &str, value: Value) {
 }
 
 pub use accounts::{accounts, providers};
+pub use agent_login::cli_env;
 pub use agents::{
     agent_options, agent_tested, agents_changed, agents_overview, launch_key, programs_applied,
-    CLI_PATH_ENV,
 };
 pub(crate) use diff::diff_lines;
 pub use projects::sessions_changed;
@@ -210,6 +211,7 @@ fn wire(window: &AppWindow) {
     shortcuts::wire(window);
     agents::wire(window);
     accounts::wire(window);
+    agent_login::wire(window);
     agy::wire(window);
     agent_store::wire(window);
     presets::install(window);

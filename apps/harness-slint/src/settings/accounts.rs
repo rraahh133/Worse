@@ -89,19 +89,6 @@ pub(super) fn open_account_login(dir: &str, cli: &str) -> std::io::Result<()> {
     }
 }
 
-/// The Claude CLI the sign-in console runs: the user's CLI path, else `claude` found on PATH (absolute when
-/// found, so a launcher PATH without it still works), else plain `claude`.
-fn claude_cli(custom: Option<String>) -> String {
-    custom
-        .map(|c| c.trim().to_owned())
-        .filter(|c| !c.is_empty())
-        .or_else(|| {
-            harness_agent_hub::agents::resolve_program("claude")
-                .map(|p| p.to_string_lossy().into_owned())
-        })
-        .unwrap_or_else(|| "claude".to_owned())
-}
-
 /// Watches the profile's `.credentials.json` while the login console is open and re-lists the accounts as soon
 /// as the CLI writes (or rewrites) it, so "Signed in" shows without a restart or a refresh click.
 // 修复：在控制台里 /login 之后列表仍显示 "Not signed in"，因为没人重新读取；现在轮询登录文件，变化即刷新。
@@ -169,7 +156,8 @@ pub(super) fn wire(window: &AppWindow) {
             else {
                 return;
             };
-            let cli = claude_cli(s.settings.agent("claude-code").cli_path);
+            let cli =
+                super::agent_login::resolve_cli("claude", s.settings.agent("claude-code").cli_path);
             match open_account_login(&dir, &cli) {
                 Ok(()) => {
                     ui.set_account_error(SharedString::new());

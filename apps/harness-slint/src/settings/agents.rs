@@ -20,25 +20,14 @@ pub fn programs_applied(map: std::collections::HashMap<String, String>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(map);
 }
 
-/// Env var the Claude ACP adapter reads the Claude CLI path from.
-pub const CLI_PATH_ENV: &str = "CLAUDE_CODE_EXECUTABLE";
-
-/// What a hub start applied for one agent: its custom adapter path plus, when set, its CLI path.
-pub fn launch_key(program: &str, cli: &str) -> String {
-    if cli.is_empty() {
+/// What a hub start applied for one agent: its custom adapter path plus, when the adapter takes one, its
+/// CLI path (only Claude's adapter does; Codex's CLI path is used for sign-in only).
+pub fn launch_key(id: &str, program: &str, cli: &str) -> String {
+    if cli.is_empty() || super::agent_login::cli_env(id).is_none() {
         program.to_owned()
     } else {
         format!("{program}\n{cli}")
     }
-}
-
-/// True when the picked file is the agent's own CLI rather than its ACP adapter (Claude Code: `claude`).
-fn is_agent_cli(id: &str, path: &std::path::Path) -> bool {
-    let claude = id == "claude-code" || id.starts_with("claude-code-");
-    let stem = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_ascii_lowercase());
-    claude && stem.as_deref() == Some("claude")
 }
 
 fn restart_needed(id: &str, wanted: &str) -> bool {
@@ -184,7 +173,7 @@ impl State {
                 custom.clone()
             }),
             custom_program: !custom.is_empty(),
-            restart: restart_needed(id, &launch_key(&custom, &cli)),
+            restart: restart_needed(id, &launch_key(id, &custom, &cli)),
             cli_path: sv(&cli),
             args: sv(args),
             env: sv(env),
@@ -363,9 +352,9 @@ pub(super) fn wire(window: &AppWindow) {
                 dialog = dialog.add_filter("Programs", &["exe", "cmd", "bat"]);
             }
             if let Some(path) = dialog.pick_file() {
-                // 修复：在适配器路径里选了 Claude CLI（如 /usr/lib/claude-code/claude），适配器被替换成不会说 ACP
+                // 修复：在适配器路径里选了 Claude/Codex CLI（如 /usr/lib/claude-code/claude），适配器被替换成不会说 ACP
                 // 的程序，连接测试一直 "Checking"；现在 CLI 存到 cliPath，适配器保持不变。
-                let key = if is_agent_cli(&id, &path) {
+                let key = if super::agent_login::is_agent_cli(&id, &path) {
                     "cliPath"
                 } else {
                     "program"

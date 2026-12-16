@@ -200,7 +200,8 @@ pub async fn mcp_server(
     }))
 }
 
-fn listening(port: u16) -> bool {
+/// Something accepts connections on `127.0.0.1:port` (the FigCraft window's control port).
+pub(crate) fn listening(port: u16) -> bool {
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
     std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(400)).is_ok()
 }

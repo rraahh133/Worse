@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::figcraft::{args, start_app, Setup};
+use crate::figcraft::{args, listening, start_app, Setup};
 
 /// Id of the replayed `initialize` request; its reply is not passed on.
 const INIT_ID: &str = "harness-figcraft-proxy-init";
@@ -42,6 +42,11 @@ impl Session {
         while self.pending.load(Ordering::SeqCst) > 0 && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(20));
         }
+    }
+
+    /// The CLI process is still running.
+    fn alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
     }
 
     fn stop(mut self) {
@@ -80,6 +85,7 @@ pub fn run(args_in: impl IntoIterator<Item = String>) -> ExitCode {
         return ExitCode::FAILURE;
     };
     let mut init: Option<String> = None;
+    let mut stamp = live.then(|| control_stamp(setup.port)).flatten();
     for line in std::io::stdin().lock().lines() {
         let Ok(text) = line else { break };
         let method = serde_json::from_str::<Value>(&text)
@@ -87,11 +93,19 @@ pub fn run(args_in: impl IntoIterator<Item = String>) -> ExitCode {
             .and_then(|m| m.get("method").and_then(Value::as_str).map(str::to_owned));
         match method.as_deref() {
             Some("initialize") => init = Some(text.clone()),
-            Some("tools/call") if !live => {
+            // 修复：FigCraft 每次打开窗口都会写新的 control token；已附加的会话还拿着旧 token，之后的调用全部失败。
+            // 现在每次调用前检查：窗口没在监听、token 文件变了或 CLI 已退出，就重新打开/附加（读到新 token）。
+            Some("tools/call")
+                if !live
+                    || !listening(setup.port)
+                    || control_stamp(setup.port) != stamp
+                    || !session.alive() =>
+            {
                 live = true;
                 if let Some(next) = go_live(&setup, &cwd, init.as_deref(), &out) {
                     session.drain();
                     std::mem::replace(&mut session, next).stop();
+                    stamp = control_stamp(setup.port);
                 }
             }
             _ => {}
@@ -120,6 +134,31 @@ fn go_live(setup: &Setup, cwd: &str, init: Option<&str>, out: &Out) -> Option<Se
         }
     }
     Some(session)
+}
+
+/// FigCraft's control folder: `%APPDATA%/FigCraft/control`, `~/Library/Application Support/FigCraft/control`,
+/// else `$XDG_CONFIG_HOME/FigCraft/control` (default `~/.config`).
+fn control_dir() -> Option<PathBuf> {
+    let env = |key: &str| {
+        std::env::var_os(key)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    let base = if cfg!(windows) {
+        env("APPDATA")?
+    } else if cfg!(target_os = "macos") {
+        env("HOME")?.join("Library/Application Support")
+    } else {
+        env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|h| h.join(".config")))?
+    };
+    Some(base.join("FigCraft").join("control"))
+}
+
+/// When and how big the window's `<port>.token` is: it changes each time the window starts with a new token.
+/// Only metadata is read, never the token itself.
+fn control_stamp(port: u16) -> Option<(std::time::SystemTime, u64)> {
+    let meta = std::fs::metadata(control_dir()?.join(format!("{port}.token"))).ok()?;
+    Some((meta.modified().ok()?, meta.len()))
 }
 
 /// Starts `figcraft-cli` and copies its stdout lines to ours (minus the replayed `initialize` reply).

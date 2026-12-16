@@ -276,7 +276,17 @@ pub(super) fn claim(
             .take(200)
             .collect(),
     };
-    let outcome = hub.ctx.subagents.coord.claim(&request, &paths);
+    // The delegation chain above the caller (parent, its parent, ...): their claims cover this subagent.
+    let mut ancestors = Vec::new();
+    let mut cursor = caller.id.clone();
+    while let Some(view) = hub.ctx.subagents.get(&cursor) {
+        if ancestors.contains(&view.parent_id) || view.parent_id == caller.id {
+            break;
+        }
+        ancestors.push(view.parent_id.clone());
+        cursor = view.parent_id;
+    }
+    let outcome = hub.ctx.subagents.coord.claim(&request, &paths, &ancestors);
     Ok(json!({
         "granted": outcome.granted,
         "conflicts": outcome.conflicts.iter().map(|(path, held)| {

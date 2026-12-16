@@ -137,7 +137,15 @@ impl Coordination {
     }
 
     /// Grants every requested path that does not overlap another session's claim in the same workspace.
-    pub(crate) fn claim(&self, request: &Claim, paths: &[String]) -> ClaimOutcome {
+    /// Claims of `ancestors` (the sessions that delegated to the requester) never block it: a parent
+    /// reserves files for the subagent it hands them to.
+    // 修复：父会话先 claim 文件再委派，子代理 claim 同样的文件被父会话自己挡住，而父会话在等子代理 → 死锁。
+    pub(crate) fn claim(
+        &self,
+        request: &Claim,
+        paths: &[String],
+        ancestors: &[SessionId],
+    ) -> ClaimOutcome {
         let mut outcome = ClaimOutcome::default();
         let Ok(mut claims) = self.claims.lock() else {
             return outcome;
@@ -146,6 +154,7 @@ impl Coordination {
             let conflict = claims.iter().find(|c| {
                 c.workspace == request.workspace
                     && c.holder != request.holder
+                    && !ancestors.contains(&c.holder)
                     && overlaps(&c.path, path)
             });
             if let Some(held) = conflict {
@@ -222,4 +231,33 @@ pub(crate) fn normalize(path: &str) -> Result<String, String> {
     } else {
         joined
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn claim(holder: &str) -> Claim {
+        Claim {
+            workspace: "w".into(),
+            path: String::new(),
+            holder: SessionId::new(holder),
+            title: String::new(),
+            agent: AgentId::new("a"),
+            note: String::new(),
+        }
+    }
+
+    #[test]
+    fn parent_claim_does_not_block_its_subagent() {
+        let coord = Coordination::default();
+        let files = vec!["src/App.tsx".to_owned()];
+        assert_eq!(coord.claim(&claim("parent"), &files, &[]).granted, files);
+        let other = coord.claim(&claim("stranger"), &files, &[]);
+        assert_eq!(other.granted.len(), 0);
+        assert_eq!(other.conflicts.len(), 1);
+        let child = coord.claim(&claim("child"), &files, &[SessionId::new("parent")]);
+        assert_eq!(child.granted, files);
+        assert_eq!(child.conflicts.len(), 0);
+    }
 }

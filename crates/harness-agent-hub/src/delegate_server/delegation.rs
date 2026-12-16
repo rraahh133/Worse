@@ -13,7 +13,13 @@ pub(super) async fn delegate(
     closed: impl std::future::Future<Output = ()>,
 ) -> Result<Value, String> {
     let mut task = task_text(args, "task")?;
-    let background = args["background"].as_bool() == Some(true);
+    // 修复：模型有时传 "run_in_background": "true"（字符串、别名），被当成前台等待，父会话卡在 delegate 上。
+    let background = ["background", "run_in_background"].iter().any(|key| {
+        args[*key].as_bool() == Some(true)
+            || args[*key]
+                .as_str()
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("true"))
+    });
     quota(hub, parent)?;
     let scope = delegation_scope(hub, parent, args)?;
     let mut agent = args["agent"]

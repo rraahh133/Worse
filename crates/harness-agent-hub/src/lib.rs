@@ -13,6 +13,7 @@ mod agent_store;
 pub mod agents;
 mod agy_accounts;
 mod agy_agents;
+mod agy_browser;
 pub mod agy_cred;
 mod agy_delegate;
 mod agy_ops;

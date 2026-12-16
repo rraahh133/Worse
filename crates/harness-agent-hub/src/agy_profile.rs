@@ -132,7 +132,11 @@ pub async fn sign_in(home: &Path, id: &str, program: &str, args: &[String]) -> R
     prepare(home, id);
     let program = crate::agents::resolve_program(program)
         .ok_or_else(|| format!("{program} was not found; install the Antigravity CLI"))?;
-    let env = crate::tools::with_path(&env(home, id));
+    let env = crate::agy_browser::with_real_home_browser(
+        &dir(home, id),
+        real_home().as_deref(),
+        crate::tools::with_path(&env(home, id)),
+    );
     let connection = AcpConnection::spawn(&program, args, &env, 0, Box::new(|| {}))
         .map_err(|e| format!("agy did not start: {e}"))?;
     let result = authenticate(&connection).await;

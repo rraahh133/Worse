@@ -223,7 +223,12 @@ impl Hub {
             Ok(Err(error)) => Ok(failed(latency_ms, format!("initialize failed: {error}"))),
             Err(_) => Ok(failed(
                 latency_ms,
-                format!("no initialize answer within {}s", TEST_TIMEOUT.as_secs()),
+                // 修复：用户把 Claude CLI 当成适配器路径时只看到超时；提示该路径必须是 ACP 适配器。
+                format!(
+                    "no ACP answer within {}s from {}: the path must be the ACP adapter (e.g. claude-agent-acp), not the CLI",
+                    TEST_TIMEOUT.as_secs(),
+                    program.display()
+                ),
             )),
         }
     }

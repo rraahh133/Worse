@@ -64,16 +64,16 @@ pub fn providers(result: Result<Vec<api::ProviderInfo>, String>) {
     });
 }
 
-/// Opens a console that runs `claude` with the account's `CLAUDE_CONFIG_DIR`, where the user signs in
-/// (`/login`). Harness never sees the credentials (§9.6).
-pub(super) fn open_account_login(dir: &str) -> std::io::Result<()> {
+/// Opens a console that runs the Claude CLI (`cli`: the user's CLI path, else `claude` from PATH) with the
+/// account's `CLAUDE_CONFIG_DIR`, where the user signs in (`/login`). Harness never sees the credentials (§9.6).
+pub(super) fn open_account_login(dir: &str, cli: &str) -> std::io::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         // The outer cmd has no window; `start` opens a new console for the login.
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let child = std::process::Command::new("cmd")
-            .args(["/C", "start", "Claude login", "cmd", "/K", "claude"])
+            .args(["/C", "start", "Claude login", "cmd", "/K", cli])
             .env("CLAUDE_CONFIG_DIR", dir)
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()?;
@@ -82,26 +82,24 @@ pub(super) fn open_account_login(dir: &str) -> std::io::Result<()> {
     }
     #[cfg(not(windows))]
     {
-        let quoted = format!("'{}'", dir.replace('\'', r"'\''"));
-        let script = format!("CLAUDE_CONFIG_DIR={quoted} claude");
-        let child = if cfg!(target_os = "macos") {
-            let apple = script.replace('\\', "\\\\").replace('"', "\\\"");
-            std::process::Command::new("osascript")
-                .args([
-                    "-e",
-                    &format!("tell application \"Terminal\" to do script \"{apple}\""),
-                    "-e",
-                    "tell application \"Terminal\" to activate",
-                ])
-                .spawn()?
-        } else {
-            std::process::Command::new("x-terminal-emulator")
-                .args(["-e", "sh", "-c", &format!("{script}; exec sh")])
-                .spawn()?
-        };
-        reap(child);
+        use super::terminal::sh_quote;
+        let script = format!("CLAUDE_CONFIG_DIR={} {}", sh_quote(dir), sh_quote(cli));
+        reap(super::terminal::open(&script)?);
         Ok(())
     }
+}
+
+/// The Claude CLI the sign-in console runs: the user's CLI path, else `claude` found on PATH (absolute when
+/// found, so a launcher PATH without it still works), else plain `claude`.
+fn claude_cli(custom: Option<String>) -> String {
+    custom
+        .map(|c| c.trim().to_owned())
+        .filter(|c| !c.is_empty())
+        .or_else(|| {
+            harness_agent_hub::agents::resolve_program("claude")
+                .map(|p| p.to_string_lossy().into_owned())
+        })
+        .unwrap_or_else(|| "claude".to_owned())
 }
 
 /// Watches the profile's `.credentials.json` while the login console is open and re-lists the accounts as soon
@@ -171,7 +169,8 @@ pub(super) fn wire(window: &AppWindow) {
             else {
                 return;
             };
-            match open_account_login(&dir) {
+            let cli = claude_cli(s.settings.agent("claude-code").cli_path);
+            match open_account_login(&dir, &cli) {
                 Ok(()) => {
                     ui.set_account_error(SharedString::new());
                     watch_login(std::path::Path::new(&dir));

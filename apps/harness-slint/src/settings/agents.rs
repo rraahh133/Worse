@@ -20,6 +20,27 @@ pub fn programs_applied(map: std::collections::HashMap<String, String>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(map);
 }
 
+/// Env var the Claude ACP adapter reads the Claude CLI path from.
+pub const CLI_PATH_ENV: &str = "CLAUDE_CODE_EXECUTABLE";
+
+/// What a hub start applied for one agent: its custom adapter path plus, when set, its CLI path.
+pub fn launch_key(program: &str, cli: &str) -> String {
+    if cli.is_empty() {
+        program.to_owned()
+    } else {
+        format!("{program}\n{cli}")
+    }
+}
+
+/// True when the picked file is the agent's own CLI rather than its ACP adapter (Claude Code: `claude`).
+fn is_agent_cli(id: &str, path: &std::path::Path) -> bool {
+    let claude = id == "claude-code" || id.starts_with("claude-code-");
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_ascii_lowercase());
+    claude && stem.as_deref() == Some("claude")
+}
+
 fn restart_needed(id: &str, wanted: &str) -> bool {
     APPLIED
         .lock()
@@ -105,6 +126,7 @@ impl State {
         };
         let (program, args, env) = self.launch.get(id).cloned().unwrap_or_default();
         let custom = prefs.program.clone().unwrap_or_default().trim().to_owned();
+        let cli = prefs.cli_path.clone().unwrap_or_default().trim().to_owned();
         let adapter_missing = !installed && self.adapter_missing.contains(id);
         let auth = self
             .overview
@@ -162,7 +184,8 @@ impl State {
                 custom.clone()
             }),
             custom_program: !custom.is_empty(),
-            restart: restart_needed(id, &custom),
+            restart: restart_needed(id, &launch_key(&custom, &cli)),
+            cli_path: sv(&cli),
             args: sv(args),
             env: sv(env),
             install_hint: sv(hint.unwrap_or_default()),
@@ -340,15 +363,25 @@ pub(super) fn wire(window: &AppWindow) {
                 dialog = dialog.add_filter("Programs", &["exe", "cmd", "bat"]);
             }
             if let Some(path) = dialog.pick_file() {
+                // 修复：在适配器路径里选了 Claude CLI（如 /usr/lib/claude-code/claude），适配器被替换成不会说 ACP
+                // 的程序，连接测试一直 "Checking"；现在 CLI 存到 cliPath，适配器保持不变。
+                let key = if is_agent_cli(&id, &path) {
+                    "cliPath"
+                } else {
+                    "program"
+                };
                 let path = path.to_string_lossy().into_owned();
                 let _ = slint::invoke_from_event_loop(move || {
-                    with_state(|s| s.patch(&format!("agents.{id}.program"), Value::from(path)));
+                    with_state(|s| s.patch(&format!("agents.{id}.{key}"), Value::from(path)));
                 });
             }
         });
     });
     agents.on_clear_program(|id| {
         with_state(|s| s.patch(&format!("agents.{id}.program"), Value::Null));
+    });
+    agents.on_clear_cli_path(|id| {
+        with_state(|s| s.patch(&format!("agents.{id}.cliPath"), Value::Null));
     });
     agents.on_test(|id| {
         with_state(|s| {

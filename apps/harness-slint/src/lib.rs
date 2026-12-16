@@ -39,6 +39,8 @@ mod setup;
 mod skills;
 mod speed;
 mod turn_clock;
+#[cfg(unix)]
+mod unix_path;
 mod wallpaper;
 mod window_frame;
 mod workarea;

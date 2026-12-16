@@ -17,12 +17,24 @@ pub(super) async fn hub_config(home: &Path, store: &SettingsStore) -> Result<Hub
     let snapshot = store.snapshot();
     let mut applied = HashMap::new();
     for spec in &mut config.agents {
-        let custom = snapshot.agent(spec.id.as_str()).program.unwrap_or_default();
+        let prefs = snapshot.agent(spec.id.as_str());
+        let custom = prefs.program.unwrap_or_default();
         let custom = custom.trim();
         if !custom.is_empty() {
             custom.clone_into(&mut spec.program);
         }
-        applied.insert(spec.id.as_str().to_owned(), custom.to_owned());
+        // 修复：Linux 上用户把 Claude CLI 路径填进了适配器路径；CLI 路径单独保存，经环境变量交给 ACP 适配器。
+        let cli = prefs.cli_path.unwrap_or_default();
+        let cli = cli.trim();
+        if !cli.is_empty() {
+            spec.env.retain(|(k, _)| k != crate::settings::CLI_PATH_ENV);
+            spec.env
+                .push((crate::settings::CLI_PATH_ENV.to_owned(), cli.to_owned()));
+        }
+        applied.insert(
+            spec.id.as_str().to_owned(),
+            crate::settings::launch_key(custom, cli),
+        );
     }
     crate::settings::programs_applied(applied);
     let policy = config.delegation.clone();

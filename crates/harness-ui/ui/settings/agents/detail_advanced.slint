@@ -212,6 +212,29 @@ export component AdvancedSettingsCard inherits Rectangle {
                         }
                     }
                 }
+                // The agent's own CLI (Claude Code: `claude`), kept apart from the ACP adapter path above.
+                if root.card.cli-path != "": HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: @tr("CLI: {0}", root.card.cli-path);
+                        font-family: AgLook.mono;
+                        font-size: 13px + Theme.fs-delta;
+                        color: AgLook.muted;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                    AgButton {
+                        text: @tr("Use PATH");
+                        variant: "ghost";
+                        h: 28px;
+                        pad-h: 10px;
+                        size: 12px;
+                        clicked => {
+                            AgentsUi.clear-cli-path(root.card.id);
+                        }
+                    }
+                }
                 if root.card.restart: Text {
                     text: @tr("Restart Harness to launch this agent from the new path.");
                     font-family: AgLook.font;

@@ -96,6 +96,8 @@ export struct AgentCard {
     program: string,
     // `program` is the user's own path (Settings), not the PATH lookup.
     custom-program: bool,
+    // The agent's own CLI path (Claude Code: `claude`), set by the user; "" = found on PATH.
+    cli-path: string,
     // The saved path differs from the one the running hub started with.
     restart: bool,
     args: string,

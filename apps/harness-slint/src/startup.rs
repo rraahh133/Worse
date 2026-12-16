@@ -48,70 +48,9 @@ pub(super) fn workspace(last: Option<&str>) -> PathBuf {
 }
 
 pub(super) fn prepare_process() {
-    #[cfg(target_os = "macos")]
-    fix_macos_path();
+    #[cfg(unix)]
+    crate::unix_path::fix_path();
     select_renderer();
-}
-
-#[cfg(target_os = "macos")]
-pub(super) fn login_shell_path() -> Option<String> {
-    use std::io::Read;
-    use std::process::{Command, Stdio};
-    use std::time::{Duration, Instant};
-    const MARK: &str = "__HARNESS_PATH__";
-    let shell = std::env::var_os("SHELL")
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "/bin/zsh".into());
-    let mut child = Command::new(shell)
-        .args([
-            "-l",
-            "-i",
-            "-c",
-            &format!("printf '{MARK}%s{MARK}' \"$PATH\""),
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
-    }
-    let mut out = String::new();
-    child.stdout.take()?.read_to_string(&mut out).ok()?;
-    out.split(MARK).nth(1).map(str::to_owned)
-}
-
-#[cfg(target_os = "macos")]
-pub(super) fn fix_macos_path() {
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
-    let mut extra: Vec<PathBuf> = login_shell_path()
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
-    extra.push(PathBuf::from("/opt/homebrew/bin"));
-    extra.push(PathBuf::from("/usr/local/bin"));
-    if let Some(home) = std::env::var_os("HOME").filter(|h| !h.is_empty()) {
-        extra.push(PathBuf::from(home).join(".local").join("bin"));
-    }
-    for dir in extra {
-        if !dir.as_os_str().is_empty() && !dirs.contains(&dir) {
-            dirs.push(dir);
-        }
-    }
-    if let Ok(joined) = std::env::join_paths(&dirs) {
-        std::env::set_var("PATH", joined);
-    }
 }
 
 pub(super) static RELAUNCH: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);

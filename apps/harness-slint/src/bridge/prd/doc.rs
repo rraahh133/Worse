@@ -114,7 +114,25 @@ fn rollup(tasks: &[&Node]) -> String {
     }
 }
 
+/// The JSON inside what an agent wrote: without a UTF-8 BOM (PowerShell 5 `Set-Content -Encoding utf8`
+/// writes one), surrounding whitespace or a Markdown code fence (three backticks plus `json`).
+// 修复：Windows 上 agent 用 PowerShell 写的 prd.json 带 BOM（或包了 ```json 代码块），解析报
+// "expected value at line 1 column 1"，PRD 页面显示错误、没有任务。
+fn clean(json: &str) -> &str {
+    let text = json.trim_start_matches('\u{feff}').trim();
+    let Some(body) = text.strip_prefix("```") else {
+        return text;
+    };
+    let body = body.split_once('\n').map_or("", |(_, rest)| rest);
+    body.trim_end().strip_suffix("```").unwrap_or(body).trim()
+}
+
 pub(super) fn parse(json: &str) -> Result<Doc, String> {
+    let json = clean(json);
+    if json.is_empty() {
+        // 文件刚创建、agent 还在写：当作还没有任务，而不是报错。
+        return Ok(Doc::default());
+    }
     let root: Value = serde_json::from_str(json).map_err(|e| format!("prd.json: {e}"))?;
     let gate = root.get("qualityGate").cloned().unwrap_or(Value::Null);
     let mut doc = Doc {
@@ -172,7 +190,7 @@ fn scan(root: &Path) -> Vec<(String, String)> {
             let slug = entry.file_name().to_string_lossy().into_owned();
             let title = std::fs::read_to_string(entry.path().join("prd.json"))
                 .ok()
-                .and_then(|json| serde_json::from_str::<Value>(&json).ok())
+                .and_then(|json| serde_json::from_str::<Value>(clean(&json)).ok())
                 .map(|v| text(&v, "title"))
                 .filter(|t| !t.is_empty())
                 .unwrap_or_else(|| slug.clone());

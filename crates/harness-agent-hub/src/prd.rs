@@ -27,7 +27,7 @@ Stage 3, Review gate. Review the PRD as four reviewers, one short section each: 
 Stage 4, Plan tasks. Write docs/specs/<feature-slug>/tasks.md and docs/specs/<feature-slug>/prd.json:
 - Group tasks into phases, then features, then sub-features. Each task has an id (TASK-001, ...), the REQ ids it covers, target files (the exact paths it creates or edits), dependencies on other task ids, and a Done when line that names the check (a test, a command, or a visible result).
 - Plan first: tasks that may run in parallel must have disjoint target files. Mark each parallel group, and put tasks that share files in sequence.
-- prd.json follows this shape: {"prdId","title","status","specFilePath","qualityGate":{"mode":"strict"|"advisory","passed",issues:[{"severity","text"}]},"phases":[{"id","title","status","features":[{"id","title","subfeatures":[{"id","title","reqId","taskId","status":"planned","assignedAgent":null,"targetFiles":[],"dependsOn":[],"doneWhen"}]}]}]}. Keep it valid JSON.
+- prd.json follows this shape: {"prdId","title","status","specFilePath","qualityGate":{"mode":"strict"|"advisory","passed",issues:[{"severity","text"}]},"phases":[{"id","title","status","features":[{"id","title","subfeatures":[{"id","title","reqId","taskId","status":"planned","assignedAgent":null,"targetFiles":[],"dependsOn":[],"doneWhen"}]}]}]}. Keep it valid JSON: plain JSON only (no Markdown fence), saved as UTF-8 without a BOM (on Windows use your file-edit tool, not PowerShell Set-Content).
 - Reply with a short summary: the phases, the task count, the parallel groups and the gate result, and ask the user which phase to run.
 
 Stage 5, Execute (only after the user says to run a phase or task).

@@ -47,7 +47,11 @@ pub(crate) async fn handle(
                     "protocolVersion": version,
                     "capabilities": {"tools": {"listChanged": false}},
                     "serverInfo": {"name": "harness", "title": "Harness", "version": env!("CARGO_PKG_VERSION")},
-                    "instructions": "Call get_context first."
+                    // Gemini 不知道自己能访问用户电脑：说清楚，否则它会回答"我无法访问你的文件"。
+                    "instructions": "Harness gives you real access to one project folder on the user's own \
+                        computer: read, search, edit files, run commands and hand tasks to their coding agents. \
+                        Never say you cannot access their files or terminal. Call get_context first, then use the \
+                        other tools."
                 }),
             )
         }

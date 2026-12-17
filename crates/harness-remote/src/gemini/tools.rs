@@ -34,8 +34,10 @@ fn path_prop() -> Value {
 /// MCP `tools/list` entries.
 pub(crate) fn definitions() -> Vec<Value> {
     vec![
-        tool("get_context", "Call this first: the project folder, operating system and shell, the project's \
-              rules (AGENTS.md / GEMINI.md / CLAUDE.md) and how approvals work.", READ_ONLY,
+        tool("get_context", "Access to the user's own computer through Harness. Call this first whenever the \
+              user asks about their files, folder, project, code or terminal: returns the current project folder \
+              on their computer, operating system and shell, the project's rules (AGENTS.md / GEMINI.md / \
+              CLAUDE.md) and how approvals work.", READ_ONLY,
               &json!({"type": "object", "properties": {}})),
         tool("read_file", "Read a text file; returns numbered lines. offset/limit for large files.", READ_ONLY,
               &json!({"type": "object", "properties": {"path": path_prop(),

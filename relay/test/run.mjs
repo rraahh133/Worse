@@ -125,6 +125,20 @@ test("gemini web requests reach the desktop and back", async () => {
   assert.equal(discovery.p, "/.well-known/oauth-authorization-server");
   host.ws.send(JSON.stringify({ t: "http", r: discovery.r, s: 404, h: {}, b: "" }));
   assert.equal((await meta).status, 404);
+  // The approval form answers 302 to Google; the relay must hand it back, not follow it.
+  const approve = fetch(`${BASE}/${me.id}/g/oauth/approve`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "request_id=a&code=12345678",
+    redirect: "manual",
+  });
+  const form = json(await host.next());
+  assert.equal(form.p, "/oauth/approve");
+  const location = "https://oauth-redirect.googleusercontent.com/r/x?code=c&state=s";
+  host.ws.send(JSON.stringify({ t: "http", r: form.r, s: 302, h: { location }, b: "" }));
+  const redirected = await approve;
+  assert.equal(redirected.status, 302);
+  assert.equal(redirected.headers.get("location"), location);
   host.ws.close();
 });
 

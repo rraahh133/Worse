@@ -71,7 +71,10 @@ export default {
       forward.search = "";
       const headers = new Headers(request.headers);
       headers.set("x-harness-path", web.path + url.search);
-      return stub.fetch(new Request(forward, { method: request.method, headers, body: request.body }));
+      // redirect: "manual" — the approval form answers 302 to Google; following it here threw (error 1101).
+      return stub.fetch(
+        new Request(forward, { method: request.method, headers, body: request.body, redirect: "manual" }),
+      );
     }
     if (request.method !== "GET" && request.method !== "HEAD") return text(405, "method not allowed");
     if (parts.length === 0) {

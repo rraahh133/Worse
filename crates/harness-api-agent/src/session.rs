@@ -17,8 +17,8 @@ use crate::{Agent, Reply};
 mod prompt;
 
 pub use prompt::prompt_content;
-pub(crate) use prompt::request_messages;
 use prompt::system_prompt;
+pub(crate) use prompt::{mode_line, request_messages};
 
 /// Empty answers (no text, no tool call) asked again before the turn fails.
 const EMPTY_RETRIES: u32 = 2;

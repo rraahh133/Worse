@@ -13,6 +13,7 @@ use crate::llm::ToolCall;
 use crate::mcp::McpSet;
 use crate::Agent;
 
+pub mod builtin;
 mod command;
 // 修复：#[cfg(windows)] 误贴到 mod files 上，Linux/macOS 上缺少 read_file 等工具导致编译失败。
 mod files;
@@ -370,10 +371,10 @@ impl Ctx<'_> {
         }
         match name {
             "read_file" => self.read_file(args).await,
-            "list_dir" => self.list_dir(args).await,
-            "search" => self.search(args).await,
-            "write_file" => self.write_file(args).await,
-            "edit_file" => self.edit_file(args).await,
+            "list_dir" => files::list_dir(self.cwd, args).await,
+            "search" => files::search(self.cwd, args, self.token).await,
+            "write_file" => files::write_file(self.cwd, args).await,
+            "edit_file" => files::edit_file(self.cwd, args).await,
             "run_command" => self.run_command(args).await,
             other if McpSet::handles(other) => match self.mcp.call(other, args.clone()).await {
                 Ok(text) => Outcome::ok(text),

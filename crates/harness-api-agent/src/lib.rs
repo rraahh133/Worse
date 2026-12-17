@@ -48,6 +48,7 @@ mod server;
 
 pub use server::run;
 use server::text_param;
+pub use tools::builtin;
 
 /// Provider settings from the environment.
 pub(crate) struct Provider {

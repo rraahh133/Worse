@@ -213,3 +213,21 @@ fn req_copy<'a>(r: &AuthorizeRequest<'a>) -> AuthorizeRequest<'a> {
         scope: r.scope,
     }
 }
+
+#[test]
+fn web_tools_are_the_agent_tools() {
+    let names: Vec<String> = super::tools::definitions()
+        .iter()
+        .filter_map(|t| t["name"].as_str().map(str::to_owned))
+        .collect();
+    for name in harness_api_agent::builtin::NAMES {
+        assert!(names.iter().any(|n| n == name), "{name} missing: {names:?}");
+    }
+    let root = dir("instructions");
+    let text = super::tools::instructions(&root);
+    assert!(
+        text.starts_with("You are a web AI assistant connected through Harness"),
+        "{text}"
+    );
+    assert!(text.contains("NEEDS APPROVAL"));
+}

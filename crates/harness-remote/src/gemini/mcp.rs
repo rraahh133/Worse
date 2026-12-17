@@ -19,6 +19,19 @@ fn reply(id: &Value, result: Value) -> Value {
     out
 }
 
+/// `initialize.instructions`: the API agent's own working instructions for the chosen project, so the
+/// web model works like Harness's agent from the first message (also returned by `get_context`).
+fn instructions(gemini: &Gemini) -> String {
+    // Gemini 不知道自己能访问用户电脑：说清楚，否则它会回答"我无法访问你的文件"。
+    let intro = "Harness gives you real access to one project folder on the user's own computer: read, \
+                 search, edit files, run commands and hand tasks to their coding agents. Never say you cannot \
+                 access their files or terminal. Call get_context first, then follow the instructions below.";
+    match gemini.project() {
+        Some(root) => format!("{intro}\n\n{}", tools::instructions(&root)),
+        None => format!("{intro} No project is chosen yet: the user picks one in Harness (Settings → Remote → Web AI apps)."),
+    }
+}
+
 /// One JSON-RPC message; `None` for notifications (HTTP 202).
 pub(crate) async fn handle(
     gemini: &Gemini,
@@ -47,14 +60,7 @@ pub(crate) async fn handle(
                     "protocolVersion": version,
                     "capabilities": {"tools": {"listChanged": false}},
                     "serverInfo": {"name": "harness", "title": "Harness", "version": env!("CARGO_PKG_VERSION")},
-                    // Gemini 不知道自己能访问用户电脑：说清楚，否则它会回答"我无法访问你的文件"。
-                    "instructions": "Harness gives you real access to one project folder on the user's own \
-                        computer: read, search, edit files, run commands and hand tasks to their coding agents. \
-                        Never say you cannot access their files or terminal. Call get_context first, then use the \
-                        other tools. Work like a careful coding agent: before answering, explore with \
-                        list_directory, search and read_file until you understand the relevant code, and make \
-                        several tool calls when needed. Answer in detail: name the files and folders you looked \
-                        at, explain what they contain and how they fit together, and quote short code excerpts."
+                    "instructions": instructions(gemini)
                 }),
             )
         }

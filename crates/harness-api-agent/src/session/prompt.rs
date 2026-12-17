@@ -31,14 +31,19 @@ pub fn prompt_text(prompt: Option<&Value>) -> String {
     parts.join("\n\n")
 }
 
-pub(super) fn system_prompt(agent: &Agent, session: &Session, instructions: &str) -> String {
-    let os = std::env::consts::OS;
-    let shell = if cfg!(windows) { "PowerShell" } else { "sh" };
-    let mode = match session.mode.as_str() {
+/// The `{mode}` sentence of the system prompt for a permission mode.
+pub(crate) fn mode_line(mode: &str) -> &'static str {
+    match mode {
         "readOnly" => "Read-only mode: you can read and search but not change files or run commands.",
         "acceptEdits" => "File edits inside the working directory are applied without asking; commands need the user's approval.",
         _ => "Every file change and command needs the user's approval; if one is denied, adapt instead of retrying it.",
-    };
+    }
+}
+
+pub(super) fn system_prompt(agent: &Agent, session: &Session, instructions: &str) -> String {
+    let os = std::env::consts::OS;
+    let shell = if cfg!(windows) { "PowerShell" } else { "sh" };
+    let mode = mode_line(&session.mode);
     let background = if agent.async_tasks() && session.mode != "readOnly" {
         " For servers, watchers and long builds pass background: true to run_command; the result comes back in a new turn."
     } else {

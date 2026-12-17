@@ -11,8 +11,8 @@ harness-core-api = { path = "../harness-core-api" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["fs", "net", "io-util", "sync", "time", "process", "rt"] }
-# Gemini Web `search` tool (gitignore-aware text search, sync: called through spawn_blocking).
-harness-search = { path = "../harness-search" }
+# Web AI apps (Gemini / ChatGPT): the API agent's built-in tools and system prompt, so they work 1:1 with it.
+harness-api-agent = { path = "../harness-api-agent" }
 hyper = { version = "1", features = ["server", "client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"

@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use harness_core_api::{
-    ExternalToolCall, HarnessCore, SessionId, ToolCallStatus, ToolCallView, ToolContent,
-    ToolLocation,
+    ExternalSay, ExternalToolCall, HarnessCore, SessionId, ToolCallStatus, ToolCallView,
+    ToolContent, ToolLocation,
 };
 use serde_json::Value;
 
@@ -17,6 +17,8 @@ use super::files::{inside, str_arg};
 
 /// The web app counts as done after this long without a call.
 const QUIET: Duration = Duration::from_secs(90);
+/// After the model's final answer the turn ends sooner.
+const AFTER_ANSWER: Duration = Duration::from_secs(20);
 const INPUT_MAX: usize = 4 * 1024;
 const OUTPUT_MAX: usize = 64 * 1024;
 
@@ -114,25 +116,50 @@ fn latest(session: &SessionId) -> Option<u64> {
         .and_then(|m| m.get(&session.0).copied())
 }
 
-async fn send(core: &dyn HarnessCore, session: SessionId, app: &str, tool: Option<ToolCallView>) {
+async fn send(
+    core: &dyn HarnessCore,
+    session: SessionId,
+    app: &str,
+    tool: Option<ToolCallView>,
+    say: Option<ExternalSay>,
+) {
     let call = ExternalToolCall {
         session_id: session,
         source: app.to_owned(),
         tool,
+        say,
     };
     // 尽力而为：聊天正忙或 hub 太慢时跳过，不影响网页端的调用。
     let _ = tokio::time::timeout(Duration::from_secs(3), core.record_external_tool(call)).await;
 }
 
-/// A call started in `session` (the chat open in Harness).
+/// Ends the running turn after `quiet` unless another update comes first.
+fn close_when_quiet(core: &Arc<dyn HarnessCore>, session: SessionId, app: &str, quiet: Duration) {
+    let n = bump(&session);
+    let (core, app) = (Arc::clone(core), app.to_owned());
+    tokio::spawn(async move {
+        tokio::time::sleep(quiet).await;
+        if latest(&session) == Some(n) {
+            send(core.as_ref(), session, &app, None, None).await;
+        }
+    });
+}
+
+/// A call started in `session` (the chat open in Harness), after the model's `why` as a thought.
 pub(crate) async fn started(
     core: &dyn HarnessCore,
     session: SessionId,
     app: &str,
+    why: Option<&str>,
     tool: ToolCallView,
 ) {
     bump(&session);
-    send(core, session, app, Some(tool)).await;
+    let why = why.map(str::trim).filter(|w| !w.is_empty());
+    if let Some(why) = why {
+        let say = Some(ExternalSay::Thought(why.to_owned()));
+        send(core, session.clone(), app, None, say).await;
+    }
+    send(core, session, app, Some(tool), None).await;
 }
 
 /// A call ended; the turn ends after [`QUIET`] unless another call comes first.
@@ -142,15 +169,25 @@ pub(crate) async fn finished(
     app: &str,
     tool: ToolCallView,
 ) {
-    let n = bump(&session);
-    send(core.as_ref(), session.clone(), app, Some(tool)).await;
-    let (core, app) = (Arc::clone(core), app.to_owned());
-    tokio::spawn(async move {
-        tokio::time::sleep(QUIET).await;
-        if latest(&session) == Some(n) {
-            send(core.as_ref(), session, &app, None).await;
-        }
-    });
+    send(core.as_ref(), session.clone(), app, Some(tool), None).await;
+    close_when_quiet(core, session, app, QUIET);
+}
+
+/// `harness_say`: the user's prompt, a thought or the answer. After an answer the turn ends sooner.
+pub(crate) async fn say(
+    core: &Arc<dyn HarnessCore>,
+    session: SessionId,
+    app: &str,
+    say: ExternalSay,
+) {
+    let quiet = if matches!(say, ExternalSay::Answer(_)) {
+        AFTER_ANSWER
+    } else {
+        QUIET
+    };
+    bump(&session);
+    send(core.as_ref(), session.clone(), app, None, Some(say)).await;
+    close_when_quiet(core, session, app, quiet);
 }
 
 #[cfg(test)]

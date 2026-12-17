@@ -4,8 +4,8 @@
 //! turn is part of the next agent's catch-up like any other.
 
 use harness_core_api::{
-    AgentId, ApiError, ApiResult, EventKind, ExternalToolCall, ToolCallStatus, ToolCallView,
-    TurnId, TurnOutcome, TurnStatus, TurnView,
+    AgentId, ApiError, ApiResult, EventKind, ExternalSay, ExternalToolCall, ThoughtView,
+    ToolCallStatus, ToolCallView, TurnId, TurnOutcome, TurnStatus, TurnView,
 };
 use serde_json::{json, Value};
 
@@ -35,27 +35,87 @@ impl SessionActor {
     }
 
     pub(super) async fn on_record_external(&mut self, call: ExternalToolCall) -> ApiResult<()> {
-        let Some(tool) = call.tool else {
+        if call.tool.is_none() && call.say.is_none() {
             self.close_external().await;
             return Ok(());
+        }
+        // 网页里用户的新消息：结束上一回合，以这条消息开一个新回合。
+        let prompt = match &call.say {
+            Some(ExternalSay::Prompt(text)) => Some(text.clone()),
+            _ => None,
         };
-        let text = user_text(&call.source);
-        let index = match self.live_external() {
-            Some(index) if self.turns[index].user_text == text => index,
-            other => {
-                if other.is_some() {
+        let index = match (self.live_external(), prompt) {
+            (Some(index), None) => index,
+            (live, prompt) => {
+                if live.is_some() {
                     self.close_external().await;
                 }
                 // 聊天里的 agent 正在跑回合时不插入网页回合（序号和队列会错乱）。
                 if self.busy() {
                     return Err(ApiError::Busy("the chat is running a turn".into()));
                 }
+                let text = prompt.unwrap_or_else(|| user_text(&call.source));
                 self.open_external_turn(text).await?;
                 self.turns.len() - 1
             }
         };
-        self.show_external_tool(index, tool).await;
+        match call.say {
+            Some(ExternalSay::Thought(text)) => self.external_thought(index, text).await,
+            Some(ExternalSay::Answer(text)) => self.external_answer(index, text).await,
+            Some(ExternalSay::Prompt(_)) | None => {}
+        }
+        if let Some(tool) = call.tool {
+            self.show_external_tool(index, tool).await;
+        }
         Ok(())
+    }
+
+    async fn external_thought(&mut self, index: usize, text: String) {
+        let text = text.trim().to_owned();
+        if text.is_empty() {
+            return;
+        }
+        let turn = &mut self.turns[index];
+        let thought = ThoughtView {
+            attempt: 1,
+            text_offset: turn.assistant_text.len(),
+            text: text.clone(),
+        };
+        turn.thoughts.push(thought.clone());
+        let turn_id = turn.id.clone();
+        let payload = serde_json::to_value(&thought).unwrap_or(Value::Null);
+        self.append_event(&turn_id, "thought", payload).await;
+        self.emit(EventKind::ThoughtDelta {
+            turn_id,
+            agent: agent(),
+            text,
+        });
+    }
+
+    async fn external_answer(&mut self, index: usize, text: String) {
+        let text = text.trim();
+        if text.is_empty() {
+            return;
+        }
+        let turn = &mut self.turns[index];
+        let piece = if turn.assistant_text.is_empty() {
+            text.to_owned()
+        } else {
+            format!("\n\n{text}")
+        };
+        turn.assistant_text.push_str(&piece);
+        let (turn_id, stored) = (turn.id.clone(), turn.clone());
+        self.log_store(
+            self.ctx
+                .store
+                .run(move |c| store::update_turn(c, &stored))
+                .await,
+        );
+        self.emit(EventKind::MessageDelta {
+            turn_id,
+            agent: agent(),
+            text: piece,
+        });
     }
 
     async fn show_external_tool(&mut self, index: usize, tool: ToolCallView) {
@@ -65,11 +125,11 @@ impl SessionActor {
             .iter()
             .any(|t| t.tool_call_id == tool.tool_call_id);
         store::merge_tool(&mut turn.tool_calls, tool.clone());
-        let turn_id = turn.id.clone();
+        let (turn_id, offset) = (turn.id.clone(), turn.assistant_text.len());
         let mut payload = serde_json::to_value(&tool).unwrap_or(Value::Null);
         if let (true, Some(object)) = (new, payload.as_object_mut()) {
             object.insert("attempt".into(), json!(1));
-            object.insert("textOffset".into(), json!(0));
+            object.insert("textOffset".into(), json!(offset));
         }
         self.append_event(&turn_id, "tool_call", payload).await;
         let (turn_id, agent) = (turn_id, agent());

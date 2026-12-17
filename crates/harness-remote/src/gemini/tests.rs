@@ -244,3 +244,29 @@ fn read_only_hides_the_write_tools() {
         "{names:?}"
     );
 }
+
+/// The web model mirrors its conversation into the open chat: `harness_say`, a `why` on every agent tool,
+/// and instructions that ask for both only when a chat is open.
+#[test]
+fn the_open_chat_gets_prompt_thoughts_and_answer() {
+    let tools = super::tools::definitions("acceptEdits");
+    let say = tools
+        .iter()
+        .find(|t| t["name"] == "harness_say")
+        .unwrap();
+    assert_eq!(say["annotations"]["readOnlyHint"], true);
+    let read = tools
+        .iter()
+        .find(|t| t["name"] == "read_file")
+        .unwrap();
+    assert!(read["inputSchema"]["properties"]["why"].is_object());
+    let root = std::env::temp_dir();
+    let chat = super::ChatFocus {
+        session: "s1".into(),
+        title: "Fix".into(),
+        workspace: root.clone(),
+    };
+    let with = super::tools::instructions(&root, Some(&chat), "acceptEdits", false);
+    assert!(with.contains("harness_say(kind=\"prompt\"") && !with.contains("     "));
+    assert!(!super::tools::instructions(&root, None, "acceptEdits", false).contains("harness_say"));
+}

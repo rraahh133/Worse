@@ -18,7 +18,7 @@ pub use command_center::{
     ActionEntry, CommandSearch, CommandSearchResult, FileSearchSource, ScoredId, SearchScope,
     SessionHit,
 };
-pub use external::ExternalToolCall;
+pub use external::{ExternalSay, ExternalToolCall};
 pub use import::{ImportCandidate, ImportReport, ImportRequest, ImportScan, ImportSource};
 pub use schedule::{
     NewSchedule, ScheduleKind, ScheduleRun, ScheduleTarget, ScheduledPrompt, UpdateSchedule,

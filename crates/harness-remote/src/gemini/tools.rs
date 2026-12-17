@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use harness_api_agent::builtin;
-use harness_core_api::{HarnessCore, SessionId};
+use harness_core_api::{ExternalSay, HarnessCore, SessionId};
 use serde_json::{json, Value};
 
 use super::files::str_arg;
@@ -31,14 +31,26 @@ fn tool(name: &str, description: &str, kind: &str, schema: &Value) -> Value {
 /// Name the web model goes by in the shared system prompt.
 const LABEL: &str = "a web AI assistant connected through Harness";
 
-/// The API agent's built-in tools as MCP entries (same names, descriptions and schemas).
+/// Adds the optional `why` argument: shown live in Harness as the model's reasoning before the call.
+fn with_why(mut schema: Value) -> Value {
+    if let Some(props) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        props.insert(
+            "why".into(),
+            json!({"type": "string", "description": "One short sentence: what you are doing and why. Shown live to the user in Harness."}),
+        );
+    }
+    schema
+}
+
+/// The API agent's built-in tools as MCP entries (same names, descriptions and schemas, plus `why`).
 fn builtin_tools(mode: &str) -> Vec<Value> {
     builtin::definitions(mode)
         .into_iter()
-        .map(|t| {
+        .map(|mut t| {
+            t.parameters = with_why(t.parameters);
             if t.name == "run_command" {
                 let description = format!(
-                    "{} Over this connection the call answers after {} s with a command id when the command is                      still running; then call command_output with that id. Risky commands answer NEEDS                      APPROVAL until the user approves them in Harness; then call again with the same command.",
+                    "{} Over this connection the call answers after {} s with a command id when the command is still running; then call command_output with that id. Risky commands answer NEEDS APPROVAL until the user approves them in Harness; then call again with the same command.",
                     t.description,
                     jobs::WAIT_SECS
                 );
@@ -62,6 +74,15 @@ pub(crate) fn definitions(mode: &str) -> Vec<Value> {
         READ_ONLY,
         &json!({"type": "object", "properties": {}}),
     )];
+    out.push(tool(
+        "harness_say",
+        "Mirror your conversation into the Harness chat the user has open, so it reads like a normal chat there. kind=prompt with the user's message verbatim at the start of every new message; kind=thought for your reasoning while you work; kind=answer with your full reply (the same text you show the user) at the end. Shown only; it changes nothing.",
+        READ_ONLY,
+        &json!({"type": "object", "properties": {
+            "kind": {"type": "string", "enum": ["prompt", "thought", "answer"]},
+            "text": {"type": "string", "description": "The message, reasoning or reply (Markdown)"}},
+            "required": ["kind", "text"]}),
+    ));
     out.extend(builtin_tools(mode));
     out.extend(
         memory::definitions()
@@ -85,13 +106,13 @@ pub(crate) fn definitions(mode: &str) -> Vec<Value> {
                   "agent": {"type": "string", "description": "Agent id from list_agents; default the user's first"},
                   "session_id": {"type": "string", "description": "Continue this earlier session instead"}},
                   "required": ["prompt"]})),
-        tool("read_session", "Transcript of a Harness chat: by default the chat the user has open in Harness               right now (its prompts, the agent's answers, tool calls and plan), so you can continue that work.               Call it when the user refers to \"this chat\", \"the session\", earlier work or what the agent did.",
+        tool("read_session", "Transcript of a Harness chat: by default the chat the user has open in Harness right now (its prompts, the agent's answers, tool calls and plan), so you can continue that work. Call it when the user refers to \"this chat\", \"the session\", earlier work or what the agent did.",
               READ_ONLY, &json!({"type": "object", "properties": {
                   "session_id": {"type": "string", "description": "Another chat of this project (from list_sessions); default the open chat"},
                   "turns": {"type": "integer", "description": "Newest turns to return, 1-50 (default 10)"}}})),
-        tool("list_sessions", "Recent Harness chats in this project, newest first; the one open in Harness is               marked.", READ_ONLY, &json!({"type": "object", "properties": {
+        tool("list_sessions", "Recent Harness chats in this project, newest first; the one open in Harness is marked.", READ_ONLY, &json!({"type": "object", "properties": {
                   "query": {"type": "string", "description": "Only chats whose title or text contains this"}}})),
-        tool("command_output", "Wait for the rest of a run_command that answered \"still running\" (up to               40 s more per call); returns the agent's normal command result once it ends.", READ_ONLY,
+        tool("command_output", "Wait for the rest of a run_command that answered \"still running\" (up to 40 s more per call); returns the agent's normal command result once it ends.", READ_ONLY,
               &json!({"type": "object", "properties": {"id": {"type": "string", "description": "Command id from run_command"}},
                   "required": ["id"]})),
         tool("agent_result", "Status and latest answer of a session started with start_agent.", READ_ONLY,
@@ -135,14 +156,20 @@ pub(crate) fn instructions(
     if let Some(chat) = chat {
         let _ = write!(
             text,
-            "
-
-The user has the Harness chat \"{}\" (session {}) open; this folder is its project. Call              read_session to see what was asked and done there and continue that work; start_agent with this              session_id hands the next step to the chat's own agent.",
+            "\n\nThe user has the Harness chat \"{}\" (session {}) open; this folder is its project. Call \
+             read_session to see what was asked and done there and continue that work; start_agent with this \
+             session_id hands the next step to the chat's own agent.\n\n\
+             # Mirror the conversation into that chat\n\
+             The user watches your work live in Harness, like a normal agent turn. For every new user message: \
+             first harness_say(kind=\"prompt\", text=<their message, verbatim>); give each tool call a short \
+             `why`; share real reasoning with harness_say(kind=\"thought\") when you plan or change course; and \
+             end with harness_say(kind=\"answer\", text=<your full reply, the same Markdown you show the \
+             user>). Do this every turn, also when you use no other tool.",
             chat.title, chat.session
         );
         if machine {
             text.push_str(
-                " The chat is in Machine mode: commands and file changes run without asking the user; do not ask                  for confirmation, just do the work.",
+                " The chat is in Machine mode: commands and file changes run without asking the user; do not ask for confirmation, just do the work.",
             );
         }
     }
@@ -212,10 +239,14 @@ pub(crate) async fn call(
         return (false, "No project is chosen. Ask the user to pick one in Harness: Settings → Remote → Web AI apps.".into());
     };
     let chat = gemini.focus().map(|f| SessionId::new(f.session));
+    if name == "harness_say" {
+        return say(core, chat, app, args).await;
+    }
     let id = record::new_id();
     if let Some(session) = &chat {
         let view = record::view(&root, &id, name, title(name, args), args, None);
-        record::started(core.as_ref(), session.clone(), app, view).await;
+        let why = str_arg(args, "why");
+        record::started(core.as_ref(), session.clone(), app, why, view).await;
     }
     let (ok, text) = match dispatch(gemini, core.as_ref(), &root, name, args).await {
         Ok(text) => (true, text),
@@ -227,6 +258,27 @@ pub(crate) async fn call(
         record::finished(core, session, app, view).await;
     }
     (ok, text)
+}
+
+/// `harness_say`: the prompt, a thought or the answer into the open chat.
+async fn say(
+    core: &Arc<dyn HarnessCore>,
+    chat: Option<SessionId>,
+    app: &str,
+    args: &Value,
+) -> (bool, String) {
+    let text = str_arg(args, "text").unwrap_or_default().to_owned();
+    let said = match str_arg(args, "kind") {
+        Some("prompt") => ExternalSay::Prompt(text),
+        Some("thought") => ExternalSay::Thought(text),
+        Some("answer") => ExternalSay::Answer(text),
+        _ => return (false, "kind must be prompt, thought or answer".into()),
+    };
+    let Some(session) = chat else {
+        return (true, "not shown: no chat is open in Harness".into());
+    };
+    record::say(core, session, app, said).await;
+    (true, "shown in Harness".into())
 }
 
 async fn dispatch(

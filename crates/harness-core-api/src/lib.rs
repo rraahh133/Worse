@@ -39,7 +39,7 @@ pub use board::{
 };
 pub use chat::{
     ActionEntry, ApplyFileChanges, BlockKind, ChangeDirection, CommandList, CommandSearch,
-    CommandSearchResult, CommandSource, ContextItem, ContextUsage, Cost, EditResend,
+    CommandSearchResult, CommandSource, ContextItem, ContextUsage, Cost, EditResend, ExternalSay,
     ExternalToolCall, Failure, FailureKind, FileAction, FileChangePlan, FileRestoreReport,
     FileSearchSource, FindField, FindHit, FindInSession, ForkOrigin, ForkSession, GroupColor,
     ImportCandidate, ImportReport, ImportRequest, ImportScan, ImportSource, MentionCandidate,

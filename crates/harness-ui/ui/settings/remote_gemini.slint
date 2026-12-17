@@ -44,18 +44,19 @@ export component GeminiCard inherits RCard {
                 spacing: 2px;
                 horizontal-stretch: 1;
                 Text {
-                    text: "Project";
+                    text: RemoteUi.gemini-chat != "" ? "Follows the open chat: " + RemoteUi.gemini-chat : "Project";
                     font-family: SetLook.font;
                     font-size: SetLook.t-md;
                     font-weight: 500;
                     color: SetLook.fg;
                 }
                 Line {
-                    text: RemoteUi.gemini-project != "" ? RemoteUi.gemini-project : "No folder chosen: the AI app cannot do anything yet.";
+                    text: RemoteUi.gemini-project != "" ? RemoteUi.gemini-project : "Open a chat in Harness: the AI app works in its folder and can read it.";
                     color: RemoteUi.gemini-project != "" ? SetLook.fg-nav : Theme.warning;
                 }
             }
-            VerticalLayout {
+            // 有打开的聊天时项目自动跟随它；只有没有聊天时才需要手动选文件夹。
+            if RemoteUi.gemini-chat == "": VerticalLayout {
                 alignment: center;
                 RButton {
                     text: "Choose folder";

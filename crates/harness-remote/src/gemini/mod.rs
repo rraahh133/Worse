@@ -22,6 +22,7 @@ pub(crate) mod oauth;
 mod oauth_types;
 pub(crate) mod page;
 mod secret;
+mod session;
 mod tools;
 
 #[cfg(test)]
@@ -55,12 +56,22 @@ pub struct GeminiCall {
     pub ok: bool,
 }
 
+/// The chat the user has open in Harness; the web apps work in its folder and can read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatFocus {
+    pub session: String,
+    pub title: String,
+    pub workspace: PathBuf,
+}
+
 /// Everything the Settings card shows.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GeminiStatus {
     pub enabled: bool,
     pub project: Option<String>,
+    /// Title of the open Harness chat the project comes from (`None`: the chosen fallback folder).
+    pub chat: Option<String>,
     /// `https://<public host>/mcp`, when a public host is set.
     pub mcp_url: Option<String>,
     /// Code for the newest waiting sign-in and when it expires (unix ms).
@@ -80,6 +91,7 @@ pub(crate) struct Gemini {
     pub(crate) oauth: OAuth,
     enabled: AtomicBool,
     project: RwLock<Option<PathBuf>>,
+    focus: RwLock<Option<ChatFocus>>,
     approvals: Mutex<Vec<CommandApproval>>,
     activity: Mutex<Vec<GeminiCall>>,
     changed: watch::Sender<u64>,
@@ -99,6 +111,7 @@ impl Gemini {
             oauth: OAuth::load(state_dir),
             enabled: AtomicBool::new(false),
             project: RwLock::new(None),
+            focus: RwLock::new(None),
             approvals: Mutex::new(Vec::new()),
             activity: Mutex::new(Vec::new()),
             changed: watch::channel(0).0,
@@ -150,8 +163,28 @@ impl Gemini {
             .flatten()
     }
 
+    /// The user opened another chat in Harness.
+    pub(crate) fn set_focus(&self, focus: Option<ChatFocus>) {
+        if let Ok(mut slot) = self.focus.write() {
+            *slot = focus;
+        }
+        self.notify();
+    }
+
+    /// The open chat, when its folder exists.
+    pub(crate) fn focus(&self) -> Option<ChatFocus> {
+        self.focus
+            .read()
+            .ok()
+            .and_then(|f| f.clone())
+            .filter(|f| f.workspace.is_dir())
+    }
+
+    /// Where the tools work: the open chat's folder, else the folder chosen on the card.
     pub(crate) fn project(&self) -> Option<PathBuf> {
-        self.project.read().ok().and_then(|p| p.clone())
+        self.focus()
+            .map(|f| f.workspace)
+            .or_else(|| self.project.read().ok().and_then(|p| p.clone()))
     }
 
     pub(crate) fn status(&self, public_host: Option<&str>) -> GeminiStatus {
@@ -162,6 +195,7 @@ impl Gemini {
         GeminiStatus {
             enabled: self.enabled(),
             project: self.project().map(|p| p.to_string_lossy().into_owned()),
+            chat: self.focus().map(|f| f.title),
             mcp_url: self
                 .relay_base()
                 .map(|b| format!("{b}/mcp"))

@@ -1,5 +1,6 @@
 //! Tool list and dispatch of the Gemini Web app.
 
+use std::fmt::Write as _;
 use std::path::Path;
 
 use harness_api_agent::builtin;
@@ -8,7 +9,7 @@ use serde_json::{json, Value};
 
 use super::files::str_arg;
 use super::guard::{classify, Verdict};
-use super::{agents, command, files, Gemini};
+use super::{agents, command, files, session, Gemini};
 
 const READ_ONLY: &str = "read";
 const WRITES: &str = "write";
@@ -78,6 +79,12 @@ pub(crate) fn definitions() -> Vec<Value> {
                   "agent": {"type": "string", "description": "Agent id from list_agents; default the user's first"},
                   "session_id": {"type": "string", "description": "Continue this earlier session instead"}},
                   "required": ["prompt"]})),
+        tool("read_session", "Transcript of a Harness chat: by default the chat the user has open in Harness               right now (its prompts, the agent's answers, tool calls and plan), so you can continue that work.               Call it when the user refers to \"this chat\", \"the session\", earlier work or what the agent did.",
+              READ_ONLY, &json!({"type": "object", "properties": {
+                  "session_id": {"type": "string", "description": "Another chat of this project (from list_sessions); default the open chat"},
+                  "turns": {"type": "integer", "description": "Newest turns to return, 1-50 (default 10)"}}})),
+        tool("list_sessions", "Recent Harness chats in this project, newest first; the one open in Harness is               marked.", READ_ONLY, &json!({"type": "object", "properties": {
+                  "query": {"type": "string", "description": "Only chats whose title or text contains this"}}})),
         tool("agent_result", "Status and latest answer of a session started with start_agent.", READ_ONLY,
               &json!({"type": "object", "properties": {"session_id": {"type": "string"}},
                   "required": ["session_id"]})),
@@ -104,9 +111,18 @@ fn web_notes(root: &Path) -> String {
 }
 
 /// The full working instructions: the API agent's system prompt plus the web notes.
-pub(crate) fn instructions(root: &Path) -> String {
+pub(crate) fn instructions(root: &Path, chat: Option<&super::ChatFocus>) -> String {
     let mut text = builtin::system_prompt(LABEL, root, MODE);
     text.push_str(&web_notes(root));
+    if let Some(chat) = chat {
+        let _ = write!(
+            text,
+            "
+
+The user has the Harness chat \"{}\" (session {}) open; this folder is its project. Call              read_session to see what was asked and done there and continue that work; start_agent with this              session_id hands the next step to the chat's own agent.",
+            chat.title, chat.session
+        );
+    }
     text
 }
 
@@ -179,7 +195,7 @@ pub(crate) async fn call(
         return (false, "No project is chosen. Ask the user to pick one in Harness: Settings → Remote → Web AI apps.".into());
     };
     let result = match name {
-        "get_context" => Ok(instructions(&root)),
+        "get_context" => Ok(instructions(&root, gemini.focus().as_ref())),
         "run_command" => run_command(gemini, &root, args).await,
         "read_file" | "list_dir" | "search" | "write_file" | "edit_file" => {
             file_tool(&root, name, args).await
@@ -187,6 +203,8 @@ pub(crate) async fn call(
         "list_agents" => agents::list(core).await,
         "start_agent" => agents::start(core, &root, args).await,
         "agent_result" => agents::result(core, &root, args).await,
+        "read_session" => session::read(gemini, core, &root, args).await,
+        "list_sessions" => session::list(gemini, core, &root, args).await,
         other => Err(format!("unknown tool {other}")),
     };
     let ok = result.is_ok();

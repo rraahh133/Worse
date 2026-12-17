@@ -36,6 +36,7 @@ mod view;
 pub(crate) use control::open_url;
 use control::tunnel_handle;
 pub use control::{start_server, start_tunnel, stop_tunnel};
+pub use gemini_view::chat_opened;
 use server::{poll_tunnel, serve, set_server, set_tunnel, sync_public_host};
 use view::refresh;
 
@@ -127,6 +128,8 @@ enum Cmd {
     GeminiDecide(String, bool),
     /// Disconnect every Gemini app.
     GeminiRevoke,
+    /// The chat open in Harness changed (`gemini_view::chat_opened`).
+    GeminiFocus,
 }
 
 fn snapshot() -> MutexGuard<'static, Snapshot> {

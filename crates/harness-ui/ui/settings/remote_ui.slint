@@ -73,6 +73,8 @@ export global RemoteUi {
     // Gemini Web (remote_gemini.slint): the Gemini app works in one project through <tunnel>/mcp.
     in property <bool> gemini-on;
     in property <string> gemini-project;
+    // Title of the Harness chat the project comes from ("" = the chosen fallback folder).
+    in property <string> gemini-chat;
     // https://<tunnel host>/mcp ("" while no tunnel is up).
     in property <string> gemini-url;
     // 8-digit code for a waiting Gemini sign-in ("" = none).

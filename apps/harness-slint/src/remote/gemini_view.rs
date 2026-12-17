@@ -4,13 +4,15 @@
 
 use std::sync::Mutex;
 
-use harness_remote::{GeminiStatus, RemoteHandle};
+use harness_remote::{ChatFocus, GeminiStatus, RemoteHandle};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::{send, Cmd};
 use crate::ui::{AppWindow, GeminiApproval, GeminiCallRow, RemoteUi};
 
 static STATUS: Mutex<Option<GeminiStatus>> = Mutex::new(None);
+/// The chat open in Harness; kept here so a server started later still gets it.
+static FOCUS: Mutex<Option<ChatFocus>> = Mutex::new(None);
 
 thread_local! {
     static PAINTED: std::cell::RefCell<Option<GeminiStatus>> = const { std::cell::RefCell::new(None) };
@@ -20,6 +22,31 @@ fn slot() -> std::sync::MutexGuard<'static, Option<GeminiStatus>> {
     STATUS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn focus() -> Option<ChatFocus> {
+    FOCUS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
+
+/// Core thread: the chat now shows `session`; the web AI apps follow it (its folder, `read_session`).
+pub fn chat_opened(session: &str, title: &str, workspace: &str) {
+    let next = (!workspace.trim().is_empty()).then(|| ChatFocus {
+        session: session.to_owned(),
+        title: title.to_owned(),
+        workspace: std::path::PathBuf::from(workspace.trim()),
+    });
+    let mut slot = FOCUS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if *slot == next {
+        return;
+    }
+    *slot = next;
+    drop(slot);
+    send(Cmd::GeminiFocus);
 }
 
 /// Server thread: publish the running server's status.
@@ -58,6 +85,7 @@ fn settings() -> (bool, String) {
 pub(super) fn configure(handle: &RemoteHandle, on: bool, project: &str) {
     let project = (!project.trim().is_empty()).then(|| std::path::PathBuf::from(project.trim()));
     handle.set_gemini(on, project);
+    handle.set_gemini_focus(focus());
     store(handle);
 }
 
@@ -67,6 +95,10 @@ pub(super) fn apply(handle: &RemoteHandle, cmd: Cmd) {
         Cmd::Gemini { on, project } => configure(handle, on, &project),
         Cmd::GeminiDecide(id, allow) => handle.gemini_decide(&id, allow),
         Cmd::GeminiRevoke => handle.gemini_revoke_all(),
+        Cmd::GeminiFocus => {
+            handle.set_gemini_focus(focus());
+            store(handle);
+        }
         _ => {}
     }
 }
@@ -98,11 +130,27 @@ pub(super) fn paint(ui: &RemoteUi<'_>) {
         changed
     });
     let on = crate::settings::current().is_some_and(|s| s.remote.gemini_web);
-    let project = crate::settings::current()
-        .map(|s| s.remote.gemini_project.clone())
+    // 项目跟随 Harness 当前打开的聊天；服务器没开时退回到卡片上选的文件夹。
+    let project = status
+        .as_ref()
+        .and_then(|s| s.project.clone())
+        .unwrap_or_else(|| {
+            focus().map_or_else(
+                || {
+                    crate::settings::current()
+                        .map(|s| s.remote.gemini_project.clone())
+                        .unwrap_or_default()
+                },
+                |f| f.workspace.to_string_lossy().into_owned(),
+            )
+        });
+    let chat = status
+        .as_ref()
+        .map_or_else(|| focus().map(|f| f.title), |s| s.chat.clone())
         .unwrap_or_default();
     ui.set_gemini_on(on);
     ui.set_gemini_project(sv(&project));
+    ui.set_gemini_chat(sv(&chat));
     if !changed {
         return;
     }

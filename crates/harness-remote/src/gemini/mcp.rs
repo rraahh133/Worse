@@ -27,7 +27,7 @@ fn instructions(gemini: &Gemini) -> String {
                  search, edit files, run commands and hand tasks to their coding agents. Never say you cannot \
                  access their files or terminal. Call get_context first, then follow the instructions below.";
     match gemini.project() {
-        Some(root) => format!("{intro}\n\n{}", tools::instructions(&root)),
+        Some(root) => format!("{intro}\n\n{}", tools::instructions(&root, gemini.focus().as_ref())),
         None => format!("{intro} No project is chosen yet: the user picks one in Harness (Settings → Remote → Web AI apps)."),
     }
 }

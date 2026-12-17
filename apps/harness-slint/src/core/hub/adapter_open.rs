@@ -82,6 +82,12 @@ impl Adapter {
         if main {
             // The chat now shows this session: the Diff panel's "Turn changes" follows it.
             crate::panels::session_opened(detail.summary.id.clone());
+            // 网页 AI（ChatGPT/Gemini）跟随当前打开的聊天：用它的项目文件夹并可读取它的记录。
+            crate::remote::chat_opened(
+                &detail.summary.id.0,
+                &detail.summary.title,
+                &detail.summary.workspace_path,
+            );
         }
         let mut view = View::new(detail.summary.id.clone());
         view.since = detail.event_seq;

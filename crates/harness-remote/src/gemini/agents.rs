@@ -13,7 +13,7 @@ use super::files::str_arg;
 
 const ANSWER_MAX: usize = 20_000;
 
-fn key(path: &str) -> String {
+pub(crate) fn key(path: &str) -> String {
     path.trim()
         .replace('\\', "/")
         .trim_end_matches('/')
@@ -87,7 +87,7 @@ pub(crate) async fn start(
 }
 
 /// Refuses sessions of other projects.
-async fn own_session(
+pub(crate) async fn own_session(
     core: &dyn HarnessCore,
     root: &Path,
     id: &str,

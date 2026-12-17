@@ -35,7 +35,7 @@ mod ws;
 #[cfg(test)]
 mod tests;
 
-pub use gemini::{CommandApproval, GeminiCall, GeminiStatus};
+pub use gemini::{ChatFocus, CommandApproval, GeminiCall, GeminiStatus};
 pub use harness_core_api::API_VERSION as REMOTE_API_VERSION;
 pub use relay::{RelayHandle, RelayIdentity, RelayStatus};
 
@@ -306,6 +306,11 @@ impl RemoteHandle {
     /// Switches Gemini Web on/off and sets its project folder (must exist).
     pub fn set_gemini(&self, enabled: bool, project: Option<PathBuf>) {
         self.inner.gemini.configure(enabled, project);
+    }
+
+    /// The chat open in Harness: the web AI apps work in its folder and can read it.
+    pub fn set_gemini_focus(&self, focus: Option<ChatFocus>) {
+        self.inner.gemini.set_focus(focus);
     }
 
     /// What the Gemini Web card shows.

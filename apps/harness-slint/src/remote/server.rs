@@ -52,11 +52,6 @@ pub(super) fn serve(rx: mpsc::Receiver<Cmd>) {
                 gemini_view::clear();
                 set_server(ServerState::Off);
             }
-            cmd @ (Cmd::Gemini { .. } | Cmd::GeminiDecide(..) | Cmd::GeminiRevoke) => {
-                if let Some(running) = &handle {
-                    gemini_view::apply(running, cmd);
-                }
-            }
             Cmd::Pair { name } => {
                 if let Some(running) = &handle {
                     let offer = running.new_pair_offer(&name);
@@ -97,6 +92,12 @@ pub(super) fn serve(rx: mpsc::Receiver<Cmd>) {
             Cmd::ResetLink(url) => {
                 if let Some(running) = &handle {
                     relay::reset_link(&runtime, running, &mut relay_conn, &url);
+                }
+            }
+            // Gemini Web 卡片的命令（其余已在上面处理）。
+            cmd => {
+                if let Some(running) = &handle {
+                    gemini_view::apply(running, cmd);
                 }
             }
         }

@@ -77,6 +77,9 @@ impl SessionActor {
                     queued: u32::try_from(self.queue.len()).unwrap_or(u32::MAX),
                 }));
             }
+            SessionCmd::RecordExternal(call, reply) => {
+                let _ = reply.send(self.on_record_external(call).await);
+            }
             SessionCmd::Shutdown(reply) => {
                 let _ = reply.send(());
             }

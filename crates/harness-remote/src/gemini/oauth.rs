@@ -324,16 +324,19 @@ impl OAuth {
         })
     }
 
-    /// True for a live access token.
-    pub(crate) fn verify(&self, access: &str) -> bool {
+    /// The app (`ChatGPT` / `Gemini`) of a live access token, `None` for any other token.
+    pub(crate) fn verify(&self, access: &str) -> Option<&'static str> {
         let hash = digest(access);
         let now = now_ms();
         self.with(|state| {
-            state
-                .saved
+            let saved = &state.saved;
+            let token = saved
                 .access
                 .iter()
-                .any(|a| a.expires_ms > now && same(&a.hash, &hash))
+                .find(|a| a.expires_ms > now && same(&a.hash, &hash))?;
+            let client = saved.clients.iter().find(|c| c.id == token.client_id);
+            let uri = client.and_then(|c| c.redirect_uris.first());
+            Some(uri.map_or("Web AI app", |u| super::secret::app_name(u)))
         })
     }
 

@@ -32,10 +32,11 @@ fn instructions(gemini: &Gemini) -> String {
     }
 }
 
-/// One JSON-RPC message; `None` for notifications (HTTP 202).
+/// One JSON-RPC message of `app` (`ChatGPT` / `Gemini`); `None` for notifications (HTTP 202).
 pub(crate) async fn handle(
     gemini: &Gemini,
     core: &dyn HarnessCore,
+    app: &str,
     message: &Value,
 ) -> Option<Value> {
     let method = message.get("method").and_then(Value::as_str);
@@ -74,7 +75,7 @@ pub(crate) async fn handle(
                 .get("arguments")
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            let (ok, text) = tools::call(gemini, core, name, &args).await;
+            let (ok, text) = tools::call(gemini, core, app, name, &args).await;
             reply(
                 id,
                 json!({"content": [{"type": "text", "text": text}], "isError": !ok}),

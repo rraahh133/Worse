@@ -35,6 +35,7 @@ pub(crate) use chat::{Resend, RewindCmd, RewindOutcome};
 mod admission;
 mod commands;
 mod driver_setup;
+mod external;
 mod inbound;
 mod permissions;
 mod prompt;
@@ -78,6 +79,10 @@ pub(crate) enum SessionCmd {
     ),
     StopBackgroundTask(String, oneshot::Sender<ApiResult<()>>),
     Activity(oneshot::Sender<ApiResult<harness_core_api::SessionActivity>>),
+    RecordExternal(
+        harness_core_api::ExternalToolCall,
+        oneshot::Sender<ApiResult<()>>,
+    ),
 }
 
 pub(crate) struct Ready {

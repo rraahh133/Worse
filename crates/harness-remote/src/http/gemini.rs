@@ -281,14 +281,14 @@ async fn token(inner: &Arc<Inner>, req: Request<Incoming>) -> Response<Body> {
 }
 
 async fn mcp_post(inner: &Arc<Inner>, req: Request<Incoming>) -> Response<Body> {
-    let bearer = header_str(req.headers(), header::AUTHORIZATION)
+    let app = header_str(req.headers(), header::AUTHORIZATION)
         .and_then(|v| {
             v.strip_prefix("Bearer ")
                 .or_else(|| v.strip_prefix("bearer "))
         })
         .map(str::trim)
-        .filter(|t| inner.gemini.oauth.verify(t));
-    if bearer.is_none() {
+        .and_then(|t| inner.gemini.oauth.verify(t));
+    let Some(app) = app else {
         let meta = format!(
             "{}/.well-known/oauth-protected-resource/mcp",
             base(inner, &req)
@@ -300,7 +300,7 @@ async fn mcp_post(inner: &Arc<Inner>, req: Request<Incoming>) -> Response<Body> 
             res.headers_mut().insert(header::WWW_AUTHENTICATE, v);
         }
         return res;
-    }
+    };
     let Some(body) = read_body(req, MAX_RPC_BODY).await else {
         return empty(StatusCode::PAYLOAD_TOO_LARGE);
     };
@@ -316,11 +316,11 @@ async fn mcp_post(inner: &Arc<Inner>, req: Request<Incoming>) -> Response<Body> 
         Value::Array(batch) => {
             let mut out = Vec::new();
             for m in batch {
-                out.extend(mcp::handle(&inner.gemini, core.as_ref(), m).await);
+                out.extend(mcp::handle(&inner.gemini, core.as_ref(), app, m).await);
             }
             (!out.is_empty()).then_some(Value::Array(out))
         }
-        single => mcp::handle(&inner.gemini, core.as_ref(), single).await,
+        single => mcp::handle(&inner.gemini, core.as_ref(), app, single).await,
     };
     match replies {
         Some(reply) => json_response(StatusCode::OK, &reply),

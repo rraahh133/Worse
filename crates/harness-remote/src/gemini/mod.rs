@@ -24,6 +24,7 @@ mod memory;
 pub(crate) mod oauth;
 mod oauth_types;
 pub(crate) mod page;
+mod record;
 mod secret;
 mod session;
 mod tools;

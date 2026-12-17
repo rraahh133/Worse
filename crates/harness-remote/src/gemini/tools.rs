@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use super::files::str_arg;
 use super::guard::{classify, Verdict};
-use super::{agents, approve, command, files, jobs, memory, session, Gemini};
+use super::{agents, approve, command, files, jobs, memory, record, session, Gemini};
 
 const READ_ONLY: &str = "read";
 const WRITES: &str = "write";
@@ -193,6 +193,7 @@ async fn file_tool(root: &Path, name: &str, args: &Value) -> Result<String, Stri
 pub(crate) async fn call(
     gemini: &Gemini,
     core: &dyn HarnessCore,
+    app: &str,
     name: &str,
     args: &Value,
 ) -> (bool, String) {
@@ -224,10 +225,20 @@ pub(crate) async fn call(
         }
         other => Err(format!("unknown tool {other}")),
     };
-    let ok = result.is_ok();
-    gemini.record(name, title(name, args), ok);
-    match result {
+    let (ok, text) = match result {
         Ok(text) => (true, text),
         Err(text) => (false, text),
+    };
+    gemini.record(name, title(name, args), ok);
+    if let Some(chat) = gemini.focus().filter(|_| record::wanted(name, &text)) {
+        let view = record::view(&root, name, title(name, args), args, ok, &text);
+        record::tool(
+            core,
+            harness_core_api::SessionId::new(chat.session),
+            app,
+            view,
+        )
+        .await;
     }
+    (ok, text)
 }

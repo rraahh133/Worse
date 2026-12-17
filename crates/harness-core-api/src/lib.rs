@@ -39,14 +39,14 @@ pub use board::{
 };
 pub use chat::{
     ActionEntry, ApplyFileChanges, BlockKind, ChangeDirection, CommandList, CommandSearch,
-    CommandSearchResult, CommandSource, ContextItem, ContextUsage, Cost, EditResend, Failure,
-    FailureKind, FileAction, FileChangePlan, FileRestoreReport, FileSearchSource, FindField,
-    FindHit, FindInSession, ForkOrigin, ForkSession, GroupColor, ImportCandidate, ImportReport,
-    ImportRequest, ImportScan, ImportSource, MentionCandidate, MentionKind, MentionQuery,
-    NewSchedule, PlanEntry, PlannedFile, QueuedTurn, ResolvedItem, Retry, RetryHint, Rewind,
-    RewindResult, ScheduleKind, ScheduleRun, ScheduleTarget, ScheduledPrompt, ScoredId,
-    SearchScope, SessionGroup, SessionHit, SlashCommand, SteerAccepted, SteerMode, TokenUsage,
-    ToolContent, ToolLocation, TurnOrigin, UpdateGroup, UpdateSchedule,
+    CommandSearchResult, CommandSource, ContextItem, ContextUsage, Cost, EditResend,
+    ExternalToolCall, Failure, FailureKind, FileAction, FileChangePlan, FileRestoreReport,
+    FileSearchSource, FindField, FindHit, FindInSession, ForkOrigin, ForkSession, GroupColor,
+    ImportCandidate, ImportReport, ImportRequest, ImportScan, ImportSource, MentionCandidate,
+    MentionKind, MentionQuery, NewSchedule, PlanEntry, PlannedFile, QueuedTurn, ResolvedItem,
+    Retry, RetryHint, Rewind, RewindResult, ScheduleKind, ScheduleRun, ScheduleTarget,
+    ScheduledPrompt, ScoredId, SearchScope, SessionGroup, SessionHit, SlashCommand, SteerAccepted,
+    SteerMode, TokenUsage, ToolContent, ToolLocation, TurnOrigin, UpdateGroup, UpdateSchedule,
 };
 pub use error::{ApiError, ApiResult};
 pub use events::{
@@ -78,7 +78,7 @@ pub use types::{
 };
 
 /// API version string; bumped (minor) on every additive change.
-pub const API_VERSION: &str = "0.33.0";
+pub const API_VERSION: &str = "0.34.0";
 
 /// Default body of the methods added in 0.4.0 and later.
 fn unsupported<T: Send + 'static>(name: &'static str) -> BoxFuture<'static, ApiResult<T>> {
@@ -613,6 +613,12 @@ pub trait HarnessCore: Send + Sync {
     fn import_sessions(&self, request: ImportRequest) -> BoxFuture<'_, ApiResult<ImportReport>> {
         let _ = request;
         unsupported("import_sessions")
+    }
+
+    /// Records a web AI app's tool call in a chat (0.34.0); `Busy` while the chat runs a turn.
+    fn record_external_tool(&self, call: ExternalToolCall) -> BoxFuture<'_, ApiResult<()>> {
+        let _ = call;
+        unsupported("record_external_tool")
     }
 
     /// Global switch of the scheduler (default off).

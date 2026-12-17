@@ -39,6 +39,16 @@ impl Hub {
         Ok(out)
     }
 
+    /// A web AI app's tool call, recorded through the session actor (API 0.34.0).
+    pub(super) async fn do_record_external(
+        &self,
+        call: harness_core_api::ExternalToolCall,
+    ) -> ApiResult<()> {
+        let id = call.session_id.clone();
+        self.ask(&id, |reply| SessionCmd::RecordExternal(call, reply))
+            .await
+    }
+
     pub(super) async fn do_turn_diff(
         &self,
         session_id: SessionId,

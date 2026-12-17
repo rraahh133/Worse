@@ -122,15 +122,15 @@ fn tokens_survive_a_restart_and_refresh_keeps_the_token() {
     let tokens = oauth
         .exchange(&client, Some(&secret), grant, &verifier, None)
         .unwrap();
-    assert!(oauth.verify(&tokens.access));
-    assert!(!oauth.verify("nope"));
+    assert!(oauth.verify(&tokens.access).is_some());
+    assert!(oauth.verify("nope").is_none());
     assert_eq!(
         oauth.exchange(&client, Some(&secret), grant, &verifier, None),
         Err("invalid_grant")
     );
 
     let again = OAuth::load(&dir);
-    assert!(again.verify(&tokens.access));
+    assert!(again.verify(&tokens.access).is_some());
     assert_eq!(again.connected(), 1);
     assert_eq!(
         again.refresh(&client, Some("bad"), &tokens.refresh),
@@ -140,9 +140,9 @@ fn tokens_survive_a_restart_and_refresh_keeps_the_token() {
         .refresh(&client, Some(&secret), &tokens.refresh)
         .unwrap();
     assert_eq!(next.refresh, tokens.refresh);
-    assert!(again.verify(&next.access));
+    assert!(again.verify(&next.access).is_some());
     again.revoke(&tokens.refresh);
-    assert!(!again.verify(&next.access));
+    assert!(again.verify(&next.access).is_none());
     assert_eq!(
         again.refresh(&client, Some(&secret), &tokens.refresh),
         Err("invalid_grant")

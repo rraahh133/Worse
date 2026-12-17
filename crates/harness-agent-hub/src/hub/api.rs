@@ -12,6 +12,7 @@ use super::{
     SessionSelection, SessionSummary, TurnDiff, TurnId, UpdateGroup, UpdateProvider,
     UpdateSchedule,
 };
+use harness_core_api::ExternalToolCall as External;
 
 impl HarnessCore for Hub {
     fn list_agents(&self) -> BoxFuture<'_, ApiResult<Vec<AgentInfo>>> {
@@ -634,6 +635,10 @@ impl HarnessCore for Hub {
 
     fn import_sessions(&self, request: ImportRequest) -> BoxFuture<'_, ApiResult<ImportReport>> {
         Box::pin(self.do_import(request))
+    }
+
+    fn record_external_tool(&self, call: External) -> BoxFuture<'_, ApiResult<()>> {
+        Box::pin(self.do_record_external(call))
     }
 
     fn schedules_enabled(&self) -> BoxFuture<'_, ApiResult<bool>> {

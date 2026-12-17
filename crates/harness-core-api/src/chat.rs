@@ -7,6 +7,7 @@ use crate::workspace::FileHit;
 use crate::{ApiResult, BoxFuture};
 
 mod command_center;
+mod external;
 mod import;
 mod schedule;
 mod turn_actions;
@@ -17,6 +18,7 @@ pub use command_center::{
     ActionEntry, CommandSearch, CommandSearchResult, FileSearchSource, ScoredId, SearchScope,
     SessionHit,
 };
+pub use external::ExternalToolCall;
 pub use import::{ImportCandidate, ImportReport, ImportRequest, ImportScan, ImportSource};
 pub use schedule::{
     NewSchedule, ScheduleKind, ScheduleRun, ScheduleTarget, ScheduledPrompt, UpdateSchedule,

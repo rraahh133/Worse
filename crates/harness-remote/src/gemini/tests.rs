@@ -16,6 +16,21 @@ fn redirects_are_googles_only() {
         "https://oauth-redirect-sandbox.googleusercontent.com/a/x_y-1"
     ));
     assert!(!redirect_ok("https://evil.example.com/r/gemini"));
+    assert!(redirect_ok("https://chatgpt.com/connector/oauth/abc_12-Z"));
+    assert!(redirect_ok(
+        "https://chatgpt.com/connector_platform_oauth_redirect"
+    ));
+    assert!(!redirect_ok("https://chatgpt.com/connector/oauth/"));
+    assert!(!redirect_ok("https://chatgpt.com/connector/oauth/a/../x"));
+    assert!(!redirect_ok(
+        "https://chatgpt.com.evil.com/connector/oauth/x"
+    ));
+    assert!(!redirect_ok("http://chatgpt.com/connector/oauth/x"));
+    assert_eq!(
+        super::secret::app_name("https://chatgpt.com/connector/oauth/x"),
+        "ChatGPT"
+    );
+    assert_eq!(super::secret::app_name(REDIRECT), "Gemini");
     assert!(!redirect_ok(
         "https://oauth-redirect.googleusercontent.com/r/"
     ));
@@ -48,7 +63,7 @@ fn full_sign_in_with_pkce_refresh_and_revoke() {
         scope: Some("mcp"),
     };
     let opened = oauth.authorize(&req, RESOURCE).unwrap();
-    let (code, _) = oauth.pending_code().unwrap();
+    let (code, ..) = oauth.pending_code().unwrap();
     assert_eq!(code.len(), 8);
     assert!(matches!(
         oauth.approve(&opened.request_id, "00000000x"),
@@ -99,7 +114,7 @@ fn tokens_survive_a_restart_and_refresh_keeps_the_token() {
         scope: None,
     };
     let opened = oauth.authorize(&req, RESOURCE).unwrap();
-    let (code, _) = oauth.pending_code().unwrap();
+    let (code, ..) = oauth.pending_code().unwrap();
     let Approved::Redirect(url) = oauth.approve(&opened.request_id, &code) else {
         panic!("not approved")
     };
@@ -164,7 +179,7 @@ fn wrong_codes_close_the_request() {
         )
         .is_err());
     let opened = oauth.authorize(&req, RESOURCE).unwrap();
-    let (code, _) = oauth.pending_code().unwrap();
+    let (code, ..) = oauth.pending_code().unwrap();
     let wrong = if code == "11111111" {
         "22222222"
     } else {

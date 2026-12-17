@@ -66,6 +66,8 @@ pub struct GeminiStatus {
     /// Code for the newest waiting sign-in and when it expires (unix ms).
     pub sign_in_code: Option<String>,
     pub sign_in_expires_ms: u64,
+    /// App that asked for the waiting sign-in (`"ChatGPT"` / `"Gemini"`).
+    pub sign_in_app: Option<String>,
     pub approvals: Vec<CommandApproval>,
     /// Gemini apps holding a refresh token.
     pub connected: usize,
@@ -165,6 +167,7 @@ impl Gemini {
                 .map(|b| format!("{b}/mcp"))
                 .or_else(|| public_host.map(|h| format!("https://{h}/mcp"))),
             sign_in_expires_ms: code.as_ref().map_or(0, |c| c.1),
+            sign_in_app: code.as_ref().map(|c| c.2.to_owned()),
             sign_in_code: code.map(|c| c.0),
             approvals: approvals.clone(),
             connected: self.oauth.connected(),

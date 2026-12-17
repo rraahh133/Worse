@@ -23,10 +23,10 @@ pub(crate) fn form(request_id: &str, error: Option<&str>) -> String {
     });
     format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" \
-         content=\"width=device-width,initial-scale=1\"><title>Approve Gemini's access</title><style>{STYLE}</style>\
-         </head><body><main><h1>Approve Gemini's access</h1><p>Gemini wants to work in your Harness project. \
-         Enter the 8-digit code shown in Harness (Settings → Remote → Gemini Web, or the notification).</p>\
-         <p>Only continue if you opened this page from Gemini yourself.</p>{error}\
+         content=\"width=device-width,initial-scale=1\"><title>Connect an AI app to Harness</title><style>{STYLE}</style>\
+         </head><body><main><h1>Connect an AI app to Harness</h1><p>ChatGPT or Gemini wants to work in your \
+         Harness project. Enter the 8-digit code shown in Harness (Settings → Remote → Web AI apps, or the \
+         notification).</p><p>Only continue if you opened this page from ChatGPT or Gemini yourself.</p>{error}\
          <form method=\"post\" action=\"approve\"><input type=\"hidden\" name=\"request_id\" value=\"{}\">\
          <input name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"12\" required \
          autofocus><button type=\"submit\">Approve</button></form></main></body></html>",

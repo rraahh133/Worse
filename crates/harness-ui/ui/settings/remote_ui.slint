@@ -77,6 +77,8 @@ export global RemoteUi {
     in property <string> gemini-url;
     // 8-digit code for a waiting Gemini sign-in ("" = none).
     in property <string> gemini-code;
+    // App that asked for the waiting sign-in ("ChatGPT" / "Gemini").
+    in property <string> gemini-app;
     in property <int> gemini-connected;
     in property <bool> gemini-locked;
     in property <[GeminiApproval]> gemini-approvals;

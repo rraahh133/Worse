@@ -93,7 +93,7 @@ fn context(root: &Path) -> String {
         "Project folder: {}\nOperating system: {}; run_command uses {}.\nYou work through Harness, the user's \
          desktop agent app. Files outside the project folder are off limits. Risky commands (push, network, \
          installs, deletes, paths outside the project) answer NEEDS APPROVAL: tell the user to approve it in \
-         Harness (Settings → Remote → Gemini Web, or the phone), then call run_command again with the same \
+         Harness (Settings → Remote → Web AI apps, or the phone), then call run_command again with the same \
          command. Long work goes to start_agent.\n\n{}",
         root.display(),
         std::env::consts::OS,
@@ -137,7 +137,7 @@ async fn run_command(gemini: &Gemini, root: &Path, args: &Value) -> Result<Strin
                 gemini.ask_approval(cmd, reason);
                 return Err(format!(
                     "NEEDS APPROVAL: this command {reason}, so it has not run. Ask the user to approve it in \
-                     Harness (Settings → Remote → Gemini Web, or the phone), then call run_command again with \
+                     Harness (Settings → Remote → Web AI apps, or the phone), then call run_command again with \
                      exactly the same command."
                 ));
             }
@@ -160,7 +160,7 @@ pub(crate) async fn call(
     args: &Value,
 ) -> (bool, String) {
     let Some(root) = gemini.project() else {
-        return (false, "No project is chosen. Ask the user to pick one in Harness: Settings → Remote → Gemini Web.".into());
+        return (false, "No project is chosen. Ask the user to pick one in Harness: Settings → Remote → Web AI apps.".into());
     };
     let blocking = |f: fn(&Path, &Value) -> Result<String, String>| {
         let (root, args) = (root.clone(), args.clone());

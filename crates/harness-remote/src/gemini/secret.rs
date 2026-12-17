@@ -35,9 +35,39 @@ pub(super) fn approval_code() -> String {
     format!("{:08}", u32::from_le_bytes(bytes) % 100_000_000)
 }
 
-/// Google's OAuth callback hosts for connected apps:
-/// `https://oauth-redirect[-sandbox|-test].googleusercontent.com/{r|a}/<id>`.
+/// OAuth callbacks of the supported web AI apps (the `ChatGPT` and Gemini Developer Mode).
 pub(crate) fn redirect_ok(uri: &str) -> bool {
+    chatgpt_redirect(uri) || gemini_redirect(uri)
+}
+
+fn id_ok(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// `ChatGPT` Developer Mode: `https://chatgpt.com/connector/oauth/{callback_id}` or the stable
+/// `https://chatgpt.com/connector_platform_oauth_redirect`.
+pub(crate) fn chatgpt_redirect(uri: &str) -> bool {
+    if uri == "https://chatgpt.com/connector_platform_oauth_redirect" {
+        return true;
+    }
+    uri.strip_prefix("https://chatgpt.com/connector/oauth/")
+        .is_some_and(id_ok)
+}
+
+/// The app a registered redirect belongs to, for the Harness UI.
+pub(crate) fn app_name(uri: &str) -> &'static str {
+    if chatgpt_redirect(uri) {
+        "ChatGPT"
+    } else {
+        "Gemini"
+    }
+}
+
+/// Gemini Developer Mode: `https://oauth-redirect[-sandbox|-test].googleusercontent.com/{r|a}/<id>`.
+fn gemini_redirect(uri: &str) -> bool {
     let Some(rest) = uri.strip_prefix("https://oauth-redirect") else {
         return false;
     };
@@ -48,13 +78,9 @@ pub(crate) fn redirect_ok(uri: &str) -> bool {
     let Some(rest) = rest.strip_prefix(".googleusercontent.com/") else {
         return false;
     };
-    let Some(id) = rest.strip_prefix("r/").or_else(|| rest.strip_prefix("a/")) else {
-        return false;
-    };
-    !id.is_empty()
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    rest.strip_prefix("r/")
+        .or_else(|| rest.strip_prefix("a/"))
+        .is_some_and(id_ok)
 }
 
 pub(super) fn same_resource(a: &str, b: &str) -> bool {

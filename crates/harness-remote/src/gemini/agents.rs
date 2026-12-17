@@ -61,7 +61,7 @@ pub(crate) async fn start(
         core.create_session(CreateSession {
             workspace_path: root.to_string_lossy().into_owned(),
             workspace_identity: None,
-            title: Some(format!("Gemini: {title}")),
+            title: Some(format!("Web AI: {title}")),
             agent: agent.clone(),
             worktree: None,
         })

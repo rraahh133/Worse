@@ -1,4 +1,4 @@
-// Gemini Web card on the Remote page: the user's Gemini app (gemini.google.com → Developer Mode → custom app)
+// "Web AI apps" card on the Remote page: the user's ChatGPT or Gemini web app (Developer Mode, custom MCP app)
 // works in one project through https://<relay>/<id>/g/mcp (Remote Control) or https://<tunnel host>/mcp.
 import { Theme } from "../theme/tokens.slint";
 import { SetLook } from "look.slint";
@@ -23,13 +23,13 @@ component Row inherits HorizontalLayout {
 
 export component GeminiCard inherits RCard {
     in property <bool> running;
-    title: "Gemini Web";
-    note: RemoteUi.gemini-connected > 0 ? RemoteUi.gemini-connected + " connected" : "USES YOUR GEMINI APP PLAN";
+    title: "Web AI apps";
+    note: RemoteUi.gemini-connected > 0 ? RemoteUi.gemini-connected + " connected" : "USES YOUR CHATGPT OR GEMINI PLAN";
     ToggleRow {
-        title: "Let Gemini work in a project";
-        description: "Chat on gemini.google.com with your own Gemini plan; Gemini reads, edits and runs commands here and can hand work to your Harness agents. Works through Remote Control (or your own tunnel under Advanced); needs a personal Google account with Developer Mode.";
+        title: "Let ChatGPT or Gemini work in a project";
+        description: "Chat on chatgpt.com or gemini.google.com with your own plan; the app reads, edits and runs commands here and can hand work to your Harness agents. Works through Remote Control (or your own tunnel under Advanced); needs Developer Mode in ChatGPT or a personal Google account with Developer Mode in Gemini.";
         Switch {
-            label: "Enable Gemini Web";
+            label: "Enable web AI apps";
             checked: RemoteUi.gemini-on;
             toggled(on) => {
                 RemoteUi.gemini-toggle(on);
@@ -51,7 +51,7 @@ export component GeminiCard inherits RCard {
                     color: SetLook.fg;
                 }
                 Line {
-                    text: RemoteUi.gemini-project != "" ? RemoteUi.gemini-project : "No folder chosen: Gemini cannot do anything yet.";
+                    text: RemoteUi.gemini-project != "" ? RemoteUi.gemini-project : "No folder chosen: the AI app cannot do anything yet.";
                     color: RemoteUi.gemini-project != "" ? SetLook.fg-nav : Theme.warning;
                 }
             }
@@ -83,7 +83,10 @@ export component GeminiCard inherits RCard {
                     color: RemoteUi.gemini-url != "" ? SetLook.fg : SetLook.muted;
                 }
                 if RemoteUi.gemini-url != "": Line {
-                    text: "In Gemini: gemini.google.com/devmode → add a custom app → paste this URL.";
+                    text: "ChatGPT: Settings → Apps → Advanced settings → Developer mode on → Create app → paste this URL, authentication OAuth.";
+                }
+                if RemoteUi.gemini-url != "": Line {
+                    text: "Gemini: gemini.google.com/devmode → add a custom app → paste this URL.";
                 }
             }
             if RemoteUi.gemini-url != "": VerticalLayout {
@@ -104,14 +107,14 @@ export component GeminiCard inherits RCard {
                     spacing: 2px;
                     horizontal-stretch: 1;
                     Text {
-                        text: RemoteUi.gemini-locked ? "Sign-ins are locked" : "Gemini wants to connect";
+                        text: RemoteUi.gemini-locked ? "Sign-ins are locked" : RemoteUi.gemini-app + " wants to connect";
                         font-family: SetLook.font;
                         font-size: SetLook.t-md;
                         font-weight: 500;
                         color: SetLook.fg;
                     }
                     Line {
-                        text: RemoteUi.gemini-locked ? "Too many wrong codes. Restart Harness to allow sign-ins again." : "Type this code on the approval page Gemini opened (click the code to copy it). Only do it if you started the sign-in yourself.";
+                        text: RemoteUi.gemini-locked ? "Too many wrong codes. Restart Harness to allow sign-ins again." : "Type this code on the approval page " + RemoteUi.gemini-app + " opened (click the code to copy it). Only do it if you started the sign-in yourself.";
                     }
                 }
                 if RemoteUi.gemini-code != "": Rectangle {
@@ -154,7 +157,7 @@ export component GeminiCard inherits RCard {
                     spacing: 2px;
                     horizontal-stretch: 1;
                     Text {
-                        text: a.approved ? "Approved, Gemini runs it on its next try" : "Gemini wants to run a command that " + a.reason;
+                        text: a.approved ? "Approved, the AI app runs it on its next try" : "The AI app wants to run a command that " + a.reason;
                         font-family: SetLook.font;
                         font-size: SetLook.t-md;
                         font-weight: 500;
@@ -199,7 +202,7 @@ export component GeminiCard inherits RCard {
                 padding-right: 16px;
                 spacing: 4px;
                 Text {
-                    text: "Recent Gemini actions";
+                    text: "Recent AI app actions";
                     font-family: SetLook.font;
                     font-size: SetLook.t-sm;
                     font-weight: 500;
@@ -233,14 +236,14 @@ export component GeminiCard inherits RCard {
             Sep { }
             Row {
                 Line {
-                    text: "Disconnecting signs every Gemini app out; Gemini asks for a new code next time.";
+                    text: "Disconnecting signs every ChatGPT and Gemini app out; they ask for a new code next time.";
                     horizontal-stretch: 1;
                     vertical-alignment: center;
                 }
                 VerticalLayout {
                     alignment: center;
                     RButton {
-                        text: "Disconnect Gemini";
+                        text: "Disconnect all";
                         danger: true;
                         clicked => {
                             RemoteUi.gemini-disconnect();

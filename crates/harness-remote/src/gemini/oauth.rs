@@ -78,7 +78,7 @@ impl OAuth {
         auth_method: Option<&str>,
     ) -> Result<(String, Option<String>), String> {
         if redirect_uris.is_empty() || !redirect_uris.iter().all(|u| redirect_ok(u)) {
-            return Err("redirect_uris must be Google's connected-app callbacks".into());
+            return Err("redirect_uris must be ChatGPT's or Gemini's app callbacks".into());
         }
         let public = match auth_method.unwrap_or("client_secret_post") {
             "client_secret_post" => false,
@@ -182,7 +182,9 @@ impl OAuth {
                 return Approved::Closed("Approvals are locked; restart Harness.".into());
             }
             let Some(at) = state.pending.iter().position(|p| p.id == request_id) else {
-                return Approved::Closed("This sign-in expired. Start again from Gemini.".into());
+                return Approved::Closed(
+                    "This sign-in expired. Start again from the AI app.".into(),
+                );
             };
             if !same(&state.pending[at].code, &typed) {
                 state.failed_total += 1;
@@ -190,7 +192,7 @@ impl OAuth {
                 if state.pending[at].attempts >= MAX_ATTEMPTS {
                     state.pending.remove(at);
                     return Approved::Closed(
-                        "Too many wrong codes. Start again from Gemini.".into(),
+                        "Too many wrong codes. Start again from the AI app.".into(),
                     );
                 }
                 return Approved::Retry("Wrong code. Check the code in Harness.".into());
@@ -364,17 +366,17 @@ impl OAuth {
         });
     }
 
-    /// The code to show in Harness for the newest waiting sign-in, with its expiry.
-    pub(crate) fn pending_code(&self) -> Option<(String, u64)> {
+    /// The code to show in Harness for the newest waiting sign-in, its expiry and the asking app.
+    pub(crate) fn pending_code(&self) -> Option<(String, u64, &'static str)> {
         self.with(|state| {
-            state
-                .pending
-                .last()
-                .map(|p| (p.code.clone(), p.created_ms + APPROVAL_TTL_MS))
+            state.pending.last().map(|p| {
+                let app = super::secret::app_name(&p.redirect_uri);
+                (p.code.clone(), p.created_ms + APPROVAL_TTL_MS, app)
+            })
         })
     }
 
-    /// Clients that hold a refresh token (connected Gemini apps).
+    /// Clients that hold a refresh token (connected web AI apps).
     pub(crate) fn connected(&self) -> usize {
         self.with(|state| {
             let mut ids: Vec<&str> = state

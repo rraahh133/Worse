@@ -109,6 +109,7 @@ pub(super) fn paint(ui: &RemoteUi<'_>) {
     let status = status.unwrap_or_default();
     ui.set_gemini_url(sv(status.mcp_url.as_deref().unwrap_or("")));
     ui.set_gemini_code(sv(status.sign_in_code.as_deref().unwrap_or("")));
+    ui.set_gemini_app(sv(status.sign_in_app.as_deref().unwrap_or("An AI app")));
     ui.set_gemini_connected(i32::try_from(status.connected).unwrap_or(i32::MAX));
     ui.set_gemini_locked(status.locked);
     let approvals: Vec<GeminiApproval> = status

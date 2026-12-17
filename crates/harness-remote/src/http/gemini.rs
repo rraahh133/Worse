@@ -154,7 +154,7 @@ async fn register(inner: &Arc<Inner>, req: Request<Incoming>) -> Response<Body> 
     let name = meta
         .get("client_name")
         .and_then(Value::as_str)
-        .unwrap_or("Gemini");
+        .unwrap_or("AI app");
     let method = meta
         .get("token_endpoint_auth_method")
         .and_then(Value::as_str);

@@ -317,7 +317,7 @@ impl UiState {
                 raw_input.as_deref(),
                 raw_output.as_deref(),
             ),
-            Event::Thought { text, .. } => self.thought(&text),
+            Event::Thought { agent, text, .. } => self.thought(&agent, &text),
             Event::PermissionRequested {
                 request,
                 title,

@@ -39,7 +39,14 @@ impl Adapter {
                     tool_detail(&ev, &session, item, &tool);
                 }
             }
-            EventKind::ThoughtDelta { text, .. } => emit(&ev, Event::Thought { session, text }),
+            EventKind::ThoughtDelta { agent, text, .. } => emit(
+                &ev,
+                Event::Thought {
+                    session,
+                    agent: agent.0,
+                    text,
+                },
+            ),
             EventKind::PlanUpdated { entries, .. } => emit(&ev, Event::Plan { session, entries }),
             EventKind::SubagentUpdated { subagent } => {
                 match view

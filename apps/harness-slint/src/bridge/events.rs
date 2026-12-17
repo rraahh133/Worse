@@ -283,12 +283,11 @@ impl UiState {
                     );
                 }
             }
-            Event::Thought { session, text } => {
-                if self.is_active(&session) {
-                    crate::speed::text(&self.window, None, text.chars().count());
-                    self.thought(&text);
-                }
-            }
+            Event::Thought {
+                session,
+                agent,
+                text,
+            } => self.live_thought(&session, &agent, &text),
             Event::Plan { session, entries } => {
                 if self.is_active(&session) {
                     self.plan(&entries);

@@ -9,7 +9,15 @@ use super::{
 impl UiState {
     // ---- thinking rows (R8) ------------------------------------------------------------------------
 
-    pub(in crate::bridge) fn thought(&mut self, text: &str) {
+    /// A thinking delta from the core; only the open chat shows it.
+    pub(in crate::bridge) fn live_thought(&mut self, session: &str, agent: &str, text: &str) {
+        if self.is_active(session) {
+            crate::speed::text(&self.window, None, text.chars().count());
+            self.thought(agent, text);
+        }
+    }
+
+    pub(in crate::bridge) fn thought(&mut self, agent: &str, text: &str) {
         if let Some((_, index)) = self.turn.thought {
             if let Some(mut row) = self.chat.row_data(index) {
                 let mut full = row.text.to_string();
@@ -28,7 +36,14 @@ impl UiState {
         self.chat.push(ChatItem {
             id,
             kind: 5,
-            agent: self.agent_name(&self.sticky).into(),
+            // 修复：网页 AI 的思考行曾用输入框当前的 agent（如 Claude Code）作标签，改用事件里的 agent。
+            agent: self
+                .agent_name(if agent.is_empty() {
+                    &self.sticky
+                } else {
+                    agent
+                })
+                .into(),
             text: sv(text),
             title: sv(&thought_preview(text)),
             status: 0,

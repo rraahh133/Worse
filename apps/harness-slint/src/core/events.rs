@@ -132,6 +132,8 @@ pub enum Event {
     /// Thinking delta of the running turn (live only, not persisted).
     Thought {
         session: SessionId,
+        /// Agent id of the thinking agent (a web AI app's turn is not the composer's agent).
+        agent: String,
         text: String,
     },
     /// Agent plan / todo list; replace semantics. Also sent right after `SessionOpened` (empty = none).

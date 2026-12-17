@@ -51,7 +51,10 @@ pub(crate) async fn handle(
                     "instructions": "Harness gives you real access to one project folder on the user's own \
                         computer: read, search, edit files, run commands and hand tasks to their coding agents. \
                         Never say you cannot access their files or terminal. Call get_context first, then use the \
-                        other tools."
+                        other tools. Work like a careful coding agent: before answering, explore with \
+                        list_directory, search and read_file until you understand the relevant code, and make \
+                        several tool calls when needed. Answer in detail: name the files and folders you looked \
+                        at, explain what they contain and how they fit together, and quote short code excerpts."
                 }),
             )
         }

@@ -106,26 +106,72 @@ pub(crate) fn read_file(root: &Path, args: &Value) -> Result<String, String> {
     Ok(out)
 }
 
-pub(crate) fn list_directory(root: &Path, args: &Value) -> Result<String, String> {
-    let path = inside(root, str_arg(args, "path").unwrap_or("."))?;
-    let mut names: Vec<String> = std::fs::read_dir(&path)
-        .map_err(|e| format!("{}: {e}", path.display()))?
+/// Folders a tree listing does not open (build output, dependencies, VCS data).
+const SKIP_DIRS: &[&str] = &[
+    ".git",
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    ".next",
+    "__pycache__",
+    ".venv",
+];
+
+/// Sorted entries of one folder: `(name, is_dir)`.
+fn entries(path: &Path) -> std::io::Result<Vec<(String, bool)>> {
+    let mut names: Vec<(String, bool)> = std::fs::read_dir(path)?
         .filter_map(Result::ok)
         .map(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            if e.file_type().is_ok_and(|t| t.is_dir()) {
-                format!("{name}/")
-            } else {
-                name
-            }
+            let dir = e.file_type().is_ok_and(|t| t.is_dir());
+            (e.file_name().to_string_lossy().into_owned(), dir)
         })
         .collect();
     names.sort_unstable();
-    let more = names.len().saturating_sub(LIST_MAX);
+    Ok(names)
+}
+
+fn tree(path: &Path, prefix: &str, depth: u64, out: &mut Vec<String>) {
+    let Ok(names) = entries(path) else { return };
+    for (name, dir) in names {
+        if out.len() > LIST_MAX {
+            return;
+        }
+        if !dir {
+            out.push(format!("{prefix}{name}"));
+            continue;
+        }
+        out.push(format!("{prefix}{name}/"));
+        if depth > 1 && !SKIP_DIRS.contains(&name.as_str()) {
+            tree(
+                &path.join(&name),
+                &format!("{prefix}{name}/"),
+                depth - 1,
+                out,
+            );
+        }
+    }
+}
+
+pub(crate) fn list_directory(root: &Path, args: &Value) -> Result<String, String> {
+    let path = inside(root, str_arg(args, "path").unwrap_or("."))?;
+    entries(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // 只列一层时模型很少继续深入，回答就很浅：默认列两层。
+    let depth = args
+        .get("depth")
+        .and_then(Value::as_u64)
+        .unwrap_or(2)
+        .clamp(1, 4);
+    let mut names = Vec::new();
+    tree(&path, "", depth, &mut names);
+    let more = names.len() > LIST_MAX;
     names.truncate(LIST_MAX);
     let mut out = names.join("\n");
-    if more > 0 {
-        let _ = write!(out, "\n… {more} more");
+    if more {
+        let _ = write!(
+            out,
+            "\n… more entries; list a subfolder or use a smaller depth"
+        );
     }
     Ok(out)
 }
@@ -248,9 +294,10 @@ mod tests {
             &json!({"path": "a/b.txt", "old_string": "two", "new_string": "three"})
         )
         .is_ok());
-        assert!(super::list_directory(&root, &json!({}))
-            .unwrap()
-            .contains("a/"));
+        let tree = super::list_directory(&root, &json!({})).unwrap();
+        assert!(tree.contains("a/\na/b.txt"), "{tree}");
+        let top = super::list_directory(&root, &json!({"depth": 1})).unwrap();
+        assert!(!top.contains("b.txt"), "{top}");
         assert!(super::read_file(&root, &json!({"path": "../x"})).is_err());
         assert!(super::write_file(&root, &json!({"path": ".ssh/k", "content": ""})).is_err());
         let found = super::search(&root, &json!({"pattern": "thr"})).unwrap();

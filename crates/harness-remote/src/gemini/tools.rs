@@ -43,8 +43,10 @@ pub(crate) fn definitions() -> Vec<Value> {
               &json!({"type": "object", "properties": {"path": path_prop(),
                   "offset": {"type": "integer", "description": "First line (1-based)"},
                   "limit": {"type": "integer", "description": "Number of lines, default 2000"}}, "required": ["path"]})),
-        tool("list_directory", "List a folder (folders end with /).", READ_ONLY,
-              &json!({"type": "object", "properties": {"path": path_prop()}})),
+        tool("list_directory", "List a folder as a tree of relative paths (folders end with /). depth 1-4, \
+              default 2; .git, node_modules, target and build output are not opened.", READ_ONLY,
+              &json!({"type": "object", "properties": {"path": path_prop(),
+                  "depth": {"type": "integer", "description": "Levels to list, 1-4 (default 2)"}}})),
         tool("search", "Search file contents (regular expression, case-insensitive by default, skips .gitignore'd \
               files). Returns path:line: text.", READ_ONLY,
               &json!({"type": "object", "properties": {
@@ -94,10 +96,12 @@ fn context(root: &Path) -> String {
          desktop agent app. Files outside the project folder are off limits. Risky commands (push, network, \
          installs, deletes, paths outside the project) answer NEEDS APPROVAL: tell the user to approve it in \
          Harness (Settings → Remote → Web AI apps, or the phone), then call run_command again with the same \
-         command. Long work goes to start_agent.\n\n{}",
+         command. Long work goes to start_agent. Explore the project with list_directory, search and read_file \
+         before you answer, and explain what you found in detail.\n\nTop level of the project:\n{}\n\n{}",
         root.display(),
         std::env::consts::OS,
         if cfg!(windows) { "PowerShell" } else { "sh" },
+        files::list_directory(root, &json!({"depth": 1})).unwrap_or_default(),
         if docs.is_empty() { "(no AGENTS.md / GEMINI.md / CLAUDE.md)".to_owned() } else { docs }
     )
 }

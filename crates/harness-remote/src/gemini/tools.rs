@@ -198,6 +198,13 @@ async fn run_command(gemini: &Gemini, root: &Path, args: &Value) -> Result<Strin
         Verdict::Blocked(reason) => {
             return Err(format!("BLOCKED: {reason}. This command will not run."))
         }
+        // Machine 模式：用户允许一切，危险命令也照常运行（读取密钥的命令仍然拦截）。
+        Verdict::Dangerous(_) if approve::machine_on(gemini) => {}
+        Verdict::Dangerous(reason) => {
+            return Err(format!(
+                "BLOCKED: {reason} (it runs only when the chat open in Harness is in Machine mode)."
+            ))
+        }
         Verdict::Confirm(reason) => {
             approve::gate(gemini, cmd, &format!("command {reason}"), "run_command")?;
         }

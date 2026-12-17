@@ -1,4 +1,4 @@
-//! Which commands Gemini may run directly, which wait for the user's approval in Harness, which never run.
+//! Which commands the web AI apps may run directly, which wait for approval in Harness, which never run.
 //!
 //! A safety net, not a sandbox: scripts and interpreters (`node x.js`, `python -c`) cannot be inspected.
 
@@ -8,10 +8,14 @@ pub(crate) enum Verdict {
     Run,
     /// Needs the user's approval in Harness; the reason is shown there.
     Confirm(&'static str),
+    /// Dangerous to the computer (sudo, wiping, force push, shutdown): never runs, except when the chat open
+    /// in Harness is in Machine mode, where the user allowed everything.
+    Dangerous(&'static str),
+    /// Reads secrets that would leave the computer through the web app: never runs.
     Blocked(&'static str),
 }
 
-const BLOCKED: &[(&str, &str)] = &[
+const DANGEROUS: &[(&str, &str)] = &[
     ("sudo ", "sudo is never run"),
     ("doas ", "doas is never run"),
     ("rm -rf ~", "deleting the home folder is never run"),
@@ -29,6 +33,9 @@ const BLOCKED: &[(&str, &str)] = &[
     ("reboot", "restarting the computer is never run"),
     ("restart-computer", "restarting the computer is never run"),
     ("stop-computer", "shutting the computer down is never run"),
+];
+
+const BLOCKED: &[(&str, &str)] = &[
     (".ssh", "SSH keys are off limits"),
     (".harness", "Harness's own data is off limits"),
     ("providers.json", "Harness's API keys are off limits"),
@@ -94,6 +101,11 @@ pub(crate) fn classify(command: &str, outside: bool) -> Verdict {
             return Verdict::Blocked(reason);
         }
     }
+    for (needle, reason) in DANGEROUS {
+        if text.contains(&needle.to_lowercase()) {
+            return Verdict::Dangerous(reason);
+        }
+    }
     for (needle, reason) in CONFIRM {
         if text.contains(&format!(" {}", needle.to_lowercase()))
             || text.contains(&format!(";{}", needle.to_lowercase()))
@@ -125,14 +137,17 @@ mod tests {
             classify("cd x; curl https://a", false),
             Verdict::Confirm(_)
         ));
-        assert!(matches!(classify("sudo rm x", false), Verdict::Blocked(_)));
+        assert!(matches!(
+            classify("sudo rm x", false),
+            Verdict::Dangerous(_)
+        ));
         assert!(matches!(
             classify("cat ~/.ssh/id_ed25519", false),
             Verdict::Blocked(_)
         ));
         assert!(matches!(
             classify("git push --force", false),
-            Verdict::Blocked(_)
+            Verdict::Dangerous(_)
         ));
         assert!(matches!(classify("ls", true), Verdict::Confirm(_)));
         // 不要把 "address" 误判成 "del "。

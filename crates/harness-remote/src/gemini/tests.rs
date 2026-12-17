@@ -250,15 +250,9 @@ fn read_only_hides_the_write_tools() {
 #[test]
 fn the_open_chat_gets_prompt_thoughts_and_answer() {
     let tools = super::tools::definitions("acceptEdits");
-    let say = tools
-        .iter()
-        .find(|t| t["name"] == "harness_say")
-        .unwrap();
+    let say = tools.iter().find(|t| t["name"] == "harness_say").unwrap();
     assert_eq!(say["annotations"]["readOnlyHint"], true);
-    let read = tools
-        .iter()
-        .find(|t| t["name"] == "read_file")
-        .unwrap();
+    let read = tools.iter().find(|t| t["name"] == "read_file").unwrap();
     assert!(read["inputSchema"]["properties"]["why"].is_object());
     let root = std::env::temp_dir();
     let chat = super::ChatFocus {

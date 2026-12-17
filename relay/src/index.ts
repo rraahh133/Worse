@@ -4,6 +4,7 @@
 //   GET /<id>                  phone web client (static assets in ./public)
 //   GET /<id>/host  (ws)       desktop, signed with its Ed25519 key
 //   GET /<id>/client (ws)      phone; payloads are end-to-end encrypted, the relay only forwards them
+//   *   /<id>/g/...            Gemini Web (OAuth + MCP over HTTPS), forwarded to the desktop as plain requests
 
 import { ID_RE, verifyHost } from "./auth";
 import { landing } from "./pages";
@@ -36,6 +37,22 @@ async function asset(request: Request, env: Env, path: string): Promise<Response
   return new Response(response.body, { status: response.status, headers });
 }
 
+/**
+ * Gemini Web (custom MCP app) for one desktop: `/<id>/g/<path>` and the RFC 8414 / RFC 9728 discovery forms
+ * `/.well-known/oauth-*` + `/<id>/g[/<path>]`. Returns the device id and the path the desktop sees.
+ */
+function geminiRoute(parts: string[]): { id: string; path: string } | null {
+  if (parts.length >= 3 && ID_RE.test(parts[0] ?? "") && parts[1] === "g") {
+    return { id: parts[0] ?? "", path: "/" + parts.slice(2).join("/") };
+  }
+  const kind = parts[1] ?? "";
+  if (parts[0] === ".well-known" && kind.startsWith("oauth-") && ID_RE.test(parts[2] ?? "") && parts[3] === "g") {
+    const rest = parts.slice(4).join("/");
+    return { id: parts[2] ?? "", path: `/.well-known/${kind}` + (rest ? "/" + rest : "") };
+  }
+  return null;
+}
+
 /** Browsers send `Origin`; only pages of this relay may open a phone socket (native clients send none). */
 function sameOrigin(request: Request, url: URL): boolean {
   const origin = request.headers.get("origin");
@@ -46,6 +63,16 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const parts = url.pathname.split("/").filter(Boolean);
+    const web = geminiRoute(parts);
+    if (web) {
+      const stub = env.DEVICE.get(env.DEVICE.idFromName(web.id));
+      const forward = new URL(request.url);
+      forward.pathname = "/http";
+      forward.search = "";
+      const headers = new Headers(request.headers);
+      headers.set("x-harness-path", web.path + url.search);
+      return stub.fetch(new Request(forward, { method: request.method, headers, body: request.body }));
+    }
     if (request.method !== "GET" && request.method !== "HEAD") return text(405, "method not allowed");
     if (parts.length === 0) {
       return new Response(landing(), { headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });

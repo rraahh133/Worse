@@ -19,7 +19,7 @@ use crate::{rpc, ws, Inner};
 
 mod assets;
 pub(crate) mod files;
-mod gemini;
+pub(crate) mod gemini;
 mod upload;
 mod util;
 

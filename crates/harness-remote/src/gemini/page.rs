@@ -27,7 +27,7 @@ pub(crate) fn form(request_id: &str, error: Option<&str>) -> String {
          </head><body><main><h1>Approve Gemini's access</h1><p>Gemini wants to work in your Harness project. \
          Enter the 8-digit code shown in Harness (Settings → Remote → Gemini Web, or the notification).</p>\
          <p>Only continue if you opened this page from Gemini yourself.</p>{error}\
-         <form method=\"post\" action=\"/oauth/approve\"><input type=\"hidden\" name=\"request_id\" value=\"{}\">\
+         <form method=\"post\" action=\"approve\"><input type=\"hidden\" name=\"request_id\" value=\"{}\">\
          <input name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"12\" required \
          autofocus><button type=\"submit\">Approve</button></form></main></body></html>",
         escape(request_id)

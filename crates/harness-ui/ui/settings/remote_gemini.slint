@@ -1,5 +1,5 @@
 // Gemini Web card on the Remote page: the user's Gemini app (gemini.google.com → Developer Mode → custom app)
-// works in one project through https://<tunnel host>/mcp. Uses the same tunnel as phone access.
+// works in one project through https://<relay>/<id>/g/mcp (Remote Control) or https://<tunnel host>/mcp.
 import { Theme } from "../theme/tokens.slint";
 import { SetLook } from "look.slint";
 import { Switch } from "parts.slint";
@@ -27,7 +27,7 @@ export component GeminiCard inherits RCard {
     note: RemoteUi.gemini-connected > 0 ? RemoteUi.gemini-connected + " connected" : "USES YOUR GEMINI APP PLAN";
     ToggleRow {
         title: "Let Gemini work in a project";
-        description: "Chat on gemini.google.com with your own Gemini plan; Gemini reads, edits and runs commands here and can hand work to your Harness agents. Needs the tunnel under Advanced and a personal Google account with Developer Mode.";
+        description: "Chat on gemini.google.com with your own Gemini plan; Gemini reads, edits and runs commands here and can hand work to your Harness agents. Works through Remote Control (or your own tunnel under Advanced); needs a personal Google account with Developer Mode.";
         Switch {
             label: "Enable Gemini Web";
             checked: RemoteUi.gemini-on;
@@ -79,7 +79,7 @@ export component GeminiCard inherits RCard {
                     color: SetLook.fg;
                 }
                 Line {
-                    text: !root.running ? "Turn on Remote first." : RemoteUi.gemini-url != "" ? RemoteUi.gemini-url : "Start the tunnel under Advanced; the URL appears here.";
+                    text: !root.running ? "Turn on Remote first." : RemoteUi.gemini-url != "" ? RemoteUi.gemini-url : "Connect Remote Control (or start the tunnel under Advanced); the URL appears here.";
                     color: RemoteUi.gemini-url != "" ? SetLook.fg : SetLook.muted;
                 }
                 if RemoteUi.gemini-url != "": Line {

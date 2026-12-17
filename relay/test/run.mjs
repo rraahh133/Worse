@@ -98,6 +98,36 @@ test("host needs a valid signature for its own id", async () => {
   await assert.rejects(open(`${WS}/${me.id}/host?pub=AAAA&ts=1&sig=AAAA`).ready);
 });
 
+test("gemini web requests reach the desktop and back", async () => {
+  const me = identity();
+  assert.equal((await fetch(`${BASE}/${me.id}/g/mcp`, { method: "POST", body: "{}" })).status, 503);
+  const host = open(me.hostUrl());
+  await host.ready;
+  const pending = fetch(`${BASE}/${me.id}/g/mcp?x=1`, {
+    method: "POST",
+    headers: { authorization: "Bearer t", "content-type": "application/json", cookie: "dropped" },
+    body: '{"a":1}',
+  });
+  const asked = json(await host.next());
+  assert.equal(asked.t, "http");
+  assert.equal(asked.m, "POST");
+  assert.equal(asked.p, "/mcp?x=1");
+  assert.equal(asked.h.authorization, "Bearer t");
+  assert.equal(asked.h.cookie, undefined);
+  assert.equal(Buffer.from(asked.b, "base64").toString(), '{"a":1}');
+  const body = Buffer.from('{"ok":true}').toString("base64");
+  host.ws.send(JSON.stringify({ t: "http", r: asked.r, s: 200, h: { "content-type": "application/json" }, b: body }));
+  const res = await pending;
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+  const meta = fetch(`${BASE}/.well-known/oauth-authorization-server/${me.id}/g`);
+  const discovery = json(await host.next());
+  assert.equal(discovery.p, "/.well-known/oauth-authorization-server");
+  host.ws.send(JSON.stringify({ t: "http", r: discovery.r, s: 404, h: {}, b: "" }));
+  assert.equal((await meta).status, 404);
+  host.ws.close();
+});
+
 test("frames flow between phone and desktop", async () => {
   const me = identity();
   const phone = open(`${WS}/${me.id}/client`);

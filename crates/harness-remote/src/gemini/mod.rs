@@ -81,6 +81,10 @@ pub(crate) struct Gemini {
     approvals: Mutex<Vec<CommandApproval>>,
     activity: Mutex<Vec<GeminiCall>>,
     changed: watch::Sender<u64>,
+    /// `https://<relay>/<device id>/g` while the relay connection is up.
+    relay_base: RwLock<Option<String>>,
+    /// Marks loopback requests the relay bridge forwards (only this process knows it).
+    relay_key: String,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -96,6 +100,8 @@ impl Gemini {
             approvals: Mutex::new(Vec::new()),
             activity: Mutex::new(Vec::new()),
             changed: watch::channel(0).0,
+            relay_base: RwLock::new(None),
+            relay_key: secret::random_token(),
         }
     }
 
@@ -119,6 +125,29 @@ impl Gemini {
         self.notify();
     }
 
+    /// The relay connection came up (`Some`) or went down (`None`).
+    pub(crate) fn set_relay_base(&self, base: Option<String>) {
+        if let Ok(mut slot) = self.relay_base.write() {
+            *slot = base;
+        }
+        self.notify();
+    }
+
+    fn relay_base(&self) -> Option<String> {
+        self.relay_base.read().ok().and_then(|b| b.clone())
+    }
+
+    pub(crate) fn relay_key(&self) -> &str {
+        &self.relay_key
+    }
+
+    /// Base URL for a request the relay bridge marked with [`Self::relay_key`].
+    pub(crate) fn relay_base_for(&self, key: &str) -> Option<String> {
+        secret::same(key, &self.relay_key)
+            .then(|| self.relay_base())
+            .flatten()
+    }
+
     pub(crate) fn project(&self) -> Option<PathBuf> {
         self.project.read().ok().and_then(|p| p.clone())
     }
@@ -131,7 +160,10 @@ impl Gemini {
         GeminiStatus {
             enabled: self.enabled(),
             project: self.project().map(|p| p.to_string_lossy().into_owned()),
-            mcp_url: public_host.map(|h| format!("https://{h}/mcp")),
+            mcp_url: self
+                .relay_base()
+                .map(|b| format!("{b}/mcp"))
+                .or_else(|| public_host.map(|h| format!("https://{h}/mcp"))),
             sign_in_expires_ms: code.as_ref().map_or(0, |c| c.1),
             sign_in_code: code.map(|c| c.0),
             approvals: approvals.clone(),

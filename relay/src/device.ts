@@ -4,6 +4,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index";
+import { WebRequests } from "./web";
 
 const MAX_CLIENTS = 8;
 const MAX_FRAME = 1024 * 1024;
@@ -37,6 +38,7 @@ function safeClose(ws: WebSocket, code: number, reason: string): void {
 
 export class Device extends DurableObject<Env> {
   private nextCid = 0;
+  private web = new WebRequests();
   private rates = new Map<WebSocket, { start: number; count: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -64,7 +66,9 @@ export class Device extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    const role = new URL(request.url).pathname === "/host" ? "host" : "client";
+    const pathname = new URL(request.url).pathname;
+    if (pathname === "/http") return this.web.forward(request, this.host());
+    const role = pathname === "/host" ? "host" : "client";
     if (role === "client" && this.clients().length >= MAX_CLIENTS) {
       return new Response("too many phones connected", { status: 429 });
     }
@@ -142,6 +146,10 @@ export class Device extends DurableObject<Env> {
       try {
         control = JSON.parse(message) as { t?: unknown; c?: unknown };
       } catch {
+        return;
+      }
+      if (control.t === "http") {
+        this.web.answer(control as Record<string, unknown>);
         return;
       }
       if (control.t === "kick" && typeof control.c === "number") {

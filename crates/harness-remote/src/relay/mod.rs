@@ -18,6 +18,7 @@ use tokio_tungstenite::Connector;
 mod bridge;
 pub(crate) mod crypto;
 mod identity;
+mod web;
 
 pub use identity::RelayIdentity;
 
@@ -25,6 +26,8 @@ const PING_EVERY: Duration = Duration::from_secs(30);
 const MAX_BACKOFF: Duration = Duration::from_secs(60);
 /// Frames queued per phone before it is dropped as too slow.
 const PHONE_QUEUE: usize = 256;
+/// Gemini Web requests answered at the same time.
+const MAX_WEB: usize = 8;
 
 /// What the relay connection is doing (Settings › Remote status line).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -44,6 +47,8 @@ pub enum RelayStatus {
 pub(crate) enum Out {
     Frame(u32, Vec<u8>),
     Kick(u32),
+    /// A control frame (Gemini Web reply).
+    Text(String),
 }
 
 /// A running relay connection; dropping it does not stop it, call [`RelayHandle::stop`].
@@ -95,6 +100,7 @@ impl crate::RemoteHandle {
             url: relay_url.to_owned(),
             local: self.local_addr(),
             status: status_tx,
+            inner: Arc::clone(&self.inner),
         };
         let task = runtime.spawn(run(ctx, stop_rx));
         Ok(RelayHandle { status, stop, task })
@@ -112,6 +118,7 @@ struct Ctx {
     url: String,
     local: SocketAddr,
     status: watch::Sender<RelayStatus>,
+    inner: Arc<crate::Inner>,
 }
 
 fn now_s() -> u64 {
@@ -197,6 +204,10 @@ where
     let mut ping = tokio::time::interval(PING_EVERY);
     ping.tick().await;
     let _ = ctx.status.send(RelayStatus::Online { phones: 0 });
+    let web = Arc::new(tokio::sync::Semaphore::new(MAX_WEB));
+    let base =
+        identity::relay_base(&ctx.url).map(|b| format!("{b}/{}/g", ctx.identity.device_id()));
+    ctx.inner.gemini.set_relay_base(base);
     let ended = loop {
         tokio::select! {
             _ = stop.changed() => {
@@ -215,6 +226,7 @@ where
                         phones.remove(&cid);
                         Message::text(format!("{{\"t\":\"kick\",\"c\":{cid}}}"))
                     }
+                    Out::Text(text) => Message::text(text),
                 };
                 if sink.send(message).await.is_err() {
                     break Ended::Lost;
@@ -236,6 +248,19 @@ where
                             phones.remove(&cid);
                         }
                         (Some("replaced"), _) => break Ended::Replaced,
+                        (Some("http"), _) => {
+                            if let Ok(permit) = Arc::clone(&web).try_acquire_owned() {
+                                let (local, out) = (ctx.local, out_tx.clone());
+                                let key = ctx.inner.gemini.relay_key().to_owned();
+                                let control = control.clone();
+                                tasks.spawn(async move {
+                                    let reply = web::answer(local, key, control).await;
+                                    let _ = out.send(Out::Text(reply)).await;
+                                    drop(permit);
+                                });
+                            }
+                            continue;
+                        }
                         _ => {}
                     }
                     let _ = ctx.status.send(RelayStatus::Online { phones: phones.len() });
@@ -254,5 +279,6 @@ where
         }
     };
     tasks.abort_all();
+    ctx.inner.gemini.set_relay_base(None);
     ended
 }

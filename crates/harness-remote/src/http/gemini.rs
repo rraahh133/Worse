@@ -15,8 +15,17 @@ use crate::gemini::oauth::{Approved, AuthorizeRequest, SCOPE};
 use crate::gemini::{form, mcp, page};
 use crate::Inner;
 
-/// `https://<public host>` through the tunnel, `http://<host>` on loopback (tests).
+/// Marks a request the relay bridge forwarded (value = `Gemini::relay_key`).
+pub(crate) const RELAY_HEADER: &str = "x-harness-relay";
+
+/// `https://<relay>/<id>/g` through the relay, `https://<public host>` through the tunnel, `http://<host>` on
+/// loopback (tests).
 fn base(inner: &Inner, req: &Request<Incoming>) -> String {
+    if let Some(base) =
+        header_str(req.headers(), RELAY_HEADER).and_then(|key| inner.gemini.relay_base_for(key))
+    {
+        return base;
+    }
     let host = header_str(req.headers(), header::HOST).unwrap_or_default();
     let public = inner.public_host.read().ok().and_then(|h| h.clone());
     if public.is_some_and(|p| p.eq_ignore_ascii_case(host)) {
@@ -54,7 +63,7 @@ fn oauth_error(code: StatusCode, error: &str, description: &str) -> Response<Bod
 }
 
 /// Paths that belong to Gemini Web.
-pub(super) fn ours(path: &str) -> bool {
+pub(crate) fn ours(path: &str) -> bool {
     path == "/mcp" || path.starts_with("/oauth/") || path.starts_with("/.well-known/oauth-")
 }
 

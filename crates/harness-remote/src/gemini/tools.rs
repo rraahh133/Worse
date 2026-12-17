@@ -2,9 +2,10 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
+use std::sync::Arc;
 
 use harness_api_agent::builtin;
-use harness_core_api::HarnessCore;
+use harness_core_api::{HarnessCore, SessionId};
 use serde_json::{json, Value};
 
 use super::files::str_arg;
@@ -199,10 +200,10 @@ async fn file_tool(root: &Path, name: &str, args: &Value) -> Result<String, Stri
     }
 }
 
-/// Runs one tool; `(ok, text)`.
+/// Runs one tool; `(ok, text)`. With a chat open in Harness the call shows there live.
 pub(crate) async fn call(
     gemini: &Gemini,
-    core: &dyn HarnessCore,
+    core: &Arc<dyn HarnessCore>,
     app: &str,
     name: &str,
     args: &Value,
@@ -210,50 +211,58 @@ pub(crate) async fn call(
     let Some(root) = gemini.project() else {
         return (false, "No project is chosen. Ask the user to pick one in Harness: Settings → Remote → Web AI apps.".into());
     };
-    let result = match name {
-        "get_context" => Ok(instructions(
-            &root,
-            gemini.focus().as_ref(),
-            gemini.mode(),
-            approve::machine_on(gemini),
-        )),
-        "run_command" => run_command(gemini, &root, args).await,
-        "command_output" => jobs::output(args).await,
-        _ if gemini.mode() == approve::READ_ONLY && builtin::WRITE_NAMES.contains(&name) => {
-            Err("refused: Web AI apps are in read-only mode in Harness".into())
-        }
-        "read_file" | "list_dir" | "search" => file_tool(&root, name, args).await,
-        "write_file" | "edit_file" => match gemini.mode() {
-            mode if mode == approve::ASK => match approve::file_change(gemini, name, args) {
-                Ok(()) => file_tool(&root, name, args).await,
-                Err(waiting) => Err(waiting),
-            },
-            _ => file_tool(&root, name, args).await,
-        },
-        "list_agents" => agents::list(core).await,
-        "start_agent" => agents::start(core, &root, args).await,
-        "agent_result" => agents::result(core, &root, args).await,
-        "read_session" => session::read(gemini, core, &root, args).await,
-        "list_sessions" => session::list(gemini, core, &root, args).await,
-        other if memory::handles(other) => {
-            memory::call(&root, gemini.focus().map(|f| f.session), other, args).await
-        }
-        other => Err(format!("unknown tool {other}")),
-    };
-    let (ok, text) = match result {
+    let chat = gemini.focus().map(|f| SessionId::new(f.session));
+    let id = record::new_id();
+    if let Some(session) = &chat {
+        let view = record::view(&root, &id, name, title(name, args), args, None);
+        record::started(core.as_ref(), session.clone(), app, view).await;
+    }
+    let (ok, text) = match dispatch(gemini, core.as_ref(), &root, name, args).await {
         Ok(text) => (true, text),
         Err(text) => (false, text),
     };
     gemini.record(name, title(name, args), ok);
-    if let Some(chat) = gemini.focus().filter(|_| record::wanted(name, &text)) {
-        let view = record::view(&root, name, title(name, args), args, ok, &text);
-        record::tool(
-            core,
-            harness_core_api::SessionId::new(chat.session),
-            app,
-            view,
-        )
-        .await;
+    if let Some(session) = chat {
+        let view = record::view(&root, &id, name, title(name, args), args, Some((ok, &text)));
+        record::finished(core, session, app, view).await;
     }
     (ok, text)
+}
+
+async fn dispatch(
+    gemini: &Gemini,
+    core: &dyn HarnessCore,
+    root: &Path,
+    name: &str,
+    args: &Value,
+) -> Result<String, String> {
+    match name {
+        "get_context" => Ok(instructions(
+            root,
+            gemini.focus().as_ref(),
+            gemini.mode(),
+            approve::machine_on(gemini),
+        )),
+        "run_command" => run_command(gemini, root, args).await,
+        "command_output" => jobs::output(args).await,
+        _ if gemini.mode() == approve::READ_ONLY && builtin::WRITE_NAMES.contains(&name) => {
+            Err("refused: Web AI apps are in read-only mode in Harness".into())
+        }
+        "read_file" | "list_dir" | "search" => file_tool(root, name, args).await,
+        "write_file" | "edit_file" => {
+            if gemini.mode() == approve::ASK {
+                approve::file_change(gemini, name, args)?;
+            }
+            file_tool(root, name, args).await
+        }
+        "list_agents" => agents::list(core).await,
+        "start_agent" => agents::start(core, root, args).await,
+        "agent_result" => agents::result(core, root, args).await,
+        "read_session" => session::read(gemini, core, root, args).await,
+        "list_sessions" => session::list(gemini, core, root, args).await,
+        other if memory::handles(other) => {
+            memory::call(root, gemini.focus().map(|f| f.session), other, args).await
+        }
+        other => Err(format!("unknown tool {other}")),
+    }
 }

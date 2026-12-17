@@ -129,6 +129,8 @@ impl SessionActor {
         if request.text.trim().is_empty() {
             return Err(ApiError::InvalidArgument("message text is empty".into()));
         }
+        // 用户在这个聊天里发消息：网页 AI 的回合到此结束。
+        self.close_external().await;
         if let Some(client_id) = &request.client_message_id {
             if let Some(turn_id) = self.client_ids.get(client_id) {
                 let turn = self
@@ -227,6 +229,8 @@ impl SessionActor {
     }
 
     pub(super) async fn on_stop(&mut self) {
+        // Stop 也结束网页 AI 的回合（它没有可取消的进程）。
+        self.close_external().await;
         if let Some(running) = self.running.as_mut() {
             running.cancelling = true;
             if running.prompt_sent {

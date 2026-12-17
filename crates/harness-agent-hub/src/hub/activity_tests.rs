@@ -38,9 +38,10 @@ async fn idle_sessions_are_not_listed() {
     let _ = tokio::fs::remove_dir_all(&home).await;
 }
 
-/// A web AI app's tool calls become one finished turn of the chat; a second call soon after joins it.
+/// A web AI app's calls show live in one running turn (in progress, then done); a quiet web app ends it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn web_tool_calls_join_one_turn() {
+async fn web_tool_calls_show_live_in_one_turn() {
+    use harness_core_api::{ExternalToolCall, ToolCallStatus, ToolCallView, TurnStatus};
     let home = std::env::temp_dir().join(format!("harness-web-{}", uuid::Uuid::new_v4().simple()));
     tokio::fs::create_dir_all(&home).await.expect("temp home");
     let mut config = HubConfig::from_env().expect("config");
@@ -59,30 +60,54 @@ async fn web_tool_calls_join_one_turn() {
         .await;
     // 本机没有可用的 agent CLI 时无法建会话，跳过。
     if let Ok(summary) = created {
-        for title in ["read_file a.rs", "search fn main"] {
-            let tool = harness_core_api::ToolCallView {
-                tool_call_id: "web-1".into(),
+        let call = |id: &str, title: &str, status| ExternalToolCall {
+            session_id: summary.id.clone(),
+            source: "ChatGPT".into(),
+            tool: Some(ToolCallView {
+                tool_call_id: id.into(),
                 title: title.into(),
                 kind: Some("read".into()),
-                status: None,
+                status: Some(status),
                 raw_input: None,
                 content: Vec::new(),
                 locations: Vec::new(),
-                raw_output: Some("ok".into()),
-            };
-            let call = harness_core_api::ExternalToolCall {
-                session_id: summary.id.clone(),
-                source: "ChatGPT".into(),
-                tool,
-            };
-            hub.record_external_tool(call).await.expect("record");
-        }
+                raw_output: None,
+            }),
+        };
+        hub.record_external_tool(call("w1", "read_file a.rs", ToolCallStatus::InProgress))
+            .await
+            .expect("start");
+        hub.record_external_tool(call("w1", "read_file a.rs", ToolCallStatus::Completed))
+            .await
+            .expect("end");
+        hub.record_external_tool(call("w2", "search fn main", ToolCallStatus::InProgress))
+            .await
+            .expect("2");
+        let live = hub.open_session(summary.id.clone()).await.expect("open");
+        assert_eq!(live.turns.len(), 1);
+        assert_eq!(live.turns[0].status, TurnStatus::Running);
+        let quiet = ExternalToolCall {
+            session_id: summary.id.clone(),
+            source: "ChatGPT".into(),
+            tool: None,
+        };
+        hub.record_external_tool(quiet).await.expect("quiet");
         let detail = hub.open_session(summary.id).await.expect("open");
-        assert_eq!(detail.turns.len(), 1);
         let turn = &detail.turns[0];
+        assert_eq!(turn.status, TurnStatus::Completed);
         assert!(turn.user_text.starts_with("ChatGPT"));
-        let titles: Vec<_> = turn.tool_calls.iter().map(|t| t.title.as_str()).collect();
-        assert_eq!(titles, ["read_file a.rs", "search fn main"]);
+        let tools: Vec<_> = turn
+            .tool_calls
+            .iter()
+            .map(|t| (t.title.as_str(), t.status))
+            .collect();
+        assert_eq!(
+            tools,
+            [
+                ("read_file a.rs", Some(ToolCallStatus::Completed)),
+                ("search fn main", Some(ToolCallStatus::Completed))
+            ]
+        );
     }
     let _ = hub.shutdown().await;
     let _ = tokio::fs::remove_dir_all(&home).await;

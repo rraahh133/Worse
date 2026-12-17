@@ -1,6 +1,8 @@
 //! Stateless MCP (Streamable HTTP, JSON responses) for the Gemini Web app: `initialize`, `ping`,
 //! `tools/list`, `tools/call`. No `Mcp-Session-Id`: Gemini sends DELETE and tokenless POSTs after a 404.
 
+use std::sync::Arc;
+
 use harness_core_api::HarnessCore;
 use serde_json::{json, Value};
 
@@ -35,7 +37,7 @@ fn instructions(gemini: &Gemini) -> String {
 /// One JSON-RPC message of `app` (`ChatGPT` / `Gemini`); `None` for notifications (HTTP 202).
 pub(crate) async fn handle(
     gemini: &Gemini,
-    core: &dyn HarnessCore,
+    core: &Arc<dyn HarnessCore>,
     app: &str,
     message: &Value,
 ) -> Option<Value> {

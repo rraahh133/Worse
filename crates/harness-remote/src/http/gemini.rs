@@ -316,11 +316,11 @@ async fn mcp_post(inner: &Arc<Inner>, req: Request<Incoming>) -> Response<Body> 
         Value::Array(batch) => {
             let mut out = Vec::new();
             for m in batch {
-                out.extend(mcp::handle(&inner.gemini, core.as_ref(), app, m).await);
+                out.extend(mcp::handle(&inner.gemini, &core, app, m).await);
             }
             (!out.is_empty()).then_some(Value::Array(out))
         }
-        single => mcp::handle(&inner.gemini, core.as_ref(), app, single).await,
+        single => mcp::handle(&inner.gemini, &core, app, single).await,
     };
     match replies {
         Some(reply) => json_response(StatusCode::OK, &reply),

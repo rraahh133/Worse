@@ -19,6 +19,7 @@ mod files;
 pub(crate) mod form;
 mod guard;
 mod jobs;
+mod log;
 pub(crate) mod mcp;
 mod memory;
 pub(crate) mod oauth;

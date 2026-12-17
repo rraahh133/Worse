@@ -47,6 +47,9 @@ pub(crate) async fn handle(
         return Some(error(id, -32600, "invalid request"));
     };
     let params = message.get("params").cloned().unwrap_or(Value::Null);
+    if method != "tools/call" {
+        super::log::line(app, method, None);
+    }
     Some(match method {
         "initialize" => {
             let asked = params
@@ -78,6 +81,7 @@ pub(crate) async fn handle(
                 .cloned()
                 .unwrap_or_else(|| json!({}));
             let (ok, text) = tools::call(gemini, core, app, name, &args).await;
+            super::log::line(app, "tools/call", Some((name, &args, ok, &text)));
             reply(
                 id,
                 json!({"content": [{"type": "text", "text": text}], "isError": !ok}),

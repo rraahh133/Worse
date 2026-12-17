@@ -46,16 +46,55 @@ fn canonical(path: &Path) -> PathBuf {
     out
 }
 
+/// What a web model may mean by `path`, most literal first: as given, then relative to the project with any
+/// leading `/` dropped, then without the project's own folder name in front (`Worse/src` = `src`). A bare
+/// `/`, `D:` or empty path is the project itself.
+fn meanings(root: &Path, path: &str) -> Vec<PathBuf> {
+    let path = path.trim().trim_matches(['"', '\'', '`']);
+    let given = Path::new(path);
+    let bare = given.components().all(|c| {
+        matches!(
+            c,
+            Component::Prefix(_) | Component::RootDir | Component::CurDir
+        )
+    });
+    if bare {
+        return vec![root.to_path_buf()];
+    }
+    let mut out = vec![if given.is_absolute() {
+        given.to_path_buf()
+    } else {
+        root.join(given)
+    }];
+    if !given.is_absolute() {
+        let rel: PathBuf = given
+            .components()
+            .filter(|c| matches!(c, Component::Normal(_) | Component::ParentDir))
+            .collect();
+        if let Some(rest) = root
+            .file_name()
+            .and_then(|name| rel.strip_prefix(name).ok())
+        {
+            out.push(root.join(rest));
+        }
+        out.insert(1, root.join(rel));
+    }
+    out
+}
+
 /// `path` (absolute or relative to `root`) when it stays inside `root` after links are resolved.
 pub(crate) fn inside(root: &Path, path: &str) -> Result<PathBuf, String> {
-    let given = Path::new(path.trim());
-    let joined = if given.is_absolute() {
-        normalize(given)
-    } else {
-        normalize(&root.join(given))
-    };
+    let top = canonical(root);
+    let options: Vec<PathBuf> = meanings(root, path).iter().map(|p| normalize(p)).collect();
+    // 网页模型常写 "/"、"D:"、"Worse/src" 或 "/src"：优先取项目里真实存在的那个解释。
+    let joined = options
+        .iter()
+        .find(|p| p.exists() && canonical(p).starts_with(&top))
+        .or_else(|| options.iter().find(|p| canonical(p).starts_with(&top)))
+        .unwrap_or(&options[0])
+        .clone();
     let real = canonical(&joined);
-    if real.starts_with(canonical(root)) {
+    if real.starts_with(&top) {
         let secret = real.components().any(|c| {
             matches!(
                 c.as_os_str().to_str(),
@@ -170,6 +209,19 @@ a/b.txt"
         assert!(super::inside(&root, "a/b.txt").is_ok());
         assert!(super::inside(&root, "../x").is_err());
         assert!(super::inside(&root, ".ssh/k").is_err());
+        // 网页模型的各种写法都指向项目内。
+        let name = root.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(super::inside(&root, "/").unwrap(), root);
+        assert_eq!(super::inside(&root, "").unwrap(), root);
+        assert_eq!(super::inside(&root, "/a").unwrap(), root.join("a"));
+        assert_eq!(
+            super::inside(&root, &format!("{name}/a/b.txt")).unwrap(),
+            root.join("a").join("b.txt")
+        );
+        assert_eq!(
+            super::inside(&root, "\"a/b.txt\"").unwrap(),
+            root.join("a").join("b.txt")
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -133,7 +133,10 @@ fn web_notes(root: &Path) -> String {
          again with exactly the same command.\n\
          - run_command answers after {} s with a command id when the command is still running; command_output \
          waits for the rest. Servers and watchers that never end belong to start_agent.\n\
-         - Explore with list_dir, search and read_file before you answer, and name the files you looked at.\n\
+         - Explore with list_dir, search and read_file before you answer, and name the files you looked at. \
+         The project folder is the working directory: list_dir with no path (or \".\") lists it, and paths are \
+         relative to it (src/main.rs).\n\
+         - When a tool fails, tell the user its exact error text; never guess what a folder or file is.\n\
          - Harness memory is shared with the user's other agents: memory_search before asking the user to repeat \
          something, memory_add for durable facts. session_notes_read / session_notes_write are the working notes \
          of the chat open in Harness; keep them current while you work there.\n\n\

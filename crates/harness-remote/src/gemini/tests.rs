@@ -224,7 +224,7 @@ fn web_tools_are_the_agent_tools() {
         assert!(names.iter().any(|n| n == name), "{name} missing: {names:?}");
     }
     let root = dir("instructions");
-    let text = super::tools::instructions(&root, None, "acceptEdits");
+    let text = super::tools::instructions(&root, None, "acceptEdits", false);
     assert!(
         text.starts_with("You are a web AI assistant connected through Harness"),
         "{text}"

@@ -1,7 +1,8 @@
 //! Approval modes of the web AI apps, the API agent's own (`remote.geminiMode`): `ask` = every file change
 //! and command waits for the user in Harness; `acceptEdits` = edits inside the project apply, risky commands
 //! wait; `readOnly` = the write tools are hidden and refused. A waiting call never blocks (the web apps give up
-//! after about 60 s): it answers NEEDS APPROVAL and the model calls again once the user allowed it.
+//! after about 60 s): it answers NEEDS APPROVAL and the model calls again once the user allowed it. When the
+//! chat open in Harness is in Machine mode nothing waits (blocked commands stay blocked).
 
 use std::hash::{Hash, Hasher};
 
@@ -26,6 +27,10 @@ pub(crate) fn normalize(mode: &str) -> &'static str {
 /// Lets the call run (`Ok`) or answers NEEDS APPROVAL. `key` identifies the exact action, `reason` is shown
 /// to the user in Harness.
 pub(crate) fn gate(gemini: &Gemini, key: &str, reason: &str, tool: &str) -> Result<(), String> {
+    // 当前打开的聊天处于 Machine 模式（所有权限自动允许）时，网页 AI 也不再等批准，和聊天里的 agent 一致。
+    if machine_on(gemini) {
+        return Ok(());
+    }
     match gemini.take_approval(key) {
         Some(true) => Ok(()),
         Some(false) => Err(format!(
@@ -41,6 +46,15 @@ pub(crate) fn gate(gemini: &Gemini, key: &str, reason: &str, tool: &str) -> Resu
             ))
         }
     }
+}
+
+/// The chat open in Harness is in Machine mode: the hub allows every permission of its agent
+/// (`harness_agent_hub::machine` gate file), so the web AI's calls in it run without asking too.
+pub(crate) fn machine_on(gemini: &Gemini) -> bool {
+    let (Some(chat), Some(home)) = (gemini.focus(), harness_config::harness_home()) else {
+        return false;
+    };
+    harness_agent_hub::machine::gate_path(&home, &chat.session).is_file()
 }
 
 /// `write_file` / `edit_file` in Ask mode: the card shows the file and a short preview of the new text.

@@ -123,7 +123,12 @@ fn web_notes(root: &Path) -> String {
 }
 
 /// The full working instructions: the API agent's system prompt plus the web notes.
-pub(crate) fn instructions(root: &Path, chat: Option<&super::ChatFocus>, mode: &str) -> String {
+pub(crate) fn instructions(
+    root: &Path,
+    chat: Option<&super::ChatFocus>,
+    mode: &str,
+    machine: bool,
+) -> String {
     let mut text = builtin::system_prompt(LABEL, root, mode);
     text.push_str(&web_notes(root));
     if let Some(chat) = chat {
@@ -134,6 +139,11 @@ pub(crate) fn instructions(root: &Path, chat: Option<&super::ChatFocus>, mode: &
 The user has the Harness chat \"{}\" (session {}) open; this folder is its project. Call              read_session to see what was asked and done there and continue that work; start_agent with this              session_id hands the next step to the chat's own agent.",
             chat.title, chat.session
         );
+        if machine {
+            text.push_str(
+                " The chat is in Machine mode: commands and file changes run without asking the user; do not ask                  for confirmation, just do the work.",
+            );
+        }
     }
     text
 }
@@ -201,7 +211,12 @@ pub(crate) async fn call(
         return (false, "No project is chosen. Ask the user to pick one in Harness: Settings → Remote → Web AI apps.".into());
     };
     let result = match name {
-        "get_context" => Ok(instructions(&root, gemini.focus().as_ref(), gemini.mode())),
+        "get_context" => Ok(instructions(
+            &root,
+            gemini.focus().as_ref(),
+            gemini.mode(),
+            approve::machine_on(gemini),
+        )),
         "run_command" => run_command(gemini, &root, args).await,
         "command_output" => jobs::output(args).await,
         _ if gemini.mode() == approve::READ_ONLY && builtin::WRITE_NAMES.contains(&name) => {

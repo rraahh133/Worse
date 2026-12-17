@@ -216,7 +216,7 @@ fn req_copy<'a>(r: &AuthorizeRequest<'a>) -> AuthorizeRequest<'a> {
 
 #[test]
 fn web_tools_are_the_agent_tools() {
-    let names: Vec<String> = super::tools::definitions()
+    let names: Vec<String> = super::tools::definitions("acceptEdits")
         .iter()
         .filter_map(|t| t["name"].as_str().map(str::to_owned))
         .collect();
@@ -224,10 +224,23 @@ fn web_tools_are_the_agent_tools() {
         assert!(names.iter().any(|n| n == name), "{name} missing: {names:?}");
     }
     let root = dir("instructions");
-    let text = super::tools::instructions(&root, None);
+    let text = super::tools::instructions(&root, None, "acceptEdits");
     assert!(
         text.starts_with("You are a web AI assistant connected through Harness"),
         "{text}"
     );
     assert!(text.contains("NEEDS APPROVAL"));
+}
+
+#[test]
+fn read_only_hides_the_write_tools() {
+    let names: Vec<String> = super::tools::definitions("readOnly")
+        .iter()
+        .filter_map(|t| t["name"].as_str().map(str::to_owned))
+        .collect();
+    assert!(names.iter().any(|n| n == "read_file"));
+    assert!(
+        !names.iter().any(|n| n == "edit_file" || n == "run_command"),
+        "{names:?}"
+    );
 }

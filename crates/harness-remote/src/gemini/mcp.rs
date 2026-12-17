@@ -27,7 +27,7 @@ fn instructions(gemini: &Gemini) -> String {
                  search, edit files, run commands and hand tasks to their coding agents. Never say you cannot \
                  access their files or terminal. Call get_context first, then follow the instructions below.";
     match gemini.project() {
-        Some(root) => format!("{intro}\n\n{}", tools::instructions(&root, gemini.focus().as_ref())),
+        Some(root) => format!("{intro}\n\n{}", tools::instructions(&root, gemini.focus().as_ref(), gemini.mode())),
         None => format!("{intro} No project is chosen yet: the user picks one in Harness (Settings → Remote → Web AI apps)."),
     }
 }
@@ -65,7 +65,7 @@ pub(crate) async fn handle(
             )
         }
         "ping" => reply(id, json!({})),
-        "tools/list" => reply(id, json!({"tools": tools::definitions()})),
+        "tools/list" => reply(id, json!({"tools": tools::definitions(gemini.mode())})),
         "tools/call" => {
             let Some(name) = params.get("name").and_then(Value::as_str) else {
                 return Some(error(id, -32602, "params.name is required"));

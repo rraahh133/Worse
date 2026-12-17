@@ -130,6 +130,8 @@ enum Cmd {
     GeminiRevoke,
     /// The chat open in Harness changed (`gemini_view::chat_opened`).
     GeminiFocus,
+    /// Approval mode of the web AI apps (`ask`, `acceptEdits`, `readOnly`).
+    GeminiMode(String),
 }
 
 fn snapshot() -> MutexGuard<'static, Snapshot> {

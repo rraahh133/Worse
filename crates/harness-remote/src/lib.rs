@@ -313,6 +313,11 @@ impl RemoteHandle {
         self.inner.gemini.set_focus(focus);
     }
 
+    /// Approval mode of the web AI apps: `ask`, `acceptEdits` or `readOnly`.
+    pub fn set_gemini_mode(&self, mode: &str) {
+        self.inner.gemini.set_mode(mode);
+    }
+
     /// What the Gemini Web card shows.
     #[must_use]
     pub fn gemini_status(&self) -> GeminiStatus {

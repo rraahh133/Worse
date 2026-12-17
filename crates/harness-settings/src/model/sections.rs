@@ -126,6 +126,8 @@ pub struct RemoteSettings {
     pub gemini_web: bool,
     /// Project folder Gemini Web works in (empty = none chosen yet).
     pub gemini_project: String,
+    /// Approval mode of the web AI apps, as the API agent's: `ask`, `acceptEdits` or `readOnly`.
+    pub gemini_mode: String,
 }
 
 impl Default for RemoteSettings {
@@ -140,6 +142,7 @@ impl Default for RemoteSettings {
             device_name: String::new(),
             gemini_web: false,
             gemini_project: String::new(),
+            gemini_mode: "acceptEdits".into(),
         }
     }
 }

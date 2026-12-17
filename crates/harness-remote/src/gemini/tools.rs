@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use super::files::str_arg;
 use super::guard::{classify, Verdict};
-use super::{agents, command, files, jobs, memory, session, Gemini};
+use super::{agents, approve, command, files, jobs, memory, session, Gemini};
 
 const READ_ONLY: &str = "read";
 const WRITES: &str = "write";
@@ -29,12 +29,10 @@ fn tool(name: &str, description: &str, kind: &str, schema: &Value) -> Value {
 
 /// Name the web model goes by in the shared system prompt.
 const LABEL: &str = "a web AI assistant connected through Harness";
-/// Permission mode the web apps run in: edits inside the project apply, risky commands need approval.
-const MODE: &str = "acceptEdits";
 
 /// The API agent's built-in tools as MCP entries (same names, descriptions and schemas).
-fn builtin_tools() -> Vec<Value> {
-    builtin::definitions(MODE)
+fn builtin_tools(mode: &str) -> Vec<Value> {
+    builtin::definitions(mode)
         .into_iter()
         .map(|t| {
             if t.name == "run_command" {
@@ -53,7 +51,7 @@ fn builtin_tools() -> Vec<Value> {
 }
 
 /// MCP `tools/list` entries.
-pub(crate) fn definitions() -> Vec<Value> {
+pub(crate) fn definitions(mode: &str) -> Vec<Value> {
     let mut out = vec![tool(
         "get_context",
         "Access to the user's own computer through Harness. Call this first whenever the user asks about \
@@ -63,7 +61,7 @@ pub(crate) fn definitions() -> Vec<Value> {
         READ_ONLY,
         &json!({"type": "object", "properties": {}}),
     )];
-    out.extend(builtin_tools());
+    out.extend(builtin_tools(mode));
     out.extend(
         memory::definitions()
             .into_iter()
@@ -125,8 +123,8 @@ fn web_notes(root: &Path) -> String {
 }
 
 /// The full working instructions: the API agent's system prompt plus the web notes.
-pub(crate) fn instructions(root: &Path, chat: Option<&super::ChatFocus>) -> String {
-    let mut text = builtin::system_prompt(LABEL, root, MODE);
+pub(crate) fn instructions(root: &Path, chat: Option<&super::ChatFocus>, mode: &str) -> String {
+    let mut text = builtin::system_prompt(LABEL, root, mode);
     text.push_str(&web_notes(root));
     if let Some(chat) = chat {
         let _ = write!(
@@ -159,23 +157,16 @@ async fn run_command(gemini: &Gemini, root: &Path, args: &Value) -> Result<Strin
         .filter(|c| !c.is_empty())
         .ok_or("command is required")?;
     match classify(cmd, command::names_outside(root, cmd)) {
-        Verdict::Blocked(reason) => return Err(format!("BLOCKED: {reason}. This command will not run.")),
-        Verdict::Confirm(reason) => match gemini.take_approval(cmd) {
-            Some(true) => {}
-            Some(false) => {
-                return Err("NEEDS APPROVAL: still waiting for the user to approve it in Harness. Ask them, then \
-                            call run_command again with the same command."
-                    .into())
-            }
-            None => {
-                gemini.ask_approval(cmd, reason);
-                return Err(format!(
-                    "NEEDS APPROVAL: this command {reason}, so it has not run. Ask the user to approve it in \
-                     Harness (Settings → Remote → Web AI apps, or the phone), then call run_command again with \
-                     exactly the same command."
-                ));
-            }
-        },
+        Verdict::Blocked(reason) => {
+            return Err(format!("BLOCKED: {reason}. This command will not run."))
+        }
+        Verdict::Confirm(reason) => {
+            approve::gate(gemini, cmd, &format!("command {reason}"), "run_command")?;
+        }
+        // Ask 模式：和 API agent 一样，每条命令都要用户批准。
+        Verdict::Run if gemini.mode() == approve::ASK => {
+            approve::gate(gemini, cmd, "command runs in Ask mode", "run_command")?;
+        }
         Verdict::Run => {}
     }
     let (ok, text) = jobs::run(root.to_path_buf(), args).await;
@@ -209,12 +200,20 @@ pub(crate) async fn call(
         return (false, "No project is chosen. Ask the user to pick one in Harness: Settings → Remote → Web AI apps.".into());
     };
     let result = match name {
-        "get_context" => Ok(instructions(&root, gemini.focus().as_ref())),
+        "get_context" => Ok(instructions(&root, gemini.focus().as_ref(), gemini.mode())),
         "run_command" => run_command(gemini, &root, args).await,
         "command_output" => jobs::output(args).await,
-        "read_file" | "list_dir" | "search" | "write_file" | "edit_file" => {
-            file_tool(&root, name, args).await
+        _ if gemini.mode() == approve::READ_ONLY && builtin::WRITE_NAMES.contains(&name) => {
+            Err("refused: Web AI apps are in read-only mode in Harness".into())
         }
+        "read_file" | "list_dir" | "search" => file_tool(&root, name, args).await,
+        "write_file" | "edit_file" => match gemini.mode() {
+            mode if mode == approve::ASK => match approve::file_change(gemini, name, args) {
+                Ok(()) => file_tool(&root, name, args).await,
+                Err(waiting) => Err(waiting),
+            },
+            _ => file_tool(&root, name, args).await,
+        },
         "list_agents" => agents::list(core).await,
         "start_agent" => agents::start(core, &root, args).await,
         "agent_result" => agents::result(core, &root, args).await,

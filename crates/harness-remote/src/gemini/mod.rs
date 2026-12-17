@@ -13,6 +13,7 @@ use serde::Serialize;
 use tokio::sync::watch;
 
 mod agents;
+mod approve;
 mod command;
 mod files;
 pub(crate) mod form;
@@ -94,6 +95,8 @@ pub(crate) struct Gemini {
     enabled: AtomicBool,
     project: RwLock<Option<PathBuf>>,
     focus: RwLock<Option<ChatFocus>>,
+    /// Approval mode (`approve`): `ask`, `acceptEdits` or `readOnly`.
+    mode: RwLock<&'static str>,
     approvals: Mutex<Vec<CommandApproval>>,
     activity: Mutex<Vec<GeminiCall>>,
     changed: watch::Sender<u64>,
@@ -114,6 +117,7 @@ impl Gemini {
             enabled: AtomicBool::new(false),
             project: RwLock::new(None),
             focus: RwLock::new(None),
+            mode: RwLock::new(approve::ACCEPT_EDITS),
             approvals: Mutex::new(Vec::new()),
             activity: Mutex::new(Vec::new()),
             changed: watch::channel(0).0,
@@ -163,6 +167,18 @@ impl Gemini {
         secret::same(key, &self.relay_key)
             .then(|| self.relay_base())
             .flatten()
+    }
+
+    /// The approval mode chosen on the card.
+    pub(crate) fn set_mode(&self, mode: &str) {
+        if let Ok(mut slot) = self.mode.write() {
+            *slot = approve::normalize(mode);
+        }
+        self.notify();
+    }
+
+    pub(crate) fn mode(&self) -> &'static str {
+        self.mode.read().map_or(approve::ACCEPT_EDITS, |m| *m)
     }
 
     /// The user opened another chat in Harness.

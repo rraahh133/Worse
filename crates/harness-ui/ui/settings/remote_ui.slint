@@ -75,6 +75,9 @@ export global RemoteUi {
     in property <string> gemini-project;
     // Title of the Harness chat the project comes from ("" = the chosen fallback folder).
     in property <string> gemini-chat;
+    // Approval mode: "ask", "acceptEdits" or "readOnly" (remote.geminiMode).
+    in property <string> gemini-mode;
+    callback gemini-set-mode(string);
     // https://<tunnel host>/mcp ("" while no tunnel is up).
     in property <string> gemini-url;
     // 8-digit code for a waiting Gemini sign-in ("" = none).

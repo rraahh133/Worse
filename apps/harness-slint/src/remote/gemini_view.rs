@@ -95,6 +95,10 @@ pub(super) fn apply(handle: &RemoteHandle, cmd: Cmd) {
         Cmd::Gemini { on, project } => configure(handle, on, &project),
         Cmd::GeminiDecide(id, allow) => handle.gemini_decide(&id, allow),
         Cmd::GeminiRevoke => handle.gemini_revoke_all(),
+        Cmd::GeminiMode(mode) => {
+            handle.set_gemini_mode(&mode);
+            store(handle);
+        }
         Cmd::GeminiFocus => {
             handle.set_gemini_focus(focus());
             store(handle);
@@ -151,6 +155,11 @@ pub(super) fn paint(ui: &RemoteUi<'_>) {
     ui.set_gemini_on(on);
     ui.set_gemini_project(sv(&project));
     ui.set_gemini_chat(sv(&chat));
+    let mode = crate::settings::current().map_or_else(
+        || "acceptEdits".to_owned(),
+        |s| s.remote.gemini_mode.clone(),
+    );
+    ui.set_gemini_mode(sv(&mode));
     if !changed {
         return;
     }
@@ -209,6 +218,10 @@ pub(super) fn wire(window: &AppWindow) {
             );
             send(Cmd::Gemini { on, project });
         }
+    });
+    ui.on_gemini_set_mode(|mode| {
+        crate::settings::patch_setting("remote.geminiMode", serde_json::Value::from(mode.as_str()));
+        send(Cmd::GeminiMode(mode.to_string()));
     });
     ui.on_gemini_decide(|id, allow| send(Cmd::GeminiDecide(id.to_string(), allow)));
     ui.on_gemini_disconnect(|| send(Cmd::GeminiRevoke));

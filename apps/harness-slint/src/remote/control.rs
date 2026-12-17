@@ -47,6 +47,7 @@ pub fn start_server() {
         on: settings.remote.gemini_web,
         project: settings.remote.gemini_project.clone(),
     });
+    send(Cmd::GeminiMode(settings.remote.gemini_mode.clone()));
 }
 
 /// Error banner "Retry now": restarts a server that failed to start, else reconnects a failed relay.

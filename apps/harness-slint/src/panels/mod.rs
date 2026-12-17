@@ -8,6 +8,7 @@
 //! closed Side Pane costs no thread, process or index (spec §10 lazy start).
 
 mod diffmodel;
+mod notes;
 mod term;
 mod view;
 mod worker;
@@ -252,6 +253,7 @@ pub fn install(window: &AppWindow) {
     terminal.on_scroll(|lines| send(Cmd::TermScroll(lines)));
     terminal.on_restart(|| send(Cmd::TermRestart));
     terminal.on_close(|| send(Cmd::TermClose));
+    notes::install(window);
 }
 
 /// Hook for agent B (`core/hub.rs`, after `Hub::start`): gives the panels the hub for turn diffs. Must be

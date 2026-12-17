@@ -182,3 +182,19 @@ export global PanelTerminal {
     callback restart();
     callback close();
 }
+
+// Working notes of the session shown in the chat (`<HARNESS_HOME>/session-notes/<session>.md`): kept by the
+// agent through `session_notes_write`, handed to whoever continues the session. Overview panel "Notes".
+export global PanelNotes {
+    in property <bool> has-session;
+    in property <string> text;
+    // "updated 2 min ago" ("" = no notes yet).
+    in property <string> updated;
+    in property <string> error;
+    in-out property <bool> editing;
+    in-out property <string> draft;
+    // Starts editing: draft = text.
+    callback edit();
+    callback save();
+    callback reveal();
+}

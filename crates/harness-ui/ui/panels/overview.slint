@@ -7,6 +7,7 @@ import { PanelGit, PanelNav } from "globals.slint";
 import { SectionHeader, InfoRow, LegendRow, OutputItem } from "./overview_parts.slint";
 import { GridUi } from "../layout/grid_ui.slint";
 import { OverviewChats } from "./overview_chats.slint";
+import { NotesSection } from "./overview_notes.slint";
 export { SectionHeader, InfoRow, LegendRow, OutputItem }
 
 export component OverviewPanel inherits Rectangle {
@@ -103,6 +104,11 @@ export component OverviewPanel inherits Rectangle {
 
                 }
             }
+            Rectangle {
+                height: 1px;
+                background: Theme.section-line;
+            }
+            NotesSection { }
             Rectangle {
                 height: 1px;
                 background: Theme.section-line;

@@ -1,0 +1,86 @@
+// Overview panel "Notes": the working notes of the session shown in the chat (PanelNotes). The agent keeps
+// them with session_notes_write; Harness hands them to whoever continues the session (quota failover,
+// a fresh native session). The user can read and edit them here.
+import { TextEdit } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { Icons, Button } from "../components/controls.slint";
+import { PanelNotes } from "globals.slint";
+import { SectionHeader } from "./overview_parts.slint";
+
+export component NotesSection inherits VerticalLayout {
+    spacing: 4px;
+    head := SectionHeader {
+        text: "Notes";
+        open: true;
+        detail: PanelNotes.updated;
+    }
+    if head.open && !PanelNotes.has-session: Text {
+        text: "Open a chat to see its working notes.";
+        font-size: Theme.ui-sm;
+        color: Theme.foreground-subtle;
+        wrap: word-wrap;
+    }
+    if head.open && PanelNotes.has-session && !PanelNotes.editing && PanelNotes.text == "": Text {
+        text: "No notes yet. The agent writes what it found and what is next here, so another agent can continue the chat.";
+        font-size: Theme.ui-sm;
+        color: Theme.foreground-subtle;
+        wrap: word-wrap;
+    }
+    if head.open && PanelNotes.has-session && !PanelNotes.editing && PanelNotes.text != "": Text {
+        text: PanelNotes.text;
+        font-size: 12px;
+        color: Theme.foreground-subtle;
+        wrap: word-wrap;
+    }
+    if head.open && PanelNotes.editing: TextEdit {
+        min-height: 180px;
+        font-size: 12px;
+        wrap: word-wrap;
+        text <=> PanelNotes.draft;
+    }
+    if head.open && PanelNotes.error != "": Text {
+        text: PanelNotes.error;
+        font-size: Theme.ui-sm;
+        color: Theme.warning-surface-foreground;
+        wrap: word-wrap;
+    }
+    if head.open && PanelNotes.has-session: HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        if !PanelNotes.editing: Button {
+            text: PanelNotes.text == "" ? "Write notes" : "Edit";
+            size: "sm";
+            icon: Icons.pencil;
+            has-icon: true;
+            clicked => {
+                PanelNotes.edit();
+            }
+        }
+        if PanelNotes.editing: Button {
+            text: "Save";
+            variant: "primary";
+            size: "sm";
+            icon: Icons.check;
+            has-icon: true;
+            clicked => {
+                PanelNotes.save();
+            }
+        }
+        if PanelNotes.editing: Button {
+            text: "Cancel";
+            size: "sm";
+            clicked => {
+                PanelNotes.editing = false;
+            }
+        }
+        if !PanelNotes.editing && PanelNotes.text != "": Button {
+            text: "Show file";
+            size: "sm";
+            icon: Icons.folder;
+            has-icon: true;
+            clicked => {
+                PanelNotes.reveal();
+            }
+        }
+    }
+}

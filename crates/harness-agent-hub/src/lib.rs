@@ -67,7 +67,7 @@ mod resume;
 mod schedule;
 pub mod selector;
 mod session;
-pub(crate) mod session_notes;
+pub mod session_notes;
 pub mod setup;
 mod snapshot;
 pub mod store;

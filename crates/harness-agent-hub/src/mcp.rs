@@ -78,7 +78,9 @@ fn write_line(output: &mut impl Write, value: &Value) -> std::io::Result<()> {
     output.flush()
 }
 
-fn tool_list() -> Value {
+/// The memory tools (`tools/list` entries); also served to the web AI apps by `harness-remote`.
+#[must_use]
+pub fn tool_list() -> Value {
     let scope = json!({"type":"string","enum":["global","project"],"description":"global = ~/.harness/MEMORY.md shared by all projects; project = <project>/.harness/MEMORY.md"});
     json!([
         {
@@ -214,7 +216,9 @@ fn call_recall(
     }
 }
 
-fn call_tool(
+/// One `tools/call` (`params` = `{name, arguments}`); returns the MCP result (`content`, `isError`).
+#[must_use]
+pub fn call_tool(
     memory: &MemoryFiles,
     home: &Path,
     project: Option<&Path>,

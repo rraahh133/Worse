@@ -13,6 +13,9 @@ serde_json = { workspace = true }
 tokio = { workspace = true, features = ["fs", "net", "io-util", "sync", "time", "process", "rt"] }
 # Web AI apps (Gemini / ChatGPT): the API agent's built-in tools and system prompt, so they work 1:1 with it.
 harness-api-agent = { path = "../harness-api-agent" }
+# Memory and session-notes tools: the same code as the `harness-memory` MCP server agents get.
+harness-agent-hub = { path = "../harness-agent-hub" }
+harness-config = { path = "../harness-config" }
 hyper = { version = "1", features = ["server", "client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"

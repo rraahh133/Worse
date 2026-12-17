@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use super::files::str_arg;
 use super::guard::{classify, Verdict};
-use super::{agents, command, files, session, Gemini};
+use super::{agents, command, files, jobs, memory, session, Gemini};
 
 const READ_ONLY: &str = "read";
 const WRITES: &str = "write";
@@ -38,17 +38,12 @@ fn builtin_tools() -> Vec<Value> {
         .into_iter()
         .map(|t| {
             if t.name == "run_command" {
-                let mut schema = t.parameters;
-                schema["properties"]["timeout_secs"] = json!({"type": "integer",
-                    "description": format!("Default and maximum {} s over this connection", command::MAX_SECS)});
                 let description = format!(
-                    "{} At most {} s here: long builds, servers and test suites belong to start_agent. Risky \
-                     commands answer NEEDS APPROVAL until the user approves them in Harness; then call again \
-                     with the same command.",
+                    "{} Over this connection the call answers after {} s with a command id when the command is                      still running; then call command_output with that id. Risky commands answer NEEDS                      APPROVAL until the user approves them in Harness; then call again with the same command.",
                     t.description,
-                    command::MAX_SECS
+                    jobs::WAIT_SECS
                 );
-                tool(&t.name, &description, OPEN_WORLD, &schema)
+                tool(&t.name, &description, OPEN_WORLD, &t.parameters)
             } else {
                 let kind = if builtin::WRITE_NAMES.contains(&t.name.as_str()) { WRITES } else { READ_ONLY };
                 tool(&t.name, &t.description, kind, &t.parameters)
@@ -69,6 +64,18 @@ pub(crate) fn definitions() -> Vec<Value> {
         &json!({"type": "object", "properties": {}}),
     )];
     out.extend(builtin_tools());
+    out.extend(
+        memory::definitions()
+            .into_iter()
+            .map(|(name, description, schema, read)| {
+                tool(
+                    &name,
+                    &description,
+                    if read { READ_ONLY } else { WRITES },
+                    &schema,
+                )
+            }),
+    );
     out.extend([
         tool("list_agents", "The user's coding agents in Harness (Claude Code, Codex, …) and whether they are \
               available.", READ_ONLY, &json!({"type": "object", "properties": {}})),
@@ -85,6 +92,9 @@ pub(crate) fn definitions() -> Vec<Value> {
                   "turns": {"type": "integer", "description": "Newest turns to return, 1-50 (default 10)"}}})),
         tool("list_sessions", "Recent Harness chats in this project, newest first; the one open in Harness is               marked.", READ_ONLY, &json!({"type": "object", "properties": {
                   "query": {"type": "string", "description": "Only chats whose title or text contains this"}}})),
+        tool("command_output", "Wait for the rest of a run_command that answered \"still running\" (up to               40 s more per call); returns the agent's normal command result once it ends.", READ_ONLY,
+              &json!({"type": "object", "properties": {"id": {"type": "string", "description": "Command id from run_command"}},
+                  "required": ["id"]})),
         tool("agent_result", "Status and latest answer of a session started with start_agent.", READ_ONLY,
               &json!({"type": "object", "properties": {"session_id": {"type": "string"}},
                   "required": ["session_id"]})),
@@ -101,11 +111,15 @@ fn web_notes(root: &Path) -> String {
          - Risky commands (push, network, installs, deletes, paths outside the project) answer NEEDS APPROVAL: ask \
          the user to approve it in Harness (Settings → Remote → Web AI apps, or the phone), then call run_command \
          again with exactly the same command.\n\
-         - run_command stops after {} s here. Long builds, servers and test suites go to start_agent.\n\
-         - Explore with list_dir, search and read_file before you answer, and name the files you looked at.\n\n\
+         - run_command answers after {} s with a command id when the command is still running; command_output \
+         waits for the rest. Servers and watchers that never end belong to start_agent.\n\
+         - Explore with list_dir, search and read_file before you answer, and name the files you looked at.\n\
+         - Harness memory is shared with the user's other agents: memory_search before asking the user to repeat \
+         something, memory_add for durable facts. session_notes_read / session_notes_write are the working notes \
+         of the chat open in Harness; keep them current while you work there.\n\n\
          Top of the project:\n{}",
         root.display(),
-        command::MAX_SECS,
+        jobs::WAIT_SECS,
         files::list_directory(root, &json!({"depth": 2})).unwrap_or_default()
     )
 }
@@ -164,7 +178,7 @@ async fn run_command(gemini: &Gemini, root: &Path, args: &Value) -> Result<Strin
         },
         Verdict::Run => {}
     }
-    let (ok, text) = builtin::run("run_command", args, root, command::MAX_SECS).await;
+    let (ok, text) = jobs::run(root.to_path_buf(), args).await;
     if ok {
         Ok(text)
     } else {
@@ -178,7 +192,7 @@ async fn file_tool(root: &Path, name: &str, args: &Value) -> Result<String, Stri
     let path = files::inside(root, path)?;
     let mut args = args.clone();
     args["path"] = json!(path.to_string_lossy());
-    match builtin::run(name, &args, root, command::MAX_SECS).await {
+    match builtin::run(name, &args, root, 0).await {
         (true, text) => Ok(text),
         (false, text) => Err(text),
     }
@@ -197,6 +211,7 @@ pub(crate) async fn call(
     let result = match name {
         "get_context" => Ok(instructions(&root, gemini.focus().as_ref())),
         "run_command" => run_command(gemini, &root, args).await,
+        "command_output" => jobs::output(args).await,
         "read_file" | "list_dir" | "search" | "write_file" | "edit_file" => {
             file_tool(&root, name, args).await
         }
@@ -205,6 +220,9 @@ pub(crate) async fn call(
         "agent_result" => agents::result(core, &root, args).await,
         "read_session" => session::read(gemini, core, &root, args).await,
         "list_sessions" => session::list(gemini, core, &root, args).await,
+        other if memory::handles(other) => {
+            memory::call(&root, gemini.focus().map(|f| f.session), other, args).await
+        }
         other => Err(format!("unknown tool {other}")),
     };
     let ok = result.is_ok();

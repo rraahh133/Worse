@@ -1,9 +1,6 @@
-//! Command limits of the web AI apps: `run_command` (the API agent's own, `harness_api_agent::builtin`)
-//! stops after 45 s here because `Gemini` and `ChatGPT` give up on a tool call after about 60 s.
+//! Path check of the web AI apps' `run_command` (the command itself is the API agent's, see `jobs`).
 
 use std::path::Path;
-
-pub(crate) const MAX_SECS: u64 = 45;
 
 /// True when the command names an absolute path that is not inside `root` (`~` counts as outside).
 pub(crate) fn names_outside(root: &Path, command: &str) -> bool {

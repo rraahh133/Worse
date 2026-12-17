@@ -111,12 +111,23 @@ export component GeminiCard inherits RCard {
                         color: SetLook.fg;
                     }
                     Line {
-                        text: RemoteUi.gemini-locked ? "Too many wrong codes. Restart Harness to allow sign-ins again." : "Type this code on the approval page Gemini opened. Only do it if you started the sign-in yourself.";
+                        text: RemoteUi.gemini-locked ? "Too many wrong codes. Restart Harness to allow sign-ins again." : "Type this code on the approval page Gemini opened (click the code to copy it). Only do it if you started the sign-in yourself.";
                     }
                 }
                 if RemoteUi.gemini-code != "": Rectangle {
                     height: 41px;
-                    background: SetLook.surface-high;
+                    background: code-ta.has-hover ? SetLook.surface-mid : SetLook.surface-high;
+                    accessible-role: button;
+                    accessible-label: "Copy sign-in code";
+                    accessible-action-default => {
+                        RemoteUi.copy(RemoteUi.gemini-code);
+                    }
+                    code-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            RemoteUi.copy(RemoteUi.gemini-code);
+                        }
+                    }
                     border-radius: 8px;
                     border-width: 1px;
                     border-color: SetLook.hairline-strong;

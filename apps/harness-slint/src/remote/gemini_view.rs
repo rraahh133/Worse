@@ -32,10 +32,9 @@ pub(super) fn clear() {
     *slot() = None;
 }
 
-/// Server thread: apply the settings to a running server and keep the card in step with it.
+/// Server thread: keep the card in step with a running server (`start_server` sends the settings).
 pub(super) fn attach(runtime: &tokio::runtime::Runtime, handle: &RemoteHandle) {
-    let (on, project) = settings();
-    configure(handle, on, &project);
+    store(handle);
     let watched = handle.clone();
     runtime.spawn(async move {
         let mut changes = watched.gemini_changes();

@@ -42,6 +42,11 @@ pub fn start_server() {
         core,
     });
     send(Cmd::Relay(settings.remote.relay_url.clone()));
+    // 修复：设置只能在 UI 线程读取；服务器线程读到的是空，Gemini Web 重启后一直是关闭（/mcp 返回 404）。
+    send(Cmd::Gemini {
+        on: settings.remote.gemini_web,
+        project: settings.remote.gemini_project.clone(),
+    });
 }
 
 /// Error banner "Retry now": restarts a server that failed to start, else reconnects a failed relay.

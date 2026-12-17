@@ -122,6 +122,10 @@ pub struct RemoteSettings {
     pub relay_url: String,
     /// Name phones show for this computer (empty = the computer's host name).
     pub device_name: String,
+    /// Gemini Web: the user's Gemini app works in `gemini_project` through `https://<public host>/mcp`.
+    pub gemini_web: bool,
+    /// Project folder Gemini Web works in (empty = none chosen yet).
+    pub gemini_project: String,
 }
 
 impl Default for RemoteSettings {
@@ -134,6 +138,8 @@ impl Default for RemoteSettings {
             tunnel_domain: String::new(),
             relay_url: DEFAULT_RELAY_URL.into(),
             device_name: String::new(),
+            gemini_web: false,
+            gemini_project: String::new(),
         }
     }
 }

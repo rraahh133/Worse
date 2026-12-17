@@ -27,6 +27,7 @@ use std::rc::Rc;
 use crate::ui::{AppWindow, RemoteDevice, RemoteUi};
 
 mod control;
+mod gemini_view;
 mod relay;
 mod relay_view;
 mod server;
@@ -117,6 +118,15 @@ enum Cmd {
     RelayQr(String),
     /// New link secret, then reconnect to this relay URL.
     ResetLink(String),
+    /// Gemini Web on/off and its project folder.
+    Gemini {
+        on: bool,
+        project: String,
+    },
+    /// The user's answer to a command Gemini wants to run.
+    GeminiDecide(String, bool),
+    /// Disconnect every Gemini app.
+    GeminiRevoke,
 }
 
 fn snapshot() -> MutexGuard<'static, Snapshot> {
@@ -215,6 +225,7 @@ fn wire(window: &AppWindow) {
         }
     });
     ui.on_open_url(|url| open_url(&url));
+    gemini_view::wire(window);
 }
 
 #[cfg(test)]

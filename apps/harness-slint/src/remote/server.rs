@@ -1,6 +1,6 @@
 use super::{
-    mpsc, relay, send, settings_view, snapshot, tunnel, tunnel_handle, Cmd, RemoteHandle,
-    ServerState,
+    gemini_view, mpsc, relay, send, settings_view, snapshot, tunnel, tunnel_handle, Cmd,
+    RemoteHandle, ServerState,
 };
 
 /// Server thread: one runtime, one handle, commands applied in order.
@@ -35,6 +35,7 @@ pub(super) fn serve(rx: mpsc::Receiver<Cmd>) {
                         started.set_public_host(host_of(&snapshot().public_url));
                         started
                             .set_settings_view(std::sync::Arc::new(settings_view::DesktopSettings));
+                        gemini_view::attach(&runtime, &started);
                         handle = Some(started);
                         set_server(ServerState::Up { addr });
                     }
@@ -48,7 +49,13 @@ pub(super) fn serve(rx: mpsc::Receiver<Cmd>) {
                 if let Some(running) = handle.take() {
                     runtime.block_on(running.shutdown());
                 }
+                gemini_view::clear();
                 set_server(ServerState::Off);
+            }
+            cmd @ (Cmd::Gemini { .. } | Cmd::GeminiDecide(..) | Cmd::GeminiRevoke) => {
+                if let Some(running) = &handle {
+                    gemini_view::apply(running, cmd);
+                }
             }
             Cmd::Pair { name } => {
                 if let Some(running) = &handle {
@@ -74,6 +81,7 @@ pub(super) fn serve(rx: mpsc::Receiver<Cmd>) {
             Cmd::PublicHost(host) => {
                 if let Some(running) = &handle {
                     running.set_public_host(host);
+                    gemini_view::store(running);
                 }
             }
             Cmd::Relay(url) => {

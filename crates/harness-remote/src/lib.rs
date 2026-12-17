@@ -26,6 +26,7 @@ use tokio::sync::{watch, Mutex};
 use tokio::task::JoinHandle;
 
 mod auth;
+mod gemini;
 mod http;
 mod relay;
 mod rpc;
@@ -34,6 +35,7 @@ mod ws;
 #[cfg(test)]
 mod tests;
 
+pub use gemini::{CommandApproval, GeminiCall, GeminiStatus};
 pub use harness_core_api::API_VERSION as REMOTE_API_VERSION;
 pub use relay::{RelayHandle, RelayIdentity, RelayStatus};
 
@@ -172,6 +174,8 @@ pub(crate) struct Inner {
     /// Flips to `true` on shutdown; every connection selects on it.
     pub(crate) closing: watch::Sender<bool>,
     pub(crate) settings: RwLock<Option<Arc<dyn SettingsView>>>,
+    /// Gemini Web custom MCP app (off until Settings switches it on).
+    pub(crate) gemini: gemini::Gemini,
 }
 
 impl Inner {
@@ -240,6 +244,7 @@ impl RemoteHandle {
             last_seq: AtomicU64::new(0),
             closing,
             settings: RwLock::new(None),
+            gemini: gemini::Gemini::new(&cfg.state_dir),
         });
         let accept = Arc::clone(&inner);
         let task = tokio::spawn(async move { http::accept_loop(accept, listener).await });
@@ -296,6 +301,34 @@ impl RemoteHandle {
         if let Some(task) = self.task.lock().await.take() {
             task.abort();
         }
+    }
+
+    /// Switches Gemini Web on/off and sets its project folder (must exist).
+    pub fn set_gemini(&self, enabled: bool, project: Option<PathBuf>) {
+        self.inner.gemini.configure(enabled, project);
+    }
+
+    /// What the Gemini Web card shows.
+    #[must_use]
+    pub fn gemini_status(&self) -> GeminiStatus {
+        let host = self.inner.public_host.read().ok().and_then(|h| h.clone());
+        self.inner.gemini.status(host.as_deref())
+    }
+
+    /// Ticks whenever [`Self::gemini_status`] may have changed.
+    #[must_use]
+    pub fn gemini_changes(&self) -> watch::Receiver<u64> {
+        self.inner.gemini.subscribe()
+    }
+
+    /// The user's answer to a command waiting for approval.
+    pub fn gemini_decide(&self, id: &str, allow: bool) {
+        self.inner.gemini.decide(id, allow);
+    }
+
+    /// Disconnects every Gemini app (they sign in again with a new code).
+    pub fn gemini_revoke_all(&self) {
+        self.inner.gemini.revoke_all();
     }
 
     /// `api_version` reported by `/api/v1/status`.

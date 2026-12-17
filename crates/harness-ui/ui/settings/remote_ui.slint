@@ -14,6 +14,22 @@ export struct RemoteDevice {
     kind: string,
 }
 
+// A command Gemini Web wants to run that waits for the user (Gemini Web card).
+export struct GeminiApproval {
+    id: string,
+    command: string,
+    reason: string,
+    // Approved: Gemini's next identical run_command runs it once.
+    approved: bool,
+}
+
+// One recent Gemini Web tool call.
+export struct GeminiCallRow {
+    title: string,
+    when: string,
+    ok: bool,
+}
+
 export global RemoteUi {
     in property <int> server-state;
     in property <string> server-text;
@@ -54,4 +70,19 @@ export global RemoteUi {
     callback reset-link();
     // Error banner "Retry now": re-attempts the failed server start or relay connection.
     callback retry();
+    // Gemini Web (remote_gemini.slint): the Gemini app works in one project through <tunnel>/mcp.
+    in property <bool> gemini-on;
+    in property <string> gemini-project;
+    // https://<tunnel host>/mcp ("" while no tunnel is up).
+    in property <string> gemini-url;
+    // 8-digit code for a waiting Gemini sign-in ("" = none).
+    in property <string> gemini-code;
+    in property <int> gemini-connected;
+    in property <bool> gemini-locked;
+    in property <[GeminiApproval]> gemini-approvals;
+    in property <[GeminiCallRow]> gemini-calls;
+    callback gemini-toggle(bool);
+    callback gemini-pick-project();
+    callback gemini-decide(string, bool);
+    callback gemini-disconnect();
 }

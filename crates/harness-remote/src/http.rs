@@ -19,6 +19,7 @@ use crate::{rpc, ws, Inner};
 
 mod assets;
 pub(crate) mod files;
+mod gemini;
 mod upload;
 mod util;
 
@@ -81,6 +82,9 @@ async fn route(inner: &Arc<Inner>, peer: SocketAddr, req: Request<Incoming>) -> 
     };
     if !inner.host_allowed(host) {
         return empty(StatusCode::FORBIDDEN);
+    }
+    if gemini::ours(req.uri().path()) {
+        return gemini::route(inner, req).await;
     }
     let method = req.method().clone();
     let path = req.uri().path().to_owned();

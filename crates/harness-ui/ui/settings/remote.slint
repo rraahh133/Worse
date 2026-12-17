@@ -6,8 +6,9 @@ import { PageHeader, SettingRow, Switch, TextField } from "parts.slint";
 import { SetLook } from "look.slint";
 import { KitBanner } from "./inbox/kit.slint";
 import { SettingsUi } from "globals.slint";
-import { RemoteDevice, RemoteUi } from "./remote_ui.slint";
-export { RemoteDevice, RemoteUi }
+import { GeminiApproval, GeminiCallRow, RemoteDevice, RemoteUi } from "./remote_ui.slint";
+export { GeminiApproval, GeminiCallRow, RemoteDevice, RemoteUi }
+import { GeminiCard } from "./remote_gemini.slint";
 import { RemoteLook, RCard, Sep, RButton, ToggleRow, FieldRow } from "./remote_parts.slint";
 import { TunnelCard, HelperCard } from "./remote_tunnel.slint";
 import { PairCard, DevicesCard } from "./remote_devices.slint";
@@ -33,6 +34,9 @@ export component RemotePage inherits VerticalLayout {
         running: root.running;
     }
     DevicesCard { }
+    GeminiCard {
+        running: root.running;
+    }
     // ---- Advanced: own relay, manual pairing, own tunnel ----
     Rectangle {
         min-height: 48px;

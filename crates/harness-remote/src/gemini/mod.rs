@@ -1,0 +1,207 @@
+//! Gemini Web: lets the user's Gemini app (gemini.google.com, Developer Mode custom MCP app) work in one
+//! Harness project over the remote server's public host. Plan: local `docs/plans/gemini-web.md`.
+//!
+//! Off until the user switches it on in Settings → Remote. Gemini signs in with OAuth ([`oauth`]); the user
+//! approves with the 8-digit code Harness shows. Risky commands wait for the user's approval in Harness
+//! ([`guard`]); the call itself never blocks (Gemini gives up after about 60 s).
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, RwLock};
+
+use serde::Serialize;
+use tokio::sync::watch;
+
+mod agents;
+mod command;
+mod files;
+pub(crate) mod form;
+mod guard;
+pub(crate) mod mcp;
+pub(crate) mod oauth;
+mod oauth_types;
+pub(crate) mod page;
+mod secret;
+mod tools;
+
+#[cfg(test)]
+mod tests;
+
+pub(crate) use oauth::OAuth;
+
+const APPROVAL_TTL_MS: u64 = 10 * 60_000;
+const MAX_APPROVALS: usize = 5;
+const ACTIVITY_MAX: usize = 30;
+
+/// A command waiting for the user's decision in Harness.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandApproval {
+    pub id: String,
+    pub command: String,
+    pub reason: String,
+    /// The user allowed it; Gemini's next identical `run_command` runs it once.
+    pub approved: bool,
+    pub created_ms: u64,
+}
+
+/// One tool call Gemini made.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GeminiCall {
+    pub at_ms: u64,
+    pub tool: String,
+    pub title: String,
+    pub ok: bool,
+}
+
+/// Everything the Settings card shows.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GeminiStatus {
+    pub enabled: bool,
+    pub project: Option<String>,
+    /// `https://<public host>/mcp`, when a public host is set.
+    pub mcp_url: Option<String>,
+    /// Code for the newest waiting sign-in and when it expires (unix ms).
+    pub sign_in_code: Option<String>,
+    pub sign_in_expires_ms: u64,
+    pub approvals: Vec<CommandApproval>,
+    /// Gemini apps holding a refresh token.
+    pub connected: usize,
+    /// Too many wrong codes; restart Harness to allow sign-ins again.
+    pub locked: bool,
+    pub activity: Vec<GeminiCall>,
+}
+
+pub(crate) struct Gemini {
+    pub(crate) oauth: OAuth,
+    enabled: AtomicBool,
+    project: RwLock<Option<PathBuf>>,
+    approvals: Mutex<Vec<CommandApproval>>,
+    activity: Mutex<Vec<GeminiCall>>,
+    changed: watch::Sender<u64>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl Gemini {
+    pub(crate) fn new(state_dir: &std::path::Path) -> Self {
+        Self {
+            oauth: OAuth::load(state_dir),
+            enabled: AtomicBool::new(false),
+            project: RwLock::new(None),
+            approvals: Mutex::new(Vec::new()),
+            activity: Mutex::new(Vec::new()),
+            changed: watch::channel(0).0,
+        }
+    }
+
+    pub(crate) fn notify(&self) {
+        self.changed.send_modify(|n| *n = n.wrapping_add(1));
+    }
+
+    pub(crate) fn subscribe(&self) -> watch::Receiver<u64> {
+        self.changed.subscribe()
+    }
+
+    pub(crate) fn enabled(&self) -> bool {
+        self.enabled.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn configure(&self, enabled: bool, project: Option<PathBuf>) {
+        self.enabled.store(enabled, Ordering::Relaxed);
+        if let Ok(mut slot) = self.project.write() {
+            *slot = project.filter(|p| p.is_dir());
+        }
+        self.notify();
+    }
+
+    pub(crate) fn project(&self) -> Option<PathBuf> {
+        self.project.read().ok().and_then(|p| p.clone())
+    }
+
+    pub(crate) fn status(&self, public_host: Option<&str>) -> GeminiStatus {
+        let code = self.oauth.pending_code();
+        let now = oauth::now_ms();
+        let mut approvals = lock(&self.approvals);
+        approvals.retain(|a| now.saturating_sub(a.created_ms) < APPROVAL_TTL_MS);
+        GeminiStatus {
+            enabled: self.enabled(),
+            project: self.project().map(|p| p.to_string_lossy().into_owned()),
+            mcp_url: public_host.map(|h| format!("https://{h}/mcp")),
+            sign_in_expires_ms: code.as_ref().map_or(0, |c| c.1),
+            sign_in_code: code.map(|c| c.0),
+            approvals: approvals.clone(),
+            connected: self.oauth.connected(),
+            locked: self.oauth.locked(),
+            activity: lock(&self.activity).iter().rev().cloned().collect(),
+        }
+    }
+
+    /// The user's answer to a waiting command.
+    pub(crate) fn decide(&self, id: &str, allow: bool) {
+        let mut approvals = lock(&self.approvals);
+        if allow {
+            if let Some(a) = approvals.iter_mut().find(|a| a.id == id) {
+                a.approved = true;
+            }
+        } else {
+            approvals.retain(|a| a.id != id);
+        }
+        drop(approvals);
+        self.notify();
+    }
+
+    /// `Some(true)`: approved, run it now (consumed). `Some(false)`: still waiting. `None`: not asked yet.
+    fn take_approval(&self, command: &str) -> Option<bool> {
+        let mut approvals = lock(&self.approvals);
+        let now = oauth::now_ms();
+        approvals.retain(|a| now.saturating_sub(a.created_ms) < APPROVAL_TTL_MS);
+        let at = approvals.iter().position(|a| a.command == command)?;
+        if approvals[at].approved {
+            approvals.remove(at);
+            Some(true)
+        } else {
+            Some(false)
+        }
+    }
+
+    fn ask_approval(&self, command: &str, reason: &str) {
+        let mut approvals = lock(&self.approvals);
+        if approvals.len() >= MAX_APPROVALS {
+            approvals.remove(0);
+        }
+        approvals.push(CommandApproval {
+            id: oauth::random_token(),
+            command: command.to_owned(),
+            reason: reason.to_owned(),
+            approved: false,
+            created_ms: oauth::now_ms(),
+        });
+        drop(approvals);
+        self.notify();
+    }
+
+    fn record(&self, tool: &str, title: String, ok: bool) {
+        let mut activity = lock(&self.activity);
+        if activity.len() >= ACTIVITY_MAX {
+            activity.remove(0);
+        }
+        activity.push(GeminiCall {
+            at_ms: oauth::now_ms(),
+            tool: tool.to_owned(),
+            title,
+            ok,
+        });
+        drop(activity);
+        self.notify();
+    }
+
+    pub(crate) fn revoke_all(&self) {
+        self.oauth.revoke_all();
+        self.notify();
+    }
+}

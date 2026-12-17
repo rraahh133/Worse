@@ -1,0 +1,242 @@
+// Gemini Web card on the Remote page: the user's Gemini app (gemini.google.com → Developer Mode → custom app)
+// works in one project through https://<tunnel host>/mcp. Uses the same tunnel as phone access.
+import { Theme } from "../theme/tokens.slint";
+import { SetLook } from "look.slint";
+import { Switch } from "parts.slint";
+import { GeminiApproval, GeminiCallRow, RemoteUi } from "./remote_ui.slint";
+import { RemoteLook, RCard, Sep, RButton, ToggleRow } from "./remote_parts.slint";
+
+component Line inherits Text {
+    font-family: SetLook.font;
+    font-size: SetLook.t-sm;
+    color: SetLook.muted;
+    wrap: word-wrap;
+}
+
+component Row inherits HorizontalLayout {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    padding-left: 16px;
+    padding-right: 16px;
+    spacing: 12px;
+}
+
+export component GeminiCard inherits RCard {
+    in property <bool> running;
+    title: "Gemini Web";
+    note: RemoteUi.gemini-connected > 0 ? RemoteUi.gemini-connected + " connected" : "USES YOUR GEMINI APP PLAN";
+    ToggleRow {
+        title: "Let Gemini work in a project";
+        description: "Chat on gemini.google.com with your own Gemini plan; Gemini reads, edits and runs commands here and can hand work to your Harness agents. Needs the tunnel under Advanced and a personal Google account with Developer Mode.";
+        Switch {
+            label: "Enable Gemini Web";
+            checked: RemoteUi.gemini-on;
+            toggled(on) => {
+                RemoteUi.gemini-toggle(on);
+            }
+        }
+    }
+    if RemoteUi.gemini-on: VerticalLayout {
+        Sep { }
+        Row {
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: "Project";
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-md;
+                    font-weight: 500;
+                    color: SetLook.fg;
+                }
+                Line {
+                    text: RemoteUi.gemini-project != "" ? RemoteUi.gemini-project : "No folder chosen: Gemini cannot do anything yet.";
+                    color: RemoteUi.gemini-project != "" ? SetLook.fg-nav : Theme.warning;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                RButton {
+                    text: "Choose folder";
+                    clicked => {
+                        RemoteUi.gemini-pick-project();
+                    }
+                }
+            }
+        }
+        Sep { }
+        Row {
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: "MCP server URL";
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-md;
+                    font-weight: 500;
+                    color: SetLook.fg;
+                }
+                Line {
+                    text: !root.running ? "Turn on Remote first." : RemoteUi.gemini-url != "" ? RemoteUi.gemini-url : "Start the tunnel under Advanced; the URL appears here.";
+                    color: RemoteUi.gemini-url != "" ? SetLook.fg : SetLook.muted;
+                }
+                if RemoteUi.gemini-url != "": Line {
+                    text: "In Gemini: gemini.google.com/devmode → add a custom app → paste this URL.";
+                }
+            }
+            if RemoteUi.gemini-url != "": VerticalLayout {
+                alignment: center;
+                RButton {
+                    text: "Copy";
+                    clicked => {
+                        RemoteUi.copy(RemoteUi.gemini-url);
+                    }
+                }
+            }
+        }
+        if RemoteUi.gemini-code != "" || RemoteUi.gemini-locked: VerticalLayout {
+            Sep { }
+            Row {
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: RemoteUi.gemini-locked ? "Sign-ins are locked" : "Gemini wants to connect";
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-md;
+                        font-weight: 500;
+                        color: SetLook.fg;
+                    }
+                    Line {
+                        text: RemoteUi.gemini-locked ? "Too many wrong codes. Restart Harness to allow sign-ins again." : "Type this code on the approval page Gemini opened. Only do it if you started the sign-in yourself.";
+                    }
+                }
+                if RemoteUi.gemini-code != "": Rectangle {
+                    height: 41px;
+                    background: SetLook.surface-high;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: SetLook.hairline-strong;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Text {
+                            text: RemoteUi.gemini-code;
+                            font-size: 22px + Theme.fs-delta;
+                            font-weight: 600;
+                            letter-spacing: 2px;
+                            color: SetLook.fg;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+        for a in RemoteUi.gemini-approvals: VerticalLayout {
+            Sep { }
+            Row {
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: a.approved ? "Approved, Gemini runs it on its next try" : "Gemini wants to run a command that " + a.reason;
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-md;
+                        font-weight: 500;
+                        color: SetLook.fg;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: a.command;
+                        font-family: "monospace";
+                        font-size: SetLook.t-sm;
+                        color: SetLook.fg-nav;
+                        wrap: word-wrap;
+                    }
+                }
+                if !a.approved: VerticalLayout {
+                    alignment: center;
+                    RButton {
+                        text: "Approve";
+                        clicked => {
+                            RemoteUi.gemini-decide(a.id, true);
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    RButton {
+                        text: a.approved ? "Cancel" : "Deny";
+                        danger: true;
+                        clicked => {
+                            RemoteUi.gemini-decide(a.id, false);
+                        }
+                    }
+                }
+            }
+        }
+        if RemoteUi.gemini-calls.length > 0: VerticalLayout {
+            Sep { }
+            VerticalLayout {
+                padding-top: 10px;
+                padding-bottom: 12px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 4px;
+                Text {
+                    text: "Recent Gemini actions";
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-sm;
+                    font-weight: 500;
+                    color: SetLook.fg;
+                }
+                for c in RemoteUi.gemini-calls: HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: c.ok ? "✓" : "✕";
+                        font-size: SetLook.t-sm;
+                        color: c.ok ? SetLook.success : RemoteLook.danger;
+                    }
+                    Text {
+                        text: c.title;
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-sm;
+                        color: SetLook.fg-nav;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: c.when;
+                        font-family: SetLook.font;
+                        font-size: SetLook.t-xs;
+                        color: SetLook.muted;
+                    }
+                }
+            }
+        }
+        if RemoteUi.gemini-connected > 0: VerticalLayout {
+            Sep { }
+            Row {
+                Line {
+                    text: "Disconnecting signs every Gemini app out; Gemini asks for a new code next time.";
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    RButton {
+                        text: "Disconnect Gemini";
+                        danger: true;
+                        clicked => {
+                            RemoteUi.gemini-disconnect();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

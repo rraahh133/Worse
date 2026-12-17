@@ -63,6 +63,7 @@ pub(super) fn refresh(window: &AppWindow) {
     settings_view::mirror(settings.clone());
     let ui = window.global::<RemoteUi>();
     super::relay_view::paint(&ui, settings.as_deref());
+    super::gemini_view::paint(&ui);
     ui.set_server_state(match &server {
         ServerState::Off => 0,
         ServerState::Starting => 1,

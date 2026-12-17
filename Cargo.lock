@@ -3520,6 +3520,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "harness-core-api",
+ "harness-search",
  "http",
  "http-body-util",
  "hyper",

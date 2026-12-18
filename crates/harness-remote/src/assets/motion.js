@@ -1,15 +1,13 @@
 /*
  * Liquid Glass motion driver (styles in motion.css): the glass lens of the tab capsule (slides from
- * the last tab, follows a drag, lifts while moving), page push/pop and staggered cards, a tab bar that
+ * the last tab, follows a drag, lifts while moving), pages that slide sideways (the old one out, the new one in), a tab bar that
  * shrinks while scrolling down, a gliding selected pill in segmented controls, and new chat turns
  * rising in. Everything is decoration: a failure here never blocks navigation.
  */
 
 const TABS = ['list', 'orchestra', 'usage', 'settings'];
-const PAGE_CLASSES = ['lq-push', 'lq-pop', 'lq-fade'];
-const STAGGER =
-  '.sx-head, .oc-head, .us-head, .set-head, .pr-head, .sx-search, .sx-tabs, .sx-group, .oc-lead, ' +
-  '.oc-team-card, .oc-sec, .set-section, .us-seg, #view-usage section';
+const PAGE_CLASSES = ['lq-in-r', 'lq-in-l', 'lq-in-back', 'lq-out-l', 'lq-out-r', 'lq-out-back', 'lq-fade'];
+const PAGE_MS = 480;
 const SEGMENTS = '.sx-tabs, .us-seg, .pair-seg';
 
 let lastLens = -1;
@@ -110,39 +108,64 @@ function bindDrag(nav, lens, items) {
 
 /* ---------- pages ---------- */
 
-/** Called by show() in app.js after the views switched. */
+let current = '';
+const ghosts = new Map();
+
+/** Keeps the page we just left visible while it slides out, then hides it again. */
+function ghost(name, cls) {
+  const node = document.getElementById('view-' + name);
+  if (!node) return;
+  clearTimeout(ghosts.get(name));
+  node.hidden = false;
+  node.inert = true;
+  node.classList.remove(...PAGE_CLASSES);
+  node.classList.add('lq-ghost', cls);
+  ghosts.set(name, setTimeout(() => {
+    node.classList.remove('lq-ghost', cls);
+    node.inert = false;
+    if (current !== name) node.hidden = true;
+  }, PAGE_MS));
+}
+
+function slide(node, cls) {
+  node.classList.remove(...PAGE_CLASSES);
+  void node.offsetWidth;
+  node.classList.add(cls);
+  setTimeout(() => node.classList.remove(cls), PAGE_MS);
+}
+
+/** Called by show() in app.js after the views switched: the old page slides out, the new one in. */
 export function viewChanged(prev, next) {
   if (prev === next) return;
+  current = next;
   const node = document.getElementById('view-' + next);
   if (!node) return;
   if (next === 'session') sessionShownAt = performance.now();
-  if (reduced()) return;
-  let cls = '';
-  if (next === 'session') cls = 'lq-push';
-  else if (prev === 'session' || prev === 'pulls') cls = 'lq-pop';
-  else if (next === 'pair') cls = 'lq-fade';
-  for (const c of PAGE_CLASSES) node.classList.remove(c);
-  if (cls) {
-    void node.offsetWidth;
-    node.classList.add(cls);
-    setTimeout(() => node.classList.remove(cls), 700);
+  // 修复：快速连点时上一次的“残影”页面还在，立刻收起，避免两页叠在一起。
+  for (const [name, timer] of ghosts) {
+    if (name === next) {
+      clearTimeout(timer);
+      node.classList.remove('lq-ghost', ...PAGE_CLASSES);
+      node.inert = false;
+      ghosts.delete(name);
+    }
   }
-  if (TABS.includes(next) && cls !== 'lq-pop') stagger(node);
   const nav = node.querySelector('.app-dock .app-nav');
   if (nav) playLens(nav);
   const dock = node.querySelector('.app-dock');
   if (dock) dock.classList.remove('is-min');
-}
-
-function stagger(node) {
-  const parts = [...node.querySelectorAll(STAGGER)].filter((el) => el.getClientRects().length).slice(0, 12);
-  parts.forEach((el, i) => {
-    el.style.setProperty('--si', String(i));
-    el.classList.remove('lq-stag');
-    void el.offsetWidth;
-    el.classList.add('lq-stag');
-  });
-  setTimeout(() => parts.forEach((el) => el.classList.remove('lq-stag')), 600 + parts.length * 45);
+  if (reduced() || !prev || prev === 'pair') return;
+  if (next === 'pair') return slide(node, 'lq-fade');
+  let inCls;
+  let outCls;
+  if (next === 'session' || (next === 'pulls' && prev !== 'session')) [inCls, outCls] = ['lq-in-r', 'lq-out-back'];
+  else if (prev === 'session' || prev === 'pulls') [inCls, outCls] = ['lq-in-back', 'lq-out-r'];
+  else {
+    const forward = TABS.indexOf(next) > TABS.indexOf(prev);
+    [inCls, outCls] = forward ? ['lq-in-r', 'lq-out-l'] : ['lq-in-l', 'lq-out-r'];
+  }
+  ghost(prev, outCls);
+  slide(node, inCls);
 }
 
 /* ---------- tab bar shrinks on scroll ---------- */

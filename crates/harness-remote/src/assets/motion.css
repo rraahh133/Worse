@@ -1,6 +1,6 @@
 /*
  * Liquid Glass motion. Springs (CSS linear() sampled from a damped spring), a sliding glass lens in
- * the tab capsule, page push/pop, staggered cards, sheets and menus that grow from their origin,
+ * the tab capsule, pages that slide sideways, sheets and menus that grow from their origin,
  * press feedback and a shrinking tab bar on scroll. Driven by motion.js; loaded after liquid*.css.
  */
 html[data-scheme] {
@@ -52,17 +52,64 @@ html[data-scheme] .app-dock.is-min .app-nav-label { opacity: 0; max-height: 0; }
 html[data-scheme] .app-dock .app-nav-item { transition: min-height 0.6s var(--lq-spring), color 0.3s, transform 0.5s var(--lq-bounce); }
 
 /* ---- pages ----
- * A transform on .view would make the fixed tab capsule slide with it, so tab switches only fade the
- * view (cards rise one by one); push/pop move the view's own children except the dock. */
-@keyframes lq-push { from { transform: translateX(100%); } }
-@keyframes lq-pop { from { transform: translateX(-28%); opacity: 0.4; } }
+ * Pages slide sideways: the incoming page moves in while the outgoing one (kept visible as a "ghost"
+ * by motion.js) moves out. A transform on a view that holds the fixed tab capsule would drag the
+ * capsule along, so those views move their children except the dock. No overshoot here: a spring
+ * would open a gap at the screen edge. */
+html[data-scheme] { --lq-page: cubic-bezier(0.32, 0.72, 0, 1); --lq-page-t: 0.46s; }
+@keyframes lq-from-r { from { transform: translate3d(100%, 0, 0); } }
+@keyframes lq-from-l { from { transform: translate3d(-100%, 0, 0); } }
+@keyframes lq-to-l { to { transform: translate3d(-100%, 0, 0); } }
+@keyframes lq-to-r { to { transform: translate3d(100%, 0, 0); } }
+@keyframes lq-from-back { from { transform: translate3d(-30%, 0, 0); filter: brightness(0.6); } }
+@keyframes lq-to-back { to { transform: translate3d(-30%, 0, 0); filter: brightness(0.6); } }
 @keyframes lq-dim { from { opacity: 0; } }
-html[data-scheme] #view-session.lq-push { animation: lq-push 0.56s var(--lq-spring); box-shadow: -12px 0 40px rgba(0, 0, 0, 0.35); }
-html[data-scheme] .view.lq-pop > :not(.app-dock) { animation: lq-pop 0.5s var(--lq-spring); }
+
+html[data-scheme] .view.lq-ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+html[data-scheme] .view.lq-ghost .app-dock { visibility: hidden; }
+/* The incoming page sits above a ghost that slides back under it. */
+html[data-scheme] .view:is(.lq-in-r, .lq-in-l):not(.lq-ghost) { position: relative; z-index: 2; }
+html[data-scheme] .view:is(.lq-in-r, .lq-in-l, .lq-in-back, .lq-out-l, .lq-out-r, .lq-out-back) {
+  overflow: hidden;
+}
+/* The moving parts: every child of the view (or of the wrapper holding the dock) except the dock. */
+html[data-scheme] .view:is(.lq-in-r, .lq-in-l, .lq-in-back, .lq-out-l, .lq-out-r, .lq-out-back):has(> .app-dock) > :not(.app-dock),
+html[data-scheme] .view:is(.lq-in-r, .lq-in-l, .lq-in-back, .lq-out-l, .lq-out-r, .lq-out-back) :has(> .app-dock) > :not(.app-dock) {
+  will-change: transform;
+  animation-duration: var(--lq-page-t);
+  animation-timing-function: var(--lq-page);
+  animation-fill-mode: both;
+}
+html[data-scheme] .view.lq-in-r:has(> .app-dock) > :not(.app-dock),
+html[data-scheme] .view.lq-in-r :has(> .app-dock) > :not(.app-dock) { animation-name: lq-from-r; }
+html[data-scheme] .view.lq-in-l:has(> .app-dock) > :not(.app-dock),
+html[data-scheme] .view.lq-in-l :has(> .app-dock) > :not(.app-dock) { animation-name: lq-from-l; }
+html[data-scheme] .view.lq-in-back:has(> .app-dock) > :not(.app-dock),
+html[data-scheme] .view.lq-in-back :has(> .app-dock) > :not(.app-dock) { animation-name: lq-from-back; }
+html[data-scheme] .view.lq-out-l:has(> .app-dock) > :not(.app-dock),
+html[data-scheme] .view.lq-out-l :has(> .app-dock) > :not(.app-dock) { animation-name: lq-to-l; }
+html[data-scheme] .view.lq-out-r:has(> .app-dock) > :not(.app-dock),
+html[data-scheme] .view.lq-out-r :has(> .app-dock) > :not(.app-dock) { animation-name: lq-to-r; }
+html[data-scheme] .view.lq-out-back:has(> .app-dock) > :not(.app-dock),
+html[data-scheme] .view.lq-out-back :has(> .app-dock) > :not(.app-dock) { animation-name: lq-to-back; }
+html[data-scheme] .view.lq-in-r:not(:has(.app-dock)) { animation: lq-from-r var(--lq-page-t) var(--lq-page) both; }
+html[data-scheme] .view.lq-out-r:not(:has(.app-dock)) { animation: lq-to-r var(--lq-page-t) var(--lq-page) both; }
+/* Chat pages slide over the list with a shadow on their leading edge. */
+html[data-scheme] #view-session:is(.lq-in-r, .lq-out-r) {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  will-change: transform;
+  box-shadow: -14px 0 40px rgba(0, 0, 0, 0.4);
+}
 html[data-scheme] #view-pair.lq-fade { animation: lq-dim 0.32s ease-out; }
 
 @keyframes lq-rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
-html[data-scheme] .lq-stag { animation: lq-rise 0.6s var(--lq-spring) both; animation-delay: calc(var(--si, 0) * 45ms); }
 
 /* ---- chat ---- */
 html[data-scheme] #view-session .turn.lq-new { animation: lq-rise 0.55s var(--lq-spring) both; }
@@ -122,7 +169,7 @@ html[data-scheme="light"] .lq-glide::before { background: #fff; }
 @keyframes lq-glide { from { transform: translateX(var(--gx, 0)) scaleX(var(--gs, 1)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-scheme] :is(.view, .view > *, .lq-stag, .turn.lq-new, .sheet, .oc-sheet, .att-menu, .nc-opt-pop, .toast, #send, .lq-glide::before, #perms > *) {
+  html[data-scheme] :is(.turn.lq-new, .sheet, .oc-sheet, .att-menu, .nc-opt-pop, .toast, #send, .lq-glide::before, #perms > *) {
     animation: none !important;
   }
   html[data-scheme] .app-nav-lens { transition: none; }

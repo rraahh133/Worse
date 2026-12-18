@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import org.json.JSONObject
 
 /**
  * Full-screen client for the paired Harness origin. Only https URLs on the paired host load inside;
@@ -36,6 +37,9 @@ class MainActivity : AppCompatActivity() {
         /** Full pair link (`https://host/p#t=…`) to open once on first launch after pairing. */
         const val EXTRA_PAIR_URL = "dev.harness.mobile.PAIR_URL"
 
+        /** `location.hash` to open (`#/` or `#/s/<id>`), sent by the home-screen widgets. */
+        const val EXTRA_OPEN_HASH = "dev.harness.mobile.OPEN_HASH"
+
         private const val RETRY_URL = "harness-retry:reload"
         private const val REPAIR_URL = "harness-repair:forget"
     }
@@ -47,6 +51,10 @@ class MainActivity : AppCompatActivity() {
     private var host: String = ""
     private var pendingUrl: String? = null
     private var showingError = false
+
+    /** Widget hash waiting for the page; applied once in onPageFinished. */
+    private var pendingHash: String? = null
+    private var pageReady = false
 
     /** Pending `<input type=file>` callback; must always be answered (null = cancelled). */
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -75,6 +83,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             pendingUrl = PairStore.parse(intent.getStringExtra(EXTRA_PAIR_URL))?.url
         }
+        pendingHash = OpenHash.from(intent)
 
         setUpWebView()
         setUpSwipe()
@@ -104,6 +113,7 @@ class MainActivity : AppCompatActivity() {
             setAcceptThirdPartyCookies(web, false)
         }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        web.addJavascriptInterface(WidgetBridge(applicationContext), "HarnessWidgets")
 
         // 修复：长按总是弹出 Reload/Re-pair 菜单，挡住了系统的选择文字/复制。
         // 正常页面把长按交给 WebView（选择、复制、分享）；只有离线页才弹菜单。
@@ -182,6 +192,21 @@ class MainActivity : AppCompatActivity() {
         val url = pendingUrl ?: "$origin/"
         pendingUrl = null
         web.loadUrl(url)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val hash = OpenHash.from(intent) ?: return
+        if (::web.isInitialized && pageReady && !showingError) {
+            openHash(hash)
+        } else {
+            pendingHash = hash
+        }
+    }
+
+    private fun openHash(hash: String) {
+        web.evaluateJavascript("location.hash=" + JSONObject.quote(hash), null)
     }
 
     private fun startPairing() {
@@ -294,12 +319,19 @@ class MainActivity : AppCompatActivity() {
         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
             if (url?.startsWith("https://", ignoreCase = true) != true) return
             showingError = false
+            pageReady = false
             swipe.isEnabled = false
             swipe.isRefreshing = true
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
             swipe.isRefreshing = false
+            if (url?.startsWith("https://", ignoreCase = true) != true || showingError) return
+            pageReady = true
+            pendingHash?.let { hash ->
+                pendingHash = null
+                openHash(hash)
+            }
         }
 
         override fun onReceivedError(

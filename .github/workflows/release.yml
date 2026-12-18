@@ -52,6 +52,11 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
+      # 修复：程序版本取自发布标签，Cargo.toml 忘记改版本也不会让更新无限循环。
+      - name: Version from tag
+        shell: bash
+        run: echo "HARNESS_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
       - name: Toolchain
         run: rustup update stable
 
@@ -120,6 +125,9 @@ jobs:
           sudo swapon /mnt/swapfile
           free -h
 
+      - name: Version from tag
+        run: echo "HARNESS_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
       - name: Toolchain
         run: rustup update stable
 
@@ -180,6 +188,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
+
+      - name: Version from tag
+        run: echo "HARNESS_VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
       - name: Toolchain
         run: |

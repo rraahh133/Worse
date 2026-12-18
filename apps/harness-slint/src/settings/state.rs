@@ -327,7 +327,7 @@ pub(super) fn wire(window: &AppWindow) {
     ui.on_get_string(|key, _| {
         // Read-only app facts for the settings nav footer (not stored in settings.json).
         if key == "app.version" {
-            return SharedString::from(env!("CARGO_PKG_VERSION"));
+            return SharedString::from(crate::release_update::VERSION);
         }
         snap(|v| match values::get(v, &key) {
             Some(Value::String(s)) => sv(s),

@@ -14,6 +14,13 @@ const CHECK_EVERY: Duration = Duration::from_secs(3 * 60 * 60);
 
 static INSTALLED: Mutex<Option<PathBuf>> = Mutex::new(None);
 
+/// The app version: the release tag (`HARNESS_VERSION`, set by the release workflow), else Cargo's version.
+// 修复：v0.1.24 从 Cargo.toml 仍是 0.1.23 的提交构建，程序以为自己是 0.1.23，于是不停下载安装 v0.1.24。
+pub(crate) const VERSION: &str = match option_env!("HARNESS_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 struct Package {
     asset: &'static str,
     member: &'static str,
@@ -76,6 +83,12 @@ fn marker() -> PathBuf {
     crate::harness_home()
         .join("bin")
         .join("release-installed.txt")
+}
+
+/// Tag whose installer was last started (written when it starts, so an unused download does not count).
+#[cfg(windows)]
+fn setup_marker() -> PathBuf {
+    crate::harness_home().join("bin").join("setup-started.txt")
 }
 
 pub fn watch(window: slint::Weak<crate::ui::AppWindow>) {
@@ -222,14 +235,21 @@ async fn latest(client: &reqwest::Client, asset: &str) -> Result<(String, Option
 async fn check(package: &Package, target: &Path) -> Result<bool, String> {
     let client = http()?;
     let (tag, url) = latest(&client, package.asset).await?;
-    if !is_newer(&tag, env!("CARGO_PKG_VERSION")) {
+    if !is_newer(&tag, VERSION) {
         return Ok(false);
     }
     #[cfg(windows)]
     if package.member.is_empty() {
+        // 修复：安装程序已为这个版本运行过、版本却没变（发布包自报旧版本），再装只会无限循环。
+        if std::fs::read_to_string(setup_marker()).is_ok_and(|done| done.trim() == tag) {
+            return Err(format!(
+                "{tag} was installed but this build still reports {VERSION}"
+            ));
+        }
         // 同 Antigravity：下载新安装程序，点“重启”后退出并静默安装，安装完自动重新打开。
         let setup = setup_for(&client, &tag, url.as_deref()).await?;
         crate::install::set_pending(setup, crate::install::win::setup_args(true));
+        crate::install::set_pending_marker(setup_marker(), tag);
         return Ok(true);
     }
     if std::fs::read_to_string(marker()).is_ok_and(|done| done.trim() == tag) {

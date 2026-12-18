@@ -36,9 +36,19 @@ pub(crate) const FLAG_INSTALL: &str = "--install";
 /// What runs after the event loop ends: the installer, or the freshly installed copy.
 static PENDING: Mutex<Option<(PathBuf, Vec<String>)>> = Mutex::new(None);
 
+/// File and text written when the pending program actually starts (release update loop guard).
+static PENDING_MARKER: Mutex<Option<(PathBuf, String)>> = Mutex::new(None);
+
 pub(crate) fn set_pending(program: PathBuf, args: Vec<String>) {
     if let Ok(mut slot) = PENDING.lock() {
         *slot = Some((program, args));
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn set_pending_marker(path: PathBuf, text: String) {
+    if let Ok(mut slot) = PENDING_MARKER.lock() {
+        *slot = Some((path, text));
     }
 }
 
@@ -47,6 +57,9 @@ pub(crate) fn run_pending(workspace: &Path) -> bool {
     let Some((program, args)) = PENDING.lock().ok().and_then(|mut slot| slot.take()) else {
         return false;
     };
+    if let Some((path, text)) = PENDING_MARKER.lock().ok().and_then(|mut slot| slot.take()) {
+        let _ = std::fs::write(path, text);
+    }
     if let Err(error) = std::process::Command::new(&program)
         .args(&args)
         .current_dir(workspace)

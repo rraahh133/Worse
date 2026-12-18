@@ -67,6 +67,7 @@ import { initMedia, extractMediaPaths, mediaGalleryNode, clearMediaCache } from 
 import { initSubagents, openSubagents, updateSubagents, closeSubagents } from '/assets/subagents.js';
 import { agentGlyph } from '/assets/avatar.js';
 import { initWidgets, pushWidgets, widgetEvent } from '/assets/widgets.js';
+import { initMotion, viewChanged } from '/assets/motion.js';
 import { initPicker, openPicker, closePicker, cacheAgentModels, syncPickerIfOpen } from '/assets/picker.js';
 import {
   relayActive,
@@ -336,8 +337,10 @@ const VIEWS = {
 };
 
 function show(name) {
+  const prev = state.view;
   state.view = name;
   for (const [key, sel] of Object.entries(VIEWS)) $(sel).hidden = key !== name;
+  viewChanged(prev, name);
 }
 
 function sessionHash(id) {
@@ -2410,6 +2413,7 @@ function bindUi() {
 async function boot() {
   const api = viewApi();
   initSessions($('#view-list'), api);
+  initMotion();
   initWidgets({
     rpcSoft,
     agentName,

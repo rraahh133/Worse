@@ -1,5 +1,6 @@
 import { appearanceBody } from '/assets/appearance.js';
 import { renderSettingRow, closeSettingSheet } from '/assets/settings_edit.js';
+import { attachLens } from '/assets/motion.js';
 
 let root = null;
 let api = null;
@@ -82,6 +83,7 @@ export function bottomNav(viewApi, active, action) {
     nav.appendChild(btn);
   }
   dock.appendChild(nav);
+  attachLens(nav, items.findIndex((item) => item.id === active));
   if (action) {
     const fab = document.createElement('button');
     fab.type = 'button';

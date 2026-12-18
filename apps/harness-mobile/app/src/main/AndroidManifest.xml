@@ -38,7 +38,7 @@
         <receiver
             android:name=".WidgetSmall"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/widget_label_status">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -48,9 +48,21 @@
         </receiver>
 
         <receiver
+            android:name=".WidgetUsageSmall"
+            android:exported="true"
+            android:label="@string/widget_label_usage_small">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_usage_small_info" />
+        </receiver>
+
+        <receiver
             android:name=".WidgetMedium"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/widget_label_current">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -60,9 +72,33 @@
         </receiver>
 
         <receiver
+            android:name=".WidgetUsageMedium"
+            android:exported="true"
+            android:label="@string/widget_label_usage_medium">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_usage_medium_info" />
+        </receiver>
+
+        <receiver
+            android:name=".WidgetChats"
+            android:exported="true"
+            android:label="@string/widget_label_chats">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_chats_info" />
+        </receiver>
+
+        <receiver
             android:name=".WidgetLarge"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/widget_label_activity">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

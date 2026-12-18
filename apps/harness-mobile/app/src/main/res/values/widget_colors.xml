@@ -5,8 +5,12 @@
     <color name="widget_text">#FFFFFF</color>
     <color name="widget_text2">#99EBEBF5</color>
     <color name="widget_text3">#73EBEBF5</color>
+    <color name="widget_text_mono">#EBFFFFFF</color>
+    <color name="widget_sep">#99545458</color>
     <color name="widget_lime">#C8F04A</color>
     <color name="widget_on_lime">#0B0D05</color>
     <color name="widget_orange">#FF9F0A</color>
+    <color name="widget_green">#30D158</color>
+    <color name="widget_red">#FF453A</color>
     <color name="widget_grey">#8E8E93</color>
 </resources>

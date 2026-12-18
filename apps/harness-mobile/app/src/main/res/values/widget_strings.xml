@@ -1,25 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_small_description">Running chats and reviews at a glance</string>
-    <string name="widget_medium_description">The chat that needs you now</string>
-    <string name="widget_large_description">Your latest chats with their status</string>
+    <!-- Widget picker: one label and description per widget. -->
+    <string name="widget_label_status">Harness status</string>
+    <string name="widget_label_usage">Usage</string>
+    <string name="widget_label_usage_small">Harness usage</string>
+    <string name="widget_label_current">Harness current task</string>
+    <string name="widget_label_usage_medium">Harness usage limits</string>
+    <string name="widget_label_chats">Harness recent chats</string>
+    <string name="widget_label_activity">Harness activity</string>
+    <string name="widget_small_description">Running chats, reviews and today\'s progress</string>
+    <string name="widget_usage_small_description">The plan limit closest to running out</string>
+    <string name="widget_medium_description">The running task or the command waiting for you</string>
+    <string name="widget_usage_medium_description">Plan limits and when they reset</string>
+    <string name="widget_chats_description">Your latest chats with their status</string>
+    <string name="widget_large_description">Today\'s activity, chats and limits</string>
 
     <string name="widget_harness">Harness</string>
     <string name="widget_running">running</string>
     <string name="widget_to_review">to review</string>
+    <string name="widget_done">done</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_now">now</string>
     <string name="widget_all_clear">All clear</string>
-    <plurals name="widget_review_count">
-        <item quantity="one">%d to review</item>
-        <item quantity="other">%d to review</item>
+    <plurals name="widget_done_today">
+        <item quantity="one">%d done today</item>
+        <item quantity="other">%d done today</item>
     </plurals>
+    <string name="widget_last_turn">Last turn %s</string>
     <string name="widget_status_running">Running</string>
     <string name="widget_status_review">Needs review</string>
     <string name="widget_status_review_short">Review</string>
-    <string name="widget_open_chat">Open chat</string>
     <string name="widget_review">Review</string>
-    <string name="widget_all_chats">All chats</string>
+    <string name="widget_open">Open</string>
+    <string name="widget_run_command">Run this command?</string>
+    <string name="widget_wants_command">%s wants to run a command</string>
+    <string name="widget_wants_command_generic">An agent wants to run a command</string>
+    <string name="widget_needs_review">Waiting for your review</string>
+    <string name="widget_working">Working…</string>
+    <string name="widget_nothing_running">Nothing running</string>
+    <string name="widget_usage_title">Usage limits</string>
+    <string name="widget_used">used</string>
+    <string name="widget_percent">%d%%</string>
+    <string name="widget_resets">Resets %s</string>
+    <string name="widget_no_limits">No limits yet</string>
     <string name="widget_open_harness">Open Harness</string>
     <string name="widget_no_chats">No chats yet</string>
+    <string name="widget_not_connected">Not connected</string>
     <string name="widget_connect">Open Harness to connect</string>
     <string name="widget_refresh">Open Harness to refresh</string>
     <string name="widget_updated">Updated %s</string>
@@ -28,13 +54,13 @@
     <string name="widget_hours_ago">%dh ago</string>
     <string name="widget_days_ago">%dd ago</string>
     <string name="widget_agent_project">%1$s · %2$s</string>
+    <string name="widget_quota_label">%1$s %2$s</string>
     <string name="widget_open_session">Open chat %s</string>
     <string name="widget_open_list">Open the chat list in Harness</string>
 
-    <!-- Preview-only sample text (replaced on the first render). -->
-    <string name="widget_sample_count">2</string>
-    <string name="widget_sample_title">Build mobile client</string>
-    <string name="widget_sample_project">Worse</string>
-    <string name="widget_sample_agent">Codex</string>
-    <string name="widget_sample_updated">Updated 4m ago</string>
+    <!-- Initial-layout sample text (replaced on the first render). -->
+    <string name="widget_sample_count">0</string>
+    <string name="widget_sample_title">Harness</string>
+    <string name="widget_sample_project">Harness</string>
+    <string name="widget_sample_agent">""</string>
 </resources>

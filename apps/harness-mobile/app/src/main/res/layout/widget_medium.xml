@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 4x2 Current task: running steps, a command waiting for review, or the latest chat. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -20,7 +22,7 @@
             android:src="@drawable/ic_harness_mark" />
 
         <TextView
-            android:id="@+id/med_project"
+            android:id="@+id/cur_project"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
@@ -33,15 +35,15 @@
             android:textStyle="bold" />
 
         <ImageView
-            android:id="@+id/med_agent_dot"
-            android:layout_width="7dp"
-            android:layout_height="7dp"
+            android:id="@+id/cur_agent_dot"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
             android:layout_marginStart="8dp"
             android:importantForAccessibility="no"
             android:src="@drawable/widget_dot" />
 
         <TextView
-            android:id="@+id/med_agent"
+            android:id="@+id/cur_agent"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
@@ -53,7 +55,7 @@
             android:textSize="13sp" />
 
         <ImageView
-            android:id="@+id/med_status_dot"
+            android:id="@+id/cur_status_dot"
             android:layout_width="7dp"
             android:layout_height="7dp"
             android:layout_marginStart="6dp"
@@ -61,18 +63,29 @@
             android:src="@drawable/widget_dot" />
 
         <TextView
-            android:id="@+id/med_status"
+            android:id="@+id/cur_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
             android:maxLines="1"
             android:text="@string/widget_status_running"
-            android:textColor="@color/widget_text"
-            android:textSize="13sp" />
+            android:textColor="@color/widget_lime"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <Chronometer
+            android:id="@+id/cur_elapsed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:maxLines="1"
+            android:textColor="@color/widget_text3"
+            android:textSize="13sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <TextView
-        android:id="@+id/med_title"
+        android:id="@+id/cur_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -83,38 +96,123 @@
         android:textSize="17sp"
         android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/med_sub"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/widget_sample_updated"
-        android:textColor="@color/widget_text3"
-        android:textSize="12sp" />
-
     <LinearLayout
+        android:id="@+id/cur_steps"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:orientation="horizontal">
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="vertical">
 
         <TextView
-            android:id="@+id/med_primary"
+            android:id="@+id/cur_step1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:drawablePadding="8dp"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:textColor="@color/widget_text2"
+            android:textSize="13sp"
+            android:drawableStart="@drawable/widget_step_done"
+            tools:ignore="UseCompatTextViewDrawableXml" />
+
+        <TextView
+            android:id="@+id/cur_step2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:drawablePadding="8dp"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:textColor="@color/widget_text2"
+            android:textSize="13sp"
+            android:drawableStart="@drawable/widget_step_done"
+            tools:ignore="UseCompatTextViewDrawableXml" />
+
+        <TextView
+            android:id="@+id/cur_step3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:drawablePadding="8dp"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:textColor="@color/widget_text2"
+            android:textSize="13sp"
+            android:drawableStart="@drawable/widget_step_done"
+            tools:ignore="UseCompatTextViewDrawableXml" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/cur_working"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/widget_text2"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/cur_cmd"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/widget_cell_mono"
+        android:ellipsize="end"
+        android:fontFamily="monospace"
+        android:maxLines="1"
+        android:paddingStart="12dp"
+        android:paddingTop="9dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="9dp"
+        android:textColor="@color/widget_text_mono"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/cur_spacer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/cur_sub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/widget_text3"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/cur_buttons"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/cur_btn_review"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_weight="1.6"
             android:background="@drawable/widget_btn_lime"
             android:gravity="center"
             android:maxLines="1"
-            android:text="@string/widget_open_chat"
+            android:text="@string/widget_review"
             android:textColor="@color/widget_on_lime"
             android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/med_secondary"
+            android:id="@+id/cur_btn_open"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="8dp"
@@ -122,7 +220,7 @@
             android:background="@drawable/widget_btn_cell"
             android:gravity="center"
             android:maxLines="1"
-            android:text="@string/widget_all_chats"
+            android:text="@string/widget_open"
             android:textColor="@color/widget_text"
             android:textSize="14sp" />
     </LinearLayout>

@@ -1,85 +1,259 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 2x2 Status: live (running count), review (pending command) or idle (all clear). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="@dimen/widget_padding">
-
-    <include layout="@layout/widget_header" />
+    android:padding="@dimen/widget_padding_small">
 
     <LinearLayout
-        android:id="@+id/small_counts"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="bottom|start"
+        android:layout_height="22dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_harness_mark" />
+
         <TextView
-            android:id="@+id/small_count"
-            android:layout_width="wrap_content"
+            android:id="@+id/header_label"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:includeFontPadding="false"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
             android:maxLines="1"
-            android:text="@string/widget_sample_count"
+            android:text="@string/widget_harness"
             android:textColor="@color/widget_text"
-            android:textSize="44sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <ImageView
-            android:id="@+id/small_dot"
-            android:layout_width="7dp"
-            android:layout_height="7dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginBottom="9dp"
+            android:id="@+id/st_ring"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:importantForAccessibility="no"
-            android:src="@drawable/widget_dot" />
+            android:src="@drawable/widget_ring_live" />
 
         <TextView
-            android:id="@+id/small_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:layout_marginBottom="4dp"
+            android:id="@+id/st_badge"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:background="@drawable/widget_badge"
+            android:gravity="center"
             android:maxLines="1"
-            android:text="@string/widget_running"
-            android:textColor="@color/widget_text2"
-            android:textSize="15sp" />
+            android:textColor="@color/widget_on_lime"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/small_message"
+    <LinearLayout
+        android:id="@+id/st_body"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:ellipsize="end"
-        android:gravity="bottom|start"
-        android:maxLines="2"
-        android:textColor="@color/widget_text"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:visibility="gone" />
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/small_review"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:maxLines="1"
-        android:textColor="@color/widget_orange"
-        android:textSize="13sp"
-        android:visibility="gone" />
+        <!-- live -->
+        <LinearLayout
+            android:id="@+id/st_live"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="bottom"
+            android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/small_footer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/widget_sample_updated"
-        android:textColor="@color/widget_text3"
-        android:textSize="12sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="true"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/st_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/widget_sample_count"
+                    android:textColor="@color/widget_text"
+                    android:textSize="46sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:maxLines="1"
+                    android:text="@string/widget_running"
+                    android:textColor="@color/widget_text2"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/st_live_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_sample_title"
+                android:textColor="@color/widget_text2"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/st_dot1"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_dot" />
+
+                <ImageView
+                    android:id="@+id/st_dot2"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="3dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_dot"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/st_dot3"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="3dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_dot"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/st_note"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_text3"
+                    android:textSize="12sp" />
+
+                <Chronometer
+                    android:id="@+id/st_elapsed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_text3"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- review -->
+        <LinearLayout
+            android:id="@+id/st_review"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/st_cmd"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/widget_cell_mono"
+                android:ellipsize="end"
+                android:fontFamily="monospace"
+                android:maxLines="1"
+                android:paddingStart="10dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="6dp"
+                android:textColor="@color/widget_text_mono"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/st_review_text"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/widget_text2"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/st_review_btn"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:background="@drawable/widget_btn_lime"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="@string/widget_review"
+                android:textColor="@color/widget_on_lime"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- idle / not connected -->
+        <LinearLayout
+            android:id="@+id/st_idle"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="bottom"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/st_check"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_check_big" />
+
+            <TextView
+                android:id="@+id/st_idle_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_all_clear"
+                android:textColor="@color/widget_text"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/st_idle_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_text2"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/st_idle_foot"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_text3"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

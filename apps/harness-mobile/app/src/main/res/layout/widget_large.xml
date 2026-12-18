@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 4x4 Activity: today's counts, hourly chart, latest chats, two plan bars. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -10,8 +10,17 @@
 
     <include layout="@layout/widget_header" />
 
+    <TextView
+        android:id="@+id/act_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:textColor="@color/widget_text2"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <LinearLayout
-        android:id="@+id/large_counts"
+        android:id="@+id/act_counts"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -25,36 +34,21 @@
             android:orientation="vertical">
 
             <TextView
-                android:id="@+id/large_running"
+                android:id="@+id/act_running"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:text="@string/widget_sample_count"
-                android:textColor="@color/widget_text"
-                android:textSize="26sp"
+                android:textColor="@color/widget_lime"
+                android:textSize="28sp"
                 android:textStyle="bold" />
 
-            <LinearLayout
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                tools:ignore="UseCompoundDrawables">
-
-                <ImageView
-                    android:id="@+id/large_running_dot"
-                    android:layout_width="6dp"
-                    android:layout_height="6dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/widget_dot" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:text="@string/widget_running"
-                    android:textColor="@color/widget_text2"
-                    android:textSize="12sp" />
-            </LinearLayout>
+                android:text="@string/widget_running"
+                android:textColor="@color/widget_text2"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -64,12 +58,13 @@
             android:orientation="vertical">
 
             <TextView
-                android:id="@+id/large_review"
+                android:id="@+id/act_review"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:text="@string/widget_sample_count"
                 android:textColor="@color/widget_orange"
-                android:textSize="26sp"
+                android:textSize="28sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -79,35 +74,101 @@
                 android:textColor="@color/widget_text2"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/act_done"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/widget_sample_count"
+                android:textColor="@color/widget_text"
+                android:textSize="28sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/widget_done"
+                android:textColor="@color/widget_text2"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/large_empty"
+    <ImageView
+        android:id="@+id/act_chart"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:text="@string/widget_no_chats"
-        android:textColor="@color/widget_text2"
-        android:textSize="14sp"
-        android:visibility="gone" />
+        android:layout_marginTop="10dp"
+        android:adjustViewBounds="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <FrameLayout
+        android:id="@+id/act_sep"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="8dp"
+        android:background="@color/widget_sep" />
 
     <LinearLayout
-        android:id="@+id/large_rows"
+        android:id="@+id/act_rows"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="2dp"
         android:layout_weight="1"
         android:orientation="vertical" />
 
-    <TextView
-        android:id="@+id/large_all"
+    <LinearLayout
+        android:id="@+id/act_quotas"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:background="@drawable/widget_btn_lime"
-        android:gravity="center"
-        android:maxLines="1"
-        android:text="@string/widget_all_chats"
-        android:textColor="@color/widget_on_lime"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/act_q1_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxWidth="90dp"
+            android:maxLines="1"
+            android:textColor="@color/widget_text2"
+            android:textSize="11sp" />
+
+        <ImageView
+            android:id="@+id/act_q1_bar"
+            android:layout_width="0dp"
+            android:layout_height="5dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY" />
+
+        <TextView
+            android:id="@+id/act_q2_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:ellipsize="end"
+            android:maxWidth="90dp"
+            android:maxLines="1"
+            android:textColor="@color/widget_text2"
+            android:textSize="11sp" />
+
+        <ImageView
+            android:id="@+id/act_q2_bar"
+            android:layout_width="0dp"
+            android:layout_height="5dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY" />
+    </LinearLayout>
 </LinearLayout>

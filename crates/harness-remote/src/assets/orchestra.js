@@ -172,7 +172,7 @@ function paintList() {
   const page = api.el('div', 'oc-page');
   const head = api.el('header', 'oc-head');
   head.appendChild(api.el('h1', 'oc-h1', 'Orchestra'));
-  const diagBtn = api.el('button', 'oc-diag-btn', 'Show as diagram');
+  const diagBtn = api.el('button', 'oc-diag-btn', 'Diagram');
   diagBtn.type = 'button';
   diagBtn.addEventListener('click', () => { state.subview = 'diagram'; paint(); });
   head.appendChild(diagBtn);

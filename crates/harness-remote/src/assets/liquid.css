@@ -146,7 +146,7 @@ html[data-scheme] .app-fab span {
 html[data-scheme] .app-fab svg { width: 20px; height: 20px; }
 html[data-scheme] .app-fab:active { transform: scale(0.94); }
 html[data-scheme] .view:has(.app-fab) :is(.sx-head, .oc-head, .us-head, .set-head, .pr-head) {
-  padding-right: calc(72px + env(safe-area-inset-right)) !important;
+  padding-right: calc(76px + env(safe-area-inset-right)) !important;
 }
 
 /* ---- large titles ---- */
@@ -384,4 +384,3 @@ html[data-scheme] .view,
 html[data-scheme] :is(#view-usage, #view-settings, #view-orchestra, #view-pulls, #view-list) {
   background: var(--lq-canvas) !important;
 }
-html[data-scheme] #view-session .subs-hdr-btn { border-radius: 50% !important; }

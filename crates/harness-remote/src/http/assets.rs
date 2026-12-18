@@ -65,6 +65,11 @@ const ASSETS: &[Asset] = &[
         body: include_bytes!("../assets/liquid.css"),
     },
     Asset {
+        name: "liquid_chrome.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../assets/liquid_chrome.css"),
+    },
+    Asset {
         name: "widgets.js",
         content_type: "text/javascript; charset=utf-8",
         body: include_bytes!("../assets/widgets.js"),

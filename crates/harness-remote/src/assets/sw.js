@@ -3,7 +3,7 @@
  * Caches the app shell only, network-first so desktop updates show up immediately.
  * /api/* and any non-GET request always go straight to the network and are never cached.
  */
-const VERSION = 'harness-shell-v31';
+const VERSION = 'harness-shell-v32';
 const SHELL = [
   '/',
   '/assets/app.js',
@@ -23,6 +23,8 @@ const SHELL = [
   '/assets/refresh.css',
   '/assets/newchat.css',
   '/assets/avatar.js',
+  '/assets/widgets.js',
+  '/assets/liquid.css',
   '/assets/newchat.js',
   '/assets/picker.js',
   '/assets/picker.css',

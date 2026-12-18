@@ -60,6 +60,16 @@ const ASSETS: &[Asset] = &[
         body: include_bytes!("../assets/avatar.js"),
     },
     Asset {
+        name: "liquid.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../assets/liquid.css"),
+    },
+    Asset {
+        name: "widgets.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/widgets.js"),
+    },
+    Asset {
         name: "newchat.css",
         content_type: "text/css; charset=utf-8",
         body: include_bytes!("../assets/newchat.css"),

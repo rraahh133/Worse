@@ -6,9 +6,9 @@ let api = null;
 let seq = 0;
 
 const GROUPS = [
-  { id: 'prefs', label: 'PREFERENCES' },
-  { id: 'team', label: 'AGENTS & TEAM' },
-  { id: 'sys', label: 'CONNECTIVITY & SYSTEM' },
+  { id: 'prefs', label: 'Preferences' },
+  { id: 'team', label: 'Agents & team' },
+  { id: 'sys', label: 'Connectivity & system' },
 ];
 
 const PAGES = [

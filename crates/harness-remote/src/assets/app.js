@@ -66,6 +66,7 @@ import { initOrchestra, showOrchestra } from '/assets/orchestra.js';
 import { initMedia, extractMediaPaths, mediaGalleryNode, clearMediaCache } from '/assets/media.js';
 import { initSubagents, openSubagents, updateSubagents, closeSubagents } from '/assets/subagents.js';
 import { agentGlyph } from '/assets/avatar.js';
+import { initWidgets, pushWidgets, widgetEvent } from '/assets/widgets.js';
 import { initPicker, openPicker, closePicker, cacheAgentModels, syncPickerIfOpen } from '/assets/picker.js';
 import {
   relayActive,
@@ -457,6 +458,7 @@ function renderList() {
     live: wsLive(),
     remote: state.remote || null,
   });
+  pushWidgets({ sessions: state.sessions, activity: state.activity, host: state.host });
 }
 
 function agentTone(id) {
@@ -2069,6 +2071,7 @@ function onEvent(event) {
     type === 'queueChanged'
   ) {
     scheduleListRefresh();
+    widgetEvent();
   }
   if (type === 'sessionUpdated' && kind.summary) {
     const idx = state.sessions.findIndex((s) => s.id === kind.summary.id);
@@ -2407,6 +2410,15 @@ function bindUi() {
 async function boot() {
   const api = viewApi();
   initSessions($('#view-list'), api);
+  initWidgets({
+    rpcSoft,
+    agentName,
+    baseName,
+    tone: agentTone,
+    wsLive,
+    isListView: () => state.view === 'list',
+    host: () => state.host,
+  });
   initOrchestra($('#view-orchestra'), api);
   initPulls($('#view-pulls'), api);
   initUsage($('#view-usage'), api);

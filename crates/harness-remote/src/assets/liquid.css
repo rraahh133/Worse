@@ -1,0 +1,387 @@
+/* Liquid Glass layer (docs/design/mobile/DESIGN.md, frames "Mobile – iOS Glass v4"). Loaded last.
+   Two layers: content (lists, messages, tools, cards) is opaque on the grouped canvas; glass is only on the
+   functional layer: the floating tab capsule, toolbar circles, the composer, sheets and toasts.
+   The accent stays the theme's --acc (lime by default) and is spent on the selected tab, the one prominent
+   button per view, running indicators and links. */
+
+html[data-scheme="dark"] {
+  --lq-canvas: #000000;
+  --lq-cell: #1c1c1e;
+  --lq-cell-2: #2c2c2e;
+  --lq-label: #ffffff;
+  --lq-label-2: rgba(235, 235, 245, 0.6);
+  --lq-label-3: rgba(235, 235, 245, 0.45);
+  --lq-sep: rgba(84, 84, 88, 0.6);
+  --lq-fill: rgba(118, 118, 128, 0.24);
+  --lq-glass: rgba(28, 28, 30, 0.72);
+  --lq-glass-strong: rgba(36, 36, 38, 0.86);
+  --lq-rim: rgba(255, 255, 255, 0.16);
+  --lq-rim-top: rgba(255, 255, 255, 0.28);
+  --lq-lens: rgba(255, 255, 255, 0.12);
+  --lq-glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --lq-tint-text: var(--acc);
+  --lq-red: #ff453a;
+  --lq-orange: #ff9f0a;
+  --lq-green: #30d158;
+}
+html[data-scheme="light"] {
+  --lq-canvas: #f2f2f7;
+  --lq-cell: #ffffff;
+  --lq-cell-2: #e9e9ee;
+  --lq-label: #000000;
+  --lq-label-2: rgba(60, 60, 67, 0.73);
+  --lq-label-3: rgba(60, 60, 67, 0.6);
+  --lq-sep: rgba(60, 60, 67, 0.22);
+  --lq-fill: rgba(118, 118, 128, 0.12);
+  --lq-glass: rgba(255, 255, 255, 0.72);
+  --lq-glass-strong: rgba(250, 250, 252, 0.9);
+  --lq-rim: rgba(255, 255, 255, 0.7);
+  --lq-rim-top: rgba(255, 255, 255, 0.95);
+  --lq-lens: rgba(0, 0, 0, 0.07);
+  --lq-glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  --lq-tint-text: var(--acc-text, var(--acc));
+  --lq-red: #ff3b30;
+  --lq-orange: #c26a00;
+  --lq-green: #248a3d;
+}
+html[data-scheme] {
+  --lq-font: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --lq-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, monospace;
+  --lq-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --bg: var(--lq-canvas);
+  --bg2: var(--lq-cell);
+  --bg3: var(--lq-cell-2);
+  --fg: var(--lq-label);
+  --fg2: var(--lq-label-2);
+  --line: var(--lq-sep);
+}
+html[data-scheme],
+html[data-scheme] body {
+  background: var(--lq-canvas);
+  color: var(--lq-label);
+  font-family: var(--lq-font);
+}
+
+/* ---- glass material (functional layer only) ---- */
+html[data-scheme] :is(.app-dock .app-nav, .app-fab, #view-session .composer, #view-session #back,
+  #view-session .subs-hdr-btn, .toast, .sheet, .att-menu, .lq-glass) {
+  background: var(--lq-glass) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid var(--lq-rim) !important;
+  box-shadow: inset 0 1px 0 var(--lq-rim-top), var(--lq-glass-shadow) !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-scheme] :is(.app-dock .app-nav, .app-fab, #view-session .composer, #view-session #back,
+    #view-session .subs-hdr-btn, .toast, .sheet, .att-menu) {
+    background: var(--lq-cell) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ---- floating tab capsule ---- */
+html[data-scheme] .app-dock {
+  left: 16px;
+  right: 16px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+html[data-scheme] .app-dock .app-nav {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 5px;
+  border-radius: 999px;
+  gap: 2px;
+}
+html[data-scheme] .app-dock .app-nav-item,
+html[data-scheme] .app-dock .app-nav-item:not(.on) {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 52px;
+  gap: 2px;
+  padding: 4px 0;
+  border-radius: 999px;
+  color: var(--lq-label);
+  font: 600 11px/13px var(--lq-font);
+  transition: background-color 0.35s var(--lq-ease), color 0.2s;
+}
+html[data-scheme] .app-dock .app-nav-icon {
+  width: auto !important;
+  height: 26px !important;
+  background: none !important;
+}
+html[data-scheme] .app-dock .app-nav-icon svg { width: 23px; height: 23px; }
+html[data-scheme] .app-dock .app-nav-item.on {
+  background: var(--lq-lens);
+  color: var(--lq-tint-text);
+}
+html[data-scheme] .app-dock .app-nav-item.on .app-nav-icon { color: var(--lq-tint-text) !important; }
+
+/* New chat / Add helper: a glass circle in the top trailing toolbar, not a floating action button. */
+html[data-scheme] .app-fab {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: auto;
+  width: 44px;
+  height: 44px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--lq-label);
+  justify-content: center;
+  pointer-events: auto;
+}
+html[data-scheme] .app-fab span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+html[data-scheme] .app-fab svg { width: 20px; height: 20px; }
+html[data-scheme] .app-fab:active { transform: scale(0.94); }
+html[data-scheme] .view:has(.app-fab) :is(.sx-head, .oc-head, .us-head, .set-head, .pr-head) {
+  padding-right: calc(72px + env(safe-area-inset-right)) !important;
+}
+
+/* ---- large titles ---- */
+html[data-scheme] :is(#view-list .sx-h1, #view-usage .us-title, #view-settings .set-head:not(.set-head-page) .set-title,
+  #view-pulls .pr-title, #view-orchestra .oc-h1) {
+  font: 700 34px/41px var(--lq-font) !important;
+  letter-spacing: 0.01em;
+  color: var(--lq-label);
+}
+html[data-scheme] :is(.sx-head, .oc-head, .us-head, .set-head, .pr-head) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* ---- search field and segmented control (content layer, not glass) ---- */
+html[data-scheme] :is(#view-list .sx-search, #view-settings .set-searchbox) {
+  height: 36px;
+  border-radius: 10px;
+  background: var(--lq-fill) !important;
+  border: 0 !important;
+}
+html[data-scheme] #view-list .sx-input { font: 400 17px/22px var(--lq-font); }
+html[data-scheme] #view-list .sx-tabs {
+  margin: 10px calc(16px + env(safe-area-inset-right)) 4px calc(16px + env(safe-area-inset-left));
+}
+html[data-scheme] :is(#view-list .sx-tabs, .us-seg, .pair-seg) {
+  display: flex;
+  gap: 0;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--lq-fill);
+}
+html[data-scheme] :is(#view-list .sx-tab, .us-seg-btn, .pair-seg-btn) {
+  flex: 1 1 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--lq-label);
+  font: 500 13px/18px var(--lq-font);
+  text-align: center;
+  justify-content: center;
+  transition: background-color 0.3s var(--lq-ease);
+}
+html[data-scheme] :is(#view-list .sx-tab.on, .us-seg-btn.on, .pair-seg-btn.on) {
+  background: var(--lq-cell-2);
+  color: var(--lq-label);
+  font-weight: 600;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+html[data-scheme="light"] :is(#view-list .sx-tab.on, .us-seg-btn.on, .pair-seg-btn.on) { background: #fff; }
+
+/* ---- inset grouped lists ---- */
+html[data-scheme] :is(#view-list .sx-sec, #view-settings .set-caps, #view-orchestra .oc-sec-cap) {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font: 400 13px/18px var(--lq-font) !important;
+  color: var(--lq-label-2) !important;
+}
+html[data-scheme] #view-list .sx-cap { text-transform: none; letter-spacing: 0; font: inherit; }
+html[data-scheme] #view-list .sx-count {
+  background: none;
+  color: var(--lq-label-3);
+  font: 400 13px/18px var(--lq-font);
+  padding: 0;
+}
+html[data-scheme] :is(#view-list .sx-card, #view-settings .set-card, .us-card, .oc-role-card, .oc-team-card,
+  .oc-helper-box) {
+  background: var(--lq-cell) !important;
+  border: 0 !important;
+  border-radius: 22px !important;
+  box-shadow: none !important;
+}
+html[data-scheme] #view-list .sx-row {
+  min-height: 64px;
+  padding: 10px 16px;
+  gap: 12px;
+}
+html[data-scheme] #view-list .sx-row:active { background: var(--lq-cell-2); }
+html[data-scheme] #view-list .sx-card li + li .sx-row::before,
+html[data-scheme] #view-list .sx-card li + li::before { background: var(--lq-sep); }
+html[data-scheme] #view-list .sx-title { font: 600 17px/22px var(--lq-font); color: var(--lq-label); }
+html[data-scheme] #view-list .sx-sub { font: 400 15px/20px var(--lq-font); color: var(--lq-label-2); }
+html[data-scheme] #view-list .sx-when {
+  font: 400 15px/20px var(--lq-font);
+  color: var(--lq-label-3);
+  font-variant-numeric: tabular-nums;
+}
+/* Status is text with a small dot, never a coloured chip. */
+html[data-scheme] #view-list .sx-pill {
+  padding: 0;
+  background: none !important;
+  border: 0;
+  font: 400 13px/18px var(--lq-font);
+  color: var(--lq-label-2);
+}
+html[data-scheme] #view-list .sx-pill.is-run { color: var(--lq-tint-text); }
+html[data-scheme] #view-list .sx-pill.is-warn { color: var(--lq-orange); }
+html[data-scheme] #view-list .sx-pill.is-run .sx-pdot { background: var(--acc); animation: lq-pulse 1.6s ease-in-out infinite; }
+html[data-scheme] #view-list .sx-pill.is-warn .sx-pdot { background: var(--lq-orange); }
+html[data-scheme] #view-list .sx-unread-dot { background: var(--acc); }
+@keyframes lq-pulse {
+  50% { opacity: 0.35; }
+}
+
+/* ---- chat ---- */
+html[data-scheme] #view-session .session-bar {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-scheme] #view-session :is(#back, .subs-hdr-btn) {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 50%;
+  color: var(--lq-label);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+html[data-scheme] #view-session .title-wrap { text-align: center; }
+html[data-scheme] #view-session .title-wrap .sub { justify-content: center; }
+html[data-scheme] #view-session #s-title { font: 600 17px/22px var(--lq-font); }
+html[data-scheme] #view-session .title-wrap .sub { font: 400 12px/16px var(--lq-font); color: var(--lq-label-2); }
+html[data-scheme] #view-session .user .bubble {
+  background: var(--lq-cell-2);
+  color: var(--lq-label);
+  border: 0;
+  border-radius: 20px;
+  font: 400 17px/22px var(--lq-font);
+}
+html[data-scheme] #view-session .msg-body { font: 400 17px/24px var(--lq-font); color: var(--lq-label); }
+html[data-scheme] #view-session .tool {
+  background: var(--lq-cell);
+  border: 0;
+  border-radius: 14px;
+}
+html[data-scheme] #view-session .tool :is(code, .t-title, summary) { font-family: var(--lq-mono); font-size: 13px; }
+html[data-scheme] #view-session .t-status {
+  background: none !important;
+  border: 0;
+  padding: 0;
+  font: 400 12px/16px var(--lq-font);
+  color: var(--lq-label-3);
+}
+html[data-scheme] #view-session .tool[data-status='inProgress'] .t-status,
+html[data-scheme] #view-session .tool[data-status='pending'] .t-status { color: var(--lq-tint-text); }
+html[data-scheme] #view-session .tool[data-status='failed'] .t-status { color: var(--lq-red); }
+html[data-scheme] #view-session .perm {
+  background: var(--lq-cell) !important;
+  border: 0 !important;
+  border-radius: 22px;
+}
+html[data-scheme] #view-session .perm :is(button, .btn) {
+  min-height: 44px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--lq-cell-2);
+  color: var(--lq-label);
+  font: 600 15px/20px var(--lq-font);
+}
+html[data-scheme] #view-session .perm :is(button, .btn):first-of-type {
+  background: var(--acc);
+  color: var(--acc-fg);
+}
+html[data-scheme] #view-session .perm :is(button, .btn)[data-kind^='reject'] { color: var(--lq-red); }
+html[data-scheme] #view-session .working {
+  background: none;
+  border: 0;
+  color: var(--lq-label-2);
+  font: 400 13px/18px var(--lq-font);
+}
+
+/* Composer: the one glass capsule at the bottom of a chat. */
+html[data-scheme] #view-session .composer-area {
+  background: transparent;
+  border: 0;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+html[data-scheme] #view-session .composer {
+  border-radius: 26px;
+  padding: 6px 6px 6px 8px;
+}
+html[data-scheme] #view-session .composer textarea {
+  background: transparent;
+  color: var(--lq-label);
+  font: 400 17px/22px var(--lq-font);
+}
+html[data-scheme] #view-session .composer .send {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--acc-fg);
+}
+html[data-scheme] #view-session .composer .stop {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--lq-red);
+  color: #fff;
+}
+html[data-scheme] #view-session .model-chip {
+  background: var(--lq-fill);
+  border: 0;
+  border-radius: 999px;
+  color: var(--lq-label);
+}
+
+/* ---- settings, usage, orchestra rows ---- */
+html[data-scheme] #view-settings .set-row { min-height: 52px; }
+html[data-scheme] #view-settings .set-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+html[data-scheme] #view-settings .set-row :is(.set-label, strong, b) { font: 400 17px/22px var(--lq-font); }
+html[data-scheme] :is(.us-meter-fill) { background: var(--lq-label); }
+
+/* ---- motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-scheme] * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---- every view sits on the grouped canvas ---- */
+html[data-scheme] .view,
+html[data-scheme] :is(#view-usage, #view-settings, #view-orchestra, #view-pulls, #view-list) {
+  background: var(--lq-canvas) !important;
+}
+html[data-scheme] #view-session .subs-hdr-btn { border-radius: 50% !important; }

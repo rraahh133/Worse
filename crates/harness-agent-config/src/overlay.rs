@@ -111,6 +111,19 @@ pub async fn acp_servers(
         .collect())
 }
 
+/// Every overlay entry (disabled ones and those limited to other agents included, built-in names skipped).
+///
+/// # Errors
+///
+/// Unreadable or invalid `mcp.json`.
+pub async fn entries(data_dir: &Path) -> Result<Vec<McpServer>> {
+    let servers = list_json(&data_dir.join(OVERLAY_FILE), Dialect::Overlay).await?;
+    Ok(servers
+        .into_iter()
+        .filter(|s| !is_builtin(&s.name))
+        .collect())
+}
+
 /// Enabled overlay servers for `agent_id` (built-in names skipped), as parsed entries.
 ///
 /// # Errors

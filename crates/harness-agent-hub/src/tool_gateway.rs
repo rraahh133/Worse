@@ -4,10 +4,15 @@
 //! on disk, so `find_tools` starts a server only the first time it is seen (or after its command changed).
 //!
 //! The gateway reads `mcp.json` itself (`HARNESS_HOME`, `HARNESS_GATEWAY_AGENT`), so no server env or key
-//! passes through the agent's `session/new`.
+//! passes through the agent's `session/new`. It also carries the MCP setup tools (`admin.rs`: list, templates,
+//! add, remove, enable, reload), and re-reads `mcp.json` when it changes, so no restart is needed.
 
+mod admin;
 mod cache;
+mod templates;
 mod upstream;
+
+pub use admin::load_servers;
 
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -31,27 +36,44 @@ pub struct Gateway {
     live: HashMap<String, Upstream>,
     failed: HashMap<String, String>,
     cache: ToolCache,
+    source: Option<admin::Source>,
+}
+
+/// Servers the gateway can front: stdio entries with a command and http entries with a url.
+fn fronted(s: &McpServer) -> bool {
+    let filled = |v: Option<&str>| v.is_some_and(|c| !c.trim().is_empty());
+    match s.transport {
+        McpTransport::Stdio => filled(s.command.as_deref()),
+        McpTransport::Http => filled(s.url.as_deref()),
+        McpTransport::Sse => false,
+    }
 }
 
 impl Gateway {
     /// Fronts `servers` (stdio entries with a command and http entries with a url; others are ignored).
     #[must_use]
     pub fn new(servers: Vec<McpServer>) -> Self {
-        let filled = |v: Option<&str>| v.is_some_and(|c| !c.trim().is_empty());
-        let servers = servers
-            .into_iter()
-            .filter(|s| match s.transport {
-                McpTransport::Stdio => filled(s.command.as_deref()),
-                McpTransport::Http => filled(s.url.as_deref()),
-                McpTransport::Sse => false,
-            })
-            .collect();
         Self {
-            servers,
+            servers: servers.into_iter().filter(fronted).collect(),
             live: HashMap::new(),
             failed: HashMap::new(),
             cache: ToolCache::empty(),
+            source: None,
         }
+    }
+
+    /// Fronts the servers of `agent` in `<home>/mcp.json` (plus connectors) and can reload them; an invalid
+    /// `mcp.json` leaves it empty, with the error shown by `mcp_servers`.
+    #[must_use]
+    pub fn from_home(home: &Path, agent: &str) -> Self {
+        let mut source = admin::Source::new(home, agent);
+        let servers = load_servers(home, agent).unwrap_or_else(|error| {
+            source.error = Some(error);
+            Vec::new()
+        });
+        let mut gateway = Self::new(servers).with_cache(home);
+        gateway.source = Some(source);
+        gateway
     }
 
     /// Reads and keeps the tool lists of `<home>/cache/mcp-tools.json`.
@@ -198,8 +220,12 @@ impl Gateway {
     }
 
     fn definitions(&self) -> Value {
-        let servers = self.names().join(", ");
-        json!([
+        let servers = if self.servers.is_empty() {
+            "none yet: add one with mcp_add".to_owned()
+        } else {
+            self.names().join(", ")
+        };
+        let mut tools = json!([
             {
                 "name": "find_tools",
                 "description": format!("Search the tools of the user's other MCP servers ({servers}). Returns matching tools with their input schema; then run one with call_tool."),
@@ -220,7 +246,13 @@ impl Gateway {
                 }, "required": ["server", "tool"]},
                 "_meta": {"antigravity/alwaysLoad": true}
             }
-        ])
+        ]);
+        if self.source.is_some() {
+            if let Some(list) = tools.as_array_mut() {
+                list.extend(admin::definitions());
+            }
+        }
+        tools
     }
 
     /// Answer to one JSON-RPC request; `None` for notifications.
@@ -236,18 +268,28 @@ impl Gateway {
                 "protocolVersion": params.get("protocolVersion").cloned().unwrap_or_else(|| json!("2025-06-18")),
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": harness_agent_config::overlay::GATEWAY_SERVER, "version": env!("CARGO_PKG_VERSION")},
-                "instructions": format!("Tools of the user's MCP servers {} are reached through this server: call find_tools with what you need, then call_tool.", self.names().join(", "))
+                "instructions": format!("Tools of the user's MCP servers {} are reached through this server: call find_tools with what you need, then call_tool. To add, change, remove or reload MCP servers use mcp_templates, mcp_add, mcp_remove, mcp_enable and mcp_reload instead of editing mcp.json; they take effect at once, without restarting Harness.", self.names().join(", "))
             })),
             "ping" => Ok(json!({})),
             "tools/list" => Ok(json!({"tools": self.definitions()})),
             "tools/call" => {
                 let args = params.get("arguments").cloned().unwrap_or(Value::Null);
-                Ok(match params.get("name").and_then(Value::as_str) {
+                let name = params.get("name").and_then(Value::as_str);
+                if matches!(name, Some("find_tools" | "call_tool")) {
+                    self.refresh_if_changed();
+                }
+                Ok(match name {
                     Some("find_tools") => text_result(&self.find(&args).to_string(), false),
                     Some("call_tool") => match self.call(&args) {
                         Ok(result) => result,
                         Err(error) => text_result(&error, true),
                     },
+                    Some(tool) if self.source.is_some() && admin::TOOLS.contains(&tool) => {
+                        match self.admin(tool, &args) {
+                            Ok(result) => text_result(&result.to_string(), false),
+                            Err(error) => text_result(&error, true),
+                        }
+                    }
                     other => text_result(&format!("unknown tool {other:?}"), true),
                 })
             }

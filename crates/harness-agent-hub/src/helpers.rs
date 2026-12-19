@@ -241,41 +241,8 @@ pub fn run_tool_gateway() -> ExitCode {
         },
     };
     let agent = std::env::var("HARNESS_GATEWAY_AGENT").unwrap_or_default();
-    let servers = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|e| e.to_string())
-        .and_then(|rt| {
-            rt.block_on(harness_agent_config::overlay::servers(&home, &agent))
-                .map_err(|e| e.to_string())
-        });
-    let servers = match servers {
-        Ok(mut servers) => {
-            // 连接器也经网关提供给 agy/API 提供商；本进程就是 Harness 可执行文件。
-            if let Ok(exe) = std::env::current_exe() {
-                let launch = HelperLaunch::SelfExe { program: exe };
-                let args = launch.args(Helper::Connector);
-                let connectors = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map(|rt| {
-                        rt.block_on(harness_connectors::servers(
-                            &home,
-                            launch.program(Helper::Connector),
-                            &args,
-                        ))
-                    })
-                    .unwrap_or_default();
-                servers.extend(connectors);
-            }
-            servers
-        }
-        Err(error) => {
-            eprintln!("harness tool-gateway: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
-    let mut gateway = crate::tool_gateway::Gateway::new(servers).with_cache(&home);
+    // 连接器也经网关提供给 agy/API 提供商；mcp.json 无效时网关照常启动，好让 agent 用 mcp_* 工具修复。
+    let mut gateway = crate::tool_gateway::Gateway::from_home(&home, &agent);
     match gateway.serve(BufReader::new(io::stdin().lock()), io::stdout().lock()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

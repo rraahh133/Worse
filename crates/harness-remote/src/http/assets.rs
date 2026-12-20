@@ -190,6 +190,16 @@ const ASSETS: &[Asset] = &[
         body: include_bytes!("../assets/newchat_sheet.js"),
     },
     Asset {
+        name: "wallpaper.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/wallpaper.js"),
+    },
+    Asset {
+        name: "wallpaper.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../assets/wallpaper.css"),
+    },
+    Asset {
         name: "media.css",
         content_type: "text/css; charset=utf-8",
         body: include_bytes!("../assets/media.css"),

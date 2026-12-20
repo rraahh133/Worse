@@ -2,6 +2,7 @@
 // theme.js owns the stored pref and applies it.
 
 import { thinkingSection } from '/assets/thinking.js';
+import { wallpaperSection } from '/assets/wallpaper.js';
 
 const MODES = [
   { id: 'system', label: 'System' },
@@ -98,6 +99,7 @@ export function appearanceBody(api) {
     }
     themeSec.appendChild(grid);
     wrap.appendChild(themeSec);
+    wrap.appendChild(wallpaperSection(api));
     wrap.appendChild(thinkingSection(api));
     wrap.appendChild(api.el('p', 'set-note', 'Saved on this phone only. The desktop keeps its own theme.'));
   };

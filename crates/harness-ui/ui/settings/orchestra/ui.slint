@@ -1,5 +1,6 @@
 import { OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn, OrchTeamNode, OrchDiagramNode, OrchDiagramEdge } from "./types.slint";
 import { Theme } from "../../theme/tokens.slint";
+import { SelectOption } from "../parts_select.slint";
 
 export global OrchestraUi {
     // Legacy graph/model properties kept intact for all existing capabilities.
@@ -58,6 +59,11 @@ export global OrchestraUi {
     in-out property <string> sheet-instructions;
     in property <bool> sheet-confirm-remove: false;
     in property <[OrchAgent]> sheet-agent-options;
+    // Per-helper model: the sheet agent's models, the picked one ("" = agent default) and its label.
+    in property <[SelectOption]> sheet-models;
+    in property <string> sheet-model;
+    in property <string> sheet-model-label;
+    callback sheet-set-model(string);
 
     // Existing callbacks (kept wired).
     callback select(string);

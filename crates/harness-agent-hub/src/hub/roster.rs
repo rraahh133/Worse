@@ -197,3 +197,65 @@ impl HubCtx {
         self.events.emit(None, EventKind::AgentsChanged);
     }
 }
+
+impl HubCtx {
+    /// Re-fetches `/models` from an API provider and updates the cache; non-API agents only probe when empty.
+    pub(crate) async fn refresh_advertised(&self, agent: &AgentId) -> bool {
+        let Some(spec) = self.specs.get(agent) else {
+            return false;
+        };
+        if !spec
+            .args
+            .iter()
+            .any(|arg| arg == crate::helpers::FLAG_API_AGENT)
+        {
+            self.probe_advertised(agent).await;
+            return false;
+        }
+        if !matches!(
+            spec.probe(),
+            harness_core_api::Availability::Available { .. }
+        ) {
+            return false;
+        }
+        let _probing = self.probe_lock.lock().await;
+        let Ok(connection) = self.pool.acquire(agent, false).await else {
+            return false;
+        };
+        let result = connection
+            .call("_agent/refresh_models", serde_json::json!({}))
+            .await;
+        self.pool.release(agent, connection.generation()).await;
+        match result {
+            Ok(result) => {
+                self.record_advertised(agent, |a| a.merge_response(&result))
+                    .await
+            }
+            Err(error) => {
+                tracing::warn!(error = %error.info().message, %agent, "agent models refresh failed");
+                false
+            }
+        }
+    }
+
+    /// Modes, models and options `agent` advertised, without session preferences.
+    pub(crate) async fn options_view(
+        &self,
+        agent: AgentId,
+    ) -> harness_core_api::ApiResult<harness_core_api::AgentOptions> {
+        use crate::options;
+        if !self.specs.contains_key(&agent) {
+            return Err(harness_core_api::ApiError::NotFound(format!(
+                "agent {agent}"
+            )));
+        }
+        let advertised = self.advertised(&agent).await;
+        let defaults = self.live().config.agent_defaults.get(&agent).cloned();
+        let none = super::Prefs::default();
+        Ok(harness_core_api::AgentOptions {
+            modes: options::modes_view(agent.clone(), &advertised, &none, defaults.as_ref()),
+            models: options::models_view(agent.clone(), &advertised, &none, defaults.as_ref()),
+            config: options::config_view(agent, &advertised, &none, defaults.as_ref()),
+        })
+    }
+}

@@ -82,6 +82,7 @@ mod tests {
             x: 0.0,
             y: 0.0,
             instructions: String::new(),
+            model: String::new(),
         }
     }
 

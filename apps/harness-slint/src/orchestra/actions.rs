@@ -57,7 +57,15 @@ pub(super) fn install_v3_callbacks(ui: &OrchestraUi<'_>) {
         edit(false, |s| s.sheet.open_leader(&s.graph, &agents, true));
     });
     ui.on_sheet_pick_agent(|id| {
-        edit(false, |s| s.sheet.agent = id.to_string());
+        edit(false, |s| {
+            if s.sheet.agent != id.as_str() {
+                s.sheet.model.clear();
+            }
+            s.sheet.agent = id.to_string();
+        });
+    });
+    ui.on_sheet_set_model(|id| {
+        edit(false, |s| s.sheet.model = id.to_string());
     });
     ui.on_sheet_set_role(|role| {
         edit(false, |s| s.sheet.role = role);

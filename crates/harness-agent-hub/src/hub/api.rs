@@ -6,8 +6,8 @@ use super::{
     ForkSession, GroupColor, HarnessCore, Hub, ImportCandidate, ImportReport, ImportRequest,
     ImportScan, ListArchived, ListProjects, ListSessions, MemoryDoc, MemoryFileInfo, MemoryPlan,
     MemoryScope, MemoryWriteMode, MentionCandidate, MentionQuery, NewSchedule, PermissionRequestId,
-    PrefChange, Prefs, ProjectInfo, ProviderInfo, QuotaState, ResolvedItem, ResumableRun, Retry,
-    Rewind, RewindResult, ScheduleRun, ScheduledPrompt, SendAccepted, SendMessage, SessionCmd,
+    PrefChange, ProjectInfo, ProviderInfo, QuotaState, ResolvedItem, ResumableRun, Retry, Rewind,
+    RewindResult, ScheduleRun, ScheduledPrompt, SendAccepted, SendMessage, SessionCmd,
     SessionConfigOptions, SessionDetail, SessionGroup, SessionId, SessionModels, SessionModes,
     SessionSelection, SessionSummary, TurnDiff, TurnId, UpdateGroup, UpdateProvider,
     UpdateSchedule,
@@ -258,18 +258,26 @@ impl HarnessCore for Hub {
     fn agent_options(&self, agent: AgentId) -> BoxFuture<'_, ApiResult<AgentOptions>> {
         Box::pin(async move {
             self.check_open()?;
-            if !self.ctx.specs.contains_key(&agent) {
-                return Err(ApiError::NotFound(format!("agent {agent}")));
+            if self.ctx.specs.contains_key(&agent) {
+                self.ctx.probe_advertised(&agent).await;
             }
-            self.ctx.probe_advertised(&agent).await;
-            let advertised = self.ctx.advertised(&agent).await;
-            let defaults = self.ctx.live().config.agent_defaults.get(&agent).cloned();
-            let none = Prefs::default();
-            Ok(AgentOptions {
-                modes: options::modes_view(agent.clone(), &advertised, &none, defaults.as_ref()),
-                models: options::models_view(agent.clone(), &advertised, &none, defaults.as_ref()),
-                config: options::config_view(agent, &advertised, &none, defaults.as_ref()),
-            })
+            self.ctx.options_view(agent).await
+        })
+    }
+
+    fn refresh_agent_options(&self, agent: AgentId) -> BoxFuture<'_, ApiResult<AgentOptions>> {
+        Box::pin(async move {
+            self.check_open()?;
+            if self.ctx.refresh_advertised(&agent).await {
+                let sessions: Vec<SessionId> = self.actors.lock().await.keys().cloned().collect();
+                for sid in sessions {
+                    let kind = EventKind::SessionOptionsChanged {
+                        agent: agent.clone(),
+                    };
+                    self.ctx.events.emit(Some(&sid), kind);
+                }
+            }
+            self.ctx.options_view(agent).await
         })
     }
 

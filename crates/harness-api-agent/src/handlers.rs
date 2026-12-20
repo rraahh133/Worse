@@ -18,6 +18,7 @@ impl Agent {
             "_session/steering" => Ok(self.steer(params)),
             "session/set_mode" => self.set_mode(params).await,
             "session/set_model" => self.set_model(params).await,
+            "_agent/refresh_models" => Ok(json!({"models": self.models_advertisement("").await})),
             _ => Err(json!({"code": -32601, "message": format!("unknown method {method}")})),
         }
     }

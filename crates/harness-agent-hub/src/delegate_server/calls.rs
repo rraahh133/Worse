@@ -362,13 +362,19 @@ pub(super) async fn agents(hub: &Arc<Hub>, parent: &store::SessionRow) -> Value 
         team.iter()
             .filter_map(|node| {
                 let a = list.iter().find(|a| a.id == node.agent)?;
-                Some(json!({
-                    "id": a.id,
+                // 同一 agent 的多个 helper（各自的模型）用节点 id 区分，delegate 按这个 id 找到对应 helper。
+                let shared = team.iter().filter(|n| n.agent == node.agent).count() > 1;
+                let mut entry = json!({
+                    "id": if shared { node.id.as_str() } else { node.agent.as_str() },
                     "name": a.display_name,
                     "state": agent_state(a),
                     "role": node.role.label(),
                     "instructions": node.instructions.lines().next().unwrap_or_default(),
-                }))
+                });
+                if !node.model.is_empty() {
+                    entry["model"] = json!(node.model);
+                }
+                Some(entry)
             })
             .collect(),
     )

@@ -25,6 +25,25 @@ fn agent_models(w: &crate::ui::AppWindow) -> HashMap<String, String> {
     out
 }
 
+/// The models `agent` offers (from its Agents card) and the label of `model` among them.
+fn card_models(
+    w: &crate::ui::AppWindow,
+    agent: &str,
+    model: &str,
+) -> (slint::ModelRc<crate::ui::SelectOption>, String) {
+    let cards = w.global::<AgentsUi>().get_cards();
+    let models = (0..cards.row_count())
+        .filter_map(|i| cards.row_data(i))
+        .find(|card| card.id.as_str() == agent)
+        .map(|card| card.models)
+        .unwrap_or_default();
+    let label = (0..models.row_count())
+        .filter_map(|i| models.row_data(i))
+        .find(|o| o.id.as_str() == model)
+        .map_or_else(|| model.to_owned(), |o| o.label.to_string());
+    (models, label)
+}
+
 fn live_running_counts(w: &crate::ui::AppWindow) -> HashMap<String, i32> {
     let mut out: HashMap<String, i32> = HashMap::new();
     let fleet = w.global::<ChatUi>().get_fleet();
@@ -315,6 +334,14 @@ pub(super) fn render() {
             name_of(&s.sheet.agent)
         }));
         ui.set_sheet_agent_model(sv(models.get(&s.sheet.agent).map_or("", String::as_str)));
+        let (sheet_models, sheet_model_label) = card_models(&w, &s.sheet.agent, &s.sheet.model);
+        ui.set_sheet_models(sheet_models);
+        ui.set_sheet_model(sv(&s.sheet.model));
+        ui.set_sheet_model_label(sv(if s.sheet.model.is_empty() {
+            ""
+        } else {
+            &sheet_model_label
+        }));
         ui.set_sheet_role(s.sheet.role);
         if ui.get_sheet_instructions().as_str() != s.sheet.instructions {
             ui.set_sheet_instructions(sv(&s.sheet.instructions));

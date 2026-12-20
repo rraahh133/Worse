@@ -288,6 +288,7 @@ pub(super) fn wire(window: &crate::ui::AppWindow) {
     dock.on_queue_move(|id, delta| with_state(|s| s.queue_move(&id, delta)));
     dock.on_steer(|| with_state(UiState::steer));
     dock.on_pick_option(|which, id| with_state(|s| s.pick_option(&which, &id)));
+    dock.on_refresh_models(|| with_state(|s| s.refresh_models()));
     let weak = window.as_weak();
     dock.on_filter_models(move |query| {
         use slint::Model as _;

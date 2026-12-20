@@ -28,6 +28,8 @@ pub(super) async fn delegate(
         .filter(|a| !a.is_empty())
         .map(AgentId::new);
     let mut role_line = String::new();
+    // Model the Orchestra helper is set to run with ("" = the agent's default).
+    let mut helper_model = String::new();
     let team = team(hub, parent).await;
     // No agent named: the decision model picks one (and a model), when one is set. Its pick is checked like
     // a named agent below; without a pick the rules decide as before.
@@ -58,9 +60,11 @@ pub(super) async fn delegate(
         }
     }
     if let Some(team) = team {
+        // 修复：同一个 agent 可以在团队里出现多次（每个用不同模型）；先按节点 id（如 "cleve#2"）匹配，再按 agent。
         let node = if let Some(id) = &agent {
             team.iter()
-                .find(|n| &n.agent == id)
+                .find(|n| n.id == id.as_str())
+                .or_else(|| team.iter().find(|n| &n.agent == id))
                 .ok_or_else(|| format!("{id} is not in the Orchestra team; use list_agents"))?
         } else {
             let list = hub.list_agents().await.unwrap_or_default();
@@ -75,6 +79,7 @@ pub(super) async fn delegate(
                 )?
         };
         agent = Some(node.agent.clone());
+        helper_model.clone_from(&node.model);
         role_line = format!("[Harness Orchestra] Your role: {}.", node.role.label());
         if !node.instructions.trim().is_empty() {
             role_line = format!("{role_line}\n{}", node.instructions.trim());
@@ -123,7 +128,11 @@ pub(super) async fn delegate(
             if let Err(error) = hub.set_machine(summary.id.clone(), true).await {
                 tracing::warn!(session = %summary.id, %error, "subagent machine mode not applied");
             }
-            if let Some(model) = routed.as_ref().and_then(|choice| choice.model.clone()) {
+            // The helper's own model (set in Orchestra) wins over the decision model's pick.
+            let model = Some(helper_model.clone())
+                .filter(|m| !m.is_empty())
+                .or_else(|| routed.as_ref().and_then(|choice| choice.model.clone()));
+            if let Some(model) = model {
                 if let Err(error) = hub.set_model(summary.id.clone(), model).await {
                     tracing::warn!(session = %summary.id, %error, "the routed model was not applied");
                 }

@@ -51,6 +51,7 @@ export global DockUi {
     in property <[OptionRow]> models-shown;
     in-out property <string> model-query;
     callback filter-models(string);
+    callback refresh-models();
     // Footer width level (UI-local, computed by PickerBar from measured widths): "full" = three buttons,
     // "medium" = Model + options button (Mode, Effort in the popup), "compact" = options button only.
     in-out property <string> picker-layout: "full";

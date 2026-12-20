@@ -152,6 +152,7 @@ fn install_graph_callbacks(ui: &OrchestraUi<'_>) {
                 x: x + offset,
                 y: y + offset,
                 instructions: String::new(),
+                model: String::new(),
             });
             s.selected = id;
         });

@@ -21,6 +21,9 @@ export component PickerButton inherits HorizontalLayout {
         enabled: !DockUi.options-locked && !DockUi.options-pending;
         clicked => {
             DockUi.anchor-x = root.absolute-position.x;
+            if root.which == "model" && DockUi.picker-open != "model" {
+                DockUi.refresh-models();
+            }
             if root.which == "model" && DockUi.model-query != "" {
                 DockUi.model-query = "";
                 DockUi.filter-models("");
@@ -45,6 +48,9 @@ export component OptionsButton inherits Rectangle {
         active: DockUi.picker-open == "options" || (tip-ta.has-hover && root.enabled);
         clicked => {
             DockUi.anchor-x = root.absolute-position.x;
+            if DockUi.picker-open != "options" && (DockUi.picker-layout == "compact" || DockUi.picker-layout == "tiny") {
+                DockUi.refresh-models();
+            }
             DockUi.picker-open = DockUi.picker-open == "options" ? "" : "options";
         }
     }
@@ -68,6 +74,9 @@ export component OptionsButton inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             if root.enabled {
+                if DockUi.picker-open != "options" && (DockUi.picker-layout == "compact" || DockUi.picker-layout == "tiny") {
+                    DockUi.refresh-models();
+                }
                 DockUi.picker-open = DockUi.picker-open == "options" ? "" : "options";
             }
         }

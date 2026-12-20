@@ -132,7 +132,7 @@ impl FakeCore {
                 self.persist_settings().await;
                 emit(&self.ev, Event::Settings(self.settings.clone()));
             }
-            Command::AgentOptions(agent) => {
+            Command::AgentOptions(agent) | Command::RefreshAgentOptions(agent) => {
                 emit(&self.ev, super::super::prefs::fake_agent_options(agent));
             }
             Command::AgentsOverview => self.emit_overview(),

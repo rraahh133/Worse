@@ -190,7 +190,12 @@ export component PickerMenu inherits HorizontalLayout {
                 accessible-role: button;
                 accessible-label: @tr("Back");
                 accessible-action-default => {
-                    DockUi.picker-open = DockUi.models.length > 0 ? "model" : "";
+                    if DockUi.models.length > 0 {
+                        DockUi.refresh-models();
+                        DockUi.picker-open = "model";
+                    } else {
+                        DockUi.picker-open = "";
+                    }
                 }
                 Icon {
                     source: Icons.chevron-left;
@@ -200,7 +205,12 @@ export component PickerMenu inherits HorizontalLayout {
                 back-ta := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
-                        DockUi.picker-open = DockUi.models.length > 0 ? "model" : "";
+                        if DockUi.models.length > 0 {
+                            DockUi.refresh-models();
+                            DockUi.picker-open = "model";
+                        } else {
+                            DockUi.picker-open = "";
+                        }
                     }
                 }
             }

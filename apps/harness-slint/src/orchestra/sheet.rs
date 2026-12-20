@@ -12,6 +12,8 @@ pub struct SheetState {
     pub agent: String,
     pub role: i32,
     pub instructions: String,
+    /// Model override of the helper; empty = the agent's default.
+    pub model: String,
     pub confirm_remove: bool,
 }
 
@@ -70,6 +72,7 @@ impl SheetState {
         self.agent = picked.map(|a| a.0.clone()).unwrap_or_default();
         self.role = if role == 2 || role == 3 { role } else { 1 };
         prefill_instructions.clone_into(&mut self.instructions);
+        self.model.clear();
         self.confirm_remove = false;
     }
 
@@ -91,6 +94,7 @@ impl SheetState {
         node.agent.as_str().clone_into(&mut self.agent);
         self.role = role_int(node.role);
         self.instructions.clone_from(&node.instructions);
+        self.model.clone_from(&node.model);
         self.confirm_remove = false;
     }
 
@@ -125,6 +129,7 @@ impl SheetState {
         self.agent = picked;
         self.role = 0;
         self.instructions.clear();
+        self.model.clear();
         self.confirm_remove = false;
     }
 
@@ -146,6 +151,10 @@ impl SheetState {
                         node.role = role_of(self.role);
                     }
                     self.instructions.trim().clone_into(&mut node.instructions);
+                    // 修复：子代理以前只能用 agent 的默认模型；现在每个 helper 可单独选模型。
+                    if node.role != OrchestraRole::Orchestrator {
+                        node.model.clone_from(&self.model);
+                    }
                     *selected = node.id.clone();
                     true
                 } else {
@@ -172,6 +181,7 @@ impl SheetState {
                         x: 40.0,
                         y: 40.0,
                         instructions: String::new(),
+                        model: String::new(),
                     });
                     selected.clone_from(&self.agent);
                 }
@@ -195,6 +205,7 @@ impl SheetState {
                             x: 40.0,
                             y: 40.0,
                             instructions: String::new(),
+                            model: String::new(),
                         });
                         parent.clone_from(&first_lead.0);
                     }
@@ -209,6 +220,7 @@ impl SheetState {
                     x: 260.0,
                     y: 40.0,
                     instructions: self.instructions.trim().to_owned(),
+                    model: self.model.clone(),
                 });
                 if !parent.is_empty() && parent != node_id {
                     let exists = graph.edges.iter().any(|e| {
@@ -277,6 +289,7 @@ fn apply_change_leader(graph: &mut Orchestra, new_agent: &str, selected: &mut St
                 x: 40.0,
                 y: 40.0,
                 instructions: String::new(),
+                model: String::new(),
             },
         );
         new_agent.to_owned()
@@ -337,6 +350,7 @@ mod tests {
                     x: 0.0,
                     y: 0.0,
                     instructions: String::new(),
+                    model: String::new(),
                 },
                 OrchestraNode {
                     id: "codex".into(),
@@ -345,6 +359,7 @@ mod tests {
                     x: 0.0,
                     y: 0.0,
                     instructions: "Review".into(),
+                    model: String::new(),
                 },
             ],
             edges: vec![OrchestraEdge {

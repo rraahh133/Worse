@@ -43,19 +43,7 @@ pub(crate) fn parse_list(body: &Value) -> Vec<String> {
 }
 
 impl Agent {
-    /// Every model the endpoint lists, the configured one first. Asked once per process; a failed listing
-    /// leaves only the configured model.
-    pub(crate) async fn models(&self) -> Vec<String> {
-        let listed = self
-            .model_list
-            .get_or_init(|| async {
-                if crate::hermes::is_gateway(self).await {
-                    // A gateway is one agent: its model field picks nothing.
-                    return Vec::new();
-                }
-                self.fetch_models().await
-            })
-            .await;
+    fn with_default(&self, listed: &[String]) -> Vec<String> {
         let default = self.provider.model.clone();
         let mut out = Vec::with_capacity(listed.len() + 1);
         if !default.is_empty() {
@@ -65,9 +53,33 @@ impl Agent {
         out
     }
 
-    async fn fetch_models(&self) -> Vec<String> {
+    /// Re-fetches `/models` from the provider so deleted/added models stay current; falls back to the last
+    /// known list if the request fails.
+    pub(crate) async fn refresh_models(&self) -> Vec<String> {
+        if crate::hermes::is_gateway(self).await {
+            // A gateway is one agent: its model field picks nothing.
+            *self.model_list.write().await = Some(Vec::new());
+            return self.with_default(&[]);
+        }
+        if let Some(listed) = self.fetch_models().await {
+            *self.model_list.write().await = Some(listed.clone());
+            return self.with_default(&listed);
+        }
+        let guard = self.model_list.read().await;
+        self.with_default(guard.as_deref().unwrap_or(&[]))
+    }
+
+    /// Every model the endpoint lists, the configured one first (uses cached list if already fetched).
+    pub(crate) async fn models(&self) -> Vec<String> {
+        if let Some(listed) = self.model_list.read().await.as_deref() {
+            return self.with_default(listed);
+        }
+        self.refresh_models().await
+    }
+
+    async fn fetch_models(&self) -> Option<Vec<String>> {
         if self.provider.base_url.is_empty() {
-            return Vec::new();
+            return Some(Vec::new());
         }
         let mut request = self
             .http
@@ -76,17 +88,15 @@ impl Agent {
         if !self.provider.api_key.is_empty() {
             request = request.bearer_auth(&self.provider.api_key);
         }
-        let Ok(response) = request.send().await else {
-            return Vec::new();
-        };
+        let response = request.send().await.ok()?;
         if !response.status().is_success() {
-            return Vec::new();
+            return None;
         }
         response
             .json::<Value>()
             .await
+            .ok()
             .map(|body| parse_list(&body))
-            .unwrap_or_default()
     }
 
     /// The model `session` runs on: its pick, else the provider's configured model.
@@ -115,7 +125,7 @@ impl Agent {
     /// ACP `models` advertisement for `session`.
     pub(crate) async fn models_advertisement(&self, session: &str) -> Value {
         let available: Vec<Value> = self
-            .models()
+            .refresh_models()
             .await
             .into_iter()
             .map(|m| json!({"modelId": m, "name": m}))

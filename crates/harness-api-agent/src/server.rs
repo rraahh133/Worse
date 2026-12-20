@@ -66,7 +66,7 @@ pub(super) async fn serve() -> std::process::ExitCode {
         system_mode: std::sync::atomic::AtomicU8::new(0),
         system_probe: tokio::sync::Mutex::new(()),
         gateway_mode: std::sync::atomic::AtomicU8::new(0),
-        model_list: tokio::sync::OnceCell::new(),
+        model_list: tokio::sync::RwLock::new(None),
         picked: Mutex::new(HashMap::new()),
     });
     let mut lines = BufReader::new(tokio::io::stdin()).lines();

@@ -55,19 +55,19 @@ export component Select inherits Rectangle {
     accessible-enabled: root.enabled;
     accessible-action-default => {
         if root.enabled {
-            popup.show();
+            root.open();
         }
     }
     accessible-action-expand => {
         if root.enabled {
-            popup.show();
+            root.open();
         }
     }
     fs := FocusScope {
         enabled: root.enabled;
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " " {
-                popup.show();
+                root.open();
                 return accept;
             }
             return reject;
@@ -110,15 +110,70 @@ export component Select inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: root.enabled ? pointer : default;
         clicked => {
-            popup.show();
+            root.open();
         }
+    }
+    // 修复：长列表（几十个模型）的弹出菜单没有高度上限，超出窗口且无法滚动；现在限高可滚动，并在选项多时提供搜索框。
+    property <bool> searchable: root.options.length > 8;
+    property <string> query;
+    property <string> ql: root.query.to-lowercase();
+    function open() {
+        root.query = "";
+        popup.show();
     }
     popup := PopupWindow {
         x: 0;
         y: root.height + 6px;
-        width: max(root.width, 220px);
+        width: max(root.width, root.searchable ? 280px : 220px);
+        close-policy: close-on-click-outside;
         MenuShell {
-            if root.reset-label != "": MenuItem {
+            if root.searchable: Rectangle {
+                height: 30px;
+                border-radius: 8px;
+                background: SetLook.input;
+                border-width: 1px;
+                border-color: q-in.has-focus ? SetLook.hairline-strong : SetLook.hairline;
+                Icon {
+                    x: 9px;
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.search;
+                    size: 13px;
+                    tint: SetLook.muted;
+                }
+                if q-in.text == "": Text {
+                    x: 30px;
+                    width: parent.width - 40px;
+                    text: @tr("Search {0} options", root.options.length);
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-sm;
+                    color: SetLook.muted;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                q-in := TextInput {
+                    x: 30px;
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width - 40px;
+                    height: 18px;
+                    text <=> root.query;
+                    single-line: true;
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-sm;
+                    color: SetLook.fg;
+                    accessible-label: @tr("Search options");
+                    init => {
+                        self.focus();
+                    }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape {
+                            popup.close();
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+            if root.reset-label != "" && root.query == "": MenuItem {
                 text: root.reset-label;
                 checked: root.current == "";
                 clicked => {
@@ -126,14 +181,24 @@ export component Select inherits Rectangle {
                     popup.close();
                 }
             }
-            if root.reset-label != "" && root.options.length > 0: Divider { }
-            for o in root.options: MenuItem {
-                text: o.label;
-                label: o.label;
-                checked: o.id == root.current;
-                clicked => {
-                    root.select(o.id);
-                    popup.close();
+            if root.reset-label != "" && root.query == "" && root.options.length > 0: Divider { }
+            if root.options.length > 0: Flickable {
+                height: min(opt-list.preferred-height, 320px);
+                content-height: opt-list.preferred-height;
+                opt-list := VerticalLayout {
+                    width: parent.width;
+                    for o in root.options: MenuItem {
+                        property <bool> hit: root.ql == "" || o.label.to-lowercase().replace-all(root.ql, "") != o.label.to-lowercase();
+                        height: self.hit ? 34px : 0px;
+                        visible: self.hit;
+                        text: o.label;
+                        label: o.label;
+                        checked: o.id == root.current;
+                        clicked => {
+                            root.select(o.id);
+                            popup.close();
+                        }
+                    }
                 }
             }
             if root.options.length == 0 && root.empty-text != "": HorizontalLayout {

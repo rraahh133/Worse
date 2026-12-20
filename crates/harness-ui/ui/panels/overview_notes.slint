@@ -11,7 +11,8 @@ export component NotesSection inherits VerticalLayout {
     spacing: 4px;
     head := SectionHeader {
         text: "Notes";
-        open: true;
+        // 修复：Notes 默认展开，很长的笔记把下面的区块挤走；现在和其他区块一样默认收起。
+        open: false;
         detail: PanelNotes.updated;
     }
     if head.open && !PanelNotes.has-session: Text {

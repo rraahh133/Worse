@@ -41,6 +41,9 @@ pub struct OrchestraNode {
     pub y: f32,
     #[serde(default)]
     pub instructions: String,
+    /// Model this helper runs with; empty = the agent's default model.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub model: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,6 +204,7 @@ mod tests {
             x: 0.0,
             y: 0.0,
             instructions: String::new(),
+            model: String::new(),
         }
     }
 

@@ -2,7 +2,7 @@
 import { Theme } from "../../theme/tokens.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Icons } from "../../components/controls.slint";
-import { TextArea } from "../parts.slint";
+import { TextArea, Select } from "../parts.slint";
 import { OrchestraUi } from "./ui.slint";
 import { OrLook, OrButton, OrIconButton } from "./look.slint";
 import { RoleRadioCard, SheetAgentPicker } from "./sheet_fields.slint";
@@ -89,8 +89,42 @@ export component OrchestraHelperSheet inherits Rectangle {
 
                     SheetAgentPicker { }
 
-                    // Read-only model row + "Change in Agents" link.
-                    if OrchestraUi.sheet-agent != "": Rectangle {
+                    // Helpers pick their own model; "" = the agent's default model.
+                    if !root.is-leader-mode && OrchestraUi.sheet-agent != "": VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: @tr("Model");
+                            font-family: OrLook.font;
+                            font-size: 13px + Theme.fs-delta;
+                            font-weight: 600;
+                            color: OrLook.on-surface-variant;
+                        }
+                        Select {
+                            height: 40px;
+                            label: @tr("Helper model");
+                            options: OrchestraUi.sheet-models;
+                            current: OrchestraUi.sheet-model;
+                            current-label: OrchestraUi.sheet-model-label;
+                            placeholder: OrchestraUi.sheet-agent-model != ""
+                                ? @tr("Agent default ({0})", OrchestraUi.sheet-agent-model)
+                                : @tr("Agent default");
+                            reset-label: OrchestraUi.sheet-agent-model != ""
+                                ? @tr("Agent default ({0})", OrchestraUi.sheet-agent-model)
+                                : @tr("Agent default");
+                            empty-text: @tr("{0} reports its models after it starts once.", OrchestraUi.sheet-agent-name);
+                            select(id) => { OrchestraUi.sheet-set-model(id); }
+                        }
+                        Text {
+                            text: @tr("Add the same agent several times with different models to get separate helpers.");
+                            font-family: OrLook.font;
+                            font-size: 13px + Theme.fs-delta;
+                            color: OrLook.on-surface-variant;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    // Leaders: read-only model row + "Change in Agents" link.
+                    if root.is-leader-mode && OrchestraUi.sheet-agent != "": Rectangle {
                         border-radius: 12px;
                         background: OrLook.surface-container;
                         HorizontalLayout {
@@ -220,7 +254,8 @@ export component OrchestraHelperSheet inherits Rectangle {
                                     spacing: 4px;
                                     Text {
                                         text: OrchestraUi.sheet-agent + " (" + OrchestraUi.role-tech-id(OrchestraUi.sheet-role)
-                                            + (OrchestraUi.sheet-agent-model != "" ? " · " + OrchestraUi.sheet-agent-model : "") + ")";
+                                            + (OrchestraUi.sheet-model != "" ? " · " + OrchestraUi.sheet-model-label
+                                                : OrchestraUi.sheet-agent-model != "" ? " · " + OrchestraUi.sheet-agent-model : "") + ")";
                                         font-family: OrLook.mono;
                                         font-size: 13px + Theme.fs-delta;
                                         font-weight: 600;

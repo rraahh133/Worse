@@ -78,7 +78,7 @@ pub use types::{
 };
 
 /// API version string; bumped (minor) on every additive change.
-pub const API_VERSION: &str = "0.36.0";
+pub const API_VERSION: &str = "0.38.0";
 
 /// Default body of the methods added in 0.4.0 and later.
 fn unsupported<T: Send + 'static>(name: &'static str) -> BoxFuture<'static, ApiResult<T>> {
@@ -254,6 +254,12 @@ pub trait HarnessCore: Send + Sync {
     fn agent_options(&self, agent: AgentId) -> BoxFuture<'_, ApiResult<AgentOptions>> {
         let _ = agent;
         Box::pin(async { Err(ApiError::Internal("agent_options not supported".into())) })
+    }
+
+    /// Re-fetches advertised options (e.g. `/models` of API providers) from the agent and updates the cache.
+    /// Default: falls back to `agent_options`.
+    fn refresh_agent_options(&self, agent: AgentId) -> BoxFuture<'_, ApiResult<AgentOptions>> {
+        self.agent_options(agent)
     }
 
     /// Modes of the session's active agent (spec phase-9-parity.md §9.1.5). Default: unsupported.

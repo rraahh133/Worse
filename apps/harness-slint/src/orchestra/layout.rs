@@ -176,7 +176,11 @@ pub fn compute_layout(
             id: node.id.clone(),
             agent: node.agent.as_str().to_owned(),
             name,
-            model_label: models.get(node.agent.as_str()).cloned().unwrap_or_default(),
+            model_label: if node.model.is_empty() {
+                models.get(node.agent.as_str()).cloned().unwrap_or_default()
+            } else {
+                node.model.clone()
+            },
             headline: headline_for(&node.instructions, node.role),
             instructions: node.instructions.clone(),
             role: role_int(node.role),

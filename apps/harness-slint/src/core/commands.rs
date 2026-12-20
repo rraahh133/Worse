@@ -128,6 +128,8 @@ pub enum Command {
     SetFallbackOrder(Vec<AgentId>),
     /// Requests the modes / models / efforts an agent advertised (answered by `Event::AgentOptions`, R7).
     AgentOptions(AgentId),
+    /// Re-fetches `/models` of an API provider and updates the cached advertisement.
+    RefreshAgentOptions(AgentId),
     /// Requests the Agents overview (answered by `Event::AgentsOverview`, phase-9-parity.md §9.1.5a).
     AgentsOverview,
     /// Runs the connection test of one agent in a separate process (never the pooled one). Answered by

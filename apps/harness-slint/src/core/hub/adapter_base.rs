@@ -190,6 +190,7 @@ impl Adapter {
                 self.refresh_settings().await;
             }
             command @ (Command::AgentOptions(_)
+            | Command::RefreshAgentOptions(_)
             | Command::AgentsOverview
             | Command::TestAgent(_)
             | Command::Accounts(_)
@@ -213,6 +214,14 @@ impl Adapter {
                     Ok(options) => emit(&ev, prefs::agent_options_event(agent, &options)),
                     Err(error) => emit(&ev, Event::Error(format!("agent options: {error}"))),
                 }
+            })),
+            Command::RefreshAgentOptions(agent) => drop(tokio::spawn(async move {
+                let id = api::AgentId::new(agent.clone());
+                let event = match core.refresh_agent_options(id).await {
+                    Ok(options) => prefs::agent_options_event(agent, &options),
+                    Err(error) => Event::Error(format!("refresh agent options: {error}")),
+                };
+                emit(&ev, event);
             })),
             Command::AgentsOverview => drop(tokio::spawn(async move {
                 emit_overview(&*core, &ev).await;

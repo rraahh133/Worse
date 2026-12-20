@@ -106,6 +106,13 @@ impl UiState {
         self.show_modes();
     }
 
+    /// Re-fetches `/models` of the current agent so deleted/added models stay current in the picker.
+    pub(crate) fn refresh_models(&self) {
+        if !self.sticky.is_empty() {
+            self.send(Command::RefreshAgentOptions(self.sticky.clone()));
+        }
+    }
+
     pub(crate) fn show_modes(&self) {
         let state = &self.dock_state;
         let modes = self.active.as_ref().map_or(

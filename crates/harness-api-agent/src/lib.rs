@@ -163,8 +163,8 @@ pub(crate) struct Agent {
     system_probe: tokio::sync::Mutex<()>,
     /// Whether the endpoint is a Hermes gateway: 0 = not asked yet, 1 = no, 2 = yes.
     pub(crate) gateway_mode: std::sync::atomic::AtomicU8,
-    /// Models the endpoint lists (`models.rs`), asked once.
-    model_list: tokio::sync::OnceCell<Vec<String>>,
+    /// Models the endpoint lists (`models.rs`), refreshed on demand and on new/loaded sessions.
+    model_list: tokio::sync::RwLock<Option<Vec<String>>>,
     /// Model picked per session (absent = the provider's configured model).
     picked: Mutex<HashMap<String, String>>,
 }

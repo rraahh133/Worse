@@ -29,6 +29,55 @@ html[data-scheme] :is(#view-list .sx-h1, #view-orchestra .oc-h1) { flex: 0 0 aut
 html[data-scheme] #view-list .sx-head-l { flex: 1 1 auto; min-width: 0; }
 html[data-scheme] #view-list .sx-host-pill { flex: 0 1 auto; min-width: 0; }
 html[data-scheme] #view-list .sx-pulls-btn { flex: 0 0 auto; }
+/* 修复：+ 按钮相对 .app-dock（左右各缩进 16px）定位，实际离屏幕右边 32px，与左侧 16px 标题不对称。 */
+html[data-scheme] .app-dock .app-fab { right: env(safe-area-inset-right); }
+
+/* 修复：Chats 顶栏难看——主机胶囊用等宽字体被截断，PR 按钮是方块而 + 是圆，两者不对齐。
+   改为：标题 + 两个同款玻璃圆按钮一行（与固定的 + 按钮中心对齐），主机状态放到标题下方一行小字。 */
+html[data-scheme] #view-list .sx-head {
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  padding-top: calc(10px + env(safe-area-inset-top)) !important;
+  padding-bottom: 10px !important;
+  padding-right: calc(70px + env(safe-area-inset-right)) !important;
+}
+html[data-scheme] #view-list .sx-head-l { display: contents; }
+html[data-scheme] #view-list .sx-h1 { order: 0; flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; align-items: center; }
+html[data-scheme] #view-list .sx-pulls-btn {
+  order: 1;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--lq-glass) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid var(--lq-rim) !important;
+  box-shadow: inset 0 1px 0 var(--lq-rim-top), var(--lq-glass-shadow) !important;
+  color: var(--lq-label);
+}
+html[data-scheme] #view-list .sx-pulls-btn svg { width: 20px; height: 20px; }
+html[data-scheme] #view-list .sx-host-pill {
+  order: 2;
+  flex: 1 0 100%;
+  max-width: none;
+  height: auto;
+  margin-right: calc(-54px - env(safe-area-inset-right));
+  padding: 0 0 0 2px;
+  gap: 7px;
+  border: 0;
+  background: none;
+  color: var(--lq-label-2);
+  font: 500 13px/18px var(--lq-font);
+  letter-spacing: 0;
+}
+html[data-scheme] #view-list .sx-conn-dot {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
+}
+html[data-scheme] #view-list .sx-conn-dot.is-off { box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent); }
 html[data-scheme] #view-orchestra .oc-diag-btn {
   flex: 0 1 auto;
   min-width: 0;

@@ -856,3 +856,75 @@
 #view-session .model-chip.research { box-shadow: inset 0 0 0 1px var(--accent); }
 #view-session .model-chip.research .chip-model::before { content: 'Research · '; color: var(--accent); }
 #view-session .sheet-link-value.on { color: var(--accent); }
+/* Agent reasoning (thinking.js) */
+.thought {
+  margin: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg3) 55%, transparent);
+  overflow: hidden;
+}
+.thought-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  list-style: none;
+  cursor: pointer;
+  font: 500 13px/1.3 var(--font);
+  color: var(--fg2);
+}
+.thought-head::-webkit-details-marker { display: none; }
+.thought-head::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.thought[open] > .thought-head::before { transform: rotate(45deg); }
+.thought-label { flex: 0 0 auto; color: var(--fg); }
+.thought.is-live .thought-label { color: var(--accent); }
+.thought-peek {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+.thought[open] .thought-peek { display: none; }
+.thought-body {
+  padding: 0 12px 11px 26px;
+  max-height: 45vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: 400 13px/1.5 var(--font);
+  color: var(--fg2);
+}
+.thought-live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 2px;
+  font: 500 13px/1.3 var(--font);
+  color: var(--accent);
+}
+.thought-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: thought-pulse 1.1s ease-in-out infinite;
+}
+@keyframes thought-pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thought-dot { animation: none; }
+}

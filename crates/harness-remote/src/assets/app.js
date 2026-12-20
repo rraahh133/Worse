@@ -64,6 +64,7 @@ import { initUsage, showUsage } from '/assets/usage.js';
 import { initPulls, showPulls } from '/assets/pulls.js';
 import { initOrchestra, showOrchestra } from '/assets/orchestra.js';
 import { initMedia, extractMediaPaths, mediaGalleryNode, clearMediaCache } from '/assets/media.js';
+import { thoughtNode, showThinking } from '/assets/thinking.js';
 import { initSubagents, openSubagents, updateSubagents, closeSubagents } from '/assets/subagents.js';
 import { agentGlyph } from '/assets/avatar.js';
 import { initWidgets, pushWidgets, widgetEvent } from '/assets/widgets.js';
@@ -724,16 +725,29 @@ function turnFromView(view) {
   turn.createdAt = view.createdAt || 0;
   turn.finishedAt = view.finishedAt || 0;
   for (const tool of view.toolCalls || []) turn.tools.set(tool.toolCallId, tool);
+  // 修复：手机端完全不显示 thinking，用户分不清 AI 是否在工作；按 textOffset 把推理块插回原位置。
+  const thoughts = (view.thoughts || []).filter((t) => t && t.text);
+  const utf8 = new TextEncoder();
+  let textBytes = 0;
+  const flushThoughts = (all) => {
+    while (thoughts.length && (all || (thoughts[0].textOffset || 0) <= textBytes)) {
+      turn.segments.push({ type: 'thought', text: thoughts.shift().text });
+    }
+  };
   if (Array.isArray(view.segments) && view.segments.length) {
     for (const seg of view.segments) {
+      flushThoughts(false);
+      if (seg.type === 'text') textBytes += utf8.encode(seg.text || '').length;
       if (seg.type === 'text') turn.segments.push({ type: 'text', text: seg.text || '' });
       else if (seg.type === 'tool') turn.segments.push({ type: 'tool', id: seg.toolCallId });
       else if (seg.type === 'steer') turn.segments.push({ type: 'steer', text: seg.text || '' });
     }
+    flushThoughts(true);
     for (const id of turn.tools.keys()) {
       if (!turn.segments.some((s) => s.type === 'tool' && s.id === id)) turn.segments.push({ type: 'tool', id });
     }
   } else {
+    flushThoughts(true);
     if (view.assistantText) turn.segments.push({ type: 'text', text: view.assistantText });
     for (const id of turn.tools.keys()) turn.segments.push({ type: 'tool', id });
   }
@@ -769,6 +783,11 @@ function markDirty(turn) {
     });
   }, wait);
 }
+
+// Settings → Appearance → "Show thinking" changed: repaint every turn.
+document.addEventListener('harness:thinking', () => {
+  for (const turn of state.turns.values()) markDirty(turn);
+});
 
 function stickToBottom(box) {
   box.scrollTop = box.scrollHeight;
@@ -974,8 +993,18 @@ function turnBlocks(turn) {
     allAgentText.push(text);
     blocks.push({ key: 'text' + count++, sig: text, make: () => agentBubble(text) });
   };
-  for (const seg of turn.segments) {
-    if (seg.type === 'text') {
+  const lastSeg = turn.segments[turn.segments.length - 1];
+  const shown = showThinking();
+  turn.segments.forEach((seg, idx) => {
+    if (seg.type === 'thought') {
+      flushText();
+      const live = BUSY.has(turn.status) && seg === lastSeg;
+      // 关闭显示时只在正在思考时留一行 “Thinking…”。
+      if (!shown && !live) return;
+      const key = turn.id + ':' + idx;
+      const text = seg.text;
+      blocks.push({ key: 'thought' + idx, sig: shown + '|' + live + '|' + text, make: () => thoughtNode(el, key, text, live) });
+    } else if (seg.type === 'text') {
       textBuf += seg.text;
     } else if (seg.type === 'tool') {
       flushText();
@@ -986,7 +1015,7 @@ function turnBlocks(turn) {
       const text = seg.text;
       blocks.push({ key: 'steer' + count++, sig: text, make: () => userBubble(text) });
     }
-  }
+  });
   flushText();
   const agentCombined = allAgentText.join('\n\n').trim();
   const wsPath = (state.summary && state.summary.workspacePath) || '';
@@ -2131,6 +2160,15 @@ function applySessionEvent(event) {
       const last = turn.segments[turn.segments.length - 1];
       if (last && last.type === 'text') last.text += k.text || '';
       else turn.segments.push({ type: 'text', text: k.text || '' });
+      markDirty(turn);
+      break;
+    }
+    case 'thoughtDelta': {
+      const turn = getTurn(k.turnId);
+      if (turn.status === 'queued') turn.status = 'running';
+      const last = turn.segments[turn.segments.length - 1];
+      if (last && last.type === 'thought') last.text += k.text || '';
+      else turn.segments.push({ type: 'thought', text: k.text || '' });
       markDirty(turn);
       break;
     }

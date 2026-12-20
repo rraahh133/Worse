@@ -1,6 +1,8 @@
 // Settings → Appearance on the phone: colour mode (System / Light / Dark) and theme. Local to this device;
 // theme.js owns the stored pref and applies it.
 
+import { thinkingSection } from '/assets/thinking.js';
+
 const MODES = [
   { id: 'system', label: 'System' },
   { id: 'light', label: 'Light' },
@@ -96,6 +98,7 @@ export function appearanceBody(api) {
     }
     themeSec.appendChild(grid);
     wrap.appendChild(themeSec);
+    wrap.appendChild(thinkingSection(api));
     wrap.appendChild(api.el('p', 'set-note', 'Saved on this phone only. The desktop keeps its own theme.'));
   };
   paint();

@@ -1,4 +1,5 @@
 import { initFileActions, fetchFileBlob, saveFile, openFile, shareFile } from '/assets/media_files.js';
+import { initDocView, openDocSheet, svg, CODE_EXT } from '/assets/docview.js';
 
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp']);
 const VIDEO_EXT = new Set(['mp4', 'm4v', 'webm', 'mov']);
@@ -9,6 +10,9 @@ const FILE_EXT = new Set([
 ]);
 const PATH_RE =
   /(?:[A-Za-z]:\\[^\s"'`<>()[\]{}|]+|\/(?:Users|home|tmp|var|opt|mnt|workspace|app|srv|data|root|private)[^\s"'`<>()[\]{}|]+|(?:[\w.-]+[\\/])+[\w.-]+\.(?:png|jpe?g|gif|webp|avif|bmp|mp4|m4v|webm|mov|mp3|wav|ogg|m4a|pdf|zip|tar|gz|7z|rar|csv|xlsx?|docx?|pptx?|od[tsp]|rtf|epub|txt|html|apk))/gi;
+
+const CODE_PATH_RE =
+  /(?:[A-Za-z]:\\|\/)?(?:[\w.-]+[\\/])*[\w-][\w.-]*\.(?:py|m?js|cjs|tsx?|jsx|rs|go|java|kts?|c|h|cpp|hpp|cc|cs|rb|php|sh|bash|ps1|bat|json|ya?ml|toml|ini|css|scss|sql|xml|swift|dart|lua|vue|svelte|slint|gradle|zig|md)\b/gi;
 
 const statCache = new Map();
 const blobCache = new Map();
@@ -42,11 +46,12 @@ function fmtSize(bytes) {
   return n + ' B';
 }
 
-function resolvePath(raw, workspacePath) {
+function resolvePath(raw, workspacePath, allowCode) {
   let p = String(raw || '').trim().replace(/^["'`(<]+|["'`>),.;:!?]+$/g, '');
   if (!p || /^https?:\/\//i.test(p) || p.startsWith('data:')) return '';
   const ext = extOf(p);
-  if (!IMAGE_EXT.has(ext) && !VIDEO_EXT.has(ext) && !AUDIO_EXT.has(ext) && !FILE_EXT.has(ext)) return '';
+  const known = IMAGE_EXT.has(ext) || VIDEO_EXT.has(ext) || AUDIO_EXT.has(ext) || FILE_EXT.has(ext);
+  if (!known && !(allowCode && CODE_EXT.has(ext))) return '';
   if (/^[A-Za-z]:[\\/]/.test(p) || p.startsWith('/')) return p;
   if (!workspacePath) return '';
   const sep = workspacePath.includes('\\') ? '\\' : '/';
@@ -56,7 +61,8 @@ function resolvePath(raw, workspacePath) {
 
 export function extractMediaPaths(turn, workspacePath) {
   const found = new Set();
-  const scan = (text) => {
+  const mentioned = new Set();
+  const scan = (text, allowCode) => {
     if (!text) return;
     const str = String(text);
     for (const m of str.matchAll(/!\[[^\]\n]*\]\(([^)\n]+)\)/g)) {
@@ -67,13 +73,24 @@ export function extractMediaPaths(turn, workspacePath) {
       const p = resolvePath(m[0], workspacePath);
       if (p) found.add(p);
     }
+    if (!allowCode) return;
+    for (const m of str.matchAll(CODE_PATH_RE)) {
+      const raw = m[0];
+      if (/[\\/]/.test(raw)) {
+        const p = resolvePath(raw, workspacePath, true);
+        if (p) found.add(p);
+      }
+      mentioned.add(raw.split(/[\\/]/).pop().toLowerCase());
+    }
   };
   for (const seg of turn.segments || []) {
-    if (seg.type === 'text') scan(seg.text);
+    if (seg.type === 'text') scan(seg.text, true);
   }
   for (const tool of turn.tools ? turn.tools.values() : []) {
     for (const loc of tool.locations || []) {
-      const p = resolvePath(loc.path, workspacePath);
+      // 代码文件只有在回复里提到它的名字时才显示成卡片，避免每次编辑的文件都刷屏。
+      const base = String(loc.path || '').split(/[\\/]/).pop().toLowerCase();
+      const p = resolvePath(loc.path, workspacePath, mentioned.has(base));
       if (p) found.add(p);
     }
     for (const item of tool.content || []) {
@@ -183,25 +200,40 @@ function buildVideoCard(item, allItems) {
   return card;
 }
 
-function buildFileRow(item, allItems) {
-  const ext = extOf(item.path).toUpperCase() || 'FILE';
-  const row = api.el('div', 'md-file-row');
-  const badge = api.el('span', 'md-file-badge is-' + (ext === 'PDF' ? 'pdf' : ext === 'ZIP' ? 'zip' : 'other'), ext.slice(0, 4));
-  const info = api.el('div', 'md-foot-info');
-  info.append(
-    api.el('span', 'md-fname', item.stat.name),
-    api.el('span', 'md-fsub', fmtSize(item.stat.size)),
-  );
-  // 修复：手机 App 里文件只能“Save”且点了没反应（WebView 不支持下载）；现在可直接用手机上的应用打开或保存。
-  const save = api.el('button', 'md-open-btn is-ghost', 'Save');
-  save.type = 'button';
-  save.addEventListener('click', () => saveFile(item));
-  const open = api.el('button', 'md-open-btn', 'Open');
-  open.type = 'button';
-  open.addEventListener('click', () => openFile(item));
-  info.addEventListener('click', () => openViewer(allItems, allItems.indexOf(item)));
-  row.append(badge, info, save, open);
-  return row;
+const KIND_LABEL = { pdf: 'PDF document', zip: 'Archive', '7z': 'Archive', rar: 'Archive', tar: 'Archive', gz: 'Archive',
+  tgz: 'Archive', csv: 'Spreadsheet', xlsx: 'Spreadsheet', xls: 'Spreadsheet', ods: 'Spreadsheet', docx: 'Document',
+  doc: 'Document', odt: 'Document', rtf: 'Document', txt: 'Text', md: 'Markdown', pptx: 'Presentation', ppt: 'Presentation',
+  odp: 'Presentation', epub: 'Book', html: 'Web page', svg: 'Image', apk: 'Android app', mp3: 'Audio', wav: 'Audio',
+  ogg: 'Audio', m4a: 'Audio' };
+
+/** Claude-style file card: icon tile, name, "Code · PY · 23 B", share button; tap opens the sheet. */
+function buildFileRow(item) {
+  const ext = extOf(item.path);
+  const EXT = ext.toUpperCase() || 'FILE';
+  const isCode = CODE_EXT.has(ext) && ext !== 'md';
+  const kind = isCode ? 'Code' : KIND_LABEL[ext] || 'File';
+  const sub = [kind, EXT, fmtSize(item.stat.size)].join(' · ');
+  const card = api.el('div', 'md-doc-card');
+  card.setAttribute('role', 'button');
+  card.tabIndex = 0;
+  const tile = api.el('span', 'md-doc-tile' + (ext === 'pdf' ? ' is-pdf' : ext === 'zip' || ext === 'rar' || ext === '7z' ? ' is-zip' : ''));
+  if (isCode) tile.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4"/></svg>';
+  else tile.textContent = EXT.slice(0, 4);
+  const text = api.el('div', 'md-doc-text');
+  const name = String(item.stat.name || '');
+  const dot = name.lastIndexOf('.');
+  text.append(api.el('span', 'md-doc-name', dot > 0 ? name.slice(0, dot) : name), api.el('span', 'md-doc-sub', sub));
+  // 修复：手机 App 里文件点了没反应（WebView 不支持下载）；现在点卡片打开文件页，右侧按钮直接分享。
+  const share = api.el('button', 'md-doc-share');
+  share.type = 'button';
+  share.setAttribute('aria-label', 'Share ' + name);
+  share.innerHTML = svg('share', 20);
+  share.addEventListener('click', (e) => { e.stopPropagation(); shareFile(item); });
+  const open = () => openDocSheet({ title: name, item, sub });
+  card.addEventListener('click', open);
+  card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+  card.append(tile, text, share);
+  return card;
 }
 
 export function mediaGalleryNode(paths) {
@@ -218,8 +250,8 @@ export function mediaGalleryNode(paths) {
       else files.push(item);
     }
     if (files.length) {
-      const box = api.el('div', 'md-card md-files-card');
-      for (const f of files) box.appendChild(buildFileRow(f, items));
+      const box = api.el('div', 'md-docs');
+      for (const f of files) box.appendChild(buildFileRow(f));
       wrap.appendChild(box);
     }
   });
@@ -333,6 +365,7 @@ export function initMedia(node, viewApi) {
   viewerRoot = node;
   api = viewApi;
   initFileActions(viewApi);
+  initDocView(viewApi);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && viewerRoot && !viewerRoot.hidden) closeViewer();
   });

@@ -64,6 +64,7 @@ import { initUsage, showUsage } from '/assets/usage.js';
 import { initPulls, showPulls } from '/assets/pulls.js';
 import { initOrchestra, showOrchestra } from '/assets/orchestra.js';
 import { initMedia, extractMediaPaths, mediaGalleryNode, clearMediaCache } from '/assets/media.js';
+import { openDocSheet, svg as dvIcon } from '/assets/docview.js';
 import { thoughtNode, showThinking } from '/assets/thinking.js';
 import { initSubagents, openSubagents, updateSubagents, closeSubagents } from '/assets/subagents.js';
 import { agentGlyph } from '/assets/avatar.js';
@@ -674,6 +675,15 @@ function textInto(parent, text) {
   flush();
 }
 
+const LANG_NAMES = {
+  py: 'Python', python: 'Python', js: 'JavaScript', javascript: 'JavaScript', ts: 'TypeScript', typescript: 'TypeScript',
+  tsx: 'TSX', jsx: 'JSX', rs: 'Rust', rust: 'Rust', go: 'Go', java: 'Java', kt: 'Kotlin', kotlin: 'Kotlin', c: 'C',
+  cpp: 'C++', 'c++': 'C++', cs: 'C#', csharp: 'C#', rb: 'Ruby', ruby: 'Ruby', php: 'PHP', sh: 'Shell', bash: 'Bash',
+  shell: 'Shell', zsh: 'Shell', ps1: 'PowerShell', powershell: 'PowerShell', json: 'JSON', yaml: 'YAML', yml: 'YAML',
+  toml: 'TOML', html: 'HTML', css: 'CSS', scss: 'SCSS', sql: 'SQL', xml: 'XML', md: 'Markdown', markdown: 'Markdown',
+  swift: 'Swift', dart: 'Dart', lua: 'Lua', diff: 'Diff', text: 'Text', txt: 'Text',
+};
+
 function mdInto(parent, text) {
   const parts = String(text == null ? '' : text).split('```');
   parts.forEach((part, i) => {
@@ -683,11 +693,22 @@ function mdInto(parent, text) {
       const code = (nl >= 0 && lang ? part.slice(nl + 1) : nl >= 0 && !part.slice(0, nl).trim() ? part.slice(nl + 1) : part).replace(/\n+$/, '');
       const box = el('div', 'code-box');
       const head = el('div', 'code-head');
-      head.appendChild(el('span', null, lang || 'code'));
-      const cpy = el('button', 'code-copy', 'Copy');
+      const label = LANG_NAMES[lang.toLowerCase()] || lang || 'Code';
+      head.appendChild(el('span', null, label));
+      // 代码块顶栏：复制 + 展开成全屏文件页（同 Claude 应用）。
+      const acts = el('span', 'code-acts');
+      const cpy = el('button', 'code-ic');
       cpy.type = 'button';
+      cpy.setAttribute('aria-label', 'Copy code');
+      cpy.innerHTML = dvIcon('copy', 17);
       cpy.addEventListener('click', () => copyText(code));
-      head.appendChild(cpy);
+      const exp = el('button', 'code-ic');
+      exp.type = 'button';
+      exp.setAttribute('aria-label', 'Expand code');
+      exp.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></svg>';
+      exp.addEventListener('click', () => openDocSheet({ title: label === 'Code' ? 'Code' : label + ' code', text: code, copyIcon: true }));
+      acts.append(cpy, exp);
+      head.appendChild(acts);
       const pre = el('pre');
       pre.appendChild(el('code', null, code));
       box.append(head, pre);

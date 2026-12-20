@@ -1,4 +1,8 @@
+// New chat on the phone: a full-screen start page (logo, greeting, composer at the bottom). The project
+// and the agent / model / effort are picked from chips that open bottom sheets; sending the first
+// message creates the session and opens it.
 import { agentAvatar, agentGlyph } from '/assets/avatar.js';
+import { openSheet, icon } from '/assets/newchat_sheet.js';
 
 let api = null;
 let wrap = null;
@@ -7,29 +11,22 @@ const pick = { workspace: '', agent: '', model: '', mode: '', effort: '', effort
 let agentOpts = null;
 let optsSeq = 0;
 
-const FOLDER =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5Z"/></svg>';
-const CHECK =
-  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-const CHEV =
-  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-
 function last(path) {
   const parts = String(path || '').split(/[\\/]+/).filter(Boolean);
   const name = parts.length ? parts[parts.length - 1] : path;
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Project';
 }
 
-function shortAgent(agent) {
-  const name = agent.displayName || agent.id;
-  if (/claude/i.test(name)) return 'Claude';
-  if (/antigravity/i.test(name)) return 'Agy';
-  if (/codex/i.test(name)) return 'Codex';
-  return name.length > 10 ? name.slice(0, 9) + '…' : name;
-}
-
 function usable(agent) {
   return !agent.availability || agent.availability.state === 'available';
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 5) return 'Up late';
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
 }
 
 async function loadProjects(sessions) {
@@ -76,104 +73,46 @@ function parseAgentOptions(data) {
 
 function close() {
   if (!wrap) return;
-  wrap.classList.remove('is-open');
   const node = wrap;
   wrap = null;
-  setTimeout(() => node.remove(), 220);
+  node.classList.remove('is-open');
+  node.classList.add('is-closing');
+  setTimeout(() => node.remove(), 260);
 }
 
-function section(title) {
-  const box = api.el('div', 'nc-sec');
-  box.appendChild(api.el('p', 'nc-cap', title));
+/** A tappable list row for the sheets. */
+function row(label, sub, on, lead, onTap) {
+  const btn = api.el('button', 'nh-row' + (on ? ' on' : ''));
+  btn.type = 'button';
+  if (lead) btn.appendChild(lead);
+  const text = api.el('span', 'nh-row-text');
+  text.appendChild(api.el('span', 'nh-row-name', label));
+  if (sub) text.appendChild(api.el('span', 'nh-row-sub', sub));
+  btn.appendChild(text);
+  const check = api.el('span', 'nh-row-check');
+  if (on) check.innerHTML = icon('check');
+  btn.appendChild(check);
+  btn.addEventListener('click', onTap);
+  return btn;
+}
+
+function chips(list, current, onPick) {
+  const box = api.el('div', 'nh-chips');
+  for (const item of list) {
+    const b = api.el('button', 'nh-chip' + (item.id === current ? ' on' : ''), item.name);
+    b.type = 'button';
+    b.addEventListener('click', () => onPick(item.id));
+    box.appendChild(b);
+  }
   return box;
 }
 
-function paintProjects(box, projects, onPick) {
-  const card = api.el('div', 'nc-card');
-  if (!projects.length) card.appendChild(api.el('p', 'nc-empty', 'No projects yet — open one on the desktop first.'));
-  for (const project of projects) {
-    const on = project.path === pick.workspace;
-    const row = api.el('button', 'nc-row' + (on ? ' on' : ''));
-    row.type = 'button';
-    const tile = api.el('span', 'nc-tile');
-    tile.innerHTML = FOLDER;
-    row.appendChild(tile);
-    const text = api.el('span', 'nc-text');
-    text.appendChild(api.el('span', 'nc-name', last(project.path)));
-    text.appendChild(api.el('span', 'nc-path', project.path));
-    row.appendChild(text);
-    const check = api.el('span', 'nc-check');
-    if (on) check.innerHTML = CHECK;
-    row.appendChild(check);
-    row.addEventListener('click', () => onPick(project.path));
-    card.appendChild(row);
-  }
-  box.appendChild(card);
-}
-
-function paintAgents(box, agents, onPick) {
-  const grid = api.el('div', 'nc-agents');
-  for (const agent of agents) {
-    const on = agent.id === pick.agent;
-    const chip = api.el('button', 'nc-agent' + (on ? ' on' : ''));
-    chip.type = 'button';
-    chip.setAttribute('aria-pressed', on ? 'true' : 'false');
-    const name = agent.displayName || agent.id;
-    chip.appendChild(agentAvatar(agent.id, name));
-    chip.appendChild(api.el('span', 'nc-agent-t', shortAgent(agent)));
-    chip.addEventListener('click', () => onPick(agent.id));
-    grid.appendChild(chip);
-  }
-  box.appendChild(grid);
-}
-
-function openOptionsDialog(onPicked) {
-  if (!agentOpts) return;
-  const ov = api.el('div', 'nc-opt-ov');
-  const pop = api.el('div', 'nc-opt-pop');
-  const head = api.el('div', 'nc-opt-head');
-  head.appendChild(api.el('h3', null, 'Model & options'));
-  const done = api.el('button', 'nc-opt-done', 'Done');
-  done.type = 'button';
-  done.addEventListener('click', () => ov.remove());
-  head.appendChild(done);
-  pop.appendChild(head);
-
-  const addGroup = (label, list, current, onChange) => {
-    if (!list.length) return;
-    pop.appendChild(api.el('p', 'nc-cap', label));
-    const chips = api.el('div', 'nc-opt-chips');
-    for (const item of list) {
-      const btn = api.el('button', 'nc-opt-chip' + (item.id === current ? ' on' : ''), item.name);
-      btn.type = 'button';
-      btn.addEventListener('click', () => {
-        onChange(item.id);
-        ov.remove();
-        onPicked();
-      });
-      chips.appendChild(btn);
-    }
-    pop.appendChild(chips);
-  };
-
-  addGroup('Model', agentOpts.models, pick.model, (v) => { pick.model = v; });
-  addGroup('Effort', agentOpts.efforts, pick.effort, (v) => { pick.effort = v; });
-  addGroup('Mode', agentOpts.modes, pick.mode, (v) => { pick.mode = v; });
-
-  if (!agentOpts.models.length && !agentOpts.efforts.length && !agentOpts.modes.length) {
-    pop.appendChild(api.el('p', 'nc-empty', 'Uses default options for this agent.'));
-  }
-
-  ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
-  ov.appendChild(pop);
-  document.body.appendChild(ov);
-}
-
-async function start(textarea, button) {
-  if (busy || !pick.workspace) return;
+async function start(input, send) {
+  const text = input.value.trim();
+  if (busy || !pick.workspace || !text) return;
   busy = true;
-  button.disabled = true;
-  button.textContent = 'Starting…';
+  send.classList.add('is-busy');
+  wrap.classList.add('is-starting');
   try {
     const params = { workspacePath: pick.workspace };
     if (pick.agent) params.agent = pick.agent;
@@ -185,21 +124,37 @@ async function start(textarea, button) {
     if (pick.effort && pick.effortConfigId) {
       await api.rpcSoft('set_config_option', { sessionId: id, configId: pick.effortConfigId, value: pick.effort }, null);
     }
-    const text = textarea.value.trim();
-    if (text) {
-      const clientMessageId = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      await api.rpc('send_message', { sessionId: id, text, agent: null, clientMessageId, context: [] });
-    }
+    const clientMessageId = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    await api.rpc('send_message', { sessionId: id, text, agent: null, clientMessageId, context: [] });
     close();
     location.hash = api.sessionHash(id);
     api.reload();
   } catch (err) {
     api.toast(err && err.message ? err.message : 'Could not start a chat');
-    button.disabled = false;
-    button.textContent = 'Start chat';
+    if (wrap) wrap.classList.remove('is-starting');
   } finally {
     busy = false;
+    send.classList.remove('is-busy');
   }
+}
+
+// 输入框高度用影子 textarea 测量，避免整页因 height:auto 塌缩而跳动。
+function grower(input) {
+  const mirror = input.cloneNode(false);
+  mirror.setAttribute('aria-hidden', 'true');
+  mirror.tabIndex = -1;
+  mirror.style.cssText =
+    'position:absolute;left:0;top:0;box-sizing:border-box;visibility:hidden;pointer-events:none;height:0;min-height:0;overflow:hidden';
+  input.parentNode.appendChild(mirror);
+  return () => {
+    const lineH = parseFloat(getComputedStyle(input).lineHeight) || 22;
+    mirror.style.width = input.getBoundingClientRect().width + 'px';
+    mirror.value = input.value || input.placeholder || '';
+    const cap = Math.round(lineH * 6 + 8);
+    const h = Math.min(mirror.scrollHeight, cap) + 'px';
+    if (input.style.height !== h) input.style.height = h;
+    input.style.overflowY = mirror.scrollHeight > cap ? 'auto' : 'hidden';
+  };
 }
 
 export async function openNewChat(viewApi, options) {
@@ -211,89 +166,79 @@ export async function openNewChat(viewApi, options) {
   if (!pick.agent || !agents.some((a) => a.id === pick.agent)) pick.agent = agents.length ? agents[0].id : '';
   if (opts.workspacePath) pick.workspace = opts.workspacePath;
   agentOpts = null;
+  let projects = [];
 
-  wrap = api.el('div', 'nc-wrap');
-  const backdrop = api.el('div', 'nc-backdrop');
-  backdrop.addEventListener('click', close);
-  const sheet = api.el('div', 'nc-sheet');
-  sheet.setAttribute('role', 'dialog');
-  sheet.setAttribute('aria-modal', 'true');
-  sheet.setAttribute('aria-label', 'New chat');
-  sheet.appendChild(api.el('span', 'nc-grab'));
+  wrap = api.el('div', 'nh-wrap');
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-label', 'New chat');
 
-  const head = api.el('div', 'nc-head');
-  const headL = api.el('div', 'nc-head-l');
-  headL.appendChild(api.el('h2', 'nc-title', 'New chat'));
-  headL.appendChild(api.el('p', 'nc-sub', 'Pick a desktop project and agent'));
-  head.appendChild(headL);
-  const x = api.el('button', 'nc-x');
+  const top = api.el('header', 'nh-top');
+  const x = api.el('button', 'nh-icon-btn');
   x.type = 'button';
   x.setAttribute('aria-label', 'Close');
-  x.innerHTML =
-    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  x.innerHTML = icon('close');
   x.addEventListener('click', close);
-  head.appendChild(x);
-  sheet.appendChild(head);
+  const projChip = api.el('button', 'nh-proj');
+  projChip.type = 'button';
+  top.append(x, projChip, api.el('span', 'nh-top-pad'));
 
-  const body = api.el('div', 'nc-body');
-  const projBox = section('PROJECT');
-  const agentBox = section('AGENT');
-  const msgBox = section('FIRST MESSAGE & OPTIONS');
+  const hero = api.el('main', 'nh-hero');
+  const logo = api.el('img', 'nh-logo');
+  logo.src = '/assets/icon.svg';
+  logo.alt = '';
+  const title = api.el('h1', 'nh-greet', greeting());
+  const sub = api.el('p', 'nh-sub');
+  hero.append(logo, title, sub);
 
-  const comp = api.el('div', 'nc-composer');
-  const textarea = api.el('textarea', 'nc-input');
-  textarea.rows = 3;
-  textarea.placeholder = 'Optional — what should the agent do?';
-  comp.appendChild(textarea);
+  const dock = api.el('footer', 'nh-dock');
+  const comp = api.el('div', 'nh-comp');
+  const input = api.el('textarea', 'nh-input');
+  input.rows = 1;
+  input.placeholder = 'Ask anything';
+  input.setAttribute('aria-label', 'First message');
+  input.setAttribute('enterkeyhint', 'enter');
+  comp.appendChild(input);
+  const bar = api.el('div', 'nh-bar');
+  const modelChip = api.el('button', 'nh-model');
+  modelChip.type = 'button';
+  const send = api.el('button', 'nh-send');
+  send.type = 'button';
+  send.setAttribute('aria-label', 'Start chat');
+  send.innerHTML = icon('up');
+  bar.append(modelChip, api.el('span', 'nh-bar-pad'), send);
+  comp.appendChild(bar);
+  dock.appendChild(comp);
 
-  const compBar = api.el('div', 'nc-comp-bar');
-  const optChip = api.el('button', 'nc-opt-btn');
-  optChip.type = 'button';
-  optChip.addEventListener('click', () => openOptionsDialog(paintChip));
-  compBar.appendChild(optChip);
-  comp.appendChild(compBar);
-  msgBox.appendChild(comp);
-
-  body.append(projBox, agentBox, msgBox);
-  sheet.appendChild(body);
-
-  const foot = api.el('div', 'nc-foot');
-  const go = api.el('button', 'nc-go', 'Start chat');
-  go.type = 'button';
-  foot.appendChild(go);
-  sheet.appendChild(foot);
-
-  wrap.append(backdrop, sheet);
+  wrap.append(top, hero, dock);
   document.body.appendChild(wrap);
-  requestAnimationFrame(() => wrap && wrap.classList.add('is-open'));
-  const onKey = (event) => {
-    if (!wrap) document.removeEventListener('keydown', onKey);
-    else if (event.key === 'Escape') close();
-  };
-  document.addEventListener('keydown', onKey);
+  const grow = grower(input);
+  requestAnimationFrame(() => requestAnimationFrame(() => wrap && wrap.classList.add('is-open')));
 
-  const paintChip = () => {
-    optChip.textContent = '';
-    optChip.appendChild(agentGlyph(pick.agent, 16));
+  const paint = () => {
+    const name = pick.workspace ? last(pick.workspace) : 'Choose a project';
+    projChip.innerHTML = icon('folder');
+    projChip.appendChild(api.el('span', 'nh-proj-t', name));
+    projChip.insertAdjacentHTML('beforeend', icon('chev'));
+    sub.textContent = pick.workspace
+      ? 'What should we work on in ' + last(pick.workspace) + '?'
+      : 'Open a project on the desktop to start.';
+    modelChip.textContent = '';
+    modelChip.appendChild(agentGlyph(pick.agent, 16));
     const mHit = agentOpts && agentOpts.models.find((m) => m.id === pick.model);
     const eHit = agentOpts && agentOpts.efforts.find((e) => e.id === pick.effort);
-    const mdHit = agentOpts && agentOpts.modes.find((m) => m.id === pick.mode);
-    const mainLbl = (mHit && mHit.name) || (mdHit && mdHit.name) || api.agentName(pick.agent);
-    optChip.appendChild(api.el('span', 'nc-opt-m', mainLbl));
-    if (eHit) optChip.appendChild(api.el('span', 'nc-opt-e', eHit.name));
-    const chev = api.el('span', 'nc-opt-c');
-    chev.innerHTML = CHEV;
-    optChip.appendChild(chev);
+    modelChip.appendChild(api.el('span', 'nh-model-m', (mHit && mHit.name) || api.agentName(pick.agent) || 'Agent'));
+    if (eHit) modelChip.appendChild(api.el('span', 'nh-model-e', eHit.name));
+    modelChip.insertAdjacentHTML('beforeend', icon('chev'));
+    send.disabled = !pick.workspace || !input.value.trim();
+    send.classList.toggle('is-ready', !send.disabled);
   };
 
-  const loadAgentOpts = async (agentId) => {
+  const loadAgentOpts = async (agentId, after) => {
     const token = ++optsSeq;
     agentOpts = null;
-    pick.model = '';
-    pick.mode = '';
-    pick.effort = '';
-    pick.effortConfigId = '';
-    paintChip();
+    Object.assign(pick, { model: '', mode: '', effort: '', effortConfigId: '' });
+    paint();
     if (!agentId) return;
     const raw = await api.rpcSoft('agent_options', { agent: agentId }, null);
     if (token !== optsSeq || !wrap) return;
@@ -302,39 +247,87 @@ export async function openNewChat(viewApi, options) {
     pick.mode = agentOpts.currentMode || (agentOpts.modes[0] ? agentOpts.modes[0].id : '');
     pick.effort = agentOpts.currentEffort || '';
     pick.effortConfigId = agentOpts.effortConfigId || '';
-    paintChip();
+    paint();
+    if (after) after();
   };
 
-  let projects = [];
-  let loaded = false;
-  const repaint = () => {
-    projBox.querySelector('.nc-card')?.remove();
-    if (loaded) {
-      paintProjects(projBox, projects, (path) => {
-        pick.workspace = path;
-        repaint();
-      });
-    }
-    agentBox.querySelector('.nc-agents')?.remove();
-    paintAgents(agentBox, agents, (id) => {
-      if (pick.agent !== id) {
-        pick.agent = id;
-        loadAgentOpts(id);
+  projChip.addEventListener('click', () => {
+    openSheet(api, 'Project', (body, done) => {
+      if (!projects.length) body.appendChild(api.el('p', 'nh-empty', 'No projects yet. Open one on the desktop first.'));
+      for (const p of projects) {
+        const lead = api.el('span', 'nh-row-tile');
+        lead.innerHTML = icon('folder');
+        body.appendChild(row(last(p.path), p.path, p.path === pick.workspace, lead, () => {
+          pick.workspace = p.path;
+          paint();
+          done();
+        }));
       }
-      repaint();
     });
-    agentBox.hidden = agents.length < 1;
-    go.disabled = !pick.workspace;
+  });
+
+  modelChip.addEventListener('click', () => {
+    openSheet(api, 'Model', (body, done, repaint) => {
+      if (agents.length > 1) {
+        body.appendChild(api.el('p', 'nh-cap', 'Agent'));
+        for (const a of agents) {
+          const name = a.displayName || a.id;
+          body.appendChild(row(name, '', a.id === pick.agent, agentAvatar(a.id, name), () => {
+            if (a.id === pick.agent) return;
+            pick.agent = a.id;
+            loadAgentOpts(a.id, repaint);
+            repaint();
+          }));
+        }
+      }
+      if (!agentOpts) {
+        body.appendChild(api.el('p', 'nh-empty', 'Loading models…'));
+        return;
+      }
+      if (agentOpts.models.length) {
+        body.appendChild(api.el('p', 'nh-cap', 'Model'));
+        for (const m of agentOpts.models) {
+          body.appendChild(row(m.name, '', m.id === pick.model, null, () => {
+            pick.model = m.id;
+            paint();
+            done();
+          }));
+        }
+      }
+      const set = (key) => (id) => {
+        pick[key] = id;
+        paint();
+        repaint();
+      };
+      if (agentOpts.efforts.length) {
+        body.appendChild(api.el('p', 'nh-cap', 'Effort'));
+        body.appendChild(chips(agentOpts.efforts, pick.effort, set('effort')));
+      }
+      if (agentOpts.modes.length) {
+        body.appendChild(api.el('p', 'nh-cap', 'Mode'));
+        body.appendChild(chips(agentOpts.modes, pick.mode, set('mode')));
+      }
+    });
+  });
+
+  input.addEventListener('input', () => {
+    grow();
+    paint();
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) start(input, send);
+  });
+  send.addEventListener('click', () => start(input, send));
+  const onKey = (event) => {
+    if (!wrap) document.removeEventListener('keydown', onKey);
+    else if (event.key === 'Escape' && !document.querySelector('.nh-sheet-wrap')) close();
   };
+  document.addEventListener('keydown', onKey);
 
-  projBox.appendChild(api.el('p', 'nc-empty', 'Loading projects…'));
-  repaint();
+  paint();
+  grow();
   loadAgentOpts(pick.agent);
-  go.addEventListener('click', () => start(textarea, go));
-
   projects = await loadProjects(opts.sessions);
-  loaded = true;
-  projBox.querySelector('.nc-empty')?.remove();
   if (!projects.some((p) => p.path === pick.workspace)) pick.workspace = projects.length ? projects[0].path : '';
-  if (wrap) repaint();
+  if (wrap) paint();
 }

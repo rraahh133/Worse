@@ -185,6 +185,11 @@ const ASSETS: &[Asset] = &[
         body: include_bytes!("../assets/thinking.js"),
     },
     Asset {
+        name: "newchat_sheet.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/newchat_sheet.js"),
+    },
+    Asset {
         name: "media.css",
         content_type: "text/css; charset=utf-8",
         body: include_bytes!("../assets/media.css"),

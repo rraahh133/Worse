@@ -36,6 +36,7 @@ pub fn accounts(result: Result<Vec<api::AccountInfo>, String>) {
         };
         ui.set_accounts(model(rows("claude-code")));
         ui.set_codex_accounts(model(rows("codex")));
+        ui.set_opencode_accounts(model(rows("opencode")));
     });
 }
 
@@ -150,12 +151,29 @@ pub(super) fn wire(window: &AppWindow) {
     let agents = window.global::<AgentsUi>();
     agents.on_add_account(|label| add_account("claude-code", &label));
     agents.on_add_codex_account(|label| add_account("codex", &label));
+    agents.on_add_opencode_account(|label| add_account("opencode", &label));
     agents.on_remove_account(|id| {
         crate::bridge::send(crate::core::Command::Accounts(
             crate::core::AccountsCall::Remove(id.to_string()),
         ));
     });
     agents.on_login_account(|id| {
+        let mut opencode = None;
+        with_state(|s| {
+            opencode = s
+                .accounts
+                .iter()
+                .find(|a| a.id.as_str() == id.as_str() && a.base.as_str() == "opencode")
+                .map(|a| a.profile_dir.clone());
+        });
+        if let Some(dir) = opencode {
+            // OpenCode 账号：由 hub 用该账号的 XDG 目录打开 `opencode auth login` 控制台；登录写入 opencode.db 后刷新。
+            super::agent_store::open_opencode_login(&id);
+            if !dir.is_empty() {
+                watch_file(std::path::Path::new(&dir).join("data/opencode/opencode.db"));
+            }
+            return;
+        }
         with_state(|s| {
             let ui = s.window.global::<AgentsUi>();
             let Some((dir, base)) = s

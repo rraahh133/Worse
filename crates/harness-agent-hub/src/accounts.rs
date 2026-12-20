@@ -35,6 +35,9 @@ pub(crate) struct AccountsFile {
     pub claude: Vec<AccountEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub codex: Vec<AccountEntry>,
+    /// `OpenCode` accounts ([`crate::opencode_accounts`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opencode: Vec<AccountEntry>,
 }
 
 /// The agent CLIs that have accounts: base agent id, profile env var and kind.
@@ -274,6 +277,7 @@ pub(crate) async fn list(
             out.push(info(config, CODEX, entry, loaded).await);
         }
     }
+    out.extend(crate::opencode_accounts::list(config, file.opencode, loaded).await);
     Ok(out)
 }
 
@@ -304,11 +308,13 @@ pub(crate) async fn add(
     request: AddAccount,
     loaded: &(dyn Fn(&AgentId) -> bool + Sync),
 ) -> Result<AccountInfo, ApiError> {
-    let Some(flavor) = flavor_of(request.base.as_str()) else {
+    let opencode = request.base.as_str() == crate::opencode_accounts::BASE_OPENCODE;
+    let flavor = flavor_of(request.base.as_str());
+    if flavor.is_none() && !opencode {
         return Err(ApiError::InvalidArgument(format!(
-            "accounts are only supported for {BASE_CLAUDE} and {BASE_CODEX}"
+            "accounts are only supported for {BASE_CLAUDE}, {BASE_CODEX} and opencode"
         )));
-    };
+    }
     let label = request.label.trim().to_owned();
     if label.is_empty() || label.chars().count() > LABEL_MAX {
         return Err(ApiError::InvalidArgument(format!(
@@ -317,10 +323,14 @@ pub(crate) async fn add(
     }
     let mut file = load(&config.home).await?;
     let taken = |id: &str| {
-        file.claude.iter().chain(&file.codex).any(|e| e.id == id)
+        file.claude
+            .iter()
+            .chain(&file.codex)
+            .chain(&file.opencode)
+            .any(|e| e.id == id)
             || config.agents.iter().any(|a| a.id.as_str() == id)
     };
-    let stem = format!("{}-{}", flavor.base, slug(&label));
+    let stem = format!("{}-{}", request.base, slug(&label));
     let mut id = stem.clone();
     let mut n = 2;
     while taken(&id) {
@@ -331,13 +341,19 @@ pub(crate) async fn add(
         id: id.clone(),
         label,
     };
-    file.entries_mut(flavor).push(entry.clone());
+    match flavor {
+        Some(flavor) => file.entries_mut(flavor).push(entry.clone()),
+        None => file.opencode.push(entry.clone()),
+    }
     save(&config.home, &file).await?;
     let dir = profile_dir(&config.home, &id);
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| ApiError::Storage(format!("{}: {e}", dir.display())))?;
-    Ok(info(config, flavor, entry, loaded).await)
+    match flavor {
+        Some(flavor) => Ok(info(config, flavor, entry, loaded).await),
+        None => Ok(crate::opencode_accounts::added(&dir, request.base, entry)),
+    }
 }
 
 /// Removes an account and deletes its profile (login, history). The Default account stays (it is the
@@ -352,6 +368,11 @@ pub(crate) async fn remove(config: &HubConfig, id: &AgentId) -> Result<(), ApiEr
             Err(e) => Err(ApiError::Storage(format!("sign out: {e}"))),
         };
     }
+    if id.as_str() == crate::opencode_accounts::BASE_OPENCODE {
+        return Err(ApiError::InvalidArgument(
+            "the Default OpenCode account is OpenCode's own login; sign out with its Sign out console".into(),
+        ));
+    }
     if id.as_str() == BASE_CODEX {
         // Default Codex 账号是用户自己的 ~/.codex 登录，Harness 不删除它。
         return Err(ApiError::InvalidArgument(
@@ -360,10 +381,12 @@ pub(crate) async fn remove(config: &HubConfig, id: &AgentId) -> Result<(), ApiEr
         ));
     }
     let mut file = load(&config.home).await?;
-    let before = file.claude.len() + file.codex.len();
+    let count = |f: &AccountsFile| f.claude.len() + f.codex.len() + f.opencode.len();
+    let before = count(&file);
     file.claude.retain(|e| e.id != id.as_str());
     file.codex.retain(|e| e.id != id.as_str());
-    if file.claude.len() + file.codex.len() == before {
+    file.opencode.retain(|e| e.id != id.as_str());
+    if count(&file) == before {
         return Err(ApiError::NotFound(format!("account {id}")));
     }
     save(&config.home, &file).await?;

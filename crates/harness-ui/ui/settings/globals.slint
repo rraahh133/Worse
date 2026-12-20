@@ -235,6 +235,9 @@ export global AgentsUi {
     // Codex accounts (Default = your own ~/.codex, then one CODEX_HOME per extra account).
     in property <[AccountRow]> codex-accounts;
     callback add-codex-account(string);
+    // OpenCode accounts (Default = OpenCode's own folders, then one XDG profile per extra account).
+    in property <[AccountRow]> opencode-accounts;
+    callback add-opencode-account(string);
     callback remove-account(string);
     callback login-account(string);
     callback refresh-accounts();

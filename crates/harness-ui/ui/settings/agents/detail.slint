@@ -11,7 +11,7 @@ import { StoreUi } from "./store_ui.slint";
 
 export component AgentDetailView inherits VerticalLayout {
     in property <AgentCard> card;
-    property <bool> has-accounts: root.card.id == "claude-code" || root.card.id == "codex" || (root.card.id == "agy" && AgentsUi.agy-available);
+    property <bool> has-accounts: root.card.id == "claude-code" || root.card.id == "codex" || root.card.id == "opencode" || (root.card.id == "agy" && AgentsUi.agy-available);
     // 新功能：商店装的 agent（如 OpenCode）在详情页也能登录；先确保已装列表已加载。
     init => {
         if StoreUi.installed-ids.length == 0 {
@@ -99,7 +99,7 @@ export component AgentDetailView inherits VerticalLayout {
         agent-id: root.card.id;
     }
     for id in StoreUi.installed-ids: VerticalLayout {
-        if id == root.card.id && !root.has-accounts: StoreSignInCard {
+        if id == root.card.id && (!root.has-accounts || id == "opencode"): StoreSignInCard {
             agent-id: root.card.id;
             agent-name: root.card.name;
         }

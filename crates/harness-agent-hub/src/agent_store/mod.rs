@@ -58,9 +58,12 @@ pub(crate) async fn run(hub: &Hub, op: AgentStoreOp) -> ApiResult<AgentStore> {
         }
         AgentStoreOp::SignIn { id, method } => {
             let file = load_installed(&store_dir).await?;
-            let record = file
-                .get(&id)
-                .ok_or_else(|| ApiError::NotFound(format!("installed agent {id}")))?;
+            let record = match file.get(&id) {
+                Some(record) => record.clone(),
+                None => account_record(hub, &file, &id)
+                    .ok_or_else(|| ApiError::NotFound(format!("installed agent {id}")))?,
+            };
+            let record = &record;
             // 修复：登录前后 agent 进程和模型列表都还是旧的（OpenCode 一直只显示免费模型）；
             // 先停掉进程、清掉缓存，下一轮按新登录启动并重新读取模型。
             let agent = harness_core_api::AgentId::new(id.clone());
@@ -76,6 +79,20 @@ pub(crate) async fn run(hub: &Hub, op: AgentStoreOp) -> ApiResult<AgentStore> {
     let mut store = listing(hub, &store_dir, refresh).await?;
     store.sign_in = sign_in;
     Ok(store)
+}
+
+/// The `opencode` install as seen by `OpenCode` account `id` (its name and profile env), so its sign-in consoles
+/// write that account's logins.
+fn account_record(hub: &Hub, file: &InstalledFile, id: &str) -> Option<installed::Record> {
+    let spec = hub.ctx.specs.get(&AgentId::new(id.to_owned()))?;
+    let mut record = file.get(crate::opencode_accounts::BASE_OPENCODE)?.clone();
+    if !id.starts_with("opencode-") {
+        return None;
+    }
+    id.clone_into(&mut record.id);
+    record.name = spec.display_name;
+    record.env.extend(spec.env);
+    Some(record)
 }
 
 async fn load_installed(store_dir: &Path) -> ApiResult<InstalledFile> {

@@ -51,6 +51,7 @@ mod journal;
 pub mod machine;
 pub mod mcp;
 pub mod memory;
+mod opencode_accounts;
 mod options;
 mod orchestra;
 mod peers;

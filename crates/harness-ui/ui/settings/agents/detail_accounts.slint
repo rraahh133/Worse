@@ -11,6 +11,8 @@ export component DetailAccountsCard inherits Rectangle {
     property <bool> is-claude: root.agent-id == "claude-code";
     // 新功能：Codex 多账号，和 Claude 共用同一套行组件。
     property <bool> is-codex: root.agent-id == "codex";
+    // 新功能：OpenCode 多账号（每个账号一套 XDG 目录）。
+    property <bool> is-opencode: root.agent-id == "opencode";
     property <bool> adding: false;
     // 修复：保留 3 秒二次确认，防止误点登出或删除整个账号配置目录。
     property <string> armed;
@@ -128,6 +130,8 @@ export component DetailAccountsCard inherits Rectangle {
                     accepted(text) => {
                         if root.is-codex {
                             AgentsUi.add-codex-account(text);
+                        } else if root.is-opencode {
+                            AgentsUi.add-opencode-account(text);
                         } else {
                             AgentsUi.add-account(text);
                         }
@@ -146,6 +150,8 @@ export component DetailAccountsCard inherits Rectangle {
                                 AgentsUi.agy-add(AgentsUi.agy-label);
                             } else if root.is-codex {
                                 AgentsUi.add-codex-account(AgentsUi.account-label);
+                            } else if root.is-opencode {
+                                AgentsUi.add-opencode-account(AgentsUi.account-label);
                             } else {
                                 AgentsUi.add-account(AgentsUi.account-label);
                             }
@@ -184,7 +190,7 @@ export component DetailAccountsCard inherits Rectangle {
             }
         }
         if !root.is-agy: VerticalLayout {
-            for acc[i] in (root.is-codex ? AgentsUi.codex-accounts : AgentsUi.accounts): ClaudeAccountItem {
+            for acc[i] in (root.is-codex ? AgentsUi.codex-accounts : root.is-opencode ? AgentsUi.opencode-accounts : AgentsUi.accounts): ClaudeAccountItem {
                 acc: acc;
                 default-id: root.agent-id;
                 index: i;
@@ -213,6 +219,7 @@ export component DetailAccountsCard inherits Rectangle {
                 text: root.is-agy
                     ? (AgentsUi.agy-error != "" ? AgentsUi.agy-error : @tr("Sign in opens Google in your browser and keeps each account in its own Harness profile."))
                     : (AgentsUi.account-error != "" ? AgentsUi.account-error
+                        : root.is-opencode ? @tr("Each account has its own OpenCode logins. After adding one, click Sign in and pick a provider in the console. No restart needed. Default is OpenCode's own login.")
                         : root.is-codex ? @tr("After adding an account, click Sign in, finish `codex login` in the console. No restart needed. Default is your own Codex login (~/.codex).")
                         : @tr("After adding an account, click Sign in and run /login in the console. No restart needed."));
                 font-family: AgLook.font;

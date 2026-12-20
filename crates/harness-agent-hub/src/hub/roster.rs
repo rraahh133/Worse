@@ -83,6 +83,12 @@ pub(super) async fn apply_sources(config: &mut HubConfig) {
     // 自定义 API provider（§9.7）同样变成 agent，排在默认顺序末尾。
     crate::providers::apply(config).await;
     crate::agent_store::apply(config).await;
+    // 新功能：OpenCode 多账号（每个账号一套 XDG 目录），基于商店安装的 opencode，所以放在商店之后。
+    let opencode = crate::accounts::load(&config.home)
+        .await
+        .map(|f| f.opencode)
+        .unwrap_or_default();
+    crate::opencode_accounts::apply(config, opencode).await;
 }
 
 /// The saved failover order without agents that no longer exist, plus the `fresh` agents of the default order

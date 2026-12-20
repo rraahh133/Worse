@@ -34,6 +34,18 @@ pub(super) fn wire(ui: &StoreUi<'_>) {
     });
 }
 
+/// Opens `OpenCode`'s `auth login` console for `OpenCode` account `id`, writing that account's own profile.
+pub(in crate::settings) fn open_opencode_login(id: &str) {
+    start(
+        id,
+        api::AgentStoreOp::SignIn {
+            id: id.to_owned(),
+            method: Some("harness-opencode-add".into()),
+        },
+        "Signing in…",
+    );
+}
+
 pub(super) fn show(ui: &StoreUi<'_>, state: &api::SignInState) {
     ui.set_sign_in_id(state.id.clone().into());
     ui.set_sign_in_message(state.message.clone().unwrap_or_default().into());

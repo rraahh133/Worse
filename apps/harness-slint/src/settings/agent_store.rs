@@ -12,6 +12,7 @@ use crate::core::{StoreEvent, STORE_CUSTOM};
 use crate::ui::{AppWindow, StoreRow, StoreUi};
 
 mod signin;
+pub(super) use signin::open_opencode_login;
 
 thread_local! {
     static LAST: RefCell<api::AgentStore> = RefCell::new(api::AgentStore::default());

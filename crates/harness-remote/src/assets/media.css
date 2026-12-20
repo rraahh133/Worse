@@ -130,6 +130,9 @@
   font: 500 13px/1 var(--font);
   cursor: pointer;
 }
+.md-open-btn.is-ghost { background: none; color: var(--fg2); padding: 0 10px; }
+.md-file-row .md-foot-info { cursor: pointer; }
+.md-file-row .md-open-btn + .md-open-btn { margin-left: -6px; }
 
 /* Fullscreen viewer (05b) */
 .mv-wrap {

@@ -175,6 +175,11 @@ const ASSETS: &[Asset] = &[
         body: include_bytes!("../assets/media.js"),
     },
     Asset {
+        name: "media_files.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/media_files.js"),
+    },
+    Asset {
         name: "media.css",
         content_type: "text/css; charset=utf-8",
         body: include_bytes!("../assets/media.css"),

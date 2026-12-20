@@ -1,13 +1,15 @@
+import { initFileActions, fetchFileBlob, saveFile, openFile, shareFile } from '/assets/media_files.js';
+
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp']);
 const VIDEO_EXT = new Set(['mp4', 'm4v', 'webm', 'mov']);
 const AUDIO_EXT = new Set(['mp3', 'wav', 'ogg', 'm4a']);
 const FILE_EXT = new Set([
-  'pdf', 'zip', 'tar', 'gz', 'tgz', '7z', 'csv', 'xlsx', 'docx', 'pptx', 'svg', 'apk',
+  'pdf', 'zip', 'tar', 'gz', 'tgz', '7z', 'rar', 'csv', 'xlsx', 'xls', 'docx', 'doc', 'pptx', 'ppt',
+  'odt', 'ods', 'odp', 'rtf', 'epub', 'txt', 'html', 'svg', 'apk',
 ]);
 const PATH_RE =
-  /(?:[A-Za-z]:\\[^\s"'`<>()[\]{}|]+|\/(?:Users|home|tmp|var|opt|mnt|workspace|app|srv|data|root|private)[^\s"'`<>()[\]{}|]+|(?:[\w.-]+[\\/])+[\w.-]+\.(?:png|jpe?g|gif|webp|avif|bmp|mp4|m4v|webm|mov|mp3|wav|ogg|m4a|pdf|zip|tar|gz|csv|xlsx|docx|pptx|apk))/gi;
+  /(?:[A-Za-z]:\\[^\s"'`<>()[\]{}|]+|\/(?:Users|home|tmp|var|opt|mnt|workspace|app|srv|data|root|private)[^\s"'`<>()[\]{}|]+|(?:[\w.-]+[\\/])+[\w.-]+\.(?:png|jpe?g|gif|webp|avif|bmp|mp4|m4v|webm|mov|mp3|wav|ogg|m4a|pdf|zip|tar|gz|7z|rar|csv|xlsx?|docx?|pptx?|od[tsp]|rtf|epub|txt|html|apk))/gi;
 
-const SLICE_BYTES = 6 * 1024 * 1024;
 const statCache = new Map();
 const blobCache = new Map();
 
@@ -108,31 +110,6 @@ async function fetchStat(path) {
   return promise;
 }
 
-async function fetchFileBlob(path, stat) {
-  const url = '/api/v1/file?path=' + encodeURIComponent(path);
-  const size = Number(stat && stat.size) || 0;
-  if (!api.relayActive || size <= SLICE_BYTES) {
-    const res = await api.apiFetch(url, { credentials: 'same-origin' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return res.blob();
-  }
-  const parts = [];
-  let offset = 0;
-  while (offset < size) {
-    const end = Math.min(size - 1, offset + SLICE_BYTES - 1);
-    const res = await api.apiFetch(url, {
-      credentials: 'same-origin',
-      headers: { range: 'bytes=' + offset + '-' + end },
-    });
-    if (!res.ok && res.status !== 206) throw new Error('HTTP ' + res.status);
-    const buf = await res.arrayBuffer();
-    if (!buf.byteLength) break;
-    parts.push(buf);
-    offset += buf.byteLength;
-  }
-  return new Blob(parts, { type: (stat && stat.mime) || 'application/octet-stream' });
-}
-
 async function mediaUrl(path, stat) {
   if (!api.relayActive) return '/api/v1/file?path=' + encodeURIComponent(path);
   if (blobCache.has(path)) return blobCache.get(path);
@@ -140,46 +117,6 @@ async function mediaUrl(path, stat) {
   const obj = URL.createObjectURL(blob);
   blobCache.set(path, obj);
   return obj;
-}
-
-async function saveFile(item) {
-  try {
-    const a = document.createElement('a');
-    let obj = '';
-    if (!api.relayActive) {
-      a.href = '/api/v1/file?path=' + encodeURIComponent(item.path) + '&download=1';
-    } else {
-      const blob = await fetchFileBlob(item.path, item.stat);
-      obj = URL.createObjectURL(blob);
-      a.href = obj;
-    }
-    a.download = item.stat.name || 'file';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    if (obj) setTimeout(() => URL.revokeObjectURL(obj), 5000);
-    api.toast('Saved ' + (item.stat.name || 'file'));
-  } catch (err) {
-    api.toast('Save failed: ' + (err && err.message ? err.message : 'error'));
-  }
-}
-
-async function shareFile(item) {
-  try {
-    const blob = await fetchFileBlob(item.path, item.stat);
-    const file = new File([blob], item.stat.name || 'file', { type: item.stat.mime || 'application/octet-stream' });
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: file.name });
-      return;
-    }
-    if (navigator.share) {
-      await navigator.share({ title: file.name, text: item.path });
-      return;
-    }
-  } catch (err) {
-    if (err && err.name === 'AbortError') return;
-  }
-  await saveFile(item);
 }
 
 function buildImageCard(item, allItems) {
@@ -255,13 +192,15 @@ function buildFileRow(item, allItems) {
     api.el('span', 'md-fname', item.stat.name),
     api.el('span', 'md-fsub', fmtSize(item.stat.size)),
   );
-  const act = api.el('button', 'md-open-btn', ext === 'PDF' ? 'Open' : 'Save');
-  act.type = 'button';
-  act.addEventListener('click', () => {
-    if (ext === 'PDF') openViewer(allItems, allItems.indexOf(item));
-    else saveFile(item);
-  });
-  row.append(badge, info, act);
+  // 修复：手机 App 里文件只能“Save”且点了没反应（WebView 不支持下载）；现在可直接用手机上的应用打开或保存。
+  const save = api.el('button', 'md-open-btn is-ghost', 'Save');
+  save.type = 'button';
+  save.addEventListener('click', () => saveFile(item));
+  const open = api.el('button', 'md-open-btn', 'Open');
+  open.type = 'button';
+  open.addEventListener('click', () => openFile(item));
+  info.addEventListener('click', () => openViewer(allItems, allItems.indexOf(item)));
+  row.append(badge, info, save, open);
   return row;
 }
 
@@ -364,7 +303,9 @@ function paintViewer() {
     viewerRoot.appendChild(strip);
   }
   const bar = api.el('div', 'mv-bar');
-  for (const [cls, lbl, fn] of [['mv-btn is-primary', 'Save', () => saveFile(item)], ['mv-btn', 'Share', () => shareFile(item)], ['mv-btn', 'Copy path', () => api.copyText(item.path)]]) {
+  const actions = [['mv-btn is-primary', 'Save', () => saveFile(item)], ['mv-btn', 'Share', () => shareFile(item)], ['mv-btn', 'Copy path', () => api.copyText(item.path)]];
+  if (item.kind !== 'image' && item.kind !== 'video') actions.unshift(['mv-btn is-primary', 'Open', () => openFile(item)]);
+  for (const [cls, lbl, fn] of actions) {
     const b = api.el('button', cls, lbl);
     b.type = 'button';
     b.addEventListener('click', fn);
@@ -391,6 +332,7 @@ export function closeViewer() {
 export function initMedia(node, viewApi) {
   viewerRoot = node;
   api = viewApi;
+  initFileActions(viewApi);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && viewerRoot && !viewerRoot.hidden) closeViewer();
   });

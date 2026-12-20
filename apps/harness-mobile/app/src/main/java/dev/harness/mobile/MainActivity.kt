@@ -114,6 +114,8 @@ class MainActivity : AppCompatActivity() {
         }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web.addJavascriptInterface(WidgetBridge(applicationContext), "HarnessWidgets")
+        // 修复：WebView 不能下载 blob:/带 Cookie 的文件，聊天里的文件“Save”无反应；改由 App 保存/打开/分享。
+        web.addJavascriptInterface(FileBridge(this), "HarnessFiles")
 
         // 修复：长按总是弹出 Reload/Re-pair 菜单，挡住了系统的选择文字/复制。
         // 正常页面把长按交给 WebView（选择、复制、分享）；只有离线页才弹菜单。

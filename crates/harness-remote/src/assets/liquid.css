@@ -340,6 +340,7 @@ html[data-scheme] #view-session .composer {
 }
 html[data-scheme] #view-session .composer textarea {
   padding: 2px 8px;
+  box-sizing: border-box;
   background: transparent;
   color: var(--lq-label);
   font: 400 17px/22px var(--lq-font);

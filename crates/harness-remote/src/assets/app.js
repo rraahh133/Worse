@@ -1647,14 +1647,37 @@ async function changeOption(kind, value) {
 const MAX_INPUT_LINES = 6;
 
 // 输入框固定全宽堆叠布局，避免宽度随行数变化引起反复跳动；超过 6 行改为内部滚动。
+// 修复：长文本输入时界面上下跳动——先把 height 设为 auto 再测量会让输入框和聊天列表瞬间塌缩再撑开。
+// 改用一个不参与布局的影子 textarea 测量，只有行数真的变化时才改高度，并保持聊天贴底。
+let inputMirror = null;
+function measureInput(node) {
+  if (!inputMirror || inputMirror.parentNode !== node.parentNode) {
+    inputMirror = node.cloneNode(false);
+    inputMirror.removeAttribute('id');
+    inputMirror.setAttribute('aria-hidden', 'true');
+    inputMirror.tabIndex = -1;
+    inputMirror.style.cssText =
+      'position:absolute;left:0;top:0;box-sizing:border-box;visibility:hidden;pointer-events:none;height:0;min-height:0;overflow:hidden;order:9';
+    node.parentNode.appendChild(inputMirror);
+  }
+  inputMirror.style.width = node.getBoundingClientRect().width + 'px';
+  inputMirror.value = node.value || node.placeholder || '';
+  return inputMirror.scrollHeight;
+}
+
 function autoGrow(node) {
   const style = window.getComputedStyle(node);
   const line = parseFloat(style.lineHeight) || 22;
   const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
   const cap = Math.min(Math.round(line * MAX_INPUT_LINES + padding), Math.round(window.innerHeight * 0.36));
-  node.style.height = 'auto';
-  const scrollH = node.scrollHeight;
-  node.style.height = Math.min(scrollH, cap) + 'px';
+  const scrollH = measureInput(node);
+  const next = Math.min(scrollH, cap) + 'px';
+  if (node.style.height !== next) {
+    const box = $('#turns');
+    const follow = box && box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    node.style.height = next;
+    if (follow) stickToBottom(box);
+  }
   node.style.overflowY = scrollH > cap ? 'auto' : 'hidden';
   updateComposerActions();
 }

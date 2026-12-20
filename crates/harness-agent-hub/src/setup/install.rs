@@ -9,7 +9,8 @@ impl Hub {
     pub(crate) fn do_setup_status(&self) -> SetupStatus {
         let mut agents: Vec<SetupAgent> = Vec::new();
         let mut seen = HashSet::new();
-        for spec in &self.ctx.config.agents {
+        let live = self.ctx.live();
+        for spec in &live.config.agents {
             let Some(known) = known_cli(&spec.program) else {
                 continue;
             };
@@ -148,7 +149,6 @@ impl Hub {
             .ctx
             .specs
             .get(&agent)
-            .cloned()
             .ok_or_else(|| ApiError::NotFound(format!("agent {agent}")))?;
         let known = known_cli(&spec.program).ok_or_else(|| {
             ApiError::InvalidArgument(format!("Harness cannot install {}", spec.display_name))

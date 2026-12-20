@@ -141,7 +141,8 @@ impl Hub {
 
     pub(super) async fn do_list_agents(&self) -> Vec<AgentInfo> {
         let mut out = Vec::new();
-        for spec in &self.ctx.config.agents {
+        let live = self.ctx.live();
+        for spec in &live.config.agents {
             out.push(AgentInfo {
                 id: spec.id.clone(),
                 display_name: spec.display_name.clone(),
@@ -296,7 +297,7 @@ impl Hub {
         if order.is_empty() {
             return Err(ApiError::InvalidArgument("fallback order is empty".into()));
         }
-        if let Some(unknown) = order.iter().find(|a| !self.ctx.specs.contains_key(*a)) {
+        if let Some(unknown) = order.iter().find(|a| !self.ctx.specs.contains_key(a)) {
             return Err(ApiError::InvalidArgument(format!(
                 "unknown agent {unknown}"
             )));

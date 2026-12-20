@@ -36,7 +36,7 @@ impl AgyState {
 }
 
 pub(crate) fn is_agy(ctx: &HubCtx, agent: &AgentId) -> bool {
-    agent.as_str() == BASE_AGY || ctx.config.agent_kinds.get(agent) == Some(&AgentKind::Agy)
+    agent.as_str() == BASE_AGY || ctx.live().config.agent_kinds.get(agent) == Some(&AgentKind::Agy)
 }
 
 fn render(ctx: &HubCtx, file: &AgyFile) -> AgyAccounts {
@@ -103,6 +103,8 @@ pub(crate) async fn run(ctx: &HubCtx, op: AgyAccountOp) -> ApiResult<AgyAccounts
     }
     if file != before {
         accounts::save(&home, &file).await?;
+        // 账号增删后立即重建 agent 列表，无需重启 Harness。
+        ctx.reload_agents().await;
     }
     Ok(render(ctx, &file))
 }

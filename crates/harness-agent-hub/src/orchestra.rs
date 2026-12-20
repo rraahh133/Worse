@@ -62,7 +62,8 @@ fn allows(orchestra: &Orchestra, mine: impl Fn(&AgentId) -> bool) -> bool {
 
 /// Accounts of one CLI count as the same agent (a Claude or agy account after quota failover).
 fn same_family(ctx: &HubCtx, a: &AgentId, b: &AgentId) -> bool {
-    let config = &ctx.config;
+    let live = ctx.live();
+    let config = &live.config;
     a == b
         || (crate::accounts::is_claude(config, a) && crate::accounts::is_claude(config, b))
         || (crate::agy_ops::is_agy(ctx, a) && crate::agy_ops::is_agy(ctx, b))

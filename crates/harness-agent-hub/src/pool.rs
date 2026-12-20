@@ -23,7 +23,8 @@ struct Slot {
 }
 
 struct Shared {
-    specs: HashMap<AgentId, AgentSpec>,
+    /// Replaced by [`AgentPool::set_specs`] when agents are added or removed while Harness runs.
+    specs: std::sync::RwLock<HashMap<AgentId, AgentSpec>>,
     idle: Duration,
     events: EventBus,
     slots: Mutex<HashMap<SlotKey, Slot>>,
@@ -53,7 +54,9 @@ impl AgentPool {
     pub fn new(specs: &[AgentSpec], idle: Duration, events: EventBus) -> Self {
         Self {
             shared: Arc::new(Shared {
-                specs: specs.iter().map(|s| (s.id.clone(), s.clone())).collect(),
+                specs: std::sync::RwLock::new(
+                    specs.iter().map(|s| (s.id.clone(), s.clone())).collect(),
+                ),
                 idle,
                 events,
                 slots: Mutex::new(HashMap::new()),
@@ -67,12 +70,22 @@ impl AgentPool {
     /// Slot and launch of one acquire. `code_mode` selects the code mode variant only for an agent that has one;
     /// an agent without it always uses the normal process.
     fn plan(&self, agent: &AgentId, code_mode: bool) -> Result<Plan, String> {
-        let spec = self
+        let specs = self
             .shared
             .specs
+            .read()
+            .map_err(|_| "agent list unavailable".to_owned())?;
+        let spec = specs
             .get(agent)
             .ok_or_else(|| format!("unknown agent {agent}"))?;
         Ok(plan(spec, code_mode))
+    }
+
+    /// Launch data for new processes; running ones keep theirs until stopped.
+    pub fn set_specs(&self, specs: &[AgentSpec]) {
+        if let Ok(mut slot) = self.shared.specs.write() {
+            *slot = specs.iter().map(|s| (s.id.clone(), s.clone())).collect();
+        }
     }
 
     /// Returns a live, initialized connection and marks it busy. Pair with [`AgentPool::release`].

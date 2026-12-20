@@ -258,7 +258,8 @@ impl SessionActor {
                 // 修复：Claude Code 报的是模型原生窗口（1M），实际按 settings.json 里该模型的
                 // autoCompactWindow 压缩；上下文面板和 Harness 的自动压缩都按这个窗口算。
                 if let Some(model) = super::window::usage_model(update) {
-                    let env = self.ctx.specs.get(agent).map(|s| s.env.as_slice());
+                    let spec = self.ctx.specs.get(agent);
+                    let env = spec.as_ref().map(|s| s.env.as_slice());
                     if let Some(dir) = super::window::config_dir(env.unwrap_or_default()) {
                         usage.size = super::window::effective_size(&dir, model, usage.size).await;
                     }

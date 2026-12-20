@@ -16,7 +16,7 @@ pub(crate) fn is_codex(ctx: &HubCtx, agent: &AgentId) -> bool {
     ctx.specs
         .get(agent)
         .is_some_and(|spec| spec.dialect == crate::agents::ErrorDialect::Codex)
-        || ctx.config.agent_kinds.get(agent) == Some(&AgentKind::Codex)
+        || ctx.live().config.agent_kinds.get(agent) == Some(&AgentKind::Codex)
 }
 
 /// Adds explicit Harness delegation instructions to Codex orchestrator prompts.

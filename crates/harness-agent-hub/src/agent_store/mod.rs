@@ -40,6 +40,7 @@ pub(crate) fn dir(home: &Path) -> PathBuf {
 pub(crate) async fn run(hub: &Hub, op: AgentStoreOp) -> ApiResult<AgentStore> {
     let store_dir = dir(&hub.ctx.config.home);
     let refresh = matches!(op, AgentStoreOp::List { refresh: true });
+    let changes_agents = !matches!(op, AgentStoreOp::List { .. } | AgentStoreOp::SignIn { .. });
     let mut sign_in = None;
     match op {
         AgentStoreOp::List { .. } => {}
@@ -63,6 +64,10 @@ pub(crate) async fn run(hub: &Hub, op: AgentStoreOp) -> ApiResult<AgentStore> {
             sign_in = Some(auth::sign_in(record, method.as_deref()).await?);
         }
     }
+    if changes_agents {
+        // 安装/卸载/自定义/改环境变量后立即重建 agent 列表，无需重启 Harness。
+        hub.ctx.reload_agents().await;
+    }
     let mut store = listing(hub, &store_dir, refresh).await?;
     store.sign_in = sign_in;
     Ok(store)
@@ -78,8 +83,15 @@ fn configured_as(hub: &Hub, installed: &InstalledFile, id: &str) -> Option<Agent
         return Some(AgentId::new((*agent).to_owned()));
     }
     let own = installed.get(id).is_some();
-    (!own && hub.ctx.config.agents.iter().any(|a| a.id.as_str() == id))
-        .then(|| AgentId::new(id.to_owned()))
+    (!own
+        && hub
+            .ctx
+            .live()
+            .config
+            .agents
+            .iter()
+            .any(|a| a.id.as_str() == id))
+    .then(|| AgentId::new(id.to_owned()))
 }
 
 fn plan_of(agent: &Agent) -> Result<Plan, String> {

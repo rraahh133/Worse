@@ -234,6 +234,9 @@ pub enum EventKind {
         workspace_key: String,
     },
     InboxChanged,
+    /// The agent list changed while Harness runs (an account, provider or store install was added, edited or
+    /// removed; API 0.35.0): list the agents and the fallback order again.
+    AgentsChanged,
 }
 
 /// Status of an [`EventKind::AdapterInstall`] event.

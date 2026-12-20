@@ -228,7 +228,7 @@ impl SessionActor {
             .map(|h| (h.native.clone(), h.generation));
         let plan = PrefPlan {
             own: self.prefs.get(&agent).cloned().unwrap_or_default(),
-            defaults: self.ctx.config.agent_defaults.get(&agent).cloned(),
+            defaults: self.ctx.live().config.agent_defaults.get(&agent).cloned(),
             applied: self.handles.get(&agent).and_then(|h| h.applied.clone()),
         };
         let cwd = self.row.workspace_path.clone();

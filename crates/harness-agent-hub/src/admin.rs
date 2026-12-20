@@ -58,6 +58,7 @@ fn presence(state: AuthState) -> AuthPresence {
 impl Hub {
     pub(crate) fn agent_kind(&self, agent: &AgentId) -> Option<AgentKind> {
         self.ctx
+            .live()
             .config
             .agent_kinds
             .get(agent)
@@ -106,7 +107,8 @@ impl Hub {
         self.check_open()?;
         let paths = ConfigPaths::from_env(&self.ctx.config.home, None).ok();
         let mut out = Vec::new();
-        for spec in &self.ctx.config.agents {
+        let live = self.ctx.live();
+        for spec in &live.config.agents {
             let availability = spec.probe();
             let adapter_package = crate::setup::known_cli(&spec.program)
                 .and_then(|k| k.package)
@@ -127,7 +129,7 @@ impl Hub {
             }
             let (_, version) = self.cached_info(&spec.id).await;
             let kind = self.agent_kind(&spec.id);
-            let account_auth = crate::accounts::auth_for_spec(&self.ctx.config, spec).await;
+            let account_auth = crate::accounts::auth_for_spec(&live.config, spec).await;
             let auth =
                 match (kind, &paths) {
                     // 账号 agent（§9.6）：看其 profile 目录里的登录文件，而不是主 ~/.claude。
@@ -178,7 +180,6 @@ impl Hub {
             .ctx
             .specs
             .get(&agent)
-            .cloned()
             .ok_or_else(|| ApiError::NotFound(format!("agent {agent}")))?;
         let failed = |latency_ms: u64, error: String| AgentTestResult {
             agent: agent.clone(),

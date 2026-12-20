@@ -1,8 +1,7 @@
 use super::{
-    oneshot, store, ActorMsg, ActorTx, AgentId, AgentPool, AgentSpec, ApiError, ApiResult, Arc,
-    AtomicBool, EventBus, HashMap, Hub, HubConfig, HubCtx, HubError, MemoryFiles, MemoryScope,
-    MemoryTarget, Mutex, Ordering, QuotaRegistry, SessionActor, SessionCmd, SessionId, Store,
-    FALLBACK_KEY,
+    oneshot, store, ActorMsg, ActorTx, AgentId, AgentPool, ApiError, ApiResult, Arc, AtomicBool,
+    EventBus, HashMap, Hub, HubConfig, HubCtx, HubError, MemoryFiles, MemoryScope, MemoryTarget,
+    Mutex, Ordering, QuotaRegistry, SessionActor, SessionCmd, SessionId, Store, FALLBACK_KEY,
 };
 
 impl Hub {
@@ -15,12 +14,8 @@ impl Hub {
         if config.load_agents_file {
             config.apply_agents_file().await?;
         }
-        // §9.6：额外的 Claude 账号作为独立 agent（各自 CLAUDE_CONFIG_DIR），放在 Claude Code 之后参与 failover。
-        crate::accounts::apply(&mut config).await;
-        crate::agy_agents::apply(&mut config).await;
-        // 自定义 API provider（§9.7）同样在启动时变成 agent，排在默认顺序末尾。
-        crate::providers::apply(&mut config).await;
-        crate::agent_store::apply(&mut config).await;
+        let base = config.clone();
+        super::roster::apply_sources(&mut config).await;
         crate::debug_log::set_dir(config.home.join("logs"));
         let db_path = config.db_path();
         let store = tokio::task::spawn_blocking(move || Store::open(&db_path))
@@ -41,32 +36,13 @@ impl Hub {
                 ))
             })
             .await?;
-        let specs: HashMap<AgentId, AgentSpec> = config
-            .agents
-            .iter()
-            .map(|s| (s.id.clone(), s.clone()))
-            .collect();
+        let known = |a: &AgentId| config.agents.iter().any(|s| s.id == *a);
         let fallback = fallback
             .and_then(|json| serde_json::from_str::<Vec<AgentId>>(&json).ok())
+            // 修复：已保存的 fallback 顺序会丢掉之后新增的 agent（如新账号），使其永远不参与 failover。
+            // 依据 §9.6：缺失的 agent 按默认顺序插到其前一个默认邻居之后。
             .map(|order| {
-                // 修复：已保存的 fallback 顺序会丢掉之后新增的 agent（如新账号），使其永远不参与 failover。
-                // 依据 §9.6：缺失的 agent 按默认顺序插到其前一个默认邻居之后。
-                let mut order = order
-                    .into_iter()
-                    .filter(|a| specs.contains_key(a))
-                    .collect::<Vec<_>>();
-                for (i, agent) in config.default_fallback_order.iter().enumerate() {
-                    if order.contains(agent) {
-                        continue;
-                    }
-                    let position = config.default_fallback_order[..i]
-                        .iter()
-                        .rev()
-                        .find_map(|prev| order.iter().position(|a| a == prev))
-                        .map_or(0, |p| p + 1);
-                    order.insert(position, agent.clone());
-                }
-                order
+                super::roster::merge_order(order, &known, &|_| true, &config.default_fallback_order)
             })
             .filter(|order| !order.is_empty())
             .unwrap_or_else(|| config.default_fallback_order.clone());
@@ -76,6 +52,7 @@ impl Hub {
         let machine = crate::machine::Machine::load(&config.home).await;
         crate::gh::set_home(&config.home);
         crate::tools::set_home(&config.home);
+        let specs = super::roster::Roster::new(base, config.clone());
         let ctx = Arc::new(HubCtx {
             config,
             store,

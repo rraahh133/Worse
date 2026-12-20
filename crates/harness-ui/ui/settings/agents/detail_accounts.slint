@@ -213,8 +213,8 @@ export component DetailAccountsCard inherits Rectangle {
                 text: root.is-agy
                     ? (AgentsUi.agy-error != "" ? AgentsUi.agy-error : @tr("Sign in opens Google in your browser and keeps each account in its own Harness profile."))
                     : (AgentsUi.account-error != "" ? AgentsUi.account-error
-                        : root.is-codex ? @tr("After adding an account, click Sign in, finish `codex login` in the console, then restart Harness. Default is your own Codex login (~/.codex).")
-                        : @tr("After adding an account, click Sign in, run /login in the console, then restart Harness."));
+                        : root.is-codex ? @tr("After adding an account, click Sign in, finish `codex login` in the console. No restart needed. Default is your own Codex login (~/.codex).")
+                        : @tr("After adding an account, click Sign in and run /login in the console. No restart needed."));
                 font-family: AgLook.font;
                 font-size: 13px + Theme.fs-delta;
                 color: (root.is-agy ? AgentsUi.agy-error != "" : AgentsUi.account-error != "") ? Theme.destructive : AgLook.muted;

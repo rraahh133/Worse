@@ -263,12 +263,12 @@ impl HarnessCore for Hub {
             }
             self.ctx.probe_advertised(&agent).await;
             let advertised = self.ctx.advertised(&agent).await;
-            let defaults = self.ctx.config.agent_defaults.get(&agent);
+            let defaults = self.ctx.live().config.agent_defaults.get(&agent).cloned();
             let none = Prefs::default();
             Ok(AgentOptions {
-                modes: options::modes_view(agent.clone(), &advertised, &none, defaults),
-                models: options::models_view(agent.clone(), &advertised, &none, defaults),
-                config: options::config_view(agent, &advertised, &none, defaults),
+                modes: options::modes_view(agent.clone(), &advertised, &none, defaults.as_ref()),
+                models: options::models_view(agent.clone(), &advertised, &none, defaults.as_ref()),
+                config: options::config_view(agent, &advertised, &none, defaults.as_ref()),
             })
         })
     }
@@ -276,12 +276,12 @@ impl HarnessCore for Hub {
     fn list_modes(&self, session_id: SessionId) -> BoxFuture<'_, ApiResult<SessionModes>> {
         Box::pin(async move {
             let (agent, advertised, prefs) = self.session_options(&session_id).await?;
-            let defaults = self.ctx.config.agent_defaults.get(&agent);
+            let defaults = self.ctx.live().config.agent_defaults.get(&agent).cloned();
             Ok(options::modes_view(
                 agent.clone(),
                 &advertised,
                 &prefs,
-                defaults,
+                defaults.as_ref(),
             ))
         })
     }
@@ -289,12 +289,12 @@ impl HarnessCore for Hub {
     fn list_models(&self, session_id: SessionId) -> BoxFuture<'_, ApiResult<SessionModels>> {
         Box::pin(async move {
             let (agent, advertised, prefs) = self.session_options(&session_id).await?;
-            let defaults = self.ctx.config.agent_defaults.get(&agent);
+            let defaults = self.ctx.live().config.agent_defaults.get(&agent).cloned();
             Ok(options::models_view(
                 agent.clone(),
                 &advertised,
                 &prefs,
-                defaults,
+                defaults.as_ref(),
             ))
         })
     }
@@ -305,12 +305,12 @@ impl HarnessCore for Hub {
     ) -> BoxFuture<'_, ApiResult<SessionConfigOptions>> {
         Box::pin(async move {
             let (agent, advertised, prefs) = self.session_options(&session_id).await?;
-            let defaults = self.ctx.config.agent_defaults.get(&agent);
+            let defaults = self.ctx.live().config.agent_defaults.get(&agent).cloned();
             Ok(options::config_view(
                 agent.clone(),
                 &advertised,
                 &prefs,
-                defaults,
+                defaults.as_ref(),
             ))
         })
     }
@@ -394,7 +394,7 @@ impl HarnessCore for Hub {
         Box::pin(async move {
             self.check_open()?;
             let loaded = |id: &AgentId| self.ctx.specs.contains_key(id);
-            crate::accounts::list(&self.ctx.config, &loaded).await
+            crate::accounts::list(&self.ctx.live().config, &loaded).await
         })
     }
 
@@ -402,7 +402,9 @@ impl HarnessCore for Hub {
         Box::pin(async move {
             self.check_open()?;
             let loaded = |id: &AgentId| self.ctx.specs.contains_key(id);
-            crate::accounts::add(&self.ctx.config, request, &loaded).await
+            self.ctx
+                .then_reload(crate::accounts::add(&self.ctx.live().config, request, &loaded).await)
+                .await
         })
     }
 
@@ -410,7 +412,9 @@ impl HarnessCore for Hub {
         Box::pin(async move {
             self.check_open()?;
             self.ctx.pool.stop_agent(&id).await;
-            crate::accounts::remove(&self.ctx.config, &id).await
+            self.ctx
+                .then_reload(crate::accounts::remove(&self.ctx.config, &id).await)
+                .await
         })
     }
 
@@ -438,7 +442,7 @@ impl HarnessCore for Hub {
         Box::pin(async move {
             self.check_open()?;
             let loaded = |id: &AgentId| self.ctx.specs.contains_key(id);
-            crate::providers::list(&self.ctx.config, &loaded).await
+            crate::providers::list(&self.ctx.live().config, &loaded).await
         })
     }
 
@@ -446,7 +450,9 @@ impl HarnessCore for Hub {
         Box::pin(async move {
             self.check_open()?;
             let loaded = |id: &AgentId| self.ctx.specs.contains_key(id);
-            crate::providers::add(&self.ctx.config, request, &loaded).await
+            self.ctx
+                .then_reload(crate::providers::add(&self.ctx.live().config, request, &loaded).await)
+                .await
         })
     }
 
@@ -454,14 +460,17 @@ impl HarnessCore for Hub {
         Box::pin(async move {
             self.check_open()?;
             let loaded = |id: &AgentId| self.ctx.specs.contains_key(id);
-            crate::providers::update(&self.ctx.config, request, &loaded).await
+            let updated = crate::providers::update(&self.ctx.live().config, request, &loaded).await;
+            self.ctx.then_reload(updated).await
         })
     }
 
     fn remove_provider(&self, id: AgentId) -> BoxFuture<'_, ApiResult<()>> {
         Box::pin(async move {
             self.check_open()?;
-            crate::providers::remove(&self.ctx.config, &id).await
+            self.ctx
+                .then_reload(crate::providers::remove(&self.ctx.config, &id).await)
+                .await
         })
     }
 

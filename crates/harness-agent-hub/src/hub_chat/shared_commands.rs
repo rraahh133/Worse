@@ -12,7 +12,8 @@ use crate::hub::HubCtx;
 
 /// Agents that read command files natively (Claude Code accounts, Codex) do not get the shared ones.
 pub(crate) fn needs_shared(ctx: &HubCtx, agent: &AgentId) -> bool {
-    !crate::accounts::is_claude(&ctx.config, agent) && !crate::codex_delegate::is_codex(ctx, agent)
+    !crate::accounts::is_claude(&ctx.live().config, agent)
+        && !crate::codex_delegate::is_codex(ctx, agent)
 }
 
 /// Claude Code user-scope commands with their file path.

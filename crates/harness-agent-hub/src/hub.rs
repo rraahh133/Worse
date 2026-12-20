@@ -30,7 +30,6 @@ use harness_core_api::{
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
 
-use crate::agents::AgentSpec;
 use crate::bus::EventBus;
 use crate::config::HubConfig;
 use crate::error::HubError;
@@ -47,6 +46,9 @@ mod activity_tests;
 mod api;
 mod btw;
 mod ctx;
+pub(crate) mod roster;
+#[cfg(test)]
+mod roster_tests;
 mod sessions;
 mod start;
 
@@ -60,7 +62,8 @@ pub(crate) struct HubCtx {
     pub(crate) quota: QuotaRegistry,
     pub(crate) events: EventBus,
     pub(crate) memory: MemoryFiles,
-    pub(crate) specs: HashMap<AgentId, AgentSpec>,
+    /// The live agent list (`roster.rs`); reloaded when accounts, providers or store installs change.
+    pub(crate) specs: roster::Roster,
     fallback: Mutex<Vec<AgentId>>,
     /// Advertised modes/models/options per agent (lazy cache of store keys `agent_options:<id>`).
     advertised: Mutex<HashMap<AgentId, Advertised>>,

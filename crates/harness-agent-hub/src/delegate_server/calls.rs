@@ -324,7 +324,8 @@ pub(super) fn agent_state(a: &harness_core_api::AgentInfo) -> &'static str {
 /// The agents `parent` may delegate to when Orchestra is active (§9.11): the team, minus the parent's own agent.
 pub(super) async fn team(hub: &Arc<Hub>, parent: &store::SessionRow) -> Option<Vec<OrchestraNode>> {
     let orchestra = hub.load_orchestra().await;
-    let config = &hub.ctx.config;
+    let live = hub.ctx.live();
+    let config = &live.config;
     let me = &parent.active_agent;
     let same = |agent: &AgentId| {
         agent == me

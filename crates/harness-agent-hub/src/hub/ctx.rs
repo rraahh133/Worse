@@ -8,10 +8,11 @@ impl HubCtx {
     /// service, see `providers.rs`) is replaced by the pool's next member that is installed and not at its
     /// usage limit, so sessions take the keys in turn. Anything else, or a pool with nobody usable, stays.
     pub(crate) fn rotated(&self, agent: AgentId) -> AgentId {
-        if !self.config.rotate_keys {
+        let live = self.live();
+        if !live.config.rotate_keys {
             return agent;
         }
-        let Some((index, pool)) = crate::providers::pool_of(&self.config.key_pools, &agent) else {
+        let Some((index, pool)) = crate::providers::pool_of(&live.config.key_pools, &agent) else {
             return agent;
         };
         let Ok(mut next) = self.rotation.lock() else {

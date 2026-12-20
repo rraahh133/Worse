@@ -108,11 +108,10 @@ pub(crate) fn tool_list(child: bool) -> Value {
         },
         {
             "name": "subagent_message",
-            "description": "Send new instructions to one of your subagents while it runs (or after it finished). A running subagent reads it inside its current turn when its agent supports steering (otherwise it runs as its next turn); with interrupt: true its current turn is stopped first and the message is sent right away. Returns immediately; the reply is delivered to you as a new message.",
+            "description": "Send new instructions to one of your subagents while it runs (or after it finished). If it is running its current turn is stopped first and your message is read at the start of its next turn, so it is always seen; an idle subagent is simply given a new turn. Returns immediately; the reply is delivered to you as a new message.",
             "inputSchema": {"type": "object", "properties": {
                 "session_id": {"type": "string", "description": "The subagent's session id."},
-                "text": {"type": "string", "description": "The message."},
-                "interrupt": {"type": "boolean", "description": "Stop the current turn first (default false)."}
+                "text": {"type": "string", "description": "The message."}
             }, "required": ["session_id", "text"]}
         },
         {

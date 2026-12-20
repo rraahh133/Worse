@@ -41,7 +41,9 @@ pub(super) fn task_text(args: &Value, key: &str) -> Result<String, String> {
     Ok(text)
 }
 
-/// `subagent_message`: queue (or interrupt and send) a message to a running or idle subagent.
+/// `subagent_message`: send a message to a subagent. If it is running, its current turn is always
+/// interrupted first so the message is read on the next turn (Steer alone can be missed during a
+/// long thinking call); an idle subagent is just given a new turn.
 pub(super) async fn message(
     hub: &Arc<Hub>,
     parent: &store::SessionRow,
@@ -57,7 +59,9 @@ pub(super) async fn message(
     if !active {
         quota(hub, parent)?;
     }
-    let interrupted = args["interrupt"].as_bool() == Some(true) && active;
+    // 修复：强制打断。子代理在跑时一律先停掉当前轮再发送，保证消息一定被下一轮读到；
+    // 原来走 Steer 只在下一次模型请求时才注入，长时间 thinking 里会被漏读（“发了但不读”）。
+    let interrupted = active;
     if interrupted {
         let mut events = hub.ctx.events.subscribe();
         let _ = hub.stop(child.clone()).await;
@@ -87,19 +91,6 @@ pub(super) async fn message(
         client_message_id: None,
         context: Vec::new(),
     };
-    // 修复：父会话发给正在运行的子代理的消息原来进普通队列，要等子代理整轮跑完才看到。
-    // 现在先尝试 Steer 注入当前轮次；代理不支持时 Steer 自己退回到队首。
-    if active && !interrupted {
-        let accepted = hub.steer(request).await.map_err(|e| e.to_string())?;
-        let injected = accepted.mode == harness_core_api::SteerMode::Injected;
-        return Ok(json!({
-            "sessionId": child,
-            "turnId": accepted.turn_id,
-            "interrupted": false,
-            "injected": injected,
-            "queued": !injected,
-        }));
-    }
     let accepted = hub.send_message(request).await.map_err(|e| e.to_string())?;
     Ok(json!({
         "sessionId": child,

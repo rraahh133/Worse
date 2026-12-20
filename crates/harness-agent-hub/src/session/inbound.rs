@@ -185,7 +185,7 @@ impl SessionActor {
                     self.guard_agy_spawn(&turn_id, &agent, &tool).await;
                 }
             }
-            "current_mode_update" | "config_option_update" => {
+            "current_mode_update" | "current_model_update" | "config_option_update" => {
                 self.on_agent_option_update(&agent, update).await;
             }
             "plan" | "usage_update" => self.on_progress_update(&turn_id, &agent, update).await,
@@ -217,6 +217,31 @@ impl SessionActor {
                 .is_some_and(|p| p.mode.as_ref().is_some_and(|m| m != mode))
             {
                 followed.push(PrefChange::Mode(mode.to_owned()));
+            }
+        }
+        // 修复：agent 自己换掉了模型（例如 Claude Code 命中 safeguard 回退到另一个模型）时，跟进会话的模型偏好，
+        // 否则 UI 模型下拉还停在旧模型，下一轮也会把模型切回旧的。用会话记录模型的同一种形式跟进。
+        if let Some(model) = crate::options::model_from_update(update) {
+            let cur = self.prefs.get(agent);
+            let uses_config =
+                cur.is_some_and(|p| p.config.contains_key(crate::options::MODEL_OPTION));
+            let effective = cur.and_then(|p| {
+                p.config
+                    .get(crate::options::MODEL_OPTION)
+                    .or(p.model.as_ref())
+                    .cloned()
+            });
+            if effective.is_some_and(|m| m != model) {
+                let change = if uses_config {
+                    PrefChange::Config(crate::options::MODEL_OPTION.to_owned(), model)
+                } else {
+                    PrefChange::Model(model)
+                };
+                if let Some(applied) = self.handles.get_mut(agent).and_then(|h| h.applied.as_mut())
+                {
+                    change.apply(applied);
+                }
+                followed.push(change);
             }
         }
         for change in followed {

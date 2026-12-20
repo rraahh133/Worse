@@ -70,6 +70,12 @@ impl Advertised {
             Some("current_mode_update") => {
                 self.current_mode = str_of(update, "currentModeId");
             }
+            // 修复：模型被 agent 自己换掉时（例如 Claude Code 命中 safeguard 回退到另一个模型）也要跟上，
+            // 否则 UI 的模型下拉还停在旧模型。
+            Some("current_model_update") => {
+                self.current_model =
+                    str_of(update, "currentModelId").or_else(|| str_of(update, "modelId"));
+            }
             Some("config_option_update") => {
                 if let Some(options) = update.get("configOptions").filter(|v| v.is_array()) {
                     self.config = Some(parse_config(options));
@@ -120,7 +126,26 @@ fn parse_config(options: &Value) -> Vec<ConfigOption> {
 }
 
 /// Config option id under which newer agents (Claude Code ACP) list their models.
-const MODEL_OPTION: &str = "model";
+pub(crate) const MODEL_OPTION: &str = "model";
+
+/// The model id an agent-sent `session/update` switches to, if any: a `current_model_update`, or a
+/// `config_option_update` that carries the "model" option. Used to follow a model the agent changed
+/// on its own (e.g. a safeguard fallback to another model) into the session's model pref.
+pub(crate) fn model_from_update(update: &Value) -> Option<String> {
+    match update.get("sessionUpdate").and_then(Value::as_str) {
+        Some("current_model_update") => {
+            str_of(update, "currentModelId").or_else(|| str_of(update, "modelId"))
+        }
+        Some("config_option_update") => update
+            .get("configOptions")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .find(|o| str_of(o, "id").as_deref() == Some(MODEL_OPTION))
+            .and_then(|o| str_of(o, "currentValue")),
+        _ => None,
+    }
+}
 
 /// A session's own choices for one agent.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

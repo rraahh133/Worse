@@ -59,3 +59,35 @@ fn session_model_beats_default_model_config() {
     PrefChange::Model("sonnet".into()).apply(&mut own);
     assert!(own.config.is_empty() && own.model.as_deref() == Some("sonnet"));
 }
+
+#[test]
+fn reads_model_switched_by_the_agent() {
+    // current_model_update（两种字段名）和带 "model" 选项的 config_option_update 都解析出新模型。
+    assert_eq!(
+        model_from_update(
+            &json!({"sessionUpdate": "current_model_update", "currentModelId": "opus-4-8"})
+        ),
+        Some("opus-4-8".into())
+    );
+    assert_eq!(
+        model_from_update(&json!({"sessionUpdate": "current_model_update", "modelId": "opus-4-8"})),
+        Some("opus-4-8".into())
+    );
+    assert_eq!(
+        model_from_update(&json!({"sessionUpdate": "config_option_update",
+            "configOptions": [{"id": "effort", "currentValue": "high"}, {"id": "model", "currentValue": "opus-4-8"}]})),
+        Some("opus-4-8".into())
+    );
+    assert_eq!(
+        model_from_update(
+            &json!({"sessionUpdate": "current_mode_update", "currentModeId": "plan"})
+        ),
+        None
+    );
+    // merge_update 跟上 agent 换的模型。
+    let mut adv = Advertised::default();
+    assert!(adv.merge_update(
+        &json!({"sessionUpdate": "current_model_update", "currentModelId": "opus-4-8"})
+    ));
+    assert_eq!(adv.current_model.as_deref(), Some("opus-4-8"));
+}

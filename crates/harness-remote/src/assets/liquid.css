@@ -326,16 +326,20 @@ html[data-scheme] #view-session .working {
 }
 
 /* Composer: the one glass capsule at the bottom of a chat. */
+/* 修复：输入框贴着屏幕边缘和键盘，文字挤在顶部；四周留出间距，输入行与工具栏之间也加大间隔。 */
 html[data-scheme] #view-session .composer-area {
   background: transparent;
   border: 0;
-  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  padding: 6px calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom))
+    calc(16px + env(safe-area-inset-left));
 }
 html[data-scheme] #view-session .composer {
   border-radius: 26px;
-  padding: 6px 6px 6px 8px;
+  padding: 14px 10px 10px 10px;
+  row-gap: 10px;
 }
 html[data-scheme] #view-session .composer textarea {
+  padding: 2px 8px;
   background: transparent;
   color: var(--lq-label);
   font: 400 17px/22px var(--lq-font);

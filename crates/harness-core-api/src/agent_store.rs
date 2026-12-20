@@ -98,6 +98,9 @@ pub struct SignInState {
     pub methods: Vec<AuthMethod>,
     /// Outcome or hint to show ("Signed in", "A console window opened…", an error).
     pub message: Option<String>,
+    /// Who the agent is signed in as, when it can tell (`OpenCode`: its saved providers; API 0.36.0).
+    #[serde(default)]
+    pub status: Option<String>,
 }
 
 /// Registry listing plus the installed agents.

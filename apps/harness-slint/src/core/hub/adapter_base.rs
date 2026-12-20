@@ -262,6 +262,7 @@ impl Adapter {
                         None => (Err(error.to_string()), None),
                     },
                 };
+                let result = result.map(Box::new);
                 emit(
                     &ev,
                     Event::AgentStore(crate::core::StoreEvent::Listing { result, failed }),

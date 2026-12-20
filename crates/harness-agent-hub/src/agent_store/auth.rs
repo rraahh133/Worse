@@ -10,6 +10,8 @@ use serde_json::{json, Value};
 use super::installed::Record;
 use crate::acp::{AcpConnection, ACP_PROTOCOL_VERSION};
 
+mod opencode;
+
 const INIT_TIMEOUT: Duration = Duration::from_secs(60);
 /// Browser sign-ins wait for the user.
 const AUTH_TIMEOUT: Duration = Duration::from_secs(300);
@@ -58,12 +60,17 @@ async fn run(
         .await
         .map_err(|_| ApiError::AgentUnavailable("the agent did not answer initialize".into()))?
         .map_err(|e| ApiError::AgentUnavailable(format!("initialize failed: {e}")))?;
-    let methods = parse(&init, record);
+    let mut methods = parse(&init, record);
+    let opencode = opencode::is_opencode(record);
+    if opencode {
+        methods.extend(opencode::extra_methods(record));
+    }
     let views = methods.iter().map(|m| m.view.clone()).collect();
     let state = |message: String| SignInState {
         id: record.id.clone(),
         methods: views,
         message: Some(message),
+        status: None,
     };
     let Some(wanted) = method else {
         if methods.is_empty() {
@@ -72,10 +79,16 @@ async fn run(
                     .into(),
             ));
         }
+        let status = if opencode {
+            opencode::status(record, &crate::tools::with_path(&env_of(record))).await
+        } else {
+            None
+        };
         return Ok(SignInState {
             id: record.id.clone(),
             methods: methods.into_iter().map(|m| m.view).collect(),
             message: None,
+            status,
         });
     };
     let chosen = methods

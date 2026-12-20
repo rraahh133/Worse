@@ -91,6 +91,10 @@ export global StoreUi {
     in property <string> sign-in-id;
     in property <[SignInMethod]> sign-in-methods;
     in property <string> sign-in-message;
+    // who the agent is signed in as (OpenCode: its saved providers), "" when it cannot tell
+    in property <string> sign-in-status;
+    // ids of the installed store agents (their detail page shows the sign-in card)
+    in property <[string]> installed-ids;
     callback sign-in(string, string);
     // "Add custom agent" form
     in-out property <bool> custom-open;

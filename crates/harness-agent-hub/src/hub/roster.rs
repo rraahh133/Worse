@@ -118,6 +118,22 @@ impl HubCtx {
         self.specs.snapshot()
     }
 
+    /// Forgets what `agent` advertised (modes, models, options), so the next request asks it again: after a
+    /// sign-in the model list changes (`OpenCode` offers only its free models until one).
+    pub(crate) async fn forget_advertised(&self, agent: &AgentId) {
+        if let Ok(mut map) = self.advertised.lock() {
+            map.remove(agent);
+        }
+        let key = format!("{}{agent}", crate::options::CACHE_PREFIX);
+        if let Err(error) = self
+            .store
+            .run(move |c| crate::store::set_setting(c, &key, "{}"))
+            .await
+        {
+            tracing::warn!(%error, "clearing agent options failed");
+        }
+    }
+
     /// `result`, after reloading the agent list when it is a success (an account or provider was written).
     pub(crate) async fn then_reload<T>(
         &self,

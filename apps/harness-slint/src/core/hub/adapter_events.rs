@@ -3,6 +3,14 @@ use super::{
 };
 
 impl Adapter {
+    /// The hub rebuilt its agent list: picker, failover order, overview and setup status follow.
+    async fn agents_changed(&mut self) {
+        self.refresh_agents().await;
+        self.refresh_settings().await;
+        emit_overview(&*self.core, &self.ev).await;
+        emit_setup_status(&*self.core, &self.ev).await;
+    }
+
     pub(super) async fn on_event(&mut self, event: HubEvent) {
         if self.fleet.on_event(&event) {
             if let Some(fleet) = self.fleet.changed() {
@@ -17,12 +25,7 @@ impl Adapter {
             }
             EventKind::AgentQuota { .. } => self.refresh_agents().await,
             // 账号/provider/商店安装增删后 hub 已重建 agent 列表：刷新选择器、fallback 顺序和概览，无需重启。
-            EventKind::AgentsChanged => {
-                self.refresh_agents().await;
-                self.refresh_settings().await;
-                emit_overview(&*self.core, &self.ev).await;
-                emit_setup_status(&*self.core, &self.ev).await;
-            }
+            EventKind::AgentsChanged => self.agents_changed().await,
             EventKind::CommandsChanged { agent } => self.emit(Event::Commands {
                 agent: agent.0.clone(),
             }),

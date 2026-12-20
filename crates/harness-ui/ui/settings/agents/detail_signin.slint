@@ -1,0 +1,128 @@
+// Sign-in card of an Agent Store agent on its detail page (OpenCode and other ACP agents): who it is signed
+// in as, and the agent's sign-in methods (a console login, add / switch / sign out of accounts).
+// Rust: apps/harness-slint/src/settings/agent_store.rs (StoreUi.sign-in → AgentStoreOp::SignIn).
+import { Theme } from "../../theme/tokens.slint";
+import { StoreUi } from "./store_ui.slint";
+import { AgLook, AgButton } from "./ui_parts.slint";
+
+export component StoreSignInCard inherits Rectangle {
+    in property <string> agent-id;
+    in property <string> agent-name;
+    property <bool> mine: StoreUi.sign-in-id == root.agent-id;
+    property <bool> busy: StoreUi.busy-id == root.agent-id;
+    background: AgLook.surface;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: AgLook.border;
+    clip: true;
+    VerticalLayout {
+        padding-top: 18px;
+        padding-bottom: 18px;
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                spacing: 3px;
+                horizontal-stretch: 1;
+                Text {
+                    text: @tr("Sign-in & accounts");
+                    font-family: AgLook.font;
+                    font-size: 16px + Theme.fs-delta;
+                    font-weight: 600;
+                    color: AgLook.fg;
+                }
+                Text {
+                    text: @tr("Sign in with your own provider account or key so {0} uses your models instead of its free ones.", root.agent-name);
+                    font-family: AgLook.font;
+                    font-size: 14px + Theme.fs-delta;
+                    color: AgLook.muted;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                AgButton {
+                    text: root.busy ? @tr("Checking…") : root.mine ? @tr("Check again") : @tr("Show sign-in");
+                    variant: root.mine ? "secondary" : "primary";
+                    h: 32px;
+                    size: 13px;
+                    enabled: !root.busy;
+                    clicked => {
+                        StoreUi.sign-in(root.agent-id, "");
+                    }
+                }
+            }
+        }
+        if root.mine && StoreUi.sign-in-status != "": Rectangle {
+            background: AgLook.cmd-bg;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: AgLook.border;
+            VerticalLayout {
+                padding: 12px;
+                Text {
+                    text: StoreUi.sign-in-status;
+                    font-family: AgLook.mono;
+                    font-size: 13px + Theme.fs-delta;
+                    color: AgLook.fg-sub;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if root.mine && StoreUi.sign-in-message != "": Text {
+            text: StoreUi.sign-in-message;
+            font-family: AgLook.font;
+            font-size: 13px + Theme.fs-delta;
+            color: AgLook.fg;
+            wrap: word-wrap;
+        }
+        if root.mine && !root.busy: VerticalLayout {
+            spacing: 10px;
+            for m in StoreUi.sign-in-methods: HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: m.name;
+                        font-family: AgLook.font;
+                        font-size: 14px + Theme.fs-delta;
+                        font-weight: 600;
+                        color: AgLook.fg;
+                        overflow: elide;
+                    }
+                    if m.description != "": Text {
+                        text: m.description;
+                        font-family: AgLook.font;
+                        font-size: 13px + Theme.fs-delta;
+                        color: AgLook.muted;
+                        wrap: word-wrap;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    AgButton {
+                        text: m.terminal ? @tr("Open console") : @tr("Sign in");
+                        variant: "secondary";
+                        h: 30px;
+                        size: 12.5px;
+                        enabled: StoreUi.busy-id == "";
+                        clicked => {
+                            StoreUi.sign-in(root.agent-id, m.id);
+                        }
+                    }
+                }
+            }
+        }
+        if StoreUi.failure-id == root.agent-id && StoreUi.failure != "": Text {
+            text: StoreUi.failure;
+            font-family: AgLook.font;
+            font-size: 13px + Theme.fs-delta;
+            color: Theme.destructive;
+            wrap: word-wrap;
+        }
+    }
+}

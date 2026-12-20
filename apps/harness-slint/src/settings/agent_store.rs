@@ -9,7 +9,9 @@ use slint::{ComponentHandle, SharedString};
 
 use super::{model, with_state};
 use crate::core::{StoreEvent, STORE_CUSTOM};
-use crate::ui::{AppWindow, SignInMethod, StoreRow, StoreUi};
+use crate::ui::{AppWindow, StoreRow, StoreUi};
+
+mod signin;
 
 thread_local! {
     static LAST: RefCell<api::AgentStore> = RefCell::new(api::AgentStore::default());
@@ -117,28 +119,7 @@ pub(super) fn wire(window: &AppWindow) {
             value: None,
         });
     });
-    ui.on_sign_in(|id, method| {
-        with_state(|s| {
-            let ui = s.window.global::<StoreUi>();
-            ui.set_sign_in_id(id.clone());
-            ui.set_sign_in_message(SharedString::new());
-            ui.set_sign_in_methods(model(Vec::new()));
-        });
-        let method = (!method.is_empty()).then(|| method.to_string());
-        let line = if method.is_some() {
-            "Signing in…"
-        } else {
-            "Asking the agent…"
-        };
-        start(
-            &id,
-            api::AgentStoreOp::SignIn {
-                id: id.to_string(),
-                method,
-            },
-            line,
-        );
-    });
+    signin::wire(&ui);
     ui.on_add_custom(add_custom);
 }
 
@@ -184,25 +165,9 @@ fn custom_done(ui: &StoreUi<'_>, failed: Option<&(String, String)>) {
     }
 }
 
-fn show_sign_in(ui: &StoreUi<'_>, state: &api::SignInState) {
-    ui.set_sign_in_id(state.id.clone().into());
-    ui.set_sign_in_message(state.message.clone().unwrap_or_default().into());
-    ui.set_sign_in_methods(model(
-        state
-            .methods
-            .iter()
-            .map(|m| SignInMethod {
-                id: m.id.clone().into(),
-                name: m.name.clone().into(),
-                description: m.description.clone().unwrap_or_default().into(),
-                terminal: m.terminal,
-            })
-            .collect(),
-    ));
-}
-
 /// Listing or progress from the hub.
 pub fn event(event: StoreEvent) {
+    let mut signed_in = false;
     with_state(|s| {
         let ui = s.window.global::<StoreUi>();
         match event {
@@ -225,12 +190,13 @@ pub fn event(event: StoreEvent) {
                 match result {
                     Ok(store) => {
                         if let Some(state) = &store.sign_in {
-                            show_sign_in(&ui, state);
+                            signin::show(&ui, state);
+                            signed_in = true;
                         }
                         ui.set_error(store.error.clone().unwrap_or_default().into());
                         ui.set_platform(store.platform.clone().into());
                         ui.set_fetched(fetched(store.fetched_at).into());
-                        LAST.with(|l| *l.borrow_mut() = store);
+                        LAST.with(|l| *l.borrow_mut() = *store);
                         show(&ui);
                     }
                     Err(error) => ui.set_error(error.into()),
@@ -238,6 +204,10 @@ pub fn event(event: StoreEvent) {
             }
         }
     });
+    if signed_in {
+        // 登录状态变了，模型列表也会变（OpenCode 登录后才有付费模型）：重新向 agent 询问。
+        crate::bridge::request_agent_options();
+    }
 }
 
 fn fetched(at: Option<i64>) -> String {
@@ -389,6 +359,13 @@ fn show(ui: &StoreUi<'_>) {
             .unwrap_or(i32::MAX),
         );
         ui.set_restart_needed(store.installed.iter().any(|i| !i.loaded));
+        ui.set_installed_ids(model(
+            store
+                .installed
+                .iter()
+                .map(|i| SharedString::from(i.id.0.as_str()))
+                .collect(),
+        ));
         ui.set_rows(model(rows));
     });
 }

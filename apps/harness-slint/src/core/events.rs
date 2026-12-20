@@ -247,7 +247,7 @@ pub const STORE_CUSTOM: &str = "+custom";
 pub enum StoreEvent {
     /// Fresh listing after an op; `failed` is `(id, error)` when an install or removal failed.
     Listing {
-        result: Result<api::AgentStore, String>,
+        result: Result<Box<api::AgentStore>, String>,
         failed: Option<(String, String)>,
     },
     Progress {

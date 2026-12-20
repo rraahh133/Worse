@@ -61,6 +61,11 @@ pub(crate) async fn run(hub: &Hub, op: AgentStoreOp) -> ApiResult<AgentStore> {
             let record = file
                 .get(&id)
                 .ok_or_else(|| ApiError::NotFound(format!("installed agent {id}")))?;
+            // 修复：登录前后 agent 进程和模型列表都还是旧的（OpenCode 一直只显示免费模型）；
+            // 先停掉进程、清掉缓存，下一轮按新登录启动并重新读取模型。
+            let agent = harness_core_api::AgentId::new(id.clone());
+            hub.ctx.pool.stop_agent(&agent).await;
+            hub.ctx.forget_advertised(&agent).await;
             sign_in = Some(auth::sign_in(record, method.as_deref()).await?);
         }
     }

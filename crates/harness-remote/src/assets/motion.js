@@ -6,7 +6,7 @@
  */
 
 const TABS = ['list', 'orchestra', 'usage', 'settings'];
-const PAGE_CLASSES = ['lq-in-r', 'lq-in-l', 'lq-in-back', 'lq-out-l', 'lq-out-r', 'lq-out-back', 'lq-fade'];
+const PAGE_CLASSES = ['lq-in-r', 'lq-in-l', 'lq-in-back', 'lq-out-l', 'lq-out-r', 'lq-out-back', 'lq-fade', 'lq-tab'];
 const PAGE_MS = 480;
 const SEGMENTS = '.sx-tabs, .us-seg, .pair-seg';
 
@@ -160,7 +160,10 @@ export function viewChanged(prev, next) {
   let outCls;
   if (next === 'session' || (next === 'pulls' && prev !== 'session')) [inCls, outCls] = ['lq-in-r', 'lq-out-back'];
   else if (prev === 'session' || prev === 'pulls') [inCls, outCls] = ['lq-in-back', 'lq-out-r'];
-  else {
+  else if (TABS.includes(prev) && TABS.includes(next)) {
+    // 修复：标签之间不再整页滑动（会出现黑屏和半截旧页），只淡入新页，旧页直接隐藏。
+    return slide(node, 'lq-tab');
+  } else {
     const forward = TABS.indexOf(next) > TABS.indexOf(prev);
     [inCls, outCls] = forward ? ['lq-in-r', 'lq-out-l'] : ['lq-in-l', 'lq-out-r'];
   }

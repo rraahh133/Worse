@@ -34,22 +34,42 @@ html[data-scheme] .app-dock .app-fab { right: env(safe-area-inset-right); }
 
 /* 修复：Chats 顶栏难看——主机胶囊用等宽字体被截断，PR 按钮是方块而 + 是圆，两者不对齐。
    改为：标题 + 两个同款玻璃圆按钮一行（与固定的 + 按钮中心对齐），主机状态放到标题下方一行小字。 */
-html[data-scheme] #view-list .sx-head {
+/* 同样的结构用于 Orchestra / Usage / Settings 顶栏，切换标签时标题和按钮位置完全一致。 */
+html[data-scheme] :is(#view-list .sx-head, #view-orchestra .oc-head, #view-usage .us-head,
+  #view-settings .set-head:not(.set-head-page)) {
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   column-gap: 10px;
   row-gap: 2px;
-  padding-top: calc(10px + env(safe-area-inset-top)) !important;
-  padding-bottom: 10px !important;
+  min-height: 0;
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px
+    calc(16px + env(safe-area-inset-left)) !important;
+}
+html[data-scheme] .view:has(.app-fab) :is(#view-list .sx-head, #view-orchestra .oc-head, #view-usage .us-head,
+  #view-settings .set-head:not(.set-head-page)) {
   padding-right: calc(70px + env(safe-area-inset-right)) !important;
 }
-html[data-scheme] #view-list .sx-head-l { display: contents; }
-html[data-scheme] #view-list .sx-h1 { order: 0; flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; align-items: center; }
-html[data-scheme] #view-list .sx-pulls-btn {
+html[data-scheme] :is(#view-list .sx-head-l, #view-usage .us-head-l) { display: contents; }
+html[data-scheme] :is(#view-list .sx-h1, #view-orchestra .oc-h1, #view-usage .us-title,
+  #view-settings .set-head:not(.set-head-page) .set-title) {
+  order: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+html[data-scheme] :is(#view-list .sx-pulls-btn, #view-usage .us-refresh, #view-orchestra .oc-diag-btn) {
   order: 1;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  padding: 0;
+  border-radius: 999px;
   background: var(--lq-glass) !important;
   -webkit-backdrop-filter: blur(24px) saturate(1.4);
   backdrop-filter: blur(24px) saturate(1.4);
@@ -57,13 +77,18 @@ html[data-scheme] #view-list .sx-pulls-btn {
   box-shadow: inset 0 1px 0 var(--lq-rim-top), var(--lq-glass-shadow) !important;
   color: var(--lq-label);
 }
-html[data-scheme] #view-list .sx-pulls-btn svg { width: 20px; height: 20px; }
-html[data-scheme] #view-list .sx-host-pill {
+html[data-scheme] :is(#view-list .sx-pulls-btn, #view-usage .us-refresh) svg { width: 20px; height: 20px; }
+html[data-scheme] #view-orchestra .oc-diag-btn { width: auto; padding: 0 17px; font: 600 15px/1 var(--lq-font); }
+/* 标题下方一行小字：主机状态 / 更新时间。 */
+html[data-scheme] :is(#view-list .sx-host-pill, #view-usage .us-updated, #view-settings .set-host-pill) {
   order: 2;
   flex: 1 0 100%;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
   max-width: none;
   height: auto;
-  margin-right: calc(-54px - env(safe-area-inset-right));
+  margin: 0;
   padding: 0 0 0 2px;
   gap: 7px;
   border: 0;
@@ -72,9 +97,15 @@ html[data-scheme] #view-list .sx-host-pill {
   font: 500 13px/18px var(--lq-font);
   letter-spacing: 0;
 }
-html[data-scheme] #view-list .sx-conn-dot {
+html[data-scheme] .view:has(.app-fab) :is(#view-list .sx-host-pill, #view-usage .us-updated, #view-settings .set-host-pill) {
+  margin-right: calc(-54px - env(safe-area-inset-right));
+}
+html[data-scheme] #view-settings .set-htxt { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html[data-scheme] :is(#view-list .sx-conn-dot, #view-settings .set-hdot) {
+  flex: 0 0 auto;
   width: 8px;
   height: 8px;
+  border-radius: 50%;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
 }
 html[data-scheme] #view-list .sx-conn-dot.is-off { box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent); }

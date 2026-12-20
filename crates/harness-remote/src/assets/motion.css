@@ -109,6 +109,14 @@ html[data-scheme] #view-session:is(.lq-in-r, .lq-out-r) {
 }
 html[data-scheme] #view-pair.lq-fade { animation: lq-dim 0.32s ease-out; }
 
+/* 修复：底部标签之间切换时整页左右滑 100%，中间会出现只剩 + 按钮的黑屏，旧页还会露出半截。
+   标签切换改为原生应用那样：旧页立即隐藏，新页内容快速淡入并轻微上移；标签栏和 + 按钮不动。 */
+@keyframes lq-tab-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+html[data-scheme] .view.lq-tab:has(> .app-dock) > :not(.app-dock),
+html[data-scheme] .view.lq-tab :has(> .app-dock) > :not(.app-dock) {
+  animation: lq-tab-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
 @keyframes lq-rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
 
 /* ---- chat ---- */

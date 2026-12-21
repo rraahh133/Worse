@@ -126,6 +126,7 @@ pub(crate) fn set_session(
     let screen = window.global::<ScreenUi>();
     screen.set_agent(agent.into());
     screen.set_agent_name(agent_name.into());
+    crate::machine_overlay::set_open(session.unwrap_or_default(), agent, agent_name);
     let wanted = session.filter(|_| machine).unwrap_or_default();
     let changed = STATE.with(|cell| {
         let mut s = cell.borrow_mut();

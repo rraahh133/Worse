@@ -54,6 +54,42 @@ mod imp {
                 (ex | (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) as isize) & !(WS_EX_APPWINDOW as isize);
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
             let excluded = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != 0;
+            clip(hwnd);
+            place(hwnd) && excluded
+        }
+    }
+
+    /// Size of the pill window in logical pixels and the pill's inset in it (`ui/machine_overlay.slint`).
+    const WINDOW_HEIGHT: f32 = 56.0;
+    const INSET: f32 = 6.0;
+
+    // 修复：GPU 渲染时透明窗口可能画不出逐像素透明，胶囊外面露出一个黑色方框；用圆角区域把窗口裁成
+    // 胶囊形状，方框就不会出现。
+    fn clip(hwnd: HWND) {
+        use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
+        let Some(r) = rect(hwnd) else {
+            return;
+        };
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        if h <= 0 {
+            return;
+        }
+        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+        let inset = (INSET * h as f32 / WINDOW_HEIGHT).round() as i32;
+        let pill = h - 2 * inset;
+        // SAFETY: the region is created here and handed to the system on success (deleted on failure).
+        unsafe {
+            let region = CreateRoundRectRgn(inset, inset, w - inset + 1, h - inset + 1, pill, pill);
+            if !region.is_null() && SetWindowRgn(hwnd, region, 1) == 0 {
+                DeleteObject(region);
+            }
+        }
+    }
+
+    /// Moves the pill to the top centre of the primary work area.
+    fn place(hwnd: HWND) -> bool {
+        // SAFETY: plain Win32 calls on our own live window; out pointers are valid locals.
+        unsafe {
             let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
             let mut info: MONITORINFO = std::mem::zeroed();
             info.cbSize = u32::try_from(std::mem::size_of::<MONITORINFO>()).unwrap_or(0);
@@ -75,7 +111,29 @@ mod imp {
                 0,
                 SWP_NOSIZE | SWP_NOACTIVATE,
             ) != 0
-                && excluded
+        }
+    }
+
+    /// Off screen longer than this means the helper that moved it aside for a capture never put it back.
+    const STRANDED: std::time::Duration = std::time::Duration::from_secs(3);
+
+    thread_local! {
+        static OFF_SINCE: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+    }
+
+    // 修复：helper 截图时把胶囊移到屏幕外（computer_mcp/overlay.rs），若回合被取消、helper 在截图中途被杀，
+    // 胶囊就永远停在 -32000 处，看起来“消失”了；离屏超过 3 秒就放回顶部中间。
+    fn rescue(hwnd: HWND) {
+        let off = rect(hwnd).is_some_and(|r| r.left <= -10_000);
+        let since = OFF_SINCE.get();
+        match (off, since) {
+            (false, _) => OFF_SINCE.set(None),
+            (true, None) => OFF_SINCE.set(Some(std::time::Instant::now())),
+            (true, Some(t)) if t.elapsed() > STRANDED => {
+                OFF_SINCE.set(None);
+                place(hwnd);
+            }
+            _ => {}
         }
     }
 
@@ -112,6 +170,9 @@ mod imp {
         // SAFETY: plain Win32 calls on our own live window; out pointers are valid locals.
         unsafe {
             let shown = IsWindowVisible(hwnd) != 0;
+            if shown && visible {
+                rescue(hwnd);
+            }
             if shown == visible {
                 return;
             }

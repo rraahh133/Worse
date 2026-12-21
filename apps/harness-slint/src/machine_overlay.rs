@@ -41,6 +41,15 @@ struct Watch {
     off: bool,
     /// When Stop was pressed: the pill stays away until a newer action.
     stopped: Option<SystemTime>,
+    /// The open chat and the agent now at its controls (id, name), from the dock (`machine_view.rs`).
+    open: (String, String, String),
+}
+
+/// The open chat or its agent changed (the dock's options, `machine_view::set_session`).
+pub(crate) fn set_open(session: &str, agent: &str, agent_name: &str) {
+    WATCH.with(|cell| {
+        cell.borrow_mut().open = (session.to_owned(), agent.to_owned(), agent_name.to_owned());
+    });
 }
 
 thread_local! {
@@ -58,7 +67,10 @@ pub(crate) fn install(app: &AppWindow, home: &Path) {
     screen.set_overlay(!off);
     let weak = app.as_weak();
     screen.on_open_composer(move || {
-        if let Some(app) = weak.upgrade() {
+        // 修复：再点一次按钮应当关闭输入框，以前只会重新打开。
+        if compose::active() {
+            compose::close();
+        } else if let Some(app) = weak.upgrade() {
             compose::open(&app);
         }
     });
@@ -107,14 +119,27 @@ pub(crate) fn set_running(session: &str, running: bool) {
     });
 }
 
-/// Running sessions in Machine mode, by their `machine-live` directory name → session id.
+/// A session whose action log changed this recently counts as controlling the computer while its turn runs.
+const RECENT_ACTIONS: Duration = Duration::from_secs(600);
+
+/// Running sessions that control the computer, by their `machine-live` directory name → session id.
 fn machine_turns() -> Vec<(String, String)> {
     WATCH.with(|cell| {
         let w = cell.borrow();
         w.running
             .iter()
-            .filter(|id| harness_agent_hub::machine::gate_path(&w.home, id).exists())
-            .map(|id| (harness_agent_hub::machine::gate_name(id), id.clone()))
+            .map(|id| (harness_agent_hub::machine::gate_name(id), id))
+            // 修复：没开 Machine 模式但用了 computer 工具的会话（例如 Sumopod 接手的回合）以前只显示
+            // 最后一次动作后的 20 秒，思考久一点胶囊就消失；最近 10 分钟有动作的运行中会话也算。
+            .filter(|(dir, id)| {
+                harness_agent_hub::machine::gate_path(&w.home, id).exists()
+                    || std::fs::metadata(w.root.join(dir).join("events.jsonl"))
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.elapsed().ok())
+                        .is_some_and(|age| age < RECENT_ACTIONS)
+            })
+            .map(|(dir, id)| (dir, id.clone()))
             .collect()
     })
 }
@@ -175,14 +200,20 @@ fn poll(app: &AppWindow) {
     } else {
         String::new()
     };
-    let name = match field("agent") {
-        "" => "Agent",
-        name => name,
+    // 修复：日志里最后一条动作可能是上一个 agent（例如 Sumopod）留下的，换成 Claude 后它还没动手时
+    // 胶囊仍显示 Sumopod；正在运行的会话就是打开的聊天时，用它当前的 agent。
+    let open = WATCH.with(|cell| cell.borrow().open.clone());
+    let current = running.as_deref() == Some(open.0.as_str()) && !open.1.is_empty();
+    let (agent, name) = if current {
+        (open.1.as_str(), open.2.as_str())
+    } else {
+        (field("agent_id"), field("agent"))
     };
+    let name = if name.is_empty() { "Agent" } else { name };
     update(
         app,
         Some(View {
-            agent: field("agent_id"),
+            agent,
             agent_name: name,
             action: &action,
             busy,

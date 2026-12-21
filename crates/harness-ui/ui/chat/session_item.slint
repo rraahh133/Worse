@@ -1,13 +1,10 @@
-import { BoardUi } from "../board/board.slint";
 import { SessionRow, AgentTint } from "../models.slint";
 import { ChatUi } from "./globals.slint";
-import { AsciiArt, GlyphAnim } from "../components/ascii.slint";
-import { Button, Icon, IconButton, Icons, MenuItem, MenuShell, SectionLabel, StatusDot } from "../components/controls.slint";
-import { ListView } from "std-widgets.slint";
+import { Icon, IconButton, Icons, StatusDot } from "../components/controls.slint";
 import { Theme } from "../theme/tokens.slint";
 import { Look } from "../theme/look.slint";
-import { AccountCard, SessionSearch } from "./account_card.slint";
 import { GridUi } from "../layout/grid_ui.slint";
+import { SessionHeader } from "./session_header.slint";
 
 export component SessionItem inherits Rectangle {
     in property <SessionRow> s;
@@ -47,154 +44,10 @@ export component SessionItem inherits Rectangle {
     }
     VerticalLayout {
         padding-bottom: root.s.id != "" ? 2px : 0px;
-        if root.s.header == "project": Rectangle {
-            height: 36px;
-            border-radius: Theme.radius-md;
-            background: pha.has-hover ? Theme.hover : transparent;
-            accessible-role: AccessibleRole.button;
-            accessible-label: "project " + root.s.header-label;
-            accessible-description: (root.s.collapsed ? "collapsed " : "expanded ") + root.s.header-color;
-            accessible-action-default => {
-                ChatUi.group-action("toggle", root.s.header-id);
-            }
-            pha := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    ChatUi.group-action("toggle", root.s.header-id);
-                }
-                pointer-event(event) => {
-                    if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
-                        root.group-menu(root.s.header-id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                    }
-                }
-            }
-            HorizontalLayout {
-                padding-top: 12px;
-                padding-left: 8px;
-                padding-right: 8px;
-                spacing: 6px;
-                // Caps folder header (design 01: "ZCODE / WORSE   5").
-                Text {
-                    text: root.s.header-label.to-uppercase();
-                    font-size: 10px;
-                    font-weight: Theme.weight-semibold;
-                    letter-spacing: 0.8px;
-                    color: Theme.caps-label;
-                    vertical-alignment: center;
-                    overflow: elide;
-                    accessible-role: none;
-                }
-                Icon {
-                    y: (parent.height - self.height) / 2;
-                    source: root.s.collapsed ? Icons.chevron-right : Icons.chevron-down;
-                    size: Theme.icon-xs;
-                    tint: Theme.icon-subtle;
-                }
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
-                Text {
-                    text: root.s.header-count;
-                    font-size: 10px;
-                    color: Theme.caps-label;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
-                IconButton {
-                    y: (parent.height - self.height) / 2;
-                    icon: Icons.plus;
-                    label: "New session in " + root.s.header-label;
-                    size: Theme.control-sm;
-                    icon-size: Theme.icon-xs;
-                    opacity: pha.has-hover ? 1 : 0.55;
-                    clicked => {
-                        ChatUi.group-action("new-session", root.s.header-color);
-                    }
-                }
-                IconButton {
-                    y: (parent.height - self.height) / 2;
-                    icon: Icons.ellipsis;
-                    label: "Workspace actions for " + root.s.header-label;
-                    size: Theme.control-sm;
-                    icon-size: Theme.icon-xs;
-                    opacity: pha.has-hover ? 1 : 0.55;
-                    clicked => {
-                        root.group-menu(root.s.header-id, self.absolute-position.x, self.absolute-position.y + self.height);
-                    }
-                }
-            }
-        }
-        if root.s.header != "" && root.s.header != "group" && root.s.header != "project": HorizontalLayout {
-            height: 30px;
-            padding-top: 8px;
-            padding-left: 0px;
-            SectionLabel {
-                text: ChatUi.group-label(root.s.header);
-            }
-        }
-        if root.s.header == "group": Rectangle {
-            height: 36px;
-            border-radius: Theme.radius-md;
-            background: gha.has-hover ? Theme.hover : transparent;
-            accessible-role: AccessibleRole.button;
-            accessible-label: "group " + root.s.header-label;
-            accessible-description: root.s.collapsed ? "collapsed" : "expanded";
-            accessible-action-default => {
-                ChatUi.group-action("toggle", root.s.header-id);
-            }
-            gha := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    ChatUi.group-action("toggle", root.s.header-id);
-                }
-                pointer-event(event) => {
-                    if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
-                        root.group-menu(root.s.header-id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                    }
-                }
-            }
-            HorizontalLayout {
-                padding-top: 12px;
-                padding-left: 10px;
-                padding-right: 2px;
-                spacing: 6px;
-                Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: ChatUi.group-color(root.s.header-color);
-                }
-                Text {
-                    text: root.s.header-label.to-uppercase();
-                    font-size: 10px;
-                    font-weight: Theme.weight-semibold;
-                    letter-spacing: 0.8px;
-                    color: Theme.caps-label;
-                    vertical-alignment: center;
-                    overflow: elide;
-                    accessible-role: none;
-                }
-                Icon {
-                    y: (parent.height - self.height) / 2;
-                    source: root.s.collapsed ? Icons.chevron-right : Icons.chevron-down;
-                    size: Theme.icon-xs;
-                    tint: Theme.icon-subtle;
-                }
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
-                IconButton {
-                    y: (parent.height - self.height) / 2;
-                    icon: Icons.ellipsis;
-                    label: @tr("Group actions for {0}", root.s.header-label);
-                    size: Theme.control-sm;
-                    icon-size: Theme.icon-xs;
-                    opacity: gha.has-hover ? 1 : 0;
-                    clicked => {
-                        root.group-menu(root.s.header-id, self.absolute-position.x, self.absolute-position.y + self.height);
-                    }
-                }
+        if root.s.header != "": SessionHeader {
+            s: root.s;
+            group-menu(id, x, y) => {
+                root.group-menu(id, x, y);
             }
         }
         if root.s.id != "": Rectangle {

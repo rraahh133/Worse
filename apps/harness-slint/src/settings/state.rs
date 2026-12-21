@@ -43,6 +43,7 @@ fn apply_layout(look: &crate::ui::Look<'_>, a: &harness_settings::AppearanceSett
     look.set_session_meta(a.session_meta.as_str().into());
     look.set_agent_dot(a.agent_dot);
     look.set_account_card(a.account_card);
+    look.set_on_work(a.on_work);
     look.set_sidebar_actions(a.sidebar_actions.as_str().into());
     look.set_brand(a.brand.as_str().into());
     look.set_nav_arrows(a.nav_arrows);

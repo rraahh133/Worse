@@ -289,6 +289,8 @@ pub struct AppearanceSettings {
     pub agent_dot: bool,
     /// Account card (workspace, plan usage, settings) at the bottom of the sidebar.
     pub account_card: bool,
+    /// "On work" card at the bottom of the sidebar: sessions whose turn is running.
+    pub on_work: bool,
     /// Top of the sidebar: "button" (large New session button + search box) | "list" | "icons".
     pub sidebar_actions: String,
     /// Sidebar title row: "full" (mascot + name) | "logo" | "none".
@@ -340,6 +342,7 @@ impl Default for AppearanceSettings {
             session_meta: "full".into(),
             agent_dot: true,
             account_card: true,
+            on_work: true,
             sidebar_actions: "button".into(),
             brand: "full".into(),
             nav_arrows: true,

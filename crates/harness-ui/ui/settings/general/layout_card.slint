@@ -219,4 +219,11 @@ export component LayoutCard inherits Group {
         title: @tr("Account card");
         description: @tr("Workspace, plan usage and the settings button at the bottom of the sidebar. When hidden, a gear next to the sidebar toggle opens Settings.");
     }
+    BoolRow {
+        stacked: root.stacked;
+        pad-y: 10px;
+        key: "appearance.onWork";
+        title: "On work card";
+        description: "Sessions whose agent is working right now, at the bottom of the sidebar.";
+    }
 }

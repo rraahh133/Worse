@@ -4,8 +4,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+mod choices;
 mod sections;
 
+pub use choices::{ComposerSend, FollowUp, Language, PointerSpeed, ThemePref};
 pub use sections::{
     AgentPrefs, MemorySettings, NotificationSettings, OrchestraSettings, RemoteSettings,
     SecuritySettings, SetupSettings, UpdateSettings,
@@ -125,64 +127,6 @@ impl Settings {
         self.agents.get(agent_id).cloned().unwrap_or_default()
     }
 }
-
-/// UI language. `System` follows the OS locale.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Language {
-    #[default]
-    #[serde(rename = "system")]
-    System,
-    #[serde(rename = "en-US")]
-    EnUs,
-    #[serde(rename = "zh-CN")]
-    ZhCn,
-}
-
-impl Language {
-    /// Parses a stored tag (`system`, `en-US`, `zh-CN`, case-insensitive; `en`/`zh` prefixes accepted).
-    #[must_use]
-    pub fn from_tag(tag: &str) -> Option<Self> {
-        let lower = tag.trim().to_ascii_lowercase();
-        match lower.as_str() {
-            "system" | "" => Some(Self::System),
-            t if t.starts_with("zh") => Some(Self::ZhCn),
-            t if t.starts_with("en") => Some(Self::EnUs),
-            _ => None,
-        }
-    }
-}
-
-/// Colour theme.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ThemePref {
-    #[default]
-    System,
-    Light,
-    Dark,
-}
-
-/// Follow-up message while a turn runs.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum FollowUp {
-    /// Queue it for after the turn.
-    #[default]
-    Queue,
-    /// Steer the running turn (called guide in the old app).
-    #[serde(alias = "guide")]
-    Steer,
-}
-
-/// Composer send key.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ComposerSend {
-    #[default]
-    Enter,
-    ModEnter,
-}
-
 /// General page.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -213,6 +157,8 @@ pub struct GeneralSettings {
     /// Debug mode: record every message Harness sends to agents (prompts with Harness's injected context,
     /// session setup, MCP servers, token usage) to `<home>/logs/debug/`, viewable in Settings › Debug.
     pub debug_mode: bool,
+    /// Computer use pointer and typing speed (read by the `--computer-mcp` helper).
+    pub pointer_speed: PointerSpeed,
 }
 
 impl Default for GeneralSettings {
@@ -236,6 +182,7 @@ impl Default for GeneralSettings {
             last_workspace: None,
             launch_at_startup: false,
             debug_mode: false,
+            pointer_speed: PointerSpeed::Fast,
         }
     }
 }

@@ -3,8 +3,41 @@ use super::{
     Duration, Keyboard, Mouse, Server, Value,
 };
 
+/// Longest `wait` step.
+const WAIT_MAX_MS: u64 = 5_000;
+
 impl Server {
-    pub(super) fn click(&mut self, args: &Value) -> Result<Value, String> {
+    /// Runs one input action and says what it did (the caller adds the screen after it).
+    pub(super) fn step(&mut self, tool: &str, args: &Value) -> Result<String, String> {
+        match tool {
+            "click" => self.click(args),
+            "move" => self.move_to(args),
+            "drag" => self.drag(args),
+            "scroll" => self.scroll(args),
+            "type" => self.type_text(args),
+            "key" => self.keys(args),
+            "wait" => {
+                let ms = args
+                    .get("ms")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0)
+                    .min(WAIT_MAX_MS);
+                std::thread::sleep(Duration::from_millis(ms));
+                Ok(format!("Waited {ms} ms"))
+            }
+            other => Err(format!("unknown tool {other}")),
+        }
+    }
+
+    fn move_to(&mut self, args: &Value) -> Result<String, String> {
+        let (x, y) = self.point(args)?;
+        let at = (num(args, "x")?, num(args, "y")?);
+        self.emit("move", Some(at), &format!("to {}, {}", at.0, at.1));
+        glide(self.input()?, x, y)?;
+        Ok(format!("Moved to {}, {}", at.0, at.1))
+    }
+
+    fn click(&mut self, args: &Value) -> Result<String, String> {
         let (x, y) = self.point(args)?;
         let button = match args.get("button").and_then(Value::as_str).unwrap_or("left") {
             "right" => Button::Right,
@@ -28,15 +61,10 @@ impl Server {
                 .button(button, Direction::Click)
                 .map_err(|e| e.to_string())?;
         }
-        Ok(text(&format!(
-            "Clicked {} time(s) at {}, {}",
-            count,
-            num(args, "x")?,
-            num(args, "y")?
-        )))
+        Ok(format!("Clicked {count} time(s) at {}, {}", at.0, at.1))
     }
 
-    pub(super) fn drag(&mut self, args: &Value) -> Result<Value, String> {
+    fn drag(&mut self, args: &Value) -> Result<String, String> {
         let (x, y) = self.point(args)?;
         let (tx, ty) = self.map(num(args, "to_x")?, num(args, "to_y")?)?;
         let from = (num(args, "x")?, num(args, "y")?);
@@ -64,10 +92,10 @@ impl Server {
         input
             .button(Button::Left, Direction::Release)
             .map_err(|e| e.to_string())?;
-        Ok(text("Dragged"))
+        Ok(format!("Dragged to {}, {}", to.0, to.1))
     }
 
-    pub(super) fn scroll(&mut self, args: &Value) -> Result<Value, String> {
+    fn scroll(&mut self, args: &Value) -> Result<String, String> {
         let (x, y) = self.point(args)?;
         let dx = i32::try_from(int(args, "dx", 0)).unwrap_or(0);
         let dy = i32::try_from(int(args, "dy", 0)).unwrap_or(0);
@@ -92,21 +120,22 @@ impl Server {
                 .scroll(dx, Axis::Horizontal)
                 .map_err(|e| e.to_string())?;
         }
-        Ok(text("Scrolled"))
+        Ok(format!("Scrolled {way}"))
     }
 
-    pub(super) fn type_text(&mut self, args: &Value) -> Result<Value, String> {
+    fn type_text(&mut self, args: &Value) -> Result<String, String> {
         let value = args
             .get("text")
             .and_then(Value::as_str)
             .ok_or_else(|| "missing text".to_owned())?
             .to_owned();
+        let mode = super::typing::Mode::parse(args.get("mode").and_then(Value::as_str))?;
         self.emit("type", None, &format!("“{}”", typed_preview(&value)));
-        self.input()?.text(&value).map_err(|e| e.to_string())?;
-        Ok(text(&format!("Typed {} characters", value.chars().count())))
+        super::typing::type_text(self.input()?, &value, mode)?;
+        Ok(format!("Typed {} characters", value.chars().count()))
     }
 
-    pub(super) fn keys(&mut self, args: &Value) -> Result<Value, String> {
+    fn keys(&mut self, args: &Value) -> Result<String, String> {
         let keys = args
             .get("keys")
             .and_then(Value::as_str)
@@ -134,7 +163,7 @@ impl Server {
             result?;
             pause();
         }
-        Ok(text(&format!("Pressed {keys}")))
+        Ok(format!("Pressed {keys}"))
     }
 
     pub(super) fn windows(&self) -> Result<Value, String> {

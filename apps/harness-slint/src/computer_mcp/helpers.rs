@@ -1,3 +1,4 @@
+use super::pace::Speed;
 use super::{json, Coordinate, Duration, Enigo, Key, Mouse, Value};
 
 fn point_schema(extra: &Value) -> Value {
@@ -13,21 +14,60 @@ fn point_schema(extra: &Value) -> Value {
     json!({"type": "object", "properties": properties, "required": ["x", "y"]})
 }
 
+/// Arguments every acting tool takes: whether to return the screen after it and how long to wait for it.
+fn looking() -> Value {
+    json!({
+        "screenshot": {"type": "boolean", "description": "Return the screen after the action (default true)"},
+        "wait_ms": {"type": "integer", "description": "Longest wait for the screen to settle, default 1000, max 5000"}
+    })
+}
+
+fn schema(properties: &Value, required: &[&str]) -> Value {
+    let mut all = looking();
+    if let (Some(base), Some(more)) = (all.as_object_mut(), properties.as_object()) {
+        for (k, v) in more {
+            base.insert(k.clone(), v.clone());
+        }
+    }
+    json!({"type": "object", "properties": all, "required": required})
+}
+
+/// Whether an action returns the screen after it (`screenshot`, default true).
+pub(super) fn look(args: &Value) -> bool {
+    args.get("screenshot")
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
+}
+
+const AFTER: &str = " Returns the screen after the action once it settled (no image when nothing changed since your last image), so do not call screenshot after it.";
+
 pub(super) fn tools() -> Value {
+    let point = |extra: &Value| {
+        let mut s = point_schema(extra);
+        if let (Some(props), Some(more)) = (s["properties"].as_object_mut(), looking().as_object())
+        {
+            for (k, v) in more {
+                props.insert(k.clone(), v.clone());
+            }
+        }
+        s
+    };
     json!([
-        {"name": "screenshot", "description": "Capture a monitor of this computer (primary by default). Coordinates of the other tools are pixels of the last screenshot.",
-         "inputSchema": {"type": "object", "properties": {"monitor": {"type": "integer", "description": "Monitor index from the screenshot text"}}}},
-        {"name": "click", "description": "Click at a point of the last screenshot.",
-         "inputSchema": point_schema(&json!({"button": {"type": "string", "enum": ["left", "right", "middle"]}, "count": {"type": "integer", "description": "1 = click, 2 = double click"}}))},
-        {"name": "move", "description": "Move the mouse to a point of the last screenshot.", "inputSchema": point_schema(&json!({}))},
-        {"name": "drag", "description": "Drag with the left button from (x, y) to (to_x, to_y).",
-         "inputSchema": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "to_x": {"type": "number"}, "to_y": {"type": "number"}}, "required": ["x", "y", "to_x", "to_y"]}},
-        {"name": "scroll", "description": "Scroll at a point; dy > 0 scrolls down, dx > 0 scrolls right (wheel notches).",
-         "inputSchema": point_schema(&json!({"dx": {"type": "integer"}, "dy": {"type": "integer"}}))},
-        {"name": "type", "description": "Type text into the focused control.",
-         "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}},
-        {"name": "key", "description": "Press keys, e.g. \"enter\", \"ctrl+c\", \"alt+tab\", \"ctrl+shift+t\". Several combos may be separated by spaces.",
-         "inputSchema": {"type": "object", "properties": {"keys": {"type": "string"}}, "required": ["keys"]}},
+        {"name": "screenshot", "description": "Capture a monitor of this computer (primary by default). Coordinates of the other tools are pixels of the last image you received. Actions already return the screen after them; call this at the start or to switch monitors.",
+         "inputSchema": {"type": "object", "properties": {"monitor": {"type": "integer", "description": "Monitor index from the screenshot text"}, "format": {"type": "string", "enum": ["jpeg", "png"], "description": "png for exact pixels (small text); jpeg (default) is faster"}}}},
+        {"name": "click", "description": format!("Click at a point of the last image.{AFTER}"),
+         "inputSchema": point(&json!({"button": {"type": "string", "enum": ["left", "right", "middle"]}, "count": {"type": "integer", "description": "1 = click, 2 = double click"}}))},
+        {"name": "move", "description": "Move the mouse to a point of the last image.", "inputSchema": point_schema(&json!({}))},
+        {"name": "drag", "description": format!("Drag with the left button from (x, y) to (to_x, to_y).{AFTER}"),
+         "inputSchema": schema(&json!({"x": {"type": "number"}, "y": {"type": "number"}, "to_x": {"type": "number"}, "to_y": {"type": "number"}}), &["x", "y", "to_x", "to_y"])},
+        {"name": "scroll", "description": format!("Scroll at a point; dy > 0 scrolls down, dx > 0 scrolls right (wheel notches).{AFTER}"),
+         "inputSchema": point(&json!({"dx": {"type": "integer"}, "dy": {"type": "integer"}}))},
+        {"name": "type", "description": format!("Type text into the focused control.{AFTER}"),
+         "inputSchema": schema(&json!({"text": {"type": "string"}, "mode": {"type": "string", "enum": ["keys", "unicode"], "description": "keys (default) presses real keys like a keyboard; unicode inserts characters directly"}}), &["text"])},
+        {"name": "key", "description": format!("Press keys, e.g. \"enter\", \"ctrl+c\", \"alt+tab\", \"ctrl+shift+t\". Several combos may be separated by spaces.{AFTER}"),
+         "inputSchema": schema(&json!({"keys": {"type": "string"}}), &["keys"])},
+        {"name": "actions", "description": format!("Run several steps in one call, then look once. Use it for predictable sequences (fill a form, open a menu and pick an item); coordinates are pixels of the last image and stay fixed for the whole call. Steps: {{\"do\": \"click\"|\"double\"|\"right\"|\"move\", x, y}}, {{\"do\": \"drag\", x, y, to_x, to_y}}, {{\"do\": \"scroll\", x, y, dx, dy}}, {{\"do\": \"type\", text}}, {{\"do\": \"key\", keys}}, {{\"do\": \"wait\", ms}}. At most 20; stops at the first failing step.{AFTER}"),
+         "inputSchema": schema(&json!({"steps": {"type": "array", "items": {"type": "object", "properties": {"do": {"type": "string", "enum": ["click", "double", "right", "move", "drag", "scroll", "type", "key", "wait"]}}, "required": ["do"]}}}), &["steps"])},
         {"name": "windows", "description": "List visible windows: title, app and screen rectangle.", "inputSchema": {"type": "object", "properties": {}}},
         {"name": "cursor", "description": "Current mouse position in pixels of the last screenshot.", "inputSchema": {"type": "object", "properties": {}}}
     ])
@@ -52,19 +92,17 @@ pub(super) fn int(args: &Value, key: &str, default: i64) -> i64 {
 }
 
 pub(super) fn pause() {
-    std::thread::sleep(Duration::from_millis(60));
+    std::thread::sleep(Speed::current().pause());
 }
 
 /// Moves the pointer to (x, y) along a short eased path instead of jumping there, so a person watching the
-/// screen can follow what the agent does. `HARNESS_MACHINE_GLIDE=0` restores the jump.
+/// screen can follow what the agent does. How long it takes follows the pointer speed (`pace.rs`).
 pub(super) fn glide(input: &mut Enigo, x: i32, y: i32) -> Result<(), String> {
-    let jump = std::env::var("HARNESS_MACHINE_GLIDE")
-        .is_ok_and(|v| v == "0" || v.eq_ignore_ascii_case("false"));
-    if let (false, Ok((sx, sy))) = (jump, input.location()) {
+    if let Ok((sx, sy)) = input.location() {
         let (dx, dy) = (f64::from(x - sx), f64::from(y - sy));
         let distance = dx.hypot(dy);
-        if distance >= 6.0 {
-            let (steps, each) = glide_plan(distance);
+        if let (true, Some(total_ms)) = (distance >= 6.0, Speed::current().glide_ms(distance)) {
+            let (steps, each) = glide_plan(total_ms);
             for i in 1..steps {
                 // Smoothstep: slow start, slow arrival.
                 let t = f64::from(i) / f64::from(steps);
@@ -85,11 +123,9 @@ pub(super) fn glide(input: &mut Enigo, x: i32, y: i32) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Steps and pause per step of a glide over `distance` pixels: 120 ms for a short hop, 360 ms across the
-/// screen, about one step per 16 ms.
-pub(super) fn glide_plan(distance: f64) -> (i32, Duration) {
-    let total_ms = (120.0 + distance * 0.2).clamp(120.0, 360.0);
-    let steps = (total_ms / 16.0).round().clamp(6.0, 24.0) as i32;
+/// Steps and pause per step of a glide lasting `total_ms`: about one step per 16 ms.
+pub(super) fn glide_plan(total_ms: f64) -> (i32, Duration) {
+    let steps = (total_ms / 16.0).round().clamp(3.0, 24.0) as i32;
     (
         steps,
         Duration::from_micros((total_ms * 1000.0 / f64::from(steps)) as u64),

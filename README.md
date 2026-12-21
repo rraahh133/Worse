@@ -185,6 +185,11 @@ between agents, hit limits, or want them to work as a team.
 - **Live screen**: in Machine mode the Live tab also shows the agent's last screenshot with its
   pointer, named after the agent, a ripple where it clicked and what it typed or pressed; the real
   pointer glides to its target instead of jumping.
+- **Fast computer use**: every click, key, scroll or typed text returns the screen once it settled
+  (JPEG, and no image when nothing changed), so the agent sees the result without another
+  screenshot call; `actions` runs several steps in one call. `type` presses real keys (Shift for
+  capitals) so games, remote desktops and terminals get the text. Settings › General ›
+  Pointer speed: Watch (glide, typing at a person's pace), Fast (default) or Instant.
 - **Team strip**: a session that delegated work shows one lane per subagent with its current
   step, the steps before it and the time it has been at it.
 - **Generation speed**: tokens per second beside the working line (an estimate while the agent
@@ -416,7 +421,7 @@ Useful environment switches:
 | `HARNESS_NO_SHADOW=1` | disable the live-update shadow copy |
 | `HARNESS_RENDERER=cpu\|gpu\|femtovg\|software` | renderer, overriding Settings → General → GPU rendering (`cpu` = Skia on the CPU, the default; `gpu` = GPU Skia) |
 | `HARNESS_KEY_ROTATION=off` | do not rotate over several API keys of one service (failover still walks them) |
-| `HARNESS_MACHINE_GLIDE=0` | in computer use, jump the pointer to its target instead of gliding |
+| `HARNESS_MACHINE_GLIDE=0` | in computer use, force the Instant pointer speed (jump, no pauses) |
 | `HARNESS_PROVIDER_KIND=hermes\|openai` | for one provider process: skip the question whether its endpoint is a Hermes gateway |
 
 </details>

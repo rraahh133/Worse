@@ -4,21 +4,31 @@
     clippy::cast_precision_loss
 )]
 
-use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
+use image::GrayImage;
 use serde_json::{json, Value};
 
 mod actions;
+mod batch;
+mod capture;
 mod helpers;
+mod pace;
+mod typing;
 
-use helpers::{base64, failure, glide, int, key_of, num, pause, text, tools, typed_preview};
+use helpers::{base64, failure, glide, int, key_of, look, num, pause, text, tools, typed_preview};
 
 const MAX_SIDE: u32 = 1568;
+const JPEG_QUALITY: u8 = 80;
+/// The screen after an action is sent as an image only when this share of it differs from the last image.
+const SHOW_AT: f32 = 0.005;
+/// Default and longest wait for the screen to settle after an action.
+const SETTLE_MS: u64 = 1_000;
+const SETTLE_MAX_MS: u64 = 5_000;
 /// Widest screenshot copy kept for the app's live view (`machine_view.rs`).
 const MIRROR_WIDTH: u32 = 1280;
 /// The event log starts over when it grows past this.
@@ -40,6 +50,11 @@ struct Server {
     enigo: Option<Enigo>,
     /// Size of the last screenshot in its own pixels (the unit of every tool coordinate).
     shot: (u32, u32),
+    /// Monitor of the last screenshot; the screen after an action is captured from it.
+    monitor: Option<usize>,
+    /// Change-detection copy of the last image the model received.
+    seen: Option<GrayImage>,
+    pace: pace::Cache,
     seq: u64,
 }
 
@@ -61,6 +76,9 @@ pub fn run() -> ExitCode {
         frame: None,
         enigo: None,
         shot: (0, 0),
+        monitor: None,
+        seen: None,
+        pace: pace::Cache::default(),
         seq: 0,
     };
     let stdin = std::io::stdin();
@@ -119,19 +137,20 @@ impl Server {
         {
             return failure(OFF);
         }
+        pace::refresh(&self.home, &mut self.pace);
         let result = match name {
             "screenshot" => self.screenshot(&args),
-            "click" => self.click(&args),
-            "move" => self.point(&args).and_then(|(x, y)| {
-                let at = (num(&args, "x")?, num(&args, "y")?);
-                self.emit("move", Some(at), &format!("to {}, {}", at.0, at.1));
-                glide(self.input()?, x, y)?;
-                Ok(text(&format!("Moved to {}, {}", at.0, at.1)))
-            }),
-            "drag" => self.drag(&args),
-            "scroll" => self.scroll(&args),
-            "type" => self.type_text(&args),
-            "key" => self.keys(&args),
+            "actions" => self.batch(&args),
+            "move" => self.step(name, &args).map(|said| text(&said)),
+            "click" | "drag" | "scroll" | "type" | "key" => {
+                self.step(name, &args).and_then(|said| {
+                    if look(&args) {
+                        self.after(&said, &args)
+                    } else {
+                        Ok(text(&said))
+                    }
+                })
+            }
             "windows" => self.windows(),
             "cursor" => self.cursor(),
             other => Err(format!("unknown tool {other}")),
@@ -228,79 +247,74 @@ impl Server {
     }
 
     fn screenshot(&mut self, args: &Value) -> Result<Value, String> {
-        let monitors = xcap::Monitor::all().map_err(|e| e.to_string())?;
-        let chosen = match args.get("monitor").and_then(Value::as_u64) {
-            Some(i) => usize::try_from(i).ok().and_then(|i| monitors.get(i)),
-            None => monitors
-                .iter()
-                .find(|m| m.is_primary().unwrap_or(false))
-                .or_else(|| monitors.first()),
-        }
-        .ok_or_else(|| "no such monitor".to_owned())?;
-        let image = chosen.capture_image().map_err(|e| e.to_string())?;
-        let (w, h) = image.dimensions();
-        let long = w.max(h).max(1);
-        let scale = if long > MAX_SIDE {
-            f64::from(MAX_SIDE) / f64::from(long)
+        let monitor = args
+            .get("monitor")
+            .and_then(Value::as_u64)
+            .map(|i| usize::try_from(i).unwrap_or(usize::MAX));
+        let shot = capture::grab(monitor)?;
+        let note = format!(
+            "Screenshot {}x{} px (scale {:.3} of the monitor). Monitors:{}",
+            shot.image.width(),
+            shot.image.height(),
+            shot.frame.scale,
+            capture::monitors()
+        );
+        let png = args.get("format").and_then(Value::as_str) == Some("png");
+        self.deliver(shot, png, &note)
+    }
+
+    /// Hands `shot` to the model: it becomes the frame of every later coordinate and the live view's picture.
+    fn deliver(&mut self, shot: capture::Shot, png: bool, note: &str) -> Result<Value, String> {
+        let (bytes, mime) = if png {
+            (capture::png(&shot.image)?, "image/png")
         } else {
-            1.0
+            (capture::jpeg(&shot.image, JPEG_QUALITY)?, "image/jpeg")
         };
-        let image = if scale < 1.0 {
-            image::imageops::resize(
-                &image,
-                ((f64::from(w) * scale).round() as u32).max(1),
-                ((f64::from(h) * scale).round() as u32).max(1),
-                image::imageops::FilterType::Triangle,
-            )
-        } else {
-            image
-        };
-        let mut png = Vec::new();
-        image
-            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-            .map_err(|e| e.to_string())?;
-        self.shot = image.dimensions();
-        self.mirror(&image);
+        self.shot = shot.image.dimensions();
+        self.mirror(&shot.image);
         self.emit(
             "screenshot",
             None,
-            &format!("{}x{} px", image.width(), image.height()),
+            &format!("{}x{} px", self.shot.0, self.shot.1),
         );
-        let (mx, my) = (
-            chosen.x().map_err(|e| e.to_string())?,
-            chosen.y().map_err(|e| e.to_string())?,
-        );
-        self.frame = Some(Frame {
-            x: mx,
-            y: my,
-            scale,
-        });
-        let mut info = format!(
-            "Screenshot {}x{} px (scale {:.3} of the monitor). Monitors:",
-            image.width(),
-            image.height(),
-            scale
-        );
-        for (i, m) in monitors.iter().enumerate() {
-            let _ = write!(
-                info,
-                "\n{i}: {} {}x{} at {},{}{}",
-                m.name().unwrap_or_default(),
-                m.width().unwrap_or_default(),
-                m.height().unwrap_or_default(),
-                m.x().unwrap_or_default(),
-                m.y().unwrap_or_default(),
-                if m.is_primary().unwrap_or(false) {
-                    " (primary)"
-                } else {
-                    ""
-                }
-            );
-        }
+        self.frame = Some(shot.frame);
+        self.monitor = Some(shot.monitor);
+        self.seen = Some(shot.thumb);
         Ok(json!({"content": [
-            {"type": "image", "data": base64(&png), "mimeType": "image/png"},
-            {"type": "text", "text": info}
+            {"type": "text", "text": note},
+            {"type": "image", "data": base64(&bytes), "mimeType": mime}
         ]}))
+    }
+
+    /// Result of an action: what it did plus the screen once it settled. The image is left out when the
+    /// screen still looks like the last image the model saw.
+    // 修复：以前每个动作只回一句文字，模型还得再调一次 screenshot 才能看到结果（每步两轮模型调用）。
+    fn after(&mut self, said: &str, args: &Value) -> Result<Value, String> {
+        let max = args
+            .get("wait_ms")
+            .and_then(Value::as_u64)
+            .unwrap_or(SETTLE_MS)
+            .min(SETTLE_MAX_MS);
+        let monitor = self.monitor;
+        let (shot, ms) = capture::settle(
+            || capture::grab(monitor),
+            self.seen.as_ref(),
+            capture::Pace::with_max(Duration::from_millis(max)),
+        )?;
+        let moved = self
+            .seen
+            .as_ref()
+            .map_or(1.0, |seen| capture::changed(seen, &shot.thumb));
+        if moved < SHOW_AT {
+            return Ok(text(&format!(
+                "{said}. The screen still looks like your last image (waited {ms} ms)."
+            )));
+        }
+        let note = format!(
+            "{said}. Screen after it ({}% changed, settled in {ms} ms):",
+            (moved * 100.0).round()
+        );
+        self.deliver(shot, false, &note)
     }
 }
 
@@ -312,10 +326,12 @@ mod tests {
 
     #[test]
     fn glide_is_quick_for_short_hops_and_bounded_for_long_ones() {
-        let (steps, each) = glide_plan(10.0);
+        let (steps, each) = glide_plan(120.0);
         assert!((6..=9).contains(&steps), "{steps}");
         assert!(each * u32::try_from(steps).unwrap() <= Duration::from_millis(130));
-        let (steps, each) = glide_plan(4000.0);
+        let (steps, _) = glide_plan(40.0);
+        assert_eq!(steps, 3);
+        let (steps, each) = glide_plan(360.0);
         assert!(steps <= 24);
         assert!(each * u32::try_from(steps).unwrap() <= Duration::from_millis(361));
     }

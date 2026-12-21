@@ -152,6 +152,26 @@ export component GeneralPage inherits VerticalLayout {
     }
     Group {
         unboxed: true;
+        title: @tr("Computer use");
+        note: @tr("Machine mode");
+        SettingRow {
+            first: true;
+            flush: true;
+            stacked: root.stacked;
+            title: @tr("Pointer speed");
+            description: @tr("Watch glides the pointer and types at a person's pace; Instant jumps and types at once.");
+            SegmentedControl {
+                label: @tr("Pointer speed");
+                options: [{ id: "watch", label: @tr("Watch") }, { id: "fast", label: @tr("Fast") }, { id: "instant", label: @tr("Instant") }];
+                current: SettingsUi.get-string("general.pointerSpeed", SettingsUi.rev);
+                select(id) => {
+                    SettingsUi.set-string("general.pointerSpeed", id);
+                }
+            }
+        }
+    }
+    Group {
+        unboxed: true;
         title: @tr("Terminal");
         note: @tr("Integrated terminals");
         BoolRow {

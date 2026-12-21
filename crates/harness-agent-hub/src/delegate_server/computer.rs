@@ -37,7 +37,9 @@ fn brief(goal: &str) -> String {
     format!(
         "[Harness computer task] You are the hands of another agent. Reach this goal on the screen with the \
 harness-computer tools only:\n\n{goal}\n\nHow to work:\n- Start apps, URLs and files with `open`; find buttons, \
-links and fields with `elements` and click them by their centres instead of guessing from the image.\n- Batch \
+links and fields with `elements` (`filter` narrows the list) and click them with `mark: N` instead of guessing \
+pixels from the image. If you can read images, `elements` with `image: true` shows the numbers on the screen; \
+if you cannot, the numbered list alone is enough.\n- Batch \
 predictable steps with `actions`; every action returns the screen, so do not take extra screenshots.\n- Do not \
 edit files, run shell commands or ask questions. Stop after about {MAX_ACTIONS} actions, or as soon as you are \
 stuck (a login, a captcha, a choice the goal does not settle).\n\nWhen you stop, reply in at most three \
@@ -53,7 +55,7 @@ mod tests {
     fn brief_carries_the_goal_and_the_limits() {
         let text = brief("open Edge and search for cats");
         assert!(text.contains("open Edge and search for cats"));
-        assert!(text.contains("elements"));
+        assert!(text.contains("mark: N"));
         assert!(text.contains("25 actions"));
     }
 }

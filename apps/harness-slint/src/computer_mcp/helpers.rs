@@ -4,14 +4,15 @@ use super::{json, Coordinate, Duration, Enigo, Key, Mouse, Value};
 fn point_schema(extra: &Value) -> Value {
     let mut properties = json!({
         "x": {"type": "number", "description": "X in pixels of the last screenshot"},
-        "y": {"type": "number", "description": "Y in pixels of the last screenshot"}
+        "y": {"type": "number", "description": "Y in pixels of the last screenshot"},
+        "mark": {"type": "integer", "description": "Number of a control from the last elements call, instead of x and y"}
     });
     if let (Some(base), Some(more)) = (properties.as_object_mut(), extra.as_object()) {
         for (k, v) in more {
             base.insert(k.clone(), v.clone());
         }
     }
-    json!({"type": "object", "properties": properties, "required": ["x", "y"]})
+    json!({"type": "object", "properties": properties})
 }
 
 /// Arguments every acting tool takes: whether to return the screen after it and how long to wait for it.
@@ -67,12 +68,12 @@ pub(super) fn tools() -> Value {
          "inputSchema": schema(&json!({"text": {"type": "string"}, "mode": {"type": "string", "enum": ["keys", "unicode"], "description": "keys (default) presses real keys like a keyboard; unicode inserts characters directly"}}), &["text"])},
         {"name": "key", "description": format!("Press keys, e.g. \"enter\", \"ctrl+c\", \"alt+tab\", \"ctrl+shift+t\". Several combos may be separated by spaces.{AFTER}"),
          "inputSchema": schema(&json!({"keys": {"type": "string"}}), &["keys"])},
-        {"name": "actions", "description": format!("Run several steps in one call, then look once. Use it for predictable sequences (fill a form, open a menu and pick an item); coordinates are pixels of the last image and stay fixed for the whole call. Steps: {{\"do\": \"click\"|\"double\"|\"right\"|\"move\", x, y}}, {{\"do\": \"drag\", x, y, to_x, to_y}}, {{\"do\": \"scroll\", x, y, dx, dy}}, {{\"do\": \"type\", text}}, {{\"do\": \"key\", keys}}, {{\"do\": \"wait\", ms}}. At most 20; stops at the first failing step.{AFTER}"),
+        {"name": "actions", "description": format!("Run several steps in one call, then look once. Use it for predictable sequences (fill a form, open a menu and pick an item); coordinates are pixels of the last image and stay fixed for the whole call. Steps: {{\"do\": \"click\"|\"double\"|\"right\"|\"move\", x, y}} (or mark: N from elements instead of x, y), {{\"do\": \"drag\", x, y, to_x, to_y}}, {{\"do\": \"scroll\", x, y, dx, dy}}, {{\"do\": \"type\", text}}, {{\"do\": \"key\", keys}}, {{\"do\": \"wait\", ms}}. At most 20; stops at the first failing step.{AFTER}"),
          "inputSchema": schema(&json!({"steps": {"type": "array", "items": {"type": "object", "properties": {"do": {"type": "string", "enum": ["click", "double", "right", "move", "drag", "scroll", "type", "key", "wait"]}}, "required": ["do"]}}}), &["steps"])},
         {"name": "open", "description": format!("Open an app, URL, file or folder in one step and bring its window to the front, e.g. \"https://www.google.com/search?q=weather\", \"msedge\", \"notepad\", \"C:\\\\Users\\\\me\\\\report.pdf\". Faster than clicking through the Start menu or the taskbar.{AFTER}"),
          "inputSchema": schema(&json!({"target": {"type": "string", "description": "URL, app name or path"}, "args": {"type": "string", "description": "Arguments for an app (optional)"}}), &["target"])},
         {"name": "windows", "description": "List visible windows: title, app and screen rectangle.", "inputSchema": {"type": "object", "properties": {}}},
-        {"name": "elements", "description": "Windows only: list the clickable controls (buttons, links, fields, tabs, menu items) of the window in front with their centre in pixels of the last image. Click a control by name with these coordinates instead of reading small text off the image.", "inputSchema": {"type": "object", "properties": {"filter": {"type": "string", "description": "Only controls whose name contains this text (case-insensitive)"}}}},
+        {"name": "elements", "description": "Windows only: list the clickable controls (buttons, links, fields, tabs, menu items) of the window in front, numbered, with their centre in pixels of the last image. Click one with mark: N (click, scroll, move or an actions step) instead of reading coordinates off the image; this works without image input too. image: true also returns a fresh screenshot with a numbered box on every control.", "inputSchema": {"type": "object", "properties": {"filter": {"type": "string", "description": "Only controls whose name contains this text (case-insensitive)"}, "image": {"type": "boolean", "description": "Also return a fresh screenshot with numbered boxes on the controls (default false)"}}}},
         {"name": "cursor", "description": "Current mouse position in pixels of the last screenshot.", "inputSchema": {"type": "object", "properties": {}}}
     ])
 }

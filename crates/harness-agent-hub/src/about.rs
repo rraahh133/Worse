@@ -53,7 +53,7 @@ started you; `claim_paths` / `release_paths` reserve the files you edit.\n",
 returns the screen after it, so do not take a screenshot after an action; batch predictable steps with \
 `actions`; start apps, URLs and files with `open` (one step, e.g. a search URL) instead of clicking through \
 menus; on Windows `elements` lists the clickable controls of the window in front with their centres, so \
-you can click a button by name instead of reading it off the image.\n",
+you can click a control by its number (`mark: N`) instead of reading it off the image.\n",
         );
         if attached.delegate {
             text.push_str(

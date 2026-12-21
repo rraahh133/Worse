@@ -3,7 +3,9 @@
 
 use serde_json::Value;
 
+use super::capture;
 use super::helpers::text;
+use super::marks::{self, Mark};
 use super::Server;
 
 /// Most controls listed in one answer.
@@ -49,42 +51,73 @@ impl Server {
             .and_then(Value::as_str)
             .map(str::to_lowercase)
             .unwrap_or_default();
-        let frame = self.frame()?;
-        let (width, height) = (f64::from(self.shot.0), f64::from(self.shot.1));
+        let image = args.get("image").and_then(Value::as_bool) == Some(true);
+        // With an image the marks belong to a fresh capture, so they match the picture the model gets.
+        let mut shot = if image {
+            Some(capture::grab(self.monitor)?)
+        } else {
+            None
+        };
+        let frame = match &shot {
+            Some(shot) => shot.frame,
+            None => self.frame()?,
+        };
+        let (width, height) = match &shot {
+            Some(shot) => (
+                f64::from(shot.image.width()),
+                f64::from(shot.image.height()),
+            ),
+            None => (f64::from(self.shot.0), f64::from(self.shot.1)),
+        };
         let mut lines = Vec::new();
+        let mut list = Vec::new();
         for c in controls()? {
             if !filter.is_empty() && !c.name.to_lowercase().contains(&filter) {
                 continue;
             }
-            let x = (f64::from(c.left + c.right) / 2.0 - f64::from(frame.x)) * frame.scale;
-            let y = (f64::from(c.top + c.bottom) / 2.0 - f64::from(frame.y)) * frame.scale;
+            let mark = Mark {
+                left: (f64::from(c.left) - f64::from(frame.x)) * frame.scale,
+                top: (f64::from(c.top) - f64::from(frame.y)) * frame.scale,
+                right: (f64::from(c.right) - f64::from(frame.x)) * frame.scale,
+                bottom: (f64::from(c.bottom) - f64::from(frame.y)) * frame.scale,
+            };
+            let (x, y) = mark.centre();
             if x < 0.0 || y < 0.0 || x >= width || y >= height {
                 continue;
             }
+            if list.len() >= MAX_LISTED {
+                lines.push(format!("(first {MAX_LISTED} shown; pass filter to narrow)"));
+                break;
+            }
+            list.push(mark);
             let name: String = c.name.chars().take(80).collect();
             lines.push(format!(
-                "{} \"{}\" at {},{} ({}x{})",
+                "[{}] {} \"{}\" at {},{} ({}x{})",
+                list.len(),
                 c.kind,
                 name.replace('\n', " "),
                 x.round(),
                 y.round(),
-                (f64::from(c.right - c.left) * frame.scale).round(),
-                (f64::from(c.bottom - c.top) * frame.scale).round()
+                (mark.right - mark.left).round(),
+                (mark.bottom - mark.top).round()
             ));
-            if lines.len() >= MAX_LISTED {
-                lines.push(format!("(first {MAX_LISTED} shown; pass filter to narrow)"));
-                break;
-            }
         }
-        if lines.is_empty() {
+        if list.is_empty() {
             return Ok(text(
                 "No matching controls in the window in front (some apps expose none; use the screenshot).",
             ));
         }
-        Ok(text(&format!(
-            "Controls of the window in front, centres in pixels of the last image:\n{}",
-            lines.join("\n")
-        )))
+        let head = "Controls of the window in front, numbered; click one with mark: N (in click or actions) \
+or with its centre in pixels of the last image";
+        let body = format!("{head}:\n{}", lines.join("\n"));
+        let drawn = list.len().min(marks::MAX_DRAWN);
+        self.marks.set(list.clone(), frame);
+        let Some(mut shot) = shot.take() else {
+            return Ok(text(&body));
+        };
+        marks::draw(&mut shot.image, &list);
+        let note = format!("{body}\nThe image shows boxes 1-{drawn} with their numbers.");
+        self.deliver(shot, false, &note)
     }
 }
 

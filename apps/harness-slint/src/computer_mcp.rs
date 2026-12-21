@@ -18,6 +18,7 @@ mod batch;
 mod capture;
 mod focus;
 mod helpers;
+mod marks;
 mod open;
 mod pace;
 mod typing;
@@ -61,6 +62,8 @@ struct Server {
     /// Change-detection copy of the last image the model received.
     seen: Option<GrayImage>,
     pace: pace::Cache,
+    /// Numbered controls of the last `elements` call (`mark: N` in click and actions).
+    marks: marks::Marks,
     seq: u64,
 }
 
@@ -85,6 +88,7 @@ pub fn run() -> ExitCode {
         monitor: None,
         seen: None,
         pace: pace::Cache::default(),
+        marks: marks::Marks::default(),
         seq: 0,
     };
     let stdin = std::io::stdin();
@@ -134,7 +138,7 @@ impl Server {
             .get("name")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let args = params
+        let mut args = params
             .get("arguments")
             .cloned()
             .unwrap_or_else(|| json!({}));
@@ -142,6 +146,9 @@ impl Server {
             || !harness_agent_hub::machine::gate_path(&self.home, &self.session).exists()
         {
             return failure(OFF);
+        }
+        if let Err(error) = self.marks.resolve(&mut args, self.frame) {
+            return failure(&error);
         }
         pace::refresh(&self.home, &mut self.pace);
         let result = match name {

@@ -119,9 +119,9 @@ impl HubCtx {
     /// `session/new` 中的广播，而从未在 Harness 里聊过天的 agent（例如刚装好适配器的 Claude Code）没有缓存。
     /// 这里在缓存为空时发一次不带 prompt 的 `session/new`（cwd 为 `<HARNESS_HOME>/probe`），结果仍走唯一写入路径
     /// `record_advertised`。
-    pub(crate) async fn probe_advertised(&self, agent: &AgentId) {
+    pub(crate) async fn probe_advertised(&self, agent: &AgentId, force: bool) {
         let empty = |a: &Advertised| a.modes.is_none() && a.models.is_none() && a.config.is_none();
-        if !empty(&self.advertised(agent).await) {
+        if !force && !empty(&self.advertised(agent).await) {
             return;
         }
         let Some(spec) = self.specs.get(agent) else {
@@ -134,8 +134,8 @@ impl HubCtx {
             return;
         }
         let _probing = self.probe_lock.lock().await;
-        // 等锁期间可能已有会话或另一次探测写入了缓存。
-        if !empty(&self.advertised(agent).await) {
+        // 等锁期间可能已有会话或另一次探测写入了缓存（强制刷新时总是重新探测：缓存存了库，否则新模型永远出不来）。
+        if !force && !empty(&self.advertised(agent).await) {
             return;
         }
         let cwd = self.config.home.join("probe");

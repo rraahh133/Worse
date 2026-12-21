@@ -259,7 +259,7 @@ impl HarnessCore for Hub {
         Box::pin(async move {
             self.check_open()?;
             if self.ctx.specs.contains_key(&agent) {
-                self.ctx.probe_advertised(&agent).await;
+                self.ctx.probe_advertised(&agent, false).await;
             }
             self.ctx.options_view(agent).await
         })

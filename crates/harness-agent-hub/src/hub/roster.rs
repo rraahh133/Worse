@@ -209,7 +209,7 @@ impl HubCtx {
             .iter()
             .any(|arg| arg == crate::helpers::FLAG_API_AGENT)
         {
-            self.probe_advertised(agent).await;
+            self.probe_advertised(agent, true).await;
             return false;
         }
         if !matches!(

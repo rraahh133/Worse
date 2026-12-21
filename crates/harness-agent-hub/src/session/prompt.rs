@@ -271,11 +271,14 @@ impl SessionActor {
     pub(super) async fn graph_block(&self) -> Option<String> {
         let home = self.ctx.config.home.clone();
         let workspace = self.row.workspace_path.clone();
+        // Only top-level sessions get the graphify MCP server (`HubCtx::mcp_servers`); others use the CLI.
+        let mcp =
+            !self.ctx.subagents.is_child(&self.row.id) && !self.ctx.routers.is_router(&self.row.id);
         tokio::task::spawn_blocking(move || {
             if !crate::recall::Store::new(&home).config().graph {
                 return None;
             }
-            crate::graphify::prompt_block(&workspace, crate::recall::now_ms())
+            crate::graphify::prompt_block(&workspace, crate::recall::now_ms(), mcp)
         })
         .await
         .ok()

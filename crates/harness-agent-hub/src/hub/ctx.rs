@@ -291,14 +291,12 @@ impl HubCtx {
         }
         servers.extend(figcraft);
         // The project's Graphify graph, unless the user already configured a server of that name.
-        let named = |server: &Value| {
-            server.get("name").and_then(Value::as_str) == Some(crate::graphify::MCP_NAME)
-        };
-        if !servers.iter().any(named) && crate::recall::Store::new(&self.config.home).config().graph
-        {
-            if let Some(graph) = crate::graphify::mcp_server(cwd) {
-                servers.push(graph);
-            }
+        // 修复：graphify-mcp 每进程把整个 graph.json 读进内存（几百 MB）；只给顶层会话挂，子代理不再各起一份。
+        let named =
+            |s: &Value| s.get("name").and_then(Value::as_str) == Some(crate::graphify::MCP_NAME);
+        let graph = crate::recall::Store::new(&self.config.home).config().graph;
+        if top_level && graph && !servers.iter().any(named) {
+            servers.extend(crate::graphify::mcp_server(cwd));
         }
         Value::Array(servers)
     }

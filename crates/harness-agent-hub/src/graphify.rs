@@ -248,7 +248,7 @@ pub fn mcp_server(workspace: &str) -> Option<Value> {
 
 /// What a fresh agent session is told about the project's graph; `None` when there is no graph.
 #[must_use]
-pub fn prompt_block(workspace: &str, now_ms: i64) -> Option<String> {
+pub fn prompt_block(workspace: &str, now_ms: i64, mcp_attached: bool) -> Option<String> {
     let files = paths(Path::new(workspace));
     let built = std::fs::metadata(&files.graph)
         .ok()?
@@ -258,7 +258,7 @@ pub fn prompt_block(workspace: &str, now_ms: i64) -> Option<String> {
         .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     Some(block(
         built.map(|at| crate::recall::age(now_ms, at)).as_deref(),
-        mcp_cli().is_some(),
+        mcp_attached && mcp_cli().is_some(),
         cli().is_some(),
         files.report.is_file(),
     ))

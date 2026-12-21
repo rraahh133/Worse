@@ -43,9 +43,9 @@ mod imp {
 
     /// No focus, no taskbar button, not in screenshots, top centre of the primary work area.
     #[allow(clippy::cast_possible_wrap)]
-    pub(in crate::machine_overlay) fn prepare(window: &slint::Window) {
+    pub(in crate::machine_overlay) fn prepare(window: &slint::Window) -> bool {
         let Some(hwnd) = hwnd(window) else {
-            return;
+            return false;
         };
         // SAFETY: plain Win32 calls on our own live window; out pointers are valid locals.
         unsafe {
@@ -53,15 +53,15 @@ mod imp {
             let ex =
                 (ex | (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) as isize) & !(WS_EX_APPWINDOW as isize);
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
-            SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+            let excluded = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != 0;
             let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
             let mut info: MONITORINFO = std::mem::zeroed();
             info.cbSize = u32::try_from(std::mem::size_of::<MONITORINFO>()).unwrap_or(0);
             if GetMonitorInfoW(monitor, &mut info) == 0 {
-                return;
+                return false;
             }
             let Some(own) = rect(hwnd) else {
-                return;
+                return false;
             };
             let work = info.rcWork;
             let width = own.right - own.left;
@@ -74,7 +74,8 @@ mod imp {
                 0,
                 0,
                 SWP_NOSIZE | SWP_NOACTIVATE,
-            );
+            ) != 0
+                && excluded
         }
     }
 
@@ -111,7 +112,9 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    pub(in crate::machine_overlay) fn prepare(_window: &slint::Window) {}
+    pub(in crate::machine_overlay) fn prepare(_window: &slint::Window) -> bool {
+        true
+    }
 
     pub(in crate::machine_overlay) fn set_visible(window: &slint::Window, visible: bool) {
         let _ = if visible {

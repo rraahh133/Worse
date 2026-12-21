@@ -43,6 +43,8 @@ struct Watch {
 thread_local! {
     static OVERLAY: RefCell<Option<MachineOverlay>> = const { RefCell::new(None) };
     static WATCH: RefCell<Watch> = RefCell::default();
+    /// The Win32 setup of the pill (position, no focus, out of captures) took effect.
+    static PREPARED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Starts watching the action logs of every session.
@@ -230,9 +232,13 @@ fn update(app: &AppWindow, view: Option<View<'_>>) {
                 eprintln!("harness-slint: machine overlay show failed: {error}");
                 return;
             }
-            native::prepare(overlay.window());
         } else {
             native::set_visible(overlay.window(), true);
+        }
+        // 修复：winit 的原生窗口在 show() 之后才真正创建，第一次设置时拿不到 HWND，
+        // 导致胶囊停在左上角且会被截图拍到；现在每次轮询都重试，直到设置成功。
+        if !PREPARED.get() {
+            PREPARED.set(native::prepare(overlay.window()));
         }
     });
 }

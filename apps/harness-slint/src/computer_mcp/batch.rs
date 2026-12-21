@@ -96,7 +96,10 @@ impl Server {
         let mut done = Vec::new();
         let mut failed = None;
         for (i, step) in steps.iter().enumerate() {
-            match self.step(step.tool, &step.args) {
+            // 每一步前都检查焦点：批处理中途用户给 agent 发消息，Harness 会跳到前面。
+            let run = super::focus::guard(step.tool, &step.args, args)
+                .and_then(|()| self.step(step.tool, &step.args));
+            match run {
                 Ok(said) => done.push(said),
                 Err(error) => {
                     failed = Some(format!("Step {} ({}) failed: {error}", i + 1, step.tool));

@@ -18,7 +18,8 @@ fn point_schema(extra: &Value) -> Value {
 fn looking() -> Value {
     json!({
         "screenshot": {"type": "boolean", "description": "Return the screen after the action (default true)"},
-        "wait_ms": {"type": "integer", "description": "Longest wait for the screen to settle, default 1000, max 5000"}
+        "wait_ms": {"type": "integer", "description": "Longest wait for the screen to settle, default 1000, max 5000"},
+        "allow_harness": {"type": "boolean", "description": "Act even though Harness itself is in front (refused by default so input does not land in the Harness chat)"}
     })
 }
 
@@ -68,6 +69,8 @@ pub(super) fn tools() -> Value {
          "inputSchema": schema(&json!({"keys": {"type": "string"}}), &["keys"])},
         {"name": "actions", "description": format!("Run several steps in one call, then look once. Use it for predictable sequences (fill a form, open a menu and pick an item); coordinates are pixels of the last image and stay fixed for the whole call. Steps: {{\"do\": \"click\"|\"double\"|\"right\"|\"move\", x, y}}, {{\"do\": \"drag\", x, y, to_x, to_y}}, {{\"do\": \"scroll\", x, y, dx, dy}}, {{\"do\": \"type\", text}}, {{\"do\": \"key\", keys}}, {{\"do\": \"wait\", ms}}. At most 20; stops at the first failing step.{AFTER}"),
          "inputSchema": schema(&json!({"steps": {"type": "array", "items": {"type": "object", "properties": {"do": {"type": "string", "enum": ["click", "double", "right", "move", "drag", "scroll", "type", "key", "wait"]}}, "required": ["do"]}}}), &["steps"])},
+        {"name": "open", "description": format!("Open an app, URL, file or folder in one step and bring its window to the front, e.g. \"https://www.google.com/search?q=weather\", \"msedge\", \"notepad\", \"C:\\\\Users\\\\me\\\\report.pdf\". Faster than clicking through the Start menu or the taskbar.{AFTER}"),
+         "inputSchema": schema(&json!({"target": {"type": "string", "description": "URL, app name or path"}, "args": {"type": "string", "description": "Arguments for an app (optional)"}}), &["target"])},
         {"name": "windows", "description": "List visible windows: title, app and screen rectangle.", "inputSchema": {"type": "object", "properties": {}}},
         {"name": "cursor", "description": "Current mouse position in pixels of the last screenshot.", "inputSchema": {"type": "object", "properties": {}}}
     ])

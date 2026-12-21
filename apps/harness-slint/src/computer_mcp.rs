@@ -16,7 +16,9 @@ use serde_json::{json, Value};
 mod actions;
 mod batch;
 mod capture;
+mod focus;
 mod helpers;
+mod open;
 mod pace;
 mod typing;
 
@@ -141,16 +143,17 @@ impl Server {
         let result = match name {
             "screenshot" => self.screenshot(&args),
             "actions" => self.batch(&args),
+            "open" => self.open(&args),
             "move" => self.step(name, &args).map(|said| text(&said)),
-            "click" | "drag" | "scroll" | "type" | "key" => {
-                self.step(name, &args).and_then(|said| {
+            "click" | "drag" | "scroll" | "type" | "key" => focus::guard(name, &args, &args)
+                .and_then(|()| self.step(name, &args))
+                .and_then(|said| {
                     if look(&args) {
                         self.after(&said, &args)
                     } else {
                         Ok(text(&said))
                     }
-                })
-            }
+                }),
             "windows" => self.windows(),
             "cursor" => self.cursor(),
             other => Err(format!("unknown tool {other}")),
@@ -290,17 +293,21 @@ impl Server {
     /// screen still looks like the last image the model saw.
     // 修复：以前每个动作只回一句文字，模型还得再调一次 screenshot 才能看到结果（每步两轮模型调用）。
     fn after(&mut self, said: &str, args: &Value) -> Result<Value, String> {
+        self.after_quiet(said, args, Duration::ZERO)
+    }
+
+    /// [`Self::after`] that keeps looking at least `quiet` while the screen has not changed yet (an app
+    /// launch shows its window late).
+    fn after_quiet(&mut self, said: &str, args: &Value, quiet: Duration) -> Result<Value, String> {
         let max = args
             .get("wait_ms")
             .and_then(Value::as_u64)
             .unwrap_or(SETTLE_MS)
             .min(SETTLE_MAX_MS);
         let monitor = self.monitor;
-        let (shot, ms) = capture::settle(
-            || capture::grab(monitor),
-            self.seen.as_ref(),
-            capture::Pace::with_max(Duration::from_millis(max)),
-        )?;
+        let mut pace = capture::Pace::with_max(Duration::from_millis(max));
+        pace.quiet = pace.quiet.max(quiet).min(pace.max);
+        let (shot, ms) = capture::settle(|| capture::grab(monitor), self.seen.as_ref(), pace)?;
         let moved = self
             .seen
             .as_ref()

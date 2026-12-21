@@ -231,7 +231,8 @@ impl HubCtx {
                     "args": self.config.helpers.args(helper),
                     "env": [
                         {"name": "HARNESS_HOME", "value": self.config.home.to_string_lossy()},
-                        {"name": "HARNESS_MACHINE_SESSION", "value": session.as_str()}
+                        {"name": "HARNESS_MACHINE_SESSION", "value": session.as_str()},
+                        {"name": "HARNESS_UI_PID", "value": std::process::id().to_string()}
                     ]
                 })
             }));

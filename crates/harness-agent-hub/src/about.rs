@@ -48,9 +48,11 @@ started you; `claim_paths` / `release_paths` reserve the files you edit.\n",
     }
     if attached.computer {
         text.push_str(
-            "- harness-computer: `screenshot`, `click`, `type`, `key`, `scroll`, `drag`, `actions`, `windows`: \
-see and control this computer. It works only while the session's mode is Machine. Every action returns the \
-screen after it, so do not take a screenshot after an action; batch predictable steps with `actions`.\n",
+            "- harness-computer: `screenshot`, `open`, `click`, `type`, `key`, `scroll`, `drag`, `actions`, \
+`windows`: see and control this computer. It works only while the session's mode is Machine. Every action \
+returns the screen after it, so do not take a screenshot after an action; batch predictable steps with \
+`actions`; start apps, URLs and files with `open` (one step, e.g. a search URL) instead of clicking through \
+menus.\n",
         );
         // 内置浏览器与电脑操作同时提供（同一个程序的辅助模式）。
         text.push_str(

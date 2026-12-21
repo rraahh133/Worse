@@ -362,7 +362,6 @@ impl HarnessCore for Hub {
                 .set(session_id.as_str(), on)
                 .await
                 .map_err(|error| ApiError::Internal(format!("machine mode: {error}")))?;
-            self.switch_machine_model(&session_id, on).await;
             Ok(())
         })
     }

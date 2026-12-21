@@ -5,12 +5,24 @@ use super::{
 };
 
 /// Runs the task as one turn of a (new or existing) subagent session and waits for its answer.
-#[allow(clippy::too_many_lines)]
 pub(super) async fn delegate(
     hub: &Arc<Hub>,
     parent: &store::SessionRow,
     args: &Value,
     closed: impl std::future::Future<Output = ()>,
+) -> Result<Value, String> {
+    run(hub, parent, args, closed, None).await
+}
+
+/// `delegate`, or with `executor` (agent, model) a `computer_task`: that agent and model run the task, outside
+/// the Orchestra team and without the decision model.
+#[allow(clippy::too_many_lines)]
+pub(super) async fn run(
+    hub: &Arc<Hub>,
+    parent: &store::SessionRow,
+    args: &Value,
+    closed: impl std::future::Future<Output = ()>,
+    executor: Option<(AgentId, String)>,
 ) -> Result<Value, String> {
     let mut task = task_text(args, "task")?;
     // 修复：模型有时传 "run_in_background": "true"（字符串、别名），被当成前台等待，父会话卡在 delegate 上。
@@ -30,7 +42,16 @@ pub(super) async fn delegate(
     let mut role_line = String::new();
     // Model the Orchestra helper is set to run with ("" = the agent's default).
     let mut helper_model = String::new();
-    let team = team(hub, parent).await;
+    let continuing = args["session_id"].as_str().is_some_and(|s| !s.is_empty());
+    let team = if let Some((executor, model)) = executor {
+        if !continuing {
+            agent = Some(executor);
+            helper_model = model;
+        }
+        None
+    } else {
+        team(hub, parent).await
+    };
     // No agent named: the decision model picks one (and a model), when one is set. Its pick is checked like
     // a named agent below; without a pick the rules decide as before.
     let mut routed: Option<crate::decision::Choice> = None;

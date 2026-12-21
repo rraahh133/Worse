@@ -187,6 +187,7 @@ fn call(env: &DelegateEnv, out: &Out, params: &Value) -> Value {
     let op = match name {
         "list_agents" => "agents",
         "delegate" => "delegate",
+        "computer_task" => "computer_task",
         "subagent_message" => "message",
         "subagent_wait" => "wait",
         "notify_parent" => "notify",
@@ -298,7 +299,15 @@ fn call(env: &DelegateEnv, out: &Out, params: &Value) -> Value {
         );
     }
     let (text, is_error) = answer(result);
-    tool_text(&format!("{text}{}", routed_note(result)), is_error)
+    let reuse = if op == "computer_task" {
+        format!(
+            "\n\nPass session_id {} to the next computer_task to reuse this executor without a fresh start.",
+            result["sessionId"].as_str().unwrap_or("")
+        )
+    } else {
+        String::new()
+    };
+    tool_text(&format!("{text}{}{reuse}", routed_note(result)), is_error)
 }
 
 /// Sends one request line and reads one reply line, emitting progress while waiting.

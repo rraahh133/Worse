@@ -90,6 +90,14 @@ pub(crate) fn tool_list(child: bool) -> Value {
             "inputSchema": {"type": "object", "properties": {}}
         },
         {
+            "name": "computer_task",
+            "description": "Hand one on-screen goal to Harness's fast computer executor (the model the user picked in Orchestra, Haiku by default) while you keep thinking on your own model: it runs the open/elements/click/type steps itself and returns a short report of what it did and what the screen shows now. Prefer this over many single harness-computer calls for any goal of several steps (\"in Edge open a new tab, search for X and open the Images tab\"); use a direct click or key for one step. Only works while Machine mode is on. Make the goal concrete and self-contained: the executor does not see this conversation. Check its report (or take one screenshot) before you build on it.",
+            "inputSchema": {"type": "object", "properties": {
+                "goal": {"type": "string", "description": "What to reach on the screen, with every name, text and URL it needs."},
+                "session_id": {"type": "string", "description": "The executor session from an earlier computer_task result, to reuse it without a fresh start."}
+            }, "required": ["goal"]}
+        },
+        {
             "name": "delegate",
             "description": "Hand a self-contained task to another AI coding agent managed by Harness (for example Codex, another Claude account, or an API model such as DeepSeek). Use this, not a built-in subagent/Task/Agent tool, whenever the user asks for a subagent. The subagent works in the same project folder in its own Harness session, which the user can watch live. The subagent does not see this conversation: put every needed detail (files, goal, constraints, expected output) in `task`. By default this call waits and returns the final answer. With `background: true it returns at once with the subagent's session id, so you can keep working or end your turn and send it more instructions with subagent_message. When it finishes, Harness delivers its answer to you automatically as a new message, so do not poll with subagent_wait; stopping your own turn does not stop the subagent. Several subagents can run at once (the user sets the limit in Harness settings). To send a follow-up to the same subagent, pass the session_id from its earlier result. Split work so subagents edit different files; they claim paths with claim_paths.",
             "inputSchema": {"type": "object", "properties": {

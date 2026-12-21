@@ -83,6 +83,8 @@ pub struct DelegationPolicy {
     nested: Arc<AtomicBool>,
     /// Agent a task without a named agent goes to (settings `orchestra.defaultAgent`; empty = automatic).
     default_agent: Arc<std::sync::RwLock<String>>,
+    /// Executor of `computer_task` as `agent::model` (settings `orchestra.machineExecutor`; empty = default).
+    executor: Arc<std::sync::RwLock<String>>,
 }
 
 impl Default for DelegationPolicy {
@@ -92,6 +94,7 @@ impl Default for DelegationPolicy {
             nested_limit: Arc::new(AtomicUsize::new(Limits::DEFAULT.max_nested_subagents)),
             nested: Arc::new(AtomicBool::new(false)),
             default_agent: Arc::default(),
+            executor: Arc::default(),
         }
     }
 }
@@ -111,6 +114,34 @@ impl DelegationPolicy {
     pub fn set_default_agent(&self, id: &str) {
         if let Ok(mut guard) = self.default_agent.write() {
             id.clone_into(&mut guard);
+        }
+    }
+
+    /// Agent and model ("" = the agent's default) that run `computer_task` goals; Claude Code with Haiku
+    /// unless the user picked another one in the Orchestra.
+    #[must_use]
+    pub fn executor(&self) -> (harness_core_api::AgentId, String) {
+        let value = self
+            .executor
+            .read()
+            .map(|v| v.trim().to_owned())
+            .unwrap_or_default();
+        match value.split_once("::") {
+            Some((agent, model)) if !agent.trim().is_empty() => (
+                harness_core_api::AgentId::new(agent.trim()),
+                model.trim().to_owned(),
+            ),
+            _ if !value.is_empty() => (harness_core_api::AgentId::new(value), String::new()),
+            _ => (
+                harness_core_api::AgentId::new("claude-code"),
+                "haiku".to_owned(),
+            ),
+        }
+    }
+
+    pub fn set_executor(&self, value: &str) {
+        if let Ok(mut guard) = self.executor.write() {
+            value.clone_into(&mut guard);
         }
     }
 

@@ -165,6 +165,9 @@ pub struct OrchestraSettings {
     pub max_nested_per_subagent: u16,
     /// Agent id used when a task does not name one (empty = first connected agent).
     pub default_agent: String,
+    /// Agent and model that carry out `computer_task` goals for the chat agent, as `agent::model` (empty =
+    /// Claude Code with Haiku). A fast model here makes screen work quicker while the chat keeps its own model.
+    pub machine_executor: String,
     /// Permission mode subagents start in: "ask" | "acceptEdits" | "machine".
     pub default_mode: String,
     /// Subagents claim files before editing.
@@ -183,6 +186,7 @@ impl Default for OrchestraSettings {
             nested_subagents: false,
             max_nested_per_subagent: 4,
             default_agent: String::new(),
+            machine_executor: String::new(),
             default_mode: "acceptEdits".into(),
             auto_claim: true,
             instructions: String::new(),

@@ -46,7 +46,6 @@ mod activity_tests;
 mod api;
 mod btw;
 mod ctx;
-mod machine_model;
 pub(crate) mod roster;
 #[cfg(test)]
 mod roster_tests;

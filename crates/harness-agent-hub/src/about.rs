@@ -55,6 +55,13 @@ returns the screen after it, so do not take a screenshot after an action; batch 
 menus; on Windows `elements` lists the clickable controls of the window in front with their centres, so \
 you can click a button by name instead of reading it off the image.\n",
         );
+        if attached.delegate {
+            text.push_str(
+                "  For a goal of several screen steps, call harness-delegate `computer_task` with the goal: a fast \
+executor model does the clicking and typing and reports back, which is quicker than steering each step \
+yourself.\n",
+            );
+        }
         // 内置浏览器与电脑操作同时提供（同一个程序的辅助模式）。
         text.push_str(
             "- harness-browser: `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, \

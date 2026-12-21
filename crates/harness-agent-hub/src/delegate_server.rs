@@ -18,12 +18,14 @@ use crate::store;
 use crate::util::now_ms;
 
 mod calls;
+mod computer;
 mod delegation;
 mod peers;
 mod push;
 mod results;
 
 use calls::{agent_state, agents, claim, message, notify, quota, release, task_text, team, wait};
+use computer::computer_task;
 use delegation::delegate;
 pub(crate) use push::push;
 pub(crate) use results::new_view;
@@ -153,6 +155,10 @@ async fn handle(
         Some("peer") => peers::message(hub, &parent_row, args).await,
         Some("agents") => Ok(agents(hub, &parent_row).await),
         Some("delegate") => delegate(hub, &parent_row, args, closed).await,
+        Some("computer_task") if is_child => {
+            Err("computer_task is for the chat agent; a subagent uses the harness-computer tools itself".into())
+        }
+        Some("computer_task") => computer_task(hub, &parent_row, args, closed).await,
         Some("message") => message(hub, &parent_row, args).await,
         Some("wait") => wait(hub, &parent_row, args, closed).await,
         Some("notify") => notify(hub, &parent_row, args).await,

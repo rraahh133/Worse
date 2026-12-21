@@ -8,6 +8,7 @@ use crate::core::{ChatCall, Command};
 use crate::ui::{AppWindow, OrchestraUi, SettingsUi};
 
 mod actions;
+mod executor;
 mod layout;
 mod render;
 mod sheet;
@@ -125,6 +126,15 @@ pub fn install(window: &AppWindow) {
     let ui = window.global::<OrchestraUi>();
     install_graph_callbacks(&ui);
     install_v3_callbacks(&ui);
+    ui.on_executor_label(|id| {
+        self::window().map_or_else(SharedString::new, |w| executor::label(&w, &id))
+    });
+    executor::publish(window);
+}
+
+/// Refreshes the Orchestra "Computer executor" choices after the agent cards changed.
+pub fn publish_executor(window: &AppWindow) {
+    executor::publish(window);
 }
 
 #[allow(clippy::too_many_lines)]

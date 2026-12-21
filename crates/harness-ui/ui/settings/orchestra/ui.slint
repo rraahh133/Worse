@@ -64,6 +64,9 @@ export global OrchestraUi {
     in property <string> sheet-model;
     in property <string> sheet-model-label;
     callback sheet-set-model(string);
+    // Machine mode executor for `computer_task`: every agent's models as "agent::model" ids.
+    in property <[SelectOption]> executor-options;
+    pure callback executor-label(string) -> string;
 
     // Existing callbacks (kept wired).
     callback select(string);

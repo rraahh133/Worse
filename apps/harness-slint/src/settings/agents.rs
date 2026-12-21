@@ -205,6 +205,7 @@ impl State {
         let ui = self.window.global::<AgentsUi>();
         ui.set_first_installed_id(first_installed);
         ui.set_cards(model(cards));
+        crate::orchestra::publish_executor(&self.window);
         self.sync_account_switches();
         let disabled: Vec<String> = self
             .agents

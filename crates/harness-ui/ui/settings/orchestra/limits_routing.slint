@@ -53,7 +53,40 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
     property <string> instr: SettingsUi.get-string("orchestra.instructions", SettingsUi.rev);
     property <bool> auto-claim: SettingsUi.get-bool("orchestra.autoClaim", SettingsUi.rev);
     property <bool> routing-open: false;
+    property <string> executor: SettingsUi.get-string("orchestra.machineExecutor", SettingsUi.rev);
     spacing: 0px;
+
+    HorizontalLayout {
+        padding-bottom: 4px;
+        Text {
+            text: @tr("Machine mode");
+            font-family: OrLook.font;
+            font-size: 13px + Theme.fs-delta;
+            font-weight: 600;
+            color: OrLook.on-surface-variant;
+        }
+    }
+    OrHairline { }
+    UnboxedRow {
+        headline: @tr("Computer executor");
+        supporting: @tr("The model that does the clicking and typing when your chat agent hands it a screen goal. Your chat keeps its own model; a fast one here makes computer use quicker.");
+        VerticalLayout {
+            alignment: center;
+            Select {
+                width: 240px;
+                label: @tr("Computer executor");
+                options: OrchestraUi.executor-options;
+                current: root.executor;
+                current-label: OrchestraUi.executor-label(root.executor);
+                reset-label: @tr("Default (Claude Code · Haiku)");
+                placeholder: @tr("Default (Claude Code · Haiku)");
+                empty-text: @tr("No agents found");
+                select(id) => { SettingsUi.set-string("orchestra.machineExecutor", id); }
+            }
+        }
+    }
+    OrHairline { }
+    Rectangle { height: 20px; }
 
     // Quiet M3 section overline.
     HorizontalLayout {

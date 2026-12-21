@@ -1,20 +1,6 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-
-/// How a session's model is chosen: the ACP model list (`set_model`) or the agent's "model" config option.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ModelVia {
-    List,
-    Config,
-}
-
-/// A session's own model and effort from before Machine mode switched them (restored when it ends).
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Saved {
-    pub model: Option<(ModelVia, String)>,
-    pub effort: Option<String>,
-}
 
 #[must_use]
 pub fn gate_dir(home: &Path) -> PathBuf {
@@ -43,8 +29,6 @@ pub fn gate_path(home: &Path, session: &str) -> PathBuf {
 pub(crate) struct Machine {
     home: PathBuf,
     on: Mutex<HashSet<String>>,
-    /// Session → its own model/effort while the Machine mode model runs (memory only).
-    saved: Mutex<HashMap<String, Saved>>,
 }
 
 impl Machine {
@@ -60,19 +44,7 @@ impl Machine {
         Self {
             home: home.to_path_buf(),
             on: Mutex::new(on),
-            saved: Mutex::new(HashMap::new()),
         }
-    }
-
-    /// Keeps `saved` for `session` unless something is already kept (a second "on" must not overwrite it).
-    pub(crate) fn keep(&self, session: &str, saved: Saved) {
-        if let Ok(mut map) = self.saved.lock() {
-            map.entry(session.to_owned()).or_insert(saved);
-        }
-    }
-
-    pub(crate) fn take_saved(&self, session: &str) -> Option<Saved> {
-        self.saved.lock().ok()?.remove(session)
     }
 
     pub(crate) fn is_on(&self, session: &str) -> bool {

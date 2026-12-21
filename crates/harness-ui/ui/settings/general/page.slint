@@ -101,6 +101,27 @@ export component GeneralPage inherits VerticalLayout {
                 }
             }
         }
+        SettingRow {
+            flush: true;
+            stacked: root.stacked;
+            title: @tr("Auto-compact at");
+            description: @tr("Earlier uses less of your plan: every message re-reads the whole conversation, so a shorter one costs less. Thrifty 100k, Balanced 160k, Auto 85% of the window.");
+            SegmentedControl {
+                label: @tr("Auto-compact at");
+                options: [{ id: "thrifty", label: @tr("Thrifty") }, { id: "balanced", label: @tr("Balanced") }, { id: "auto", label: @tr("Auto") }];
+                current: SettingsUi.get-string("general.compactAt", SettingsUi.rev);
+                select(id) => {
+                    SettingsUi.set-string("general.compactAt", id);
+                }
+            }
+        }
+        BoolRow {
+            flush: true;
+            stacked: root.stacked;
+            key: "general.plurHooks";
+            title: @tr("PLUR memory hooks");
+            description: @tr("Run the PLUR CLI hooks of your Claude Code accounts. They add memory to every prompt and can make the agent run an extra turn after each answer. Off saves plan usage; new sessions pick up the change.");
+        }
         BoolRow {
             flush: true;
             stacked: root.stacked;

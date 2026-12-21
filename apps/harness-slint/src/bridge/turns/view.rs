@@ -1,8 +1,8 @@
 use super::{
-    background_row, diff_counts, measure_memory, now_s, peek_parts, plan_rows, subagent_row, sv,
-    thought_preview, tokens, tool_parts, trails, BackgroundTask, ChatItem, Command, ContextUsage,
-    ItemId, Model, ModelRc, PlanEntry, SharedString, SubagentRow, SubagentStatus, SubagentView,
-    ToolContent, ToolLocation, UiState, UsagePart, VecModel, AUTO_COMPACT_AT,
+    background_row, compact_at, diff_counts, measure_memory, now_s, peek_parts, plan_rows,
+    subagent_row, sv, thought_preview, tokens, tool_parts, trails, BackgroundTask, ChatItem,
+    Command, ContextUsage, ItemId, Model, ModelRc, PlanEntry, SharedString, SubagentRow,
+    SubagentStatus, SubagentView, ToolContent, ToolLocation, UiState, UsagePart, VecModel,
     THOUGHT_PREVIEW_CHARS,
 };
 
@@ -243,9 +243,10 @@ impl UiState {
         };
         ui.set_usage_ratio(ratio);
         let auto = ui.get_auto_compact();
-        let buffer = usage
-            .size
-            .saturating_sub(usage.size.saturating_mul(85) / 100);
+        // 修复：以前固定在窗口的 85% 才压缩（300k 窗口要到 255k），每个请求都要重读很大的上下文，
+        // 很快用完套餐额度；现在按设置的阈值（默认 160k）压缩。
+        let limit = compact_at(&ui).limit(usage.size);
+        let buffer = usage.size.saturating_sub(limit);
         ui.set_usage_used_text(sv(&tokens(usage.used)));
         ui.set_usage_buffer_text(sv(&tokens(buffer)));
         ui.set_usage_free_text(sv(&tokens(usage.size.saturating_sub(usage.used))));
@@ -262,7 +263,7 @@ impl UiState {
             .as_ref()
             .map(|c| format!("{} {}", c.amount, c.currency))
             .unwrap_or_default()));
-        if ratio < AUTO_COMPACT_AT {
+        if usage.size == 0 || usage.used < limit {
             self.turn.compact_due = false;
             self.turn.compacted = false;
         } else if auto && !self.turn.compacted {
@@ -307,7 +308,7 @@ impl UiState {
             estimates.iter().map(|e| (e.0, e.1, scale(e.2))).collect();
         let messages = used.saturating_sub(fixed.iter().map(|e| e.2).sum());
         let buffer = if auto {
-            size.saturating_sub(size.saturating_mul(85) / 100)
+            size.saturating_sub(compact_at(&ui).limit(size))
         } else {
             0
         };

@@ -41,6 +41,9 @@ export global ChatUi {
     in property <[BackgroundTaskRow]> background-tasks;
     in property <int> background-tasks-running;
     in property <bool> auto-compact: true;
+    // Where auto-compact runs ("at 160k", from Settings › General › Conversation).
+    in property <string> compact-label: "at 160k";
+    in property <string> compact-at: "balanced";
     // Generation speed ("tok/s", src/speed.rs): the setting, and the live figure of the running turn ("" when
     // no text is arriving). `speed-tick` runs once a second while a turn runs so a stale figure goes away.
     in property <bool> show-speed: true;
@@ -227,7 +230,7 @@ export global ChatUi {
     // Labels of the command-center actions that are not keymap commands.
     pure public function action-label(id: string) -> string {
         if id == "compactSession" { return "Compact the conversation (summarize it to free context)"; }
-        if id == "toggleAutoCompact" { return ChatUi.auto-compact ? "Auto-compact is on: turn it off" : "Auto-compact is off: turn it on (compacts at 85% context)"; }
+        if id == "toggleAutoCompact" { return ChatUi.auto-compact ? "Auto-compact is on: turn it off" : "Auto-compact is off: turn it on (compacts " + ChatUi.compact-label + ")"; }
         if id == "exportMarkdown" { return @tr("Export conversation as Markdown"); }
         if id == "exportHtml" { return @tr("Export conversation as HTML"); }
         if id == "copySessionId" { return @tr("Copy session ID"); }

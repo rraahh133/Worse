@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 mod choices;
 mod sections;
 
-pub use choices::{ComposerSend, FollowUp, Language, PointerSpeed, ThemePref};
+pub use choices::{CompactAt, ComposerSend, FollowUp, Language, PointerSpeed, ThemePref};
 pub use sections::{
     AgentPrefs, MemorySettings, NotificationSettings, OrchestraSettings, RemoteSettings,
     SecuritySettings, SetupSettings, UpdateSettings,
@@ -151,6 +151,11 @@ pub struct GeneralSettings {
     pub auto_archive: bool,
     pub auto_archive_days: u32,
     pub auto_compact: bool,
+    /// How early auto-compact runs.
+    pub compact_at: CompactAt,
+    /// Memory hooks of the PLUR CLI (`npx @plur-ai/cli hook-*`) in the Claude Code accounts Harness runs.
+    /// Off moves them aside (`<account>/harness-disabled-hooks.json`) so no extra turns or injections happen.
+    pub plur_hooks: bool,
     pub last_workspace: Option<String>,
     /// Open Harness when the user signs in (settings S1 "Launch at startup").
     pub launch_at_startup: bool,
@@ -179,6 +184,8 @@ impl Default for GeneralSettings {
             auto_archive: false,
             auto_archive_days: 30,
             auto_compact: true,
+            compact_at: CompactAt::Balanced,
+            plur_hooks: true,
             last_workspace: None,
             launch_at_startup: false,
             debug_mode: false,

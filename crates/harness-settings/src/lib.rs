@@ -20,7 +20,7 @@ mod store;
 
 pub use error::SettingsError;
 pub use model::{
-    AgentPrefs, AppearanceSettings, ComposerSend, FollowUp, GeneralSettings, Language,
+    AgentPrefs, AppearanceSettings, CompactAt, ComposerSend, FollowUp, GeneralSettings, Language,
     MemorySettings, NotificationSettings, PointerSpeed, ProxySettings, ResearchSettings, Settings,
     TerminalSettings, ThemePref, UpdateSettings, SCHEMA_VERSION,
 };

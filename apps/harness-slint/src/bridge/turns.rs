@@ -114,7 +114,14 @@ impl TurnState {
     }
 }
 
-const AUTO_COMPACT_AT: f32 = 0.85;
+/// The auto-compact setting mirrored into `ChatUi.compact-at` (Settings › General › Conversation).
+fn compact_at(ui: &ChatUi<'_>) -> harness_settings::CompactAt {
+    match ui.get_compact_at().as_str() {
+        "thrifty" => harness_settings::CompactAt::Thrifty,
+        "auto" => harness_settings::CompactAt::Auto,
+        _ => harness_settings::CompactAt::Balanced,
+    }
+}
 
 fn measure_memory(workspace: std::path::PathBuf) {
     std::thread::spawn(move || {

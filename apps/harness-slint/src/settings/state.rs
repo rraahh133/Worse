@@ -112,9 +112,16 @@ impl State {
         let family = crate::bridge::ui_font_family(bundle == "zh_CN", &settings.appearance.ui_font);
         self.window.set_ui_font_family(family.into());
         self.window.global::<Theme>().set_ui_font(family.into());
-        self.window
-            .global::<crate::ui::ChatUi>()
-            .set_auto_compact(settings.general.auto_compact);
+        let chat = self.window.global::<crate::ui::ChatUi>();
+        chat.set_auto_compact(settings.general.auto_compact);
+        let (at, label) = match settings.general.compact_at {
+            harness_settings::CompactAt::Thrifty => ("thrifty", "at 100k"),
+            harness_settings::CompactAt::Balanced => ("balanced", "at 160k"),
+            harness_settings::CompactAt::Auto => ("auto", "at 85%"),
+        };
+        chat.set_compact_at(at.into());
+        chat.set_compact_label(label.into());
+        super::plur::sync(settings.general.plur_hooks);
         self.window
             .global::<crate::ui::ChatUi>()
             .set_show_speed(settings.appearance.show_token_speed);

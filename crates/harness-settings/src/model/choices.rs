@@ -70,3 +70,30 @@ pub enum PointerSpeed {
     /// Jumps and types at once.
     Instant,
 }
+
+/// When Harness compacts a conversation by itself: an earlier compaction keeps every later request smaller,
+/// so it uses less of the plan's limit.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CompactAt {
+    /// At 100k tokens of context.
+    Thrifty,
+    /// At 160k tokens of context.
+    #[default]
+    Balanced,
+    /// At 85% of the model's context window.
+    Auto,
+}
+
+impl CompactAt {
+    /// The context size that triggers compaction for a window of `size` tokens.
+    #[must_use]
+    pub fn limit(self, size: u64) -> u64 {
+        let auto = size.saturating_mul(85) / 100;
+        match self {
+            Self::Thrifty => auto.min(100_000),
+            Self::Balanced => auto.min(160_000),
+            Self::Auto => auto,
+        }
+    }
+}

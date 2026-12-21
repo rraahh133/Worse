@@ -27,6 +27,7 @@ pub mod graph;
 mod graph_view;
 pub mod keymap;
 mod nav;
+mod plur;
 mod presets;
 mod projects;
 pub mod recall;

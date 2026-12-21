@@ -20,6 +20,7 @@ mod focus;
 mod helpers;
 mod marks;
 mod open;
+mod overlay;
 mod pace;
 mod typing;
 mod uia;
@@ -279,7 +280,10 @@ impl Server {
         } else {
             MAX_SIDE
         };
-        let shot = capture::grab_at(monitor, side)?;
+        let aside = overlay::aside();
+        let shot = capture::grab_at(monitor, side);
+        drop(aside);
+        let shot = shot?;
         let note = format!(
             "Screenshot {}x{} px (scale {:.3} of the monitor). Monitors:{}",
             shot.image.width(),
@@ -332,7 +336,10 @@ impl Server {
         let monitor = self.monitor;
         let mut pace = capture::Pace::with_max(Duration::from_millis(max));
         pace.quiet = pace.quiet.max(quiet).min(pace.max);
-        let (shot, ms) = capture::settle(|| capture::grab(monitor), self.seen.as_ref(), pace)?;
+        let aside = overlay::aside();
+        let settled = capture::settle(|| capture::grab(monitor), self.seen.as_ref(), pace);
+        drop(aside);
+        let (shot, ms) = settled?;
         let moved = self
             .seen
             .as_ref()

@@ -55,6 +55,7 @@ impl Server {
         self.emit(kind, Some(at), &format!("{name} at {}, {}", at.0, at.1));
         let input = self.input()?;
         glide(input, x, y)?;
+        activate(x, y);
         pause();
         for _ in 0..count {
             input
@@ -75,6 +76,7 @@ impl Server {
             &format!("from {}, {} to {}, {}", from.0, from.1, to.0, to.1),
         );
         glide(self.input()?, x, y)?;
+        activate(x, y);
         pause();
         self.emit("drop", Some(to), &format!("at {}, {}", to.0, to.1));
         let input = self.input()?;
@@ -217,5 +219,14 @@ impl Server {
                 "screen {x}, {y} (take a screenshot to map coordinates)"
             )),
         })
+    }
+}
+
+/// Brings the window under the pointer to the front before a click or drag starts there.
+// 修复：Harness 在前台时，点到别的窗口的第一下只会激活那个窗口，有些网页（例如棋盘）会吞掉这一下，
+// 模型只能再点一次；现在先把窗口切到前台，等它就绪再按键。
+fn activate(x: i32, y: i32) {
+    if super::overlay::bring_forward(x, y) {
+        std::thread::sleep(Duration::from_millis(120));
     }
 }

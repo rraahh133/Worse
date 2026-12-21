@@ -5,7 +5,7 @@
 use serde_json::Value;
 
 /// Process id of the Harness app window, when the hub told us.
-fn harness_pid() -> Option<u32> {
+pub(super) fn harness_pid() -> Option<u32> {
     std::env::var("HARNESS_UI_PID")
         .ok()
         .and_then(|v| v.trim().parse().ok())

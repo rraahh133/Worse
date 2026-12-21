@@ -65,6 +65,20 @@ pub fn is_clear() -> bool {
 /// Applied to the main window's attributes before winit creates it (see `select_renderer`).
 #[must_use]
 pub fn attributes(attributes: WindowAttributes) -> WindowAttributes {
+    // The computer use pill (`machine_overlay.rs`): see-through, no shadow, never activated when shown.
+    if attributes.title == crate::machine_overlay::TITLE {
+        let attributes = attributes
+            .with_transparent(true)
+            .with_active(false)
+            .with_resizable(false);
+        #[cfg(windows)]
+        {
+            use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
+            return attributes.with_skip_taskbar(true);
+        }
+        #[cfg(not(windows))]
+        return attributes;
+    }
     // Slint already asks winit for a transparent window; keep that, and insist on it for Clear.
     let attributes = if is_clear() {
         attributes.with_transparent(true)

@@ -1,0 +1,111 @@
+// Computer use overlay: a small pill at the top of the screen, above every window, while an agent controls
+// the computer (Machine mode). It says who is at the controls and what they just did, and Stop ends the turn.
+// A window of its own (src/machine_overlay.rs): never focused, left out of the agent's screenshots.
+import { AgentTint } from "panels/common.slint";
+
+export component MachineOverlay inherits Window {
+    title: "Harness overlay";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 440px;
+    height: 56px;
+    in property <string> agent;
+    in property <string> agent-name;
+    // What the agent just did ("Clicking at 640, 360"), empty while it thinks.
+    in property <string> action;
+    // An action arrived in the last seconds.
+    in property <bool> busy;
+    callback stop();
+    callback show-app();
+
+    property <color> tint: AgentTint.of(root.agent);
+
+    pill := Rectangle {
+        x: 6px;
+        y: 6px;
+        width: parent.width - 12px;
+        height: parent.height - 12px;
+        border-radius: self.height / 2;
+        background: #1c1e24f2;
+        border-width: 1px;
+        border-color: root.tint.with-alpha(0.55);
+        drop-shadow-blur: 6px;
+        drop-shadow-color: #00000066;
+
+        open := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.show-app();
+            }
+        }
+
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 6px;
+            spacing: 10px;
+            alignment: stretch;
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: root.tint;
+                    // Pulses while the agent acts (animation-tick only redraws while busy).
+                    opacity: root.busy ? 0.6 + 0.4 * Math.sin(animation-tick() / 900ms * 360deg) : 0.5;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                spacing: 1px;
+                Text {
+                    text: root.busy ? @tr("{0} is using this computer", root.agent-name) : @tr("{0} is thinking…", root.agent-name);
+                    color: #f2f3f5;
+                    font-size: 13px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                if root.action != "": Text {
+                    text: root.action;
+                    color: #a9adb6;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                stop := Rectangle {
+                    width: 64px;
+                    height: 30px;
+                    border-radius: 15px;
+                    background: stop-ta.has-hover ? #e5484d : #e5484d26;
+                    animate background { duration: 120ms; }
+                    accessible-role: button;
+                    accessible-label: @tr("Stop");
+                    accessible-action-default => {
+                        root.stop();
+                    }
+                    stop-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.stop();
+                        }
+                    }
+                    Text {
+                        text: @tr("Stop");
+                        color: stop-ta.has-hover ? #ffffff : #ff8f92;
+                        font-size: 13px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}

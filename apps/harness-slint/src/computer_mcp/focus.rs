@@ -80,6 +80,43 @@ pub(super) fn guard(tool: &str, args: &Value, call: &Value) -> Result<(), String
         .into())
 }
 
+/// Hides Harness's computer use pill (`machine_overlay.rs`) when the agent is about to point at it: the
+/// agent never sees it (it is left out of screenshots), so it must not catch the agent's clicks either. The
+/// app shows it again once the pointer has left it.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+#[allow(clippy::cast_possible_wrap)]
+pub(super) fn clear_overlay(x: i32, y: i32) {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetAncestor, GetWindowLongPtrW, GetWindowThreadProcessId, ShowWindow, WindowFromPoint,
+        GA_ROOT, GWL_EXSTYLE, SW_HIDE, WS_EX_TOOLWINDOW,
+    };
+    let Some(harness) = harness_pid() else {
+        return;
+    };
+    // SAFETY: read-only window-manager queries, then hiding a window of the Harness process.
+    unsafe {
+        let window = WindowFromPoint(POINT { x, y });
+        if window.is_null() {
+            return;
+        }
+        let root = GetAncestor(window, GA_ROOT);
+        if root.is_null() {
+            return;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(root, &mut pid);
+        // Only Harness's tool windows: the main window has no WS_EX_TOOLWINDOW.
+        let tool = GetWindowLongPtrW(root, GWL_EXSTYLE) & WS_EX_TOOLWINDOW as isize != 0;
+        if pid == harness && tool {
+            ShowWindow(root, SW_HIDE);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub(super) fn clear_overlay(_x: i32, _y: i32) {}
 #[cfg(test)]
 mod tests {
     use super::*;

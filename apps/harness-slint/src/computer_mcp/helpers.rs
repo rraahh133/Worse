@@ -102,6 +102,7 @@ pub(super) fn pause() {
 /// Moves the pointer to (x, y) along a short eased path instead of jumping there, so a person watching the
 /// screen can follow what the agent does. How long it takes follows the pointer speed (`pace.rs`).
 pub(super) fn glide(input: &mut Enigo, x: i32, y: i32) -> Result<(), String> {
+    super::focus::clear_overlay(x, y);
     if let Ok((sx, sy)) = input.location() {
         let (dx, dy) = (f64::from(x - sx), f64::from(y - sy));
         let distance = dx.hypot(dy);

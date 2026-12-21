@@ -21,6 +21,7 @@ mod inbox;
 mod install;
 mod live;
 mod live_update;
+mod machine_overlay;
 mod machine_view;
 mod markdown;
 mod media;

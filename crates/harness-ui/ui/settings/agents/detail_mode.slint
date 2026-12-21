@@ -181,6 +181,50 @@ export component DefaultsCard inherits Rectangle {
             height: 1px;
             background: AgLook.rule;
         }
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: @tr("Machine mode");
+                    font-family: AgLook.font;
+                    font-size: 15px + Theme.fs-delta;
+                    font-weight: 600;
+                    color: AgLook.fg;
+                }
+                Text {
+                    text: @tr("Model and effort while {0} controls the computer. A faster model makes every step quicker; the chat goes back to its own model when Machine mode ends.", root.card.name);
+                    font-family: AgLook.font;
+                    font-size: 14px + Theme.fs-delta;
+                    color: AgLook.muted;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+                DefaultSelect {
+                    card: root.card;
+                    kind: "machineModel";
+                    width: 224px;
+                    height: 38px;
+                    horizontal-stretch: 0;
+                }
+                if root.card.efforts.length > 0: DefaultSelect {
+                    card: root.card;
+                    kind: "machineEffort";
+                    width: 224px;
+                    height: 38px;
+                    horizontal-stretch: 0;
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: AgLook.rule;
+        }
         VerticalLayout {
             spacing: 12px;
             VerticalLayout {

@@ -98,19 +98,30 @@ export component Hint inherits Text {
     wrap: word-wrap;
 }
 
+// kind: "model" | "effort" (new chats) or "machineModel" | "machineEffort" (while Machine mode is on).
 export component DefaultSelect inherits Select {
     in property <AgentCard> card;
     in property <string> kind;
+    private property <bool> machine: root.kind == "machineModel" || root.kind == "machineEffort";
+    private property <bool> is-model: root.kind == "model" || root.kind == "machineModel";
     height: 26px;
-    label: root.kind == "model" ? @tr("{0} default model", root.card.name) : @tr("{0} default effort", root.card.name);
-    options: root.kind == "model" ? root.card.models : root.card.efforts;
-    current: root.kind == "model" ? root.card.model : root.card.effort;
-    current-label: root.kind == "model" ? root.card.model-label : root.card.effort-label;
-    placeholder: @tr("Agent default");
-    reset-label: @tr("Agent default");
+    label: root.machine
+        ? (root.is-model ? @tr("{0} Machine mode model", root.card.name) : @tr("{0} Machine mode effort", root.card.name))
+        : (root.is-model ? @tr("{0} default model", root.card.name) : @tr("{0} default effort", root.card.name));
+    options: root.is-model ? root.card.models : root.card.efforts;
+    current: root.machine
+        ? (root.is-model ? root.card.machine-model : root.card.machine-effort)
+        : (root.is-model ? root.card.model : root.card.effort);
+    current-label: root.machine
+        ? (root.is-model ? root.card.machine-model-label : root.card.machine-effort-label)
+        : (root.is-model ? root.card.model-label : root.card.effort-label);
+    placeholder: root.machine ? @tr("Same as chat") : @tr("Agent default");
+    reset-label: root.machine ? @tr("Same as chat") : @tr("Agent default");
     empty-text: @tr("{0} reports its options after it starts. Make sure it is installed and signed in.", root.card.name);
     select(id) => {
-        AgentsUi.set-default(root.card.id, root.kind == "model" ? "defaultModel" : "defaultEffort", id);
+        AgentsUi.set-default(root.card.id, root.machine
+            ? (root.is-model ? "machineModel" : "machineEffort")
+            : (root.is-model ? "defaultModel" : "defaultEffort"), id);
     }
 }
 

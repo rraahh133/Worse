@@ -168,6 +168,10 @@ impl State {
             mode_label: sv(label(&opts.modes, &prefs.default_mode)),
             model_label: sv(&model_text),
             effort_label: sv(label(&opts.efforts, &prefs.default_effort)),
+            machine_model: sv(opt(prefs.machine_model.as_ref())),
+            machine_effort: sv(opt(prefs.machine_effort.as_ref())),
+            machine_model_label: sv(label(&opts.models, &prefs.machine_model)),
+            machine_effort_label: sv(label(&opts.efforts, &prefs.machine_effort)),
             program: sv(if custom.is_empty() {
                 program
             } else {

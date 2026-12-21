@@ -55,7 +55,7 @@ pub(super) fn tools() -> Value {
     };
     json!([
         {"name": "screenshot", "description": "Capture a monitor of this computer (primary by default). Coordinates of the other tools are pixels of the last image you received. Actions already return the screen after them; call this at the start or to switch monitors.",
-         "inputSchema": {"type": "object", "properties": {"monitor": {"type": "integer", "description": "Monitor index from the screenshot text"}, "format": {"type": "string", "enum": ["jpeg", "png"], "description": "png for exact pixels (small text); jpeg (default) is faster"}}}},
+         "inputSchema": {"type": "object", "properties": {"monitor": {"type": "integer", "description": "Monitor index from the screenshot text"}, "format": {"type": "string", "enum": ["jpeg", "png"], "description": "png for exact pixels (small text); jpeg (default) is faster"}, "detail": {"type": "string", "enum": ["normal", "high"], "description": "high = larger image (1568 px instead of 1280) for small text"}}}},
         {"name": "click", "description": format!("Click at a point of the last image.{AFTER}"),
          "inputSchema": point(&json!({"button": {"type": "string", "enum": ["left", "right", "middle"]}, "count": {"type": "integer", "description": "1 = click, 2 = double click"}}))},
         {"name": "move", "description": "Move the mouse to a point of the last image.", "inputSchema": point_schema(&json!({}))},
@@ -72,6 +72,7 @@ pub(super) fn tools() -> Value {
         {"name": "open", "description": format!("Open an app, URL, file or folder in one step and bring its window to the front, e.g. \"https://www.google.com/search?q=weather\", \"msedge\", \"notepad\", \"C:\\\\Users\\\\me\\\\report.pdf\". Faster than clicking through the Start menu or the taskbar.{AFTER}"),
          "inputSchema": schema(&json!({"target": {"type": "string", "description": "URL, app name or path"}, "args": {"type": "string", "description": "Arguments for an app (optional)"}}), &["target"])},
         {"name": "windows", "description": "List visible windows: title, app and screen rectangle.", "inputSchema": {"type": "object", "properties": {}}},
+        {"name": "elements", "description": "Windows only: list the clickable controls (buttons, links, fields, tabs, menu items) of the window in front with their centre in pixels of the last image. Click a control by name with these coordinates instead of reading small text off the image.", "inputSchema": {"type": "object", "properties": {"filter": {"type": "string", "description": "Only controls whose name contains this text (case-insensitive)"}}}},
         {"name": "cursor", "description": "Current mouse position in pixels of the last screenshot.", "inputSchema": {"type": "object", "properties": {}}}
     ])
 }

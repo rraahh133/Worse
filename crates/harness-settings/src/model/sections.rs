@@ -52,6 +52,10 @@ pub struct AgentPrefs {
     /// The agent's own CLI (for Claude Code: `claude`), used by the sign-in console and passed to the ACP
     /// adapter as `CLAUDE_CODE_EXECUTABLE`; `None` or empty = found on PATH. `program` stays the adapter.
     pub cli_path: Option<String>,
+    /// Model while Machine mode (computer use) is on, e.g. a faster one; `None` = keep the chat's model.
+    pub machine_model: Option<String>,
+    /// Effort while Machine mode is on; `None` = keep the chat's effort.
+    pub machine_effort: Option<String>,
 }
 
 impl Default for AgentPrefs {
@@ -63,6 +67,8 @@ impl Default for AgentPrefs {
             default_effort: None,
             program: None,
             cli_path: None,
+            machine_model: None,
+            machine_effort: None,
         }
     }
 }

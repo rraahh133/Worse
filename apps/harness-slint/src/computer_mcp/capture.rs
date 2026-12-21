@@ -22,8 +22,13 @@ pub(super) struct Shot {
     pub monitor: usize,
 }
 
-/// Capture monitor `monitor` (the primary one when `None`).
+/// Capture monitor `monitor` (the primary one when `None`), downscaled to `MAX_SIDE`.
 pub(super) fn grab(monitor: Option<usize>) -> Result<Shot, String> {
+    grab_at(monitor, MAX_SIDE)
+}
+
+/// [`grab`] with its own longest side (`HIGH_SIDE` for small text).
+pub(super) fn grab_at(monitor: Option<usize>, max_side: u32) -> Result<Shot, String> {
     let monitors = xcap::Monitor::all().map_err(|e| e.to_string())?;
     let index = match monitor {
         Some(i) => i,
@@ -38,8 +43,8 @@ pub(super) fn grab(monitor: Option<usize>) -> Result<Shot, String> {
     let raw = chosen.capture_image().map_err(|e| e.to_string())?;
     let (w, h) = raw.dimensions();
     let long = w.max(h).max(1);
-    let scale = if long > MAX_SIDE {
-        f64::from(MAX_SIDE) / f64::from(long)
+    let scale = if long > max_side {
+        f64::from(max_side) / f64::from(long)
     } else {
         1.0
     };

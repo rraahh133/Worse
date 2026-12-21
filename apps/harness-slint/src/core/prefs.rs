@@ -137,6 +137,8 @@ pub(crate) fn agent_defaults(settings: &StoreSettings) -> HashMap<AgentId, Agent
             let mut defaults = AgentDefaults {
                 mode: prefs.default_mode.clone(),
                 model: prefs.default_model.clone(),
+                machine_model: prefs.machine_model.clone(),
+                machine_effort: prefs.machine_effort.clone(),
                 ..AgentDefaults::default()
             };
             if let Some(effort) = &prefs.default_effort {

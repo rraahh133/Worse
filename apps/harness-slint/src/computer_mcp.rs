@@ -21,10 +21,14 @@ mod helpers;
 mod open;
 mod pace;
 mod typing;
+mod uia;
 
 use helpers::{base64, failure, glide, int, key_of, look, num, pause, text, tools, typed_preview};
 
-const MAX_SIDE: u32 = 1568;
+/// Longest side of the images sent to the agent: small enough to keep every step fast.
+const MAX_SIDE: u32 = 1280;
+/// `screenshot` with `detail: "high"`, for small text.
+const HIGH_SIDE: u32 = 1568;
 const JPEG_QUALITY: u8 = 80;
 /// The screen after an action is sent as an image only when this share of it differs from the last image.
 const SHOW_AT: f32 = 0.005;
@@ -155,6 +159,7 @@ impl Server {
                     }
                 }),
             "windows" => self.windows(),
+            "elements" => self.elements(&args),
             "cursor" => self.cursor(),
             other => Err(format!("unknown tool {other}")),
         };
@@ -254,7 +259,12 @@ impl Server {
             .get("monitor")
             .and_then(Value::as_u64)
             .map(|i| usize::try_from(i).unwrap_or(usize::MAX));
-        let shot = capture::grab(monitor)?;
+        let side = if args.get("detail").and_then(Value::as_str) == Some("high") {
+            HIGH_SIDE
+        } else {
+            MAX_SIDE
+        };
+        let shot = capture::grab_at(monitor, side)?;
         let note = format!(
             "Screenshot {}x{} px (scale {:.3} of the monitor). Monitors:{}",
             shot.image.width(),

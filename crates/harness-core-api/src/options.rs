@@ -84,6 +84,12 @@ pub struct AgentDefaults {
     /// Config option id → value (e.g. `effort` → `high`).
     #[serde(default)]
     pub config: std::collections::BTreeMap<String, String>,
+    /// Model while Machine mode (computer use) is on; the session's own model comes back when it ends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine_model: Option<String>,
+    /// `effort` value while Machine mode is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine_effort: Option<String>,
 }
 
 /// Cached option lists of one agent without a session (settings page, AGT-007); `current` = configured default,

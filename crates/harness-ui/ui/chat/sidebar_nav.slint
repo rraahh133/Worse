@@ -1,0 +1,205 @@
+// Nav rows under the New session button (sidebar redesign, phase 2): Board, Memory, PRD, Orchestra.
+// Each row opens its full-window view; the right side carries a plain count, a `+`, or a live chip.
+import { Theme } from "../theme/tokens.slint";
+import { Look } from "../theme/look.slint";
+import { Icon, Icons } from "../components/controls.slint";
+import { BoardUi } from "../board/board.slint";
+import { OrchLiveUi } from "../orchestra/live.slint";
+import { PrdUi } from "../orchestra/prd_page.slint";
+import { GraphUi } from "../settings/globals.slint";
+import { WorkLibraryUi } from "../work/work_page.slint";
+import { DockUi } from "./dock_ui.slint";
+import { ChatUi } from "./globals.slint";
+
+component NavRow inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> active;
+    // Right side: "" nothing, else `count` as plain text ("count"), in a chip ("chip"), or a `+` button ("plus").
+    in property <string> trail;
+    in property <int> count;
+    in property <string> plus-label;
+    callback clicked();
+    callback plus();
+    property <bool> lit: ta.has-hover || plus-ta.has-hover;
+    height: Look.compact ? 30px : 34px;
+    border-radius: Theme.radius-md;
+    background: root.active ? Theme.raised : (root.lit ? Theme.hover : Theme.hover.with-alpha(0));
+    animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    // The icon nudges 2px right on hover.
+    Icon {
+        x: (root.lit ? 12px : 10px);
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        size: Theme.icon-sm;
+        tint: root.active || root.lit ? Theme.foreground : Theme.icon-subtle;
+        animate x { duration: Theme.dur-hover; easing: ease-out-quint; }
+    }
+    Text {
+        x: 36px;
+        width: parent.width - 36px - 40px;
+        height: parent.height;
+        text: root.text;
+        font-size: Theme.ui-caption;
+        color: root.active || root.lit ? Theme.foreground : Theme.foreground-subtle;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    if root.trail == "count" && root.count > 0: Text {
+        x: parent.width - self.width - 12px;
+        height: parent.height;
+        text: root.count;
+        font-family: Theme.mono-font;
+        font-size: Theme.ui-xs + 1px;
+        color: Theme.muted;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    // Live count: a small rounded chip that pops (0.8 → 1) whenever it appears.
+    if root.trail == "chip" && root.count > 0: Rectangle {
+        x: parent.width - self.width - 8px;
+        y: (parent.height - self.height) / 2;
+        width: max(20px, chip-t.preferred-width + 12px);
+        height: 18px;
+        border-radius: 9px;
+        background: Theme.accent-fg.with-alpha(0.16);
+        property <bool> shown;
+        init => {
+            self.shown = true;
+        }
+        transform-scale: self.shown ? 1 : 0.8;
+        opacity: self.shown ? 1 : 0;
+        animate transform-scale { duration: Theme.dur-enter; easing: ease-out-back; }
+        animate opacity { duration: Theme.dur-hover; }
+        chip-t := Text {
+            text: root.count;
+            font-family: Theme.mono-font;
+            font-size: Theme.ui-xs;
+            font-weight: Theme.weight-semibold;
+            color: Theme.accent-fg;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    // Always in the tree (the row's hover reads plus-ta); hidden unless the row has a `+`.
+    Rectangle {
+        visible: root.trail == "plus";
+        x: parent.width - self.width - 5px;
+        y: (parent.height - self.height) / 2;
+        width: 24px;
+        height: 24px;
+        border-radius: Theme.radius-sm;
+        background: plus-ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
+        opacity: root.lit ? 1 : 0.55;
+        animate background, opacity { duration: Theme.dur-hover; }
+        accessible-role: button;
+        accessible-label: root.plus-label;
+        accessible-action-default => {
+            root.plus();
+        }
+        Icon {
+            source: Icons.plus;
+            size: Theme.icon-xs;
+            tint: plus-ta.has-hover ? Theme.foreground : Theme.icon-subtle;
+        }
+        plus-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.plus();
+            }
+        }
+    }
+}
+
+export component SidebarNav inherits VerticalLayout {
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: 6px;
+    spacing: 1px;
+    // Only one full-window view at a time.
+    function close-views() {
+        BoardUi.open = false;
+        OrchLiveUi.open = false;
+        PrdUi.open = false;
+        WorkLibraryUi.open = false;
+        GraphUi.view-wide = false;
+    }
+    NavRow {
+        icon: Icons.square-kanban;
+        text: @tr("Board");
+        active: BoardUi.open;
+        trail: "count";
+        count: BoardUi.cards.length;
+        clicked => {
+            root.close-views();
+            BoardUi.action("open", "");
+        }
+    }
+    NavRow {
+        icon: Icons.brain;
+        text: @tr("Memory");
+        active: GraphUi.view-wide;
+        clicked => {
+            if GraphUi.view-wide {
+                GraphUi.view-wide = false;
+            } else {
+                root.close-views();
+                if !GraphUi.has-graph {
+                    GraphUi.refresh();
+                }
+                GraphUi.view-wide = true;
+            }
+        }
+    }
+    NavRow {
+        icon: Icons.list-todo;
+        text: "PRD";
+        active: PrdUi.open;
+        trail: "plus";
+        plus-label: "New PRD";
+        clicked => {
+            root.close-views();
+            PrdUi.open = true;
+        }
+        // New PRD: PRD mode on in the composer, so the next message describes it.
+        plus => {
+            root.close-views();
+            if !DockUi.prd {
+                DockUi.pick-option("mode", "harness:prd");
+            }
+        }
+    }
+    NavRow {
+        icon: Icons.network;
+        text: @tr("Orchestra");
+        active: OrchLiveUi.open;
+        trail: "chip";
+        count: ChatUi.subagents-running + ChatUi.background-tasks-running;
+        clicked => {
+            root.close-views();
+            OrchLiveUi.open = true;
+        }
+    }
+    Rectangle {
+        height: 9px;
+        Rectangle {
+            x: 10px;
+            width: parent.width - 20px;
+            height: 1px;
+            background: Theme.border;
+        }
+    }
+}

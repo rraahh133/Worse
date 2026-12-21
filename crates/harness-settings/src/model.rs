@@ -344,7 +344,7 @@ impl Default for AppearanceSettings {
             account_card: true,
             on_work: true,
             sidebar_actions: "button".into(),
-            brand: "full".into(),
+            brand: "none".into(),
             nav_arrows: true,
             section_labels: true,
             arrangement: "classic".into(),

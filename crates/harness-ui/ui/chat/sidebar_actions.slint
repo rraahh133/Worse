@@ -1,6 +1,6 @@
 // The top of the sidebar in its three looks (Settings › Appearance › Layout › Sidebar actions):
-// "button" = the large New session button (search box below it, in Sidebar), "list" = plain menu rows,
-// "icons" = nothing here (SidebarCard puts small icons in the title row).
+// "button" = the large New session button (SidebarNav rows follow it), "list" = plain menu rows,
+// "icons" = nothing here (new and search always sit in the top row, SidebarTop).
 import { Theme } from "../theme/tokens.slint";
 import { Look } from "../theme/look.slint";
 import { Icon, Icons } from "../components/controls.slint";
@@ -70,73 +70,92 @@ export component SidebarActions inherits VerticalLayout {
     padding-right: Look.sidebar-actions == "list" ? 6px : 12px;
     padding-bottom: Look.sidebar-actions == "icons" ? 0px : 4px;
     spacing: 1px;
-    // New session: white primary row; right click or the chevron opens the options menu.
-    if Look.sidebar-actions == "button": HorizontalLayout {
-        height: Look.compact ? 30px : 32px;
-        spacing: 6px;
-        new-btn := Rectangle {
-            horizontal-stretch: 1;
-            border-radius: Theme.radius-md;
-            background: nbta.has-hover ? Theme.primary-hover : Theme.primary;
-            drop-shadow-blur: 10px;
-            drop-shadow-offset-y: 3px;
-            drop-shadow-color: Theme.primary-shadow;
-            animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
-            accessible-role: button;
-            accessible-label: @tr("New session");
-            accessible-action-default => {
+    // New session (sidebar redesign): one full-width 40px inverted-primary button; the chevron for the
+    // options menu is a split segment inside it. Hover lifts the shadow, press shrinks, the plus turns.
+    if Look.sidebar-actions == "button": new-btn := Rectangle {
+        height: Look.compact ? 34px : 40px;
+        border-radius: Theme.radius-md;
+        background: nbta.has-hover ? Theme.primary-hover : Theme.primary;
+        drop-shadow-blur: nbta.has-hover || nmta.has-hover ? 12px : 6px;
+        drop-shadow-offset-y: nbta.has-hover || nmta.has-hover ? 4px : 2px;
+        drop-shadow-color: Theme.primary-shadow;
+        transform-scale: nbta.pressed || nmta.pressed ? 0.97 : 1;
+        animate background, drop-shadow-blur, drop-shadow-offset-y { duration: Theme.dur-hover; easing: ease-out-quint; }
+        animate transform-scale { duration: Theme.dur-press; easing: ease-out-quint; }
+        accessible-role: button;
+        accessible-label: @tr("New session");
+        accessible-action-default => {
+            root.new-session();
+        }
+        nbta := TouchArea {
+            x: 0;
+            width: parent.width - 34px;
+            mouse-cursor: pointer;
+            clicked => {
                 root.new-session();
             }
-            HorizontalLayout {
-                alignment: center;
-                spacing: 6px;
-                Icon {
-                    source: Icons.plus;
-                    size: Theme.icon-xs;
-                    tint: Theme.primary-foreground;
-                }
-                Text {
-                    text: @tr("New session");
-                    font-size: Theme.ui-caption;
-                    font-weight: Theme.weight-semibold;
-                    color: Theme.primary-foreground;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
-            }
-            nbta := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    root.new-session();
-                }
-                pointer-event(event) => {
-                    if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
-                        root.open-new-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px);
-                    }
+            pointer-event(event) => {
+                if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                    root.open-new-menu(new-btn.absolute-position.x, new-btn.absolute-position.y + new-btn.height + 4px);
                 }
             }
         }
-        Rectangle {
-            width: 32px;
-            border-radius: Theme.radius-md;
-            background: nmta.has-hover ? Theme.surface-hover : Theme.surface;
-            border-width: 1px;
-            border-color: Theme.border;
-            animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
-            accessible-role: button;
-            accessible-label: "New session options";
-            accessible-action-default => {
-                root.open-new-menu(new-btn.absolute-position.x, new-btn.absolute-position.y + new-btn.height + 4px);
-            }
+        HorizontalLayout {
+            padding-left: 14px;
+            spacing: 8px;
             Icon {
-                source: Icons.chevron-down;
-                size: Theme.icon-xs;
-                tint: Theme.icon-subtle;
+                y: (parent.height - self.height) / 2;
+                source: Icons.plus;
+                size: Theme.icon-sm;
+                tint: Theme.primary-foreground;
+                transform-rotation: nbta.has-hover ? 90deg : 0deg;
+                animate transform-rotation { duration: Theme.dur-move; easing: ease-out-quint; }
             }
-            nmta := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
+            Text {
+                text: @tr("New session");
+                font-size: Theme.ui-caption;
+                font-weight: Theme.weight-semibold;
+                color: Theme.primary-foreground;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            Text {
+                text: "Ctrl N";
+                font-family: Theme.mono-font;
+                font-size: Theme.ui-xs + 1px;
+                color: Theme.primary-foreground.with-alpha(0.55);
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            // Split segment: a thin divider, then the chevron that opens the New session menu.
+            Rectangle {
+                width: 1px;
+                Rectangle {
+                    height: 16px;
+                    background: Theme.primary-foreground.with-alpha(0.18);
+                }
+            }
+            Rectangle {
+                width: 33px;
+                border-radius: Theme.radius-md;
+                background: nmta.has-hover ? Theme.primary-foreground.with-alpha(0.08) : transparent;
+                animate background { duration: Theme.dur-hover; }
+                accessible-role: button;
+                accessible-label: "New session options";
+                accessible-action-default => {
                     root.open-new-menu(new-btn.absolute-position.x, new-btn.absolute-position.y + new-btn.height + 4px);
+                }
+                Icon {
+                    source: Icons.chevron-down;
+                    size: Theme.icon-xs;
+                    tint: Theme.primary-foreground.with-alpha(0.75);
+                }
+                nmta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.open-new-menu(new-btn.absolute-position.x, new-btn.absolute-position.y + new-btn.height + 4px);
+                    }
                 }
             }
         }

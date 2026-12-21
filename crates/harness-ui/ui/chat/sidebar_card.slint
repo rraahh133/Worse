@@ -1,13 +1,12 @@
 import { Theme } from "../theme/tokens.slint";
 import { Look } from "../theme/look.slint";
-import { Glass, Icon, IconButton, Icons } from "../components/controls.slint";
+import { Glass } from "../components/controls.slint";
 import { SessionRow } from "../models.slint";
 import { SettingsUi } from "../settings/globals.slint";
-import { ScreenUi } from "../panels/screen.slint";
-import { ChatUi } from "./globals.slint";
 import { Sidebar } from "./sidebar.slint";
 import { SidebarActions } from "./sidebar_actions.slint";
-import { TitleDrag } from "./title_drag.slint";
+import { SidebarNav } from "./sidebar_nav.slint";
+import { SidebarTop } from "./sidebar_top.slint";
 
 export component SidebarCard inherits VerticalLayout {
     in property <bool> native-frame;
@@ -40,117 +39,22 @@ export component SidebarCard inherits VerticalLayout {
         clip: true;
         VerticalLayout {
             padding-top: root.top-pad;
-    // Brand row: the bunny mark and the short name, then history / hide controls.
-    HorizontalLayout {
-        height: Theme.topbar-height - 4px;
-        padding-left: 14px;
-        padding-right: 10px;
-        spacing: 2px;
-        if Look.brand != "none": Image {
-            y: (parent.height - self.height) / 2;
-            width: 26px;
-            height: 26px;
-            source: @image-url("../brand/mascot-small.svg");
-            accessible-role: none;
+    // Top row: icons only (new, search, back / forward … settings, Control computer, hide).
+    SidebarTop {
+        native-frame: root.native-frame;
+        window-width: root.window-width;
+        win-maximized: root.win-maximized;
+        window-action(a) => {
+            root.window-action(a);
         }
-        if Look.brand == "full": Rectangle {
-            width: 6px;
+        hide-sidebar => {
+            root.hide-sidebar();
         }
-        if Look.brand == "full": Text {
-            text: "Harness";
-            font-family: Theme.display-font;
-            font-weight: 700;
-            font-size: Theme.ui-lg;
-            color: Theme.foreground;
-            vertical-alignment: center;
-            accessible-role: none;
+        show-settings => {
+            root.show-settings();
         }
-        Rectangle {
-            horizontal-stretch: 1;
-            TitleDrag {
-                enabled: !root.native-frame;
-                bar-width: root.window-width;
-                maximized: root.win-maximized;
-                action(a) => {
-                    root.window-action(a);
-                }
-            }
-        }
-        // Layout › Sidebar actions "icons": New session and Search live here instead of their own rows.
-        if Look.sidebar-actions == "icons": IconButton {
-            y: (parent.height - self.height) / 2;
-            size: Theme.control-sm;
-            icon-size: Theme.icon-sm;
-            icon: Icons.plus;
-            label: @tr("New session");
-            // Opens the New session menu (new session, in a worktree, or in another folder).
-            clicked => {
-                root.open-new-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px);
-            }
-        }
-        if Look.sidebar-actions == "icons": IconButton {
-            y: (parent.height - self.height) / 2;
-            size: Theme.control-sm;
-            icon-size: Theme.icon-sm;
-            icon: Icons.search;
-            label: @tr("Search");
-            clicked => {
-                ChatUi.palette-open = true;
-            }
-        }
-        if Look.nav-arrows: IconButton {
-            y: (parent.height - self.height) / 2;
-            size: Theme.control-sm;
-            icon-size: Theme.icon-sm;
-            icon: Icons.chevron-left;
-            label: @tr("Navigate Back");
-            enabled: ChatUi.can-back;
-            clicked => {
-                ChatUi.nav("back");
-            }
-        }
-        if Look.nav-arrows: IconButton {
-            y: (parent.height - self.height) / 2;
-            size: Theme.control-sm;
-            icon-size: Theme.icon-sm;
-            icon: Icons.chevron-right;
-            label: @tr("Navigate Forward");
-            enabled: ChatUi.can-forward;
-            clicked => {
-                ChatUi.nav("forward");
-            }
-        }
-        // 修复：隐藏账户卡片后侧边栏里没有设置入口；此时在顶栏显示齿轮按钮。
-        if !Look.account-card: IconButton {
-            y: (parent.height - self.height) / 2;
-            size: Theme.control-sm;
-            icon-size: Theme.icon-sm;
-            icon: Icons.settings;
-            label: @tr("Settings");
-            clicked => {
-                root.show-settings();
-            }
-        }
-        // Opens the computer use pill above every window: type what an agent should do on this computer.
-        IconButton {
-            y: (parent.height - self.height) / 2;
-            size: Theme.control-sm;
-            icon-size: Theme.icon-sm;
-            icon: Icons.cursor;
-            label: @tr("Control computer");
-            clicked => {
-                ScreenUi.open-composer();
-            }
-        }
-        IconButton {
-            y: (parent.height - self.height) / 2;
-            size: Theme.control-sm;
-            icon-size: Theme.icon-sm;
-            icon: Icons.panel-left;
-            label: @tr("Hide sidebar");
-            clicked => {
-                root.hide-sidebar();
-            }
+        open-new-menu(x, y) => {
+            root.open-new-menu(x, y);
         }
     }
     SidebarActions {
@@ -161,6 +65,7 @@ export component SidebarCard inherits VerticalLayout {
             root.open-new-menu(x, y);
         }
     }
+    if Look.sidebar-actions == "button": SidebarNav {}
     Sidebar {
         vertical-stretch: 1;
         sessions: root.sessions;

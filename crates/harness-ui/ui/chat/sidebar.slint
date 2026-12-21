@@ -87,12 +87,12 @@ export component Sidebar inherits Rectangle {
                 }
             }
         }
-        // Layout › Sidebar actions: "list" and "icons" put Search elsewhere (SidebarActions / the title row).
-        if Look.sidebar-actions == "button" || root.show-new: SessionSearch {
+        // Narrow drawer only: the drawer has no top row, so it keeps the search box.
+        if root.show-new: SessionSearch {
             height: Look.compact ? 30px : 34px;
         }
         Rectangle {
-            height: Look.section-labels || Look.sidebar-actions == "button" ? 8px : 2px;
+            height: Look.section-labels ? 4px : 2px;
         }
         if Look.section-labels: HorizontalLayout {
             height: 28px;

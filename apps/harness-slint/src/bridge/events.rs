@@ -199,6 +199,7 @@ impl UiState {
                 }
             }
             Event::Running { session, running } => {
+                crate::machine_overlay::set_running(&session, running);
                 if self.is_active(&session) {
                     // A turn starts: its generation speed is counted from zero. 修复：切回正在运行的会话时
                     // 不再归零——计时和 tok/s 都按回合开始时间识别同一回合，继续原来的计数。

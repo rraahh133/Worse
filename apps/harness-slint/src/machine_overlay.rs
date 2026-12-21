@@ -31,7 +31,10 @@ const LINGER: Duration = Duration::from_secs(20);
 #[derive(Default)]
 struct Watch {
     root: PathBuf,
+    home: PathBuf,
     timer: Timer,
+    /// Sessions whose turn runs now (`Event::Running`), by session id.
+    running: std::collections::BTreeSet<String>,
     /// Session whose log is newest (Stop cancels it).
     session: String,
     /// Turned off with the Live tab's overlay button (`<home>/overlay-off` exists).
@@ -81,12 +84,39 @@ pub(crate) fn install(app: &AppWindow, home: &Path) {
         let mut w = cell.borrow_mut();
         w.off = off;
         w.root = home.join("machine-live");
+        w.home = home.to_path_buf();
         w.timer.start(TimerMode::Repeated, POLL, move || {
             if let Some(app) = weak.upgrade() {
                 poll(&app);
             }
         });
     });
+}
+
+/// A session's turn started or ended (every session, from `bridge/events.rs`).
+pub(crate) fn set_running(session: &str, running: bool) {
+    WATCH.with(|cell| {
+        let mut w = cell.borrow_mut();
+        if running {
+            // A new turn: an earlier Stop no longer applies.
+            w.stopped = None;
+            w.running.insert(session.to_owned());
+        } else {
+            w.running.remove(session);
+        }
+    });
+}
+
+/// Running sessions in Machine mode, by their `machine-live` directory name → session id.
+fn machine_turns() -> Vec<(String, String)> {
+    WATCH.with(|cell| {
+        let w = cell.borrow();
+        w.running
+            .iter()
+            .filter(|id| harness_agent_hub::machine::gate_path(&w.home, id).exists())
+            .map(|id| (harness_agent_hub::machine::gate_name(id), id.clone()))
+            .collect()
+    })
 }
 
 fn poll(app: &AppWindow) {
@@ -99,20 +129,41 @@ fn poll(app: &AppWindow) {
         let w = cell.borrow();
         (w.root.clone(), w.off)
     });
-    let found = if off { None } else { newest(&root) };
-    let Some((session, path, modified)) = found else {
+    if off {
         update(app, None);
         return;
+    }
+    // 修复：以前只看最后一次动作，模型思考超过 20 秒（或第一次动作之前）胶囊就消失；
+    // 现在只要 Machine 模式的会话回合还在跑，胶囊就一直显示（思考中）。
+    let turns = machine_turns();
+    let found = newest(&root);
+    let (dir, path, modified) = match found {
+        Some(found) if turns.is_empty() || turns.iter().any(|(dir, _)| *dir == found.0) => found,
+        _ => {
+            let Some((dir, _)) = turns.first() else {
+                update(app, None);
+                return;
+            };
+            (
+                dir.clone(),
+                root.join(dir).join("events.jsonl"),
+                SystemTime::UNIX_EPOCH,
+            )
+        }
     };
+    let running = turns
+        .iter()
+        .find(|(d, _)| *d == dir)
+        .map(|(_, id)| id.clone());
     let age = SystemTime::now()
         .duration_since(modified)
         .unwrap_or(Duration::ZERO);
     let stopped = WATCH.with(|cell| {
         let mut w = cell.borrow_mut();
-        w.session.clone_from(&session);
+        w.session = running.clone().unwrap_or_else(|| dir.clone());
         w.stopped.is_some_and(|t| t >= modified)
     });
-    if age > LINGER || stopped {
+    if (age > LINGER && running.is_none()) || stopped {
         update(app, None);
         return;
     }
@@ -218,8 +269,7 @@ fn ensure(app: &AppWindow) -> Result<bool, String> {
 
 /// Shows the pill with `view`, or hides it (`None`).
 fn update(app: &AppWindow, view: Option<View<'_>>) {
-    // Harness itself in front: the Live tab already shows the same, the pill would only cover it.
-    let view = view.filter(|_| !app_focused(app));
+    // 修复：以前 Harness 自己在前台时隐藏胶囊，用户在 Harness 里发完提示后胶囊就不见了；现在始终显示。
     let Some(view) = view else {
         OVERLAY.with(|cell| {
             if let Some(overlay) = cell.borrow().as_ref() {
@@ -258,14 +308,6 @@ fn update(app: &AppWindow, view: Option<View<'_>>) {
             PREPARED.set(native::prepare(overlay.window()));
         }
     });
-}
-
-/// The main window has keyboard focus.
-fn app_focused(app: &AppWindow) -> bool {
-    use slint::winit_030::WinitWindowAccessor;
-    app.window()
-        .with_winit_window(slint::winit_030::winit::window::Window::has_focus)
-        .unwrap_or(false)
 }
 
 /// Brings Harness to the front (the pill was clicked).

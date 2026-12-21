@@ -1,5 +1,6 @@
 // Computer use overlay: a small pill at the top of the screen, above every window, while an agent controls
 // the computer (Machine mode). It says who is at the controls and what they just did, and Stop ends the turn.
+// The sidebar's Control computer button opens it with a text field instead: the line goes to the open chat.
 // A window of its own (src/machine_overlay.rs): never focused, left out of the agent's screenshots.
 import { AgentTint } from "panels/common.slint";
 
@@ -8,7 +9,7 @@ export component MachineOverlay inherits Window {
     no-frame: true;
     always-on-top: true;
     background: transparent;
-    width: 440px;
+    width: 520px;
     height: 56px;
     in property <string> agent;
     in property <string> agent-name;
@@ -16,6 +17,13 @@ export component MachineOverlay inherits Window {
     in property <string> action;
     // An action arrived in the last seconds.
     in property <bool> busy;
+    // The pill was opened to type a request (the sidebar's Control computer button).
+    in property <bool> composing;
+    in-out property <string> draft;
+    // A problem with the last request ("Open a chat first"), shown in place of the hint.
+    in property <string> note;
+    callback submit(string);
+    callback dismiss();
     callback stop();
     callback show-app();
 
@@ -33,14 +41,14 @@ export component MachineOverlay inherits Window {
         drop-shadow-blur: 6px;
         drop-shadow-color: #00000066;
 
-        open := TouchArea {
+        if !root.composing: TouchArea {
             mouse-cursor: pointer;
             clicked => {
                 root.show-app();
             }
         }
 
-        HorizontalLayout {
+        if !root.composing: HorizontalLayout {
             padding-left: 14px;
             padding-right: 6px;
             spacing: 10px;
@@ -101,6 +109,98 @@ export component MachineOverlay inherits Window {
                         color: stop-ta.has-hover ? #ffffff : #ff8f92;
                         font-size: 13px;
                         font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Compose mode (the sidebar's Control computer button): one line for the agent, Enter sends it.
+        if root.composing: HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 6px;
+            spacing: 8px;
+            keys := FocusScope {
+                horizontal-stretch: 1;
+                key-pressed(event) => {
+                    if event.text == Key.Escape {
+                        root.dismiss();
+                        return accept;
+                    }
+                    return reject;
+                }
+                Rectangle {
+                    if root.draft == "": Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: root.note != "" ? root.note : @tr("Tell the agent what to do on this computer");
+                        color: root.note != "" ? #ff8f92 : #7d828c;
+                        font-size: 14px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    input := TextInput {
+                        width: parent.width;
+                        height: parent.height;
+                        text <=> root.draft;
+                        color: #f2f3f5;
+                        font-size: 14px;
+                        single-line: true;
+                        vertical-alignment: center;
+                        init => {
+                            self.focus();
+                        }
+                        accepted => {
+                            root.submit(self.text);
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: root.draft == "" ? #ffffff1f : send-ta.has-hover ? #ffffff : #e6e7ea;
+                    accessible-role: button;
+                    accessible-label: @tr("Send");
+                    send-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.submit(root.draft);
+                        }
+                    }
+                    Text {
+                        text: "↑";
+                        color: root.draft == "" ? #7d828c : #1c1e24;
+                        font-size: 16px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: close-ta.has-hover ? #ffffff1f : transparent;
+                    accessible-role: button;
+                    accessible-label: @tr("Close");
+                    close-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.dismiss();
+                        }
+                    }
+                    Text {
+                        text: "×";
+                        color: #a9adb6;
+                        font-size: 18px;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }

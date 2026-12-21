@@ -250,3 +250,28 @@ pub fn teardown() {
         }
     });
 }
+
+/// The overlay pill's request (`machine_overlay.rs`): Machine mode on for the open chat, then `text` as its
+/// next message. Errs with a short reason the pill shows.
+pub fn control_computer(text: String) -> Result<(), String> {
+    STATE.with(|cell| {
+        let mut guard = cell
+            .try_borrow_mut()
+            .map_err(|_| "Harness is busy, try again".to_owned())?;
+        let state = guard
+            .as_mut()
+            .ok_or_else(|| "Harness is still starting".to_owned())?;
+        let session = state
+            .active
+            .clone()
+            .ok_or_else(|| "Open a chat in Harness first".to_owned())?;
+        state.send(Command::SetMachine {
+            session: session.clone(),
+            on: true,
+        });
+        let mut context = Vec::new();
+        state.add_modes(&session, &mut context);
+        state.send_message(session, text, context);
+        Ok(())
+    })
+}

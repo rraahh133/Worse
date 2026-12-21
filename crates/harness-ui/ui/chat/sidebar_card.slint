@@ -3,6 +3,7 @@ import { Look } from "../theme/look.slint";
 import { Glass, Icon, IconButton, Icons } from "../components/controls.slint";
 import { SessionRow } from "../models.slint";
 import { SettingsUi } from "../settings/globals.slint";
+import { ScreenUi } from "../panels/screen.slint";
 import { ChatUi } from "./globals.slint";
 import { Sidebar } from "./sidebar.slint";
 import { SidebarActions } from "./sidebar_actions.slint";
@@ -128,6 +129,17 @@ export component SidebarCard inherits VerticalLayout {
             label: @tr("Settings");
             clicked => {
                 root.show-settings();
+            }
+        }
+        // Opens the computer use pill above every window: type what an agent should do on this computer.
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            size: Theme.control-sm;
+            icon-size: Theme.icon-sm;
+            icon: Icons.cursor;
+            label: @tr("Control computer");
+            clicked => {
+                ScreenUi.open-composer();
             }
         }
         IconButton {

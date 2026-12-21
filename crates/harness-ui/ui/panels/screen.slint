@@ -33,6 +33,8 @@ export global ScreenUi {
     // The pill above every window while an agent controls the computer (src/machine_overlay.rs); kept on disk.
     in-out property <bool> overlay: true;
     callback set-overlay(bool);
+    // The sidebar's Control computer button: the pill opens with a text field.
+    callback open-composer();
 }
 
 // The agent's pointer: an arrow in the agent's colour with its name on a tag, like a collaborator's cursor.

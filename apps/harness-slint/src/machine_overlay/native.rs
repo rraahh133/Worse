@@ -1,6 +1,6 @@
 //! Win32 side of the overlay pill: no focus, no taskbar button, out of screen captures, top centre.
 
-pub(super) use imp::{prepare, set_visible};
+pub(super) use imp::{activatable, prepare, set_visible};
 
 #[cfg(windows)]
 #[allow(unsafe_code)]
@@ -12,10 +12,10 @@ mod imp {
         GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetWindowDisplayAffinity,
-        SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE,
-        SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetForegroundWindow,
+        SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE,
+        HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOSIZE, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE,
+        WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     };
 
     /// Gap between the top of the work area and the pill, in physical pixels.
@@ -79,6 +79,30 @@ mod imp {
         }
     }
 
+    /// Compose mode: the pill takes focus so the user can type (`on`), or goes back to never taking it.
+    /// Returns whether it took effect (the native window may not exist yet).
+    #[allow(clippy::cast_possible_wrap)]
+    pub(in crate::machine_overlay) fn activatable(window: &slint::Window, on: bool) -> bool {
+        let Some(hwnd) = hwnd(window) else {
+            return false;
+        };
+        // SAFETY: plain Win32 calls on our own live window.
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let ex = if on {
+                ex & !(WS_EX_NOACTIVATE as isize)
+            } else {
+                ex | WS_EX_NOACTIVATE as isize
+            };
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+            if !on {
+                return true;
+            }
+            ShowWindow(hwnd, SW_SHOW);
+            SetForegroundWindow(hwnd) != 0
+        }
+    }
+
     /// Shows or hides the pill without activating it. A pill the helper hid (the agent pointed at it)
     /// comes back only once the pointer is off it.
     pub(in crate::machine_overlay) fn set_visible(window: &slint::Window, visible: bool) {
@@ -112,6 +136,13 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
+    pub(in crate::machine_overlay) fn activatable(window: &slint::Window, on: bool) -> bool {
+        if on {
+            let _ = window.show();
+        }
+        true
+    }
+
     pub(in crate::machine_overlay) fn prepare(_window: &slint::Window) -> bool {
         true
     }

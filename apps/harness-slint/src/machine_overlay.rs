@@ -53,6 +53,12 @@ pub(crate) fn install(app: &AppWindow, home: &Path) {
     let off = marker.exists();
     let screen = app.global::<ScreenUi>();
     screen.set_overlay(!off);
+    let weak = app.as_weak();
+    screen.on_open_composer(move || {
+        if let Some(app) = weak.upgrade() {
+            compose::open(&app);
+        }
+    });
     screen.on_set_overlay(move |on| {
         let saved = if on {
             std::fs::remove_file(&marker).or_else(|e| {
@@ -84,6 +90,11 @@ pub(crate) fn install(app: &AppWindow, home: &Path) {
 }
 
 fn poll(app: &AppWindow) {
+    // The text field is open: the pill belongs to it until it is sent or closed.
+    if compose::active() {
+        compose::tick();
+        return;
+    }
     let (root, off) = WATCH.with(|cell| {
         let w = cell.borrow();
         (w.root.clone(), w.off)
@@ -178,19 +189,9 @@ struct View<'a> {
     busy: bool,
 }
 
-/// Shows the pill with `view`, or hides it (`None`).
-fn update(app: &AppWindow, view: Option<View<'_>>) {
-    // Harness itself in front: the Live tab already shows the same, the pill would only cover it.
-    let view = view.filter(|_| !app_focused(app));
-    let Some(view) = view else {
-        OVERLAY.with(|cell| {
-            if let Some(overlay) = cell.borrow().as_ref() {
-                native::set_visible(overlay.window(), false);
-            }
-        });
-        return;
-    };
-    let created = OVERLAY.with(|cell| {
+/// Creates the pill window on first use (true when it was created now).
+fn ensure(app: &AppWindow) -> Result<bool, String> {
+    OVERLAY.with(|cell| {
         let mut slot = cell.borrow_mut();
         if slot.is_some() {
             return Ok(false);
@@ -208,10 +209,26 @@ fn update(app: &AppWindow, view: Option<View<'_>>) {
                 raise(&app);
             }
         });
+        overlay.on_submit(|text| compose::submit(&text));
+        overlay.on_dismiss(compose::close);
         *slot = Some(overlay);
-        Ok::<bool, String>(true)
-    });
-    let created = match created {
+        Ok(true)
+    })
+}
+
+/// Shows the pill with `view`, or hides it (`None`).
+fn update(app: &AppWindow, view: Option<View<'_>>) {
+    // Harness itself in front: the Live tab already shows the same, the pill would only cover it.
+    let view = view.filter(|_| !app_focused(app));
+    let Some(view) = view else {
+        OVERLAY.with(|cell| {
+            if let Some(overlay) = cell.borrow().as_ref() {
+                native::set_visible(overlay.window(), false);
+            }
+        });
+        return;
+    };
+    let created = match ensure(app) {
         Ok(created) => created,
         Err(error) => {
             eprintln!("harness-slint: machine overlay unavailable: {error}");
@@ -288,6 +305,7 @@ fn describe(kind: &str, text: &str) -> String {
     }
 }
 
+mod compose;
 mod native;
 
 #[cfg(test)]

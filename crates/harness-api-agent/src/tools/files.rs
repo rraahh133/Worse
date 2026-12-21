@@ -51,6 +51,27 @@ impl Ctx<'_> {
             bytes.len()
         ))
     }
+    /// Queues images an MCP tool returned for the next message (tool messages carry text only) and says so
+    /// in `text`.
+    pub(super) fn attach_images(&self, mut text: String, images: Vec<Value>) -> String {
+        if images.is_empty() {
+            return text;
+        }
+        let count = images.len();
+        let note = if !self.agent.vision() {
+            format!("[{count} image(s) left out: this model cannot view images]")
+        } else if let Ok(mut queue) = self.images.lock() {
+            queue.extend(images);
+            format!("[{count} image(s) attached in the next message]")
+        } else {
+            "[image could not be attached]".to_owned()
+        };
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(&note);
+        text
+    }
     pub(super) async fn read_file(&self, args: &Value) -> Outcome {
         read_file(self.cwd, args, |path, mime, bytes| {
             self.read_image(path, mime, bytes)

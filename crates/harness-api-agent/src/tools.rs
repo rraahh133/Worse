@@ -377,7 +377,7 @@ impl Ctx<'_> {
             "edit_file" => files::edit_file(self.cwd, args).await,
             "run_command" => self.run_command(args).await,
             other if McpSet::handles(other) => match self.mcp.call(other, args.clone()).await {
-                Ok(text) => Outcome::ok(text),
+                Ok((text, images)) => Outcome::ok(self.attach_images(text, images)),
                 Err(text) => Outcome::err(text),
             },
             other if crate::code_mode::handles(other) => {

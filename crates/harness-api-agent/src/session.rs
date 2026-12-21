@@ -317,7 +317,9 @@ pub async fn run_turn(
         }
         let images = images.into_inner().unwrap_or_default();
         if !images.is_empty() {
-            let mut parts = vec![json!({"type": "text", "text": "Images returned by read_file:"})];
+            let mut parts = vec![
+                json!({"type": "text", "text": "Images returned by the tool calls above (read_file, screenshots):"}),
+            ];
             parts.extend(images);
             session
                 .messages

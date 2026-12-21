@@ -14,7 +14,8 @@ mod stream;
 
 use images::image_rejection;
 pub use images::{
-    has_images, image_part, message_size, prune_images, strip_images, with_cache_breakpoints,
+    has_images, image_part, mcp_images, message_size, prune_images, strip_images,
+    with_cache_breakpoints,
 };
 pub use probe::probe_system_role;
 use stream::Accumulator;

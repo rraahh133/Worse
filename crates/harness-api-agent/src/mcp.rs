@@ -328,10 +328,15 @@ impl McpSet {
         Ok(text)
     }
 
-    /// Calls a tool; returns its text content (`Err` when the tool reports an error).
-    pub async fn call(&self, function: &str, arguments: Value) -> Result<String, String> {
+    /// Calls a tool; returns its text content and its images as `OpenAI` image parts (`Err` when the tool
+    /// reports an error).
+    pub async fn call(
+        &self,
+        function: &str,
+        arguments: Value,
+    ) -> Result<(String, Vec<Value>), String> {
         if function == LOAD_TOOL {
-            return self.load(&arguments).await;
+            return self.load(&arguments).await.map(|text| (text, Vec::new()));
         }
         let (server, tool) = {
             let mut inner = self.inner.lock().await;
@@ -369,10 +374,12 @@ impl McpSet {
                     .join("\n")
             })
             .unwrap_or_default();
+        // 修复：以前只取 text，MCP 返回的图片（如 harness-computer 的截图）被丢掉，模型只看到 "Screenshot 1280x720"。
+        let images = crate::llm::mcp_images(&result);
         if result.get("isError").and_then(Value::as_bool) == Some(true) {
             Err(text)
         } else {
-            Ok(text)
+            Ok((text, images))
         }
     }
 }

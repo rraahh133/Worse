@@ -94,6 +94,22 @@ fn prune_keeps_newest_images() {
 }
 
 #[test]
+fn mcp_images_become_image_parts() {
+    let result = json!({"content": [
+        {"type": "text", "text": "Screenshot 1280x720 px"},
+        {"type": "image", "data": "QUJD", "mimeType": "image/jpeg"},
+        {"type": "image", "mimeType": "image/png"}
+    ]});
+    let parts = mcp_images(&result);
+    assert_eq!(parts.len(), 1, "an image without data is skipped");
+    assert_eq!(parts[0]["image_url"]["url"], "data:image/jpeg;base64,QUJD");
+    assert_eq!(
+        mcp_images(&json!({"content": [{"type": "text", "text": "x"}]})),
+        Vec::<Value>::new()
+    );
+}
+
+#[test]
 fn image_size_is_fixed_cost() {
     let big = "A".repeat(500_000);
     let m = json!({"role": "user", "content": [image_part("image/png", &big)]});

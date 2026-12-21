@@ -10,6 +10,25 @@ pub fn image_part(mime: &str, data: &str) -> Value {
     json!({"type": "image_url", "image_url": {"url": format!("data:{mime};base64,{data}")}})
 }
 
+/// Image content of an MCP `tools/call` result as `OpenAI` image parts.
+pub fn mcp_images(result: &Value) -> Vec<Value> {
+    result
+        .get("content")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|c| c.get("type").and_then(Value::as_str) == Some("image"))
+        .filter_map(|c| {
+            let data = c.get("data").and_then(Value::as_str)?;
+            let mime = c
+                .get("mimeType")
+                .and_then(Value::as_str)
+                .unwrap_or("image/png");
+            Some(image_part(mime, data))
+        })
+        .collect()
+}
+
 pub(super) fn is_image(part: &Value) -> bool {
     part.get("type").and_then(Value::as_str) == Some("image_url")
 }

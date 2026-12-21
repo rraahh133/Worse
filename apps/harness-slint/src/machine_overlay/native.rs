@@ -1,0 +1,123 @@
+//! Win32 side of the overlay pill: no focus, no taskbar button, out of screen captures, top centre.
+
+pub(super) use imp::{prepare, set_visible};
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod imp {
+    use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use slint::winit_030::WinitWindowAccessor;
+    use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetWindowDisplayAffinity,
+        SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE,
+        SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    };
+
+    /// Gap between the top of the work area and the pill, in physical pixels.
+    const TOP: i32 = 8;
+
+    fn hwnd(window: &slint::Window) -> Option<HWND> {
+        window
+            .with_winit_window(|w| match w.window_handle().ok()?.as_raw() {
+                RawWindowHandle::Win32(raw) => Some(raw.hwnd.get() as HWND),
+                _ => None,
+            })
+            .flatten()
+    }
+
+    fn rect(hwnd: HWND) -> Option<RECT> {
+        let mut r = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        // SAFETY: `hwnd` is the live overlay window; `r` is a valid out pointer.
+        (unsafe { GetWindowRect(hwnd, &mut r) } != 0).then_some(r)
+    }
+
+    /// No focus, no taskbar button, not in screenshots, top centre of the primary work area.
+    #[allow(clippy::cast_possible_wrap)]
+    pub(in crate::machine_overlay) fn prepare(window: &slint::Window) {
+        let Some(hwnd) = hwnd(window) else {
+            return;
+        };
+        // SAFETY: plain Win32 calls on our own live window; out pointers are valid locals.
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let ex =
+                (ex | (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) as isize) & !(WS_EX_APPWINDOW as isize);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
+            SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+            let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+            let mut info: MONITORINFO = std::mem::zeroed();
+            info.cbSize = u32::try_from(std::mem::size_of::<MONITORINFO>()).unwrap_or(0);
+            if GetMonitorInfoW(monitor, &mut info) == 0 {
+                return;
+            }
+            let Some(own) = rect(hwnd) else {
+                return;
+            };
+            let work = info.rcWork;
+            let width = own.right - own.left;
+            let x = work.left + (work.right - work.left - width) / 2;
+            SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                x,
+                work.top + TOP,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+    }
+
+    /// Shows or hides the pill without activating it. A pill the helper hid (the agent pointed at it)
+    /// comes back only once the pointer is off it.
+    pub(in crate::machine_overlay) fn set_visible(window: &slint::Window, visible: bool) {
+        let Some(hwnd) = hwnd(window) else {
+            return;
+        };
+        // SAFETY: plain Win32 calls on our own live window; out pointers are valid locals.
+        unsafe {
+            let shown = IsWindowVisible(hwnd) != 0;
+            if shown == visible {
+                return;
+            }
+            if !visible {
+                ShowWindow(hwnd, SW_HIDE);
+                return;
+            }
+            let mut cursor = POINT { x: 0, y: 0 };
+            if let (true, Some(r)) = (GetCursorPos(&mut cursor) != 0, rect(hwnd)) {
+                let over = cursor.x >= r.left
+                    && cursor.x < r.right
+                    && cursor.y >= r.top
+                    && cursor.y < r.bottom;
+                if over {
+                    return;
+                }
+            }
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod imp {
+    pub(in crate::machine_overlay) fn prepare(_window: &slint::Window) {}
+
+    pub(in crate::machine_overlay) fn set_visible(window: &slint::Window, visible: bool) {
+        let _ = if visible {
+            window.show()
+        } else {
+            window.hide()
+        };
+    }
+}

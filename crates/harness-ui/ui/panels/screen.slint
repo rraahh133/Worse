@@ -30,6 +30,9 @@ export global ScreenUi {
     // The agent is using the computer right now (a turn runs and an action arrived in the last seconds).
     in property <bool> busy;
     in property <[ScreenAct]> log;
+    // The pill above every window while an agent controls the computer (src/machine_overlay.rs); kept on disk.
+    in-out property <bool> overlay: true;
+    callback set-overlay(bool);
 }
 
 // The agent's pointer: an arrow in the agent's colour with its name on a tag, like a collaborator's cursor.

@@ -17,7 +17,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::Value;
 use slint::{ComponentHandle, Timer, TimerMode};
 
-use crate::ui::{AppWindow, MachineOverlay};
+use crate::ui::{AppWindow, MachineOverlay, ScreenUi};
 
 /// Title of the overlay window (the winit attributes hook and the helper recognise it by this).
 pub(crate) const TITLE: &str = "Harness overlay";
@@ -34,6 +34,8 @@ struct Watch {
     timer: Timer,
     /// Session whose log is newest (Stop cancels it).
     session: String,
+    /// Turned off with the Live tab's overlay button (`<home>/overlay-off` exists).
+    off: bool,
     /// When Stop was pressed: the pill stays away until a newer action.
     stopped: Option<SystemTime>,
 }
@@ -45,9 +47,31 @@ thread_local! {
 
 /// Starts watching the action logs of every session.
 pub(crate) fn install(app: &AppWindow, home: &Path) {
+    let marker = home.join("overlay-off");
+    let off = marker.exists();
+    let screen = app.global::<ScreenUi>();
+    screen.set_overlay(!off);
+    screen.on_set_overlay(move |on| {
+        let saved = if on {
+            std::fs::remove_file(&marker).or_else(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    Ok(())
+                } else {
+                    Err(e)
+                }
+            })
+        } else {
+            std::fs::write(&marker, b"")
+        };
+        if let Err(error) = saved {
+            eprintln!("harness-slint: saving the overlay switch failed: {error}");
+        }
+        WATCH.with(|cell| cell.borrow_mut().off = !on);
+    });
     let weak = app.as_weak();
     WATCH.with(|cell| {
         let mut w = cell.borrow_mut();
+        w.off = off;
         w.root = home.join("machine-live");
         w.timer.start(TimerMode::Repeated, POLL, move || {
             if let Some(app) = weak.upgrade() {
@@ -58,8 +82,12 @@ pub(crate) fn install(app: &AppWindow, home: &Path) {
 }
 
 fn poll(app: &AppWindow) {
-    let root = WATCH.with(|cell| cell.borrow().root.clone());
-    let Some((session, path, modified)) = newest(&root) else {
+    let (root, off) = WATCH.with(|cell| {
+        let w = cell.borrow();
+        (w.root.clone(), w.off)
+    });
+    let found = if off { None } else { newest(&root) };
+    let Some((session, path, modified)) = found else {
         update(app, None);
         return;
     };
@@ -254,125 +282,7 @@ fn describe(kind: &str, text: &str) -> String {
     }
 }
 
-#[cfg(windows)]
-#[allow(unsafe_code)]
-mod native {
-    use slint::winit_030::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use slint::winit_030::WinitWindowAccessor;
-    use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
-    use windows_sys::Win32::Graphics::Gdi::{
-        GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
-    };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetWindowDisplayAffinity,
-        SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE,
-        SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    };
-
-    /// Gap between the top of the work area and the pill, in physical pixels.
-    const TOP: i32 = 8;
-
-    fn hwnd(window: &slint::Window) -> Option<HWND> {
-        window
-            .with_winit_window(|w| match w.window_handle().ok()?.as_raw() {
-                RawWindowHandle::Win32(raw) => Some(raw.hwnd.get() as HWND),
-                _ => None,
-            })
-            .flatten()
-    }
-
-    fn rect(hwnd: HWND) -> Option<RECT> {
-        let mut r = RECT {
-            left: 0,
-            top: 0,
-            right: 0,
-            bottom: 0,
-        };
-        // SAFETY: `hwnd` is the live overlay window; `r` is a valid out pointer.
-        (unsafe { GetWindowRect(hwnd, &mut r) } != 0).then_some(r)
-    }
-
-    /// No focus, no taskbar button, not in screenshots, top centre of the primary work area.
-    #[allow(clippy::cast_possible_wrap)]
-    pub(super) fn prepare(window: &slint::Window) {
-        let Some(hwnd) = hwnd(window) else {
-            return;
-        };
-        // SAFETY: plain Win32 calls on our own live window; out pointers are valid locals.
-        unsafe {
-            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            let ex =
-                (ex | (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) as isize) & !(WS_EX_APPWINDOW as isize);
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
-            SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
-            let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
-            let mut info: MONITORINFO = std::mem::zeroed();
-            info.cbSize = u32::try_from(std::mem::size_of::<MONITORINFO>()).unwrap_or(0);
-            if GetMonitorInfoW(monitor, &mut info) == 0 {
-                return;
-            }
-            let Some(own) = rect(hwnd) else {
-                return;
-            };
-            let work = info.rcWork;
-            let width = own.right - own.left;
-            let x = work.left + (work.right - work.left - width) / 2;
-            SetWindowPos(
-                hwnd,
-                HWND_TOPMOST,
-                x,
-                work.top + TOP,
-                0,
-                0,
-                SWP_NOSIZE | SWP_NOACTIVATE,
-            );
-        }
-    }
-
-    /// Shows or hides the pill without activating it. A pill the helper hid (the agent pointed at it)
-    /// comes back only once the pointer is off it.
-    pub(super) fn set_visible(window: &slint::Window, visible: bool) {
-        let Some(hwnd) = hwnd(window) else {
-            return;
-        };
-        // SAFETY: plain Win32 calls on our own live window; out pointers are valid locals.
-        unsafe {
-            let shown = IsWindowVisible(hwnd) != 0;
-            if shown == visible {
-                return;
-            }
-            if !visible {
-                ShowWindow(hwnd, SW_HIDE);
-                return;
-            }
-            let mut cursor = POINT { x: 0, y: 0 };
-            if let (true, Some(r)) = (GetCursorPos(&mut cursor) != 0, rect(hwnd)) {
-                let over = cursor.x >= r.left
-                    && cursor.x < r.right
-                    && cursor.y >= r.top
-                    && cursor.y < r.bottom;
-                if over {
-                    return;
-                }
-            }
-            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-        }
-    }
-}
-
-#[cfg(not(windows))]
-mod native {
-    pub(super) fn prepare(_window: &slint::Window) {}
-
-    pub(super) fn set_visible(window: &slint::Window, visible: bool) {
-        let _ = if visible {
-            window.show()
-        } else {
-            window.hide()
-        };
-    }
-}
+mod native;
 
 #[cfg(test)]
 mod tests {

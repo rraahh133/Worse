@@ -200,6 +200,17 @@ export component LiveHeader inherits VerticalLayout {
                         LiveUi.follow-subagents = !LiveUi.follow-subagents;
                     }
                 }
+                // The pill above every window while an agent controls the computer.
+                if root.screen: Tool {
+                    hint: ScreenUi.overlay ? @tr("Hide the overlay above other windows") : @tr("Show an overlay above other windows");
+                    has-icon: true;
+                    icon: Icons.layers;
+                    selected: ScreenUi.overlay;
+                    clicked => {
+                        ScreenUi.overlay = !ScreenUi.overlay;
+                        ScreenUi.set-overlay(ScreenUi.overlay);
+                    }
+                }
                 // Live (following, green dot) or Paused (play to resume).
                 Tool {
                     label: root.compact ? "" : LiveUi.follow ? @tr("Live") : @tr("Paused");

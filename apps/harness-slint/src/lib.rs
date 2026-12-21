@@ -164,6 +164,7 @@ pub fn run() -> ExitCode {
     setup::install(&window, first_run_done);
     chat::install(&window, files_tx.clone(), &workspace_dir, &data_dir);
     machine_view::install(&window, &data_dir);
+    machine_overlay::install(&window, &data_dir);
     browser_view::install(&window, &data_dir);
     browser_net::install(&window, &data_dir);
 

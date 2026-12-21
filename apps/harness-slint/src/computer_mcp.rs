@@ -53,6 +53,8 @@ struct Frame {
 struct Server {
     home: PathBuf,
     session: String,
+    /// Display name and id of the agent at the controls (shown on the overlay pill).
+    agent: (String, String),
     frame: Option<Frame>,
     enigo: Option<Enigo>,
     /// Size of the last screenshot in its own pixels (the unit of every tool coordinate).
@@ -82,6 +84,10 @@ pub fn run() -> ExitCode {
     let mut server = Server {
         home: PathBuf::from(home),
         session: std::env::var("HARNESS_MACHINE_SESSION").unwrap_or_default(),
+        agent: (
+            std::env::var("HARNESS_MACHINE_AGENT").unwrap_or_default(),
+            std::env::var("HARNESS_MACHINE_AGENT_ID").unwrap_or_default(),
+        ),
         frame: None,
         enigo: None,
         shot: (0, 0),
@@ -192,6 +198,8 @@ impl Server {
             "text": text,
             "w": self.shot.0,
             "h": self.shot.1,
+            "agent": self.agent.0,
+            "agent_id": self.agent.1,
         });
         if let Some((x, y)) = at {
             event["x"] = json!(x);

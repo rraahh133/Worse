@@ -1,34 +1,155 @@
-//! Computer use overlay: a pill at the top of the primary screen, above every window, while an agent controls
-//! the computer (`ui/machine_overlay.slint`). It shows who is at the controls and the last action, and Stop
-//! ends the turn. `machine_view.rs` feeds it from the same event log as the Live tab's Screen view.
+//! Computer use overlay: a pill at the top of the primary screen, above every window, while any agent controls
+//! the computer (`ui/machine_overlay.slint`): the chat itself or a `computer_task` executor. It shows who is at
+//! the controls and the last action; Stop cancels that session's turn.
+//!
+//! The `harness-computer` helper appends every action to `<home>/machine-live/<session>/events.jsonl`
+//! (`computer_mcp.rs`); a timer here looks at the newest of those logs.
 //!
 //! On Windows the pill never takes focus (`WS_EX_NOACTIVATE`), has no taskbar button, and is left out of
 //! screen captures (`WDA_EXCLUDEFROMCAPTURE`), so the agent's screenshots never show it. When the agent
 //! points at it, the helper hides it (`computer_mcp/focus.rs`); it comes back once the pointer left it.
 
 use std::cell::RefCell;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
-use slint::ComponentHandle;
+use serde_json::Value;
+use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::ui::{AppWindow, MachineOverlay};
 
 /// Title of the overlay window (the winit attributes hook and the helper recognise it by this).
 pub(crate) const TITLE: &str = "Harness overlay";
+/// How often the action logs are checked.
+const POLL: Duration = Duration::from_millis(250);
+/// An action this recent means the agent is acting right now.
+const BUSY: Duration = Duration::from_secs(5);
+/// The pill stays up this long after the last action (the agent thinks between actions).
+const LINGER: Duration = Duration::from_secs(20);
+
+#[derive(Default)]
+struct Watch {
+    root: PathBuf,
+    timer: Timer,
+    /// Session whose log is newest (Stop cancels it).
+    session: String,
+    /// When Stop was pressed: the pill stays away until a newer action.
+    stopped: Option<SystemTime>,
+}
 
 thread_local! {
     static OVERLAY: RefCell<Option<MachineOverlay>> = const { RefCell::new(None) };
+    static WATCH: RefCell<Watch> = RefCell::default();
+}
+
+/// Starts watching the action logs of every session.
+pub(crate) fn install(app: &AppWindow, home: &Path) {
+    let weak = app.as_weak();
+    WATCH.with(|cell| {
+        let mut w = cell.borrow_mut();
+        w.root = home.join("machine-live");
+        w.timer.start(TimerMode::Repeated, POLL, move || {
+            if let Some(app) = weak.upgrade() {
+                poll(&app);
+            }
+        });
+    });
+}
+
+fn poll(app: &AppWindow) {
+    let root = WATCH.with(|cell| cell.borrow().root.clone());
+    let Some((session, path, modified)) = newest(&root) else {
+        update(app, None);
+        return;
+    };
+    let age = SystemTime::now()
+        .duration_since(modified)
+        .unwrap_or(Duration::ZERO);
+    let stopped = WATCH.with(|cell| {
+        let mut w = cell.borrow_mut();
+        w.session.clone_from(&session);
+        w.stopped.is_some_and(|t| t >= modified)
+    });
+    if age > LINGER || stopped {
+        update(app, None);
+        return;
+    }
+    let event = last_event(&path).unwrap_or(Value::Null);
+    let field = |key: &str| event.get(key).and_then(Value::as_str).unwrap_or_default();
+    let busy = age < BUSY;
+    let action = if busy {
+        describe(field("kind"), field("text"))
+    } else {
+        String::new()
+    };
+    let name = match field("agent") {
+        "" => "Agent",
+        name => name,
+    };
+    update(
+        app,
+        Some(View {
+            agent: field("agent_id"),
+            agent_name: name,
+            action: &action,
+            busy,
+        }),
+    );
+}
+
+/// The session whose action log changed last: (session, log path, time).
+fn newest(root: &Path) -> Option<(String, PathBuf, SystemTime)> {
+    std::fs::read_dir(root)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let path = entry.path().join("events.jsonl");
+            let modified = std::fs::metadata(&path).ok()?.modified().ok()?;
+            Some((
+                entry.file_name().to_string_lossy().into_owned(),
+                path,
+                modified,
+            ))
+        })
+        .max_by_key(|(_, _, modified)| *modified)
+}
+
+/// The last complete line of the log (only its tail is read).
+fn last_event(path: &Path) -> Option<Value> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(len.saturating_sub(4096))).ok()?;
+    let mut text = String::new();
+    file.read_to_string(&mut text).ok()?;
+    text.lines()
+        .rev()
+        .find_map(|line| serde_json::from_str(line.trim()).ok())
+}
+
+/// Stop: cancels the turn of the session at the controls; the pill goes away until its next action.
+fn stop(app: &AppWindow) {
+    let session = WATCH.with(|cell| {
+        let mut w = cell.borrow_mut();
+        w.stopped = Some(SystemTime::now());
+        w.session.clone()
+    });
+    if !session.is_empty() {
+        crate::bridge::send(crate::core::Command::Cancel { session });
+    }
+    update(app, None);
 }
 
 /// What the pill shows.
-pub(crate) struct View<'a> {
-    pub agent: &'a str,
-    pub agent_name: &'a str,
-    pub action: &'a str,
-    pub busy: bool,
+struct View<'a> {
+    agent: &'a str,
+    agent_name: &'a str,
+    action: &'a str,
+    busy: bool,
 }
 
 /// Shows the pill with `view`, or hides it (`None`).
-pub(crate) fn update(app: &AppWindow, view: Option<View<'_>>) {
+fn update(app: &AppWindow, view: Option<View<'_>>) {
     // Harness itself in front: the Live tab already shows the same, the pill would only cover it.
     let view = view.filter(|_| !app_focused(app));
     let Some(view) = view else {
@@ -48,9 +169,7 @@ pub(crate) fn update(app: &AppWindow, view: Option<View<'_>>) {
         let weak = app.as_weak();
         overlay.on_stop(move || {
             if let Some(app) = weak.upgrade() {
-                app.invoke_stop();
-                crate::machine_view::stopped();
-                update(&app, None);
+                stop(&app);
             }
         });
         let weak = app.as_weak();
@@ -109,7 +228,7 @@ fn raise(app: &AppWindow) {
 }
 
 /// One line for the pill: what the action was, from an event of the log.
-pub(crate) fn describe(kind: &str, text: &str) -> String {
+fn describe(kind: &str, text: &str) -> String {
     let verb = match kind {
         "click" => "Click",
         "double" => "Double-click",

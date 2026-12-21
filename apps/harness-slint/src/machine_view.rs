@@ -34,8 +34,6 @@ const POLL: Duration = Duration::from_millis(150);
 const BUSY: Duration = Duration::from_secs(5);
 /// Actions listed under the screenshot.
 const LOG: usize = 8;
-/// The overlay pill stays up this long after the last action (the agent thinks between actions).
-const LINGER: Duration = Duration::from_secs(20);
 
 #[derive(Default)]
 struct State {
@@ -49,8 +47,6 @@ struct State {
     last_event: Option<Instant>,
     /// One automatic jump to the Screen view per turn.
     opened_this_turn: bool,
-    /// The last action, for the overlay pill.
-    last_action: String,
     timer: Timer,
 }
 
@@ -155,7 +151,6 @@ pub(crate) fn set_session(
     screen.set_log(ModelRc::new(VecModel::<ScreenAct>::default()));
     if wanted.is_empty() {
         // Nothing to mirror: the Live tab goes back to code.
-        crate::machine_overlay::update(window, None);
         window.global::<LiveUi>().set_view("code".into());
         return;
     }
@@ -172,11 +167,6 @@ pub(crate) fn set_session(
 }
 
 /// A new user turn: the first computer action of it may bring the Screen view to the front again.
-/// The turn was stopped from the overlay: the pill goes away now instead of lingering.
-pub(crate) fn stopped() {
-    STATE.with(|cell| cell.borrow_mut().last_event = None);
-}
-
 pub(crate) fn new_turn() {
     STATE.with(|cell| cell.borrow_mut().opened_this_turn = false);
 }
@@ -189,32 +179,6 @@ fn dir() -> Option<PathBuf> {
 }
 
 fn tick(window: &AppWindow) {
-    apply_events(window);
-    show_overlay(window);
-}
-
-/// The pill over every window while the agent acted in the last `LINGER`.
-fn show_overlay(window: &AppWindow) {
-    let (action, recent) = STATE.with(|cell| {
-        let s = cell.borrow();
-        let recent = s.last_event.is_some_and(|t| t.elapsed() < LINGER);
-        (s.last_action.clone(), recent)
-    });
-    let screen = window.global::<ScreenUi>();
-    let (agent, name) = (screen.get_agent(), screen.get_agent_name());
-    let busy = screen.get_busy();
-    crate::machine_overlay::update(
-        window,
-        recent.then_some(crate::machine_overlay::View {
-            agent: &agent,
-            agent_name: &name,
-            action: if busy { &action } else { "" },
-            busy,
-        }),
-    );
-}
-
-fn apply_events(window: &AppWindow) {
     let Some(dir) = dir() else {
         return;
     };
@@ -259,7 +223,6 @@ fn apply_events(window: &AppWindow) {
             if recent {
                 s.seq = s.seq.wrapping_add(1);
                 s.last_event = Some(Instant::now());
-                s.last_action = crate::machine_overlay::describe(&event.kind, &event.text);
             }
         });
     }

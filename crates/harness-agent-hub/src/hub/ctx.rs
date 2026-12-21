@@ -2,7 +2,6 @@ use super::{
     json, now_secs, store, Advertised, AgentErrorInfo, AgentId, ApiError, ApiResult, ErrorClass,
     EventKind, HubCtx, QuotaState, SessionId, Value, CACHE_PREFIX,
 };
-
 impl HubCtx {
     /// The agent a new session asked for `agent` gets. A member of a key pool (several API keys of one
     /// service, see `providers.rs`) is replaced by the pool's next member that is installed and not at its
@@ -232,6 +231,8 @@ impl HubCtx {
                     "env": [
                         {"name": "HARNESS_HOME", "value": self.config.home.to_string_lossy()},
                         {"name": "HARNESS_MACHINE_SESSION", "value": session.as_str()},
+                        {"name": "HARNESS_MACHINE_AGENT", "value": self.display_name(agent)},
+                        {"name": "HARNESS_MACHINE_AGENT_ID", "value": agent.as_str()},
                         {"name": "HARNESS_UI_PID", "value": std::process::id().to_string()}
                     ]
                 })

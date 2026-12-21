@@ -13,9 +13,13 @@
 //! Nothing is written to `CLAUDE.md`, `AGENTS.md` or an agent's settings, unlike `graphify install`: the
 //! guidance travels in Harness's own prompt block.
 
+mod gateway;
+
 use std::path::{Path, PathBuf};
 
-use serde_json::{json, Value};
+use serde_json::Value;
+
+pub use gateway::{attach_to_gateway, gateway_server, mcp_server, GATEWAY_GRAPH_ENV};
 
 /// Output directory Graphify writes into the project.
 pub const OUT_DIR: &str = "graphify-out";
@@ -229,23 +233,6 @@ pub fn stats(graph_json: &str) -> Option<Stats> {
     })
 }
 
-/// ACP `McpServer` (stdio) entry of the project's graph: only when the graph exists and `graphify-mcp` is
-/// installed.
-#[must_use]
-pub fn mcp_server(workspace: &str) -> Option<Value> {
-    let graph = paths(Path::new(workspace)).graph;
-    if !graph.is_file() {
-        return None;
-    }
-    let program = mcp_cli()?;
-    Some(json!({
-        "name": MCP_NAME,
-        "command": program.to_string_lossy(),
-        "args": [graph.to_string_lossy()],
-        "env": []
-    }))
-}
-
 /// What a fresh agent session is told about the project's graph; `None` when there is no graph.
 #[must_use]
 pub fn prompt_block(workspace: &str, now_ms: i64, mcp_attached: bool) -> Option<String> {
@@ -274,10 +261,10 @@ symbols and how they connect, grouped into communities.",
     let ask = match (mcp, cli) {
         (true, true) => " For a question about how the code fits together, ask the graph before you grep or \
 read many files: the `graphify` MCP server (query_graph, get_node, get_neighbors, shortest_path, god_nodes, \
-graph_stats), or `graphify query \"<question>\"` in a shell.",
+graph_stats; reached through `harness-tools` call_tool with server \"graphify\"), or `graphify query \"<question>\"` in a shell.",
         (true, false) => " For a question about how the code fits together, ask the graph before you grep or \
 read many files: the `graphify` MCP server (query_graph, get_node, get_neighbors, shortest_path, god_nodes, \
-graph_stats).",
+graph_stats; reached through `harness-tools` call_tool with server \"graphify\").",
         (false, true) => " For a question about how the code fits together, run `graphify query \
 \"<question>\"` (also `graphify path A B`, `graphify explain <name>`) before you grep or read many files.",
         (false, false) => "",

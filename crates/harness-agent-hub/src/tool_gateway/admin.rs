@@ -78,6 +78,9 @@ pub fn load_servers(home: &Path, agent: &str) -> Result<Vec<McpServer>, String> 
         servers.retain(|s| !connectors.iter().any(|c| c.name == s.name));
         servers.extend(connectors);
     }
+    if !servers.iter().any(|s| s.name == crate::graphify::MCP_NAME) {
+        servers.extend(crate::graphify::gateway_server());
+    }
     Ok(servers)
 }
 

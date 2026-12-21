@@ -243,7 +243,7 @@ pub fn run_tool_gateway() -> ExitCode {
     let agent = std::env::var("HARNESS_GATEWAY_AGENT").unwrap_or_default();
     // 连接器也经网关提供给 agy/API 提供商；mcp.json 无效时网关照常启动，好让 agent 用 mcp_* 工具修复。
     let mut gateway = crate::tool_gateway::Gateway::from_home(&home, &agent);
-    match gateway.serve(BufReader::new(io::stdin().lock()), io::stdout().lock()) {
+    match gateway.serve(BufReader::new(io::stdin()), io::stdout().lock()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("harness tool-gateway: {error}");

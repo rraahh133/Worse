@@ -296,7 +296,7 @@ impl HubCtx {
             |s: &Value| s.get("name").and_then(Value::as_str) == Some(crate::graphify::MCP_NAME);
         let graph = crate::recall::Store::new(&self.config.home).config().graph;
         if top_level && graph && !servers.iter().any(named) {
-            servers.extend(crate::graphify::mcp_server(cwd));
+            crate::graphify::attach_to_gateway(&mut servers, cwd);
         }
         Value::Array(servers)
     }

@@ -17,6 +17,8 @@ pub use admin::load_servers;
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::path::Path;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use harness_agent_config::{McpServer, McpTransport};
 use serde_json::{json, Value};
@@ -29,11 +31,15 @@ const MAX_MATCHES: usize = 25;
 const DEFAULT_MATCHES: usize = 8;
 /// Longest tool description returned.
 const DESCRIPTION_CAP: usize = 400;
+/// A started server not called this long is stopped; the next call starts it again.
+const IDLE_STOP: Duration = Duration::from_secs(300);
 
 /// The gateway state: the servers it fronts and those already running.
 pub struct Gateway {
     servers: Vec<McpServer>,
     live: HashMap<String, Upstream>,
+    /// When each running server was last started or called (`reap`).
+    used: HashMap<String, Instant>,
     failed: HashMap<String, String>,
     cache: ToolCache,
     source: Option<admin::Source>,
@@ -56,6 +62,7 @@ impl Gateway {
         Self {
             servers: servers.into_iter().filter(fronted).collect(),
             live: HashMap::new(),
+            used: HashMap::new(),
             failed: HashMap::new(),
             cache: ToolCache::empty(),
             source: None,
@@ -117,6 +124,7 @@ impl Gateway {
                         self.cache.put(server, &up.tools);
                     }
                     self.failed.remove(&name);
+                    self.used.insert(name.clone(), Instant::now());
                     self.live.insert(name, up);
                 }
                 Err(error) => {
@@ -212,6 +220,7 @@ impl Gateway {
         }
         let arguments = args.get("arguments").cloned().unwrap_or_else(|| json!({}));
         self.ensure(Some(server), false);
+        self.used.insert(server.to_owned(), Instant::now());
         let up = self.live.get_mut(server).ok_or_else(|| {
             let why = self.failed.get(server).map_or("", String::as_str);
             format!("server {server} is not available: {why}")
@@ -301,13 +310,43 @@ impl Gateway {
         })
     }
 
-    /// Serves MCP over newline-delimited JSON until `input` ends.
+    /// Stops servers not called for `idle` (dropping an `Upstream` ends its process).
+    fn reap(&mut self, idle: Duration) {
+        let used = &self.used;
+        self.live
+            .retain(|name, _| used.get(name).is_some_and(|t| t.elapsed() < idle));
+        let live = &self.live;
+        self.used.retain(|name, _| live.contains_key(name));
+    }
+
+    /// Serves MCP over newline-delimited JSON until `input` ends, stopping idle servers meanwhile.
     ///
     /// # Errors
     /// Reading `input` or writing `output` failed.
-    pub fn serve(&mut self, input: impl BufRead, mut output: impl Write) -> std::io::Result<()> {
-        for line in input.lines() {
-            let line = line?;
+    pub fn serve(
+        &mut self,
+        input: impl BufRead + Send + 'static,
+        mut output: impl Write,
+    ) -> std::io::Result<()> {
+        // 修复：网关按需启动的上游服务（如 graphify-mcp，几百 MB）原先一直活到会话结束；闲置 5 分钟就停掉。
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            for line in input.lines() {
+                let end = line.is_err();
+                if tx.send(line).is_err() || end {
+                    break;
+                }
+            }
+        });
+        loop {
+            let line = match rx.recv_timeout(Duration::from_secs(60)) {
+                Ok(line) => line?,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    self.reap(IDLE_STOP);
+                    continue;
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
+            };
             let Ok(request) = serde_json::from_str::<Value>(line.trim()) else {
                 continue;
             };
@@ -316,7 +355,6 @@ impl Gateway {
                 output.flush()?;
             }
         }
-        Ok(())
     }
 }
 

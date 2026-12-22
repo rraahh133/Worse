@@ -20,9 +20,7 @@ pub(super) fn active() -> bool {
 
 /// Opens the pill with an empty text field and gives it the keyboard.
 pub(super) fn open(app: &AppWindow) {
-    if super::WATCH.with(|cell| cell.borrow().off) {
-        return;
-    }
+    // 修复：关闭胶囊后侧栏的 Control computer 按钮点了没反应；开关只管状态胶囊，用户主动打开的输入框照常显示。
     let created = match ensure(app) {
         Ok(created) => created,
         Err(error) => {

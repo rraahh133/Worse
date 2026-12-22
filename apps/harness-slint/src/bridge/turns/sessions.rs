@@ -188,6 +188,15 @@ impl UiState {
             .unwrap_or_default()
     }
 
+    /// Names of the agents that worked in `s`, joined for the row.
+    fn agents_label(&self, s: &crate::core::SessionSummary) -> String {
+        s.agents_used
+            .iter()
+            .map(|a| self.agent_name(a))
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
     /// Projects tree of the sidebar: the given sessions by `project` (workspace key) in first-seen order, each with
     /// its header row (folder name, session count; collapse is UI-local).
     pub(super) fn project_sections<'a>(
@@ -242,12 +251,7 @@ impl UiState {
             SessionRow {
                 id: sv(&s.id),
                 title: sv(&s.title),
-                agents: sv(&s
-                    .agents_used
-                    .iter()
-                    .map(|a| self.agent_name(a))
-                    .collect::<Vec<_>>()
-                    .join(" · ")),
+                agents: sv(&self.agents_label(s)),
                 active: self.is_active(&s.id),
                 ago_unit: sv(unit),
                 ago_n: ago,
@@ -256,16 +260,20 @@ impl UiState {
                 worktree: s.branch.is_some(),
                 slot: crate::grid_layout::slot_of(&s.id, self.is_active(&s.id)),
                 group: sv(self.group_of(s)),
-                project_tree: self.ui().get_by_project() && !s.pinned,
                 ..SessionRow::default()
             }
         };
         let mut push = |rows: &mut Vec<SessionRow>,
                         list: Vec<&crate::core::SessionSummary>,
                         header: SessionRow| {
+            // Project and group members hang on a tree line; Pinned stays a flat list.
+            let tree = matches!(header.header.as_str(), "project" | "group");
+            let last = list.len().saturating_sub(1);
             let mut first = Some(header);
-            for s in list {
+            for (i, s) in list.into_iter().enumerate() {
                 let mut row = base(s);
+                row.project_tree = tree;
+                row.tree_last = tree && i == last;
                 if let Some(h) = first.take() {
                     row.header = h.header;
                     row.header_id = h.header_id;
@@ -313,10 +321,8 @@ impl UiState {
             .filter(|s| !s.pinned && self.group_of(s).is_empty())
             .collect();
         if self.ui().get_by_project() {
-            // 项目树：所有非置顶会话按工作区分组，避免已有用户 group 抢走项目卡片的层级。
-            let all_projects: Vec<&crate::core::SessionSummary> =
-                self.summaries.iter().filter(|s| !s.pinned).collect();
-            for (header, members) in self.project_sections(all_projects) {
+            // 修复：用户 group 里的会话又在项目卡片下出现一次（同一会话两行、两行都高亮）；每个会话只列一次。
+            for (header, members) in self.project_sections(rest) {
                 if header.collapsed {
                     rows.push(header);
                 } else {

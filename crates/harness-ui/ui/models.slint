@@ -112,8 +112,10 @@ export struct SessionRow {
     slot: int,
     // User group the session is in ("" = none): dropping a dragged session on this row moves it there.
     group: string,
-    // Session is rendered inside the project tree rather than a flat timeline.
+    // Session is rendered inside a project / group tree rather than a flat timeline.
     project-tree: bool,
+    // Last session of its tree: the vertical guide ends at this row's elbow.
+    tree-last: bool,
 }
 
 // state: 0 available, 1 not installed, 2 limit reached.

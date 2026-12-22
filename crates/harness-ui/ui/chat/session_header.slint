@@ -8,8 +8,11 @@ import { Theme } from "../theme/tokens.slint";
 export component SessionHeader inherits VerticalLayout {
     in property <SessionRow> s;
     callback group-menu(string, length, length);
+    // Gap around a project card / above a group label, so they do not touch the rows (height: SessionItem head-h).
+    padding-top: root.s.header == "project" ? 8px : root.s.header == "group" ? 6px : 0px;
+    padding-bottom: root.s.header == "project" ? 4px : 0px;
     if root.s.header == "project": Rectangle {
-        height: 44px;
+        height: 40px;
         border-radius: Theme.radius-md;
         background: pha.has-hover ? Theme.hover : Theme.raised;
         accessible-role: AccessibleRole.button;
@@ -105,7 +108,7 @@ export component SessionHeader inherits VerticalLayout {
         }
     }
     if root.s.header == "group": Rectangle {
-        height: 36px;
+        height: 30px;
         border-radius: Theme.radius-md;
         background: gha.has-hover ? Theme.hover : transparent;
         accessible-role: AccessibleRole.button;
@@ -126,9 +129,9 @@ export component SessionHeader inherits VerticalLayout {
             }
         }
         HorizontalLayout {
-            padding-top: 12px;
-            padding-left: 10px;
-            padding-right: 2px;
+            // The dot sits on the tree guide (x 20px), like the project folder icon.
+            padding-left: 16px;
+            padding-right: 10px;
             spacing: 6px;
             Rectangle {
                 y: (parent.height - self.height) / 2;

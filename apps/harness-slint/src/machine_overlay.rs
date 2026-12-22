@@ -35,6 +35,8 @@ struct Watch {
     timer: Timer,
     /// Sessions whose turn runs now (`Event::Running`), by session id.
     running: std::collections::BTreeSet<String>,
+    /// When a session's last turn ended, by its `machine-live` directory name.
+    ended: std::collections::BTreeMap<String, SystemTime>,
     /// Session whose log is newest (Stop cancels it).
     session: String,
     /// Turned off with the Live tab's overlay button (`<home>/overlay-off` exists).
@@ -121,8 +123,9 @@ pub(crate) fn set_running(session: &str, running: bool) {
             // A new turn: an earlier Stop no longer applies.
             w.stopped = None;
             w.running.insert(session.to_owned());
-        } else {
-            w.running.remove(session);
+        } else if w.running.remove(session) {
+            let dir = harness_agent_hub::machine::gate_name(session);
+            w.ended.insert(dir, SystemTime::now());
         }
     });
 }
@@ -153,11 +156,7 @@ fn machine_turns() -> Vec<(String, String)> {
 }
 
 fn poll(app: &AppWindow) {
-    if WATCH.with(|cell| cell.borrow().off) {
-        update(app, None);
-        return;
-    }
-    // The text field is open: the pill belongs to it until it is sent or closed.
+    // The text field is open: the pill belongs to it until it is sent or closed (also with the status pill off).
     if compose::active() {
         compose::tick();
         return;
@@ -195,12 +194,17 @@ fn poll(app: &AppWindow) {
     let age = SystemTime::now()
         .duration_since(modified)
         .unwrap_or(Duration::ZERO);
-    let stopped = WATCH.with(|cell| {
+    // 修复：回合已经结束，胶囊还会停留 20 秒并显示“正在思考”；现在回合结束就隐藏。LINGER 只留给收不到
+    // 回合事件的会话（computer_task 执行者）。
+    let (stopped, ended) = WATCH.with(|cell| {
         let mut w = cell.borrow_mut();
         w.session = running.clone().unwrap_or_else(|| dir.clone());
-        w.stopped.is_some_and(|t| t >= modified)
+        (
+            w.stopped.is_some_and(|t| t >= modified),
+            w.ended.get(&dir).is_some_and(|t| *t >= modified),
+        )
     });
-    if (age > LINGER && running.is_none()) || stopped {
+    if (running.is_none() && (ended || age > LINGER)) || stopped {
         update(app, None);
         return;
     }

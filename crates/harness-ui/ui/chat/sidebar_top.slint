@@ -62,7 +62,8 @@ component NavPill inherits Rectangle {
     width: 54px;
     height: 28px;
     border-radius: Theme.radius-md;
-    background: Theme.hover.with-alpha(0.55);
+    // 修复：with-alpha 会替换 hover 原本 5% 的透明度，变成 55% 的灰块，把前进/后退图标盖住了。
+    background: Theme.hover;
     HorizontalLayout {
         padding: 1px;
         TopIcon {

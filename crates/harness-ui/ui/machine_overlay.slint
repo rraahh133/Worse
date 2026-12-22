@@ -3,6 +3,38 @@
 // The sidebar's Control computer button opens it with a text field instead: the line goes to the open chat.
 // A window of its own (src/machine_overlay.rs): never focused, left out of the agent's screenshots.
 import { AgentTint } from "panels/common.slint";
+import { Icon, Icons } from "components/controls.slint";
+
+// Round icon button of the pill (send, close). Always dark, like the pill: it floats above other apps.
+component PillButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    // Light fill with a dark glyph (Send with text in the field).
+    in property <bool> primary;
+    callback clicked();
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background: root.primary ? (ta.has-hover ? #ffffff : #e6e7ea) : (ta.has-hover ? #ffffff1f : #ffffff0d);
+    transform-scale: ta.pressed ? 0.94 : 1;
+    animate background, transform-scale { duration: 150ms; easing: ease-out-quint; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+    Icon {
+        source: root.icon;
+        size: 14px;
+        tint: root.primary ? #14161b : #a9adb6;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
 
 export component MachineOverlay inherits Window {
     title: "Harness overlay";
@@ -20,8 +52,8 @@ export component MachineOverlay inherits Window {
     // The pill was opened to type a request (the sidebar's Control computer button).
     in property <bool> composing;
     in-out property <string> draft;
-    // A problem with the last request ("Open a chat first"), shown in place of the hint.
-    in property <string> note;
+    // A problem with the last request ("Open a chat first"), under the field until the text changes.
+    in-out property <string> note;
     callback submit(string);
     callback dismiss();
     callback stop();
@@ -35,9 +67,9 @@ export component MachineOverlay inherits Window {
         width: parent.width - 12px;
         height: parent.height - 12px;
         border-radius: self.height / 2;
-        background: #1c1e24f2;
+        background: #101217f5;
         border-width: 1px;
-        border-color: root.tint.with-alpha(0.55);
+        border-color: #ffffff24;
         drop-shadow-blur: 6px;
         drop-shadow-color: #00000066;
 
@@ -49,20 +81,28 @@ export component MachineOverlay inherits Window {
         }
 
         if !root.composing: HorizontalLayout {
-            padding-left: 14px;
-            padding-right: 6px;
+            padding-left: 7px;
+            padding-right: 7px;
             spacing: 10px;
             alignment: stretch;
 
             VerticalLayout {
                 alignment: center;
+                // Pointer glyph on a soft disc in the agent colour; the disc pulses while the agent acts
+                // (animation-tick only redraws while busy).
                 Rectangle {
-                    width: 10px;
-                    height: 10px;
-                    border-radius: 5px;
-                    background: root.tint;
-                    // Pulses while the agent acts (animation-tick only redraws while busy).
-                    opacity: root.busy ? 0.6 + 0.4 * Math.sin(animation-tick() / 900ms * 360deg) : 0.5;
+                    width: 30px;
+                    height: 30px;
+                    Rectangle {
+                        border-radius: 15px;
+                        background: root.tint.with-alpha(0.22);
+                        opacity: root.busy ? 0.7 + 0.3 * Math.sin(animation-tick() / 900ms * 360deg) : 0.6;
+                    }
+                    Icon {
+                        source: Icons.cursor;
+                        size: 16px;
+                        tint: root.tint;
+                    }
                 }
             }
 
@@ -79,8 +119,9 @@ export component MachineOverlay inherits Window {
                 }
                 if root.action != "": Text {
                     text: root.action;
-                    color: #a9adb6;
-                    font-size: 12px;
+                    color: #9a9ca2;
+                    font-family: "Consolas";
+                    font-size: 11px;
                     overflow: elide;
                 }
             }
@@ -91,8 +132,9 @@ export component MachineOverlay inherits Window {
                     width: 64px;
                     height: 30px;
                     border-radius: 15px;
-                    background: stop-ta.has-hover ? #e5484d : #e5484d26;
-                    animate background { duration: 120ms; }
+                    background: stop-ta.has-hover ? #e5484d : #ffffff14;
+                    transform-scale: stop-ta.pressed ? 0.96 : 1;
+                    animate background, transform-scale { duration: 150ms; easing: ease-out-quint; }
                     accessible-role: button;
                     accessible-label: @tr("Stop");
                     accessible-action-default => {
@@ -106,7 +148,7 @@ export component MachineOverlay inherits Window {
                     }
                     Text {
                         text: @tr("Stop");
-                        color: stop-ta.has-hover ? #ffffff : #ff8f92;
+                        color: stop-ta.has-hover ? #ffffff : #f2f3f5;
                         font-size: 13px;
                         font-weight: 600;
                         horizontal-alignment: center;
@@ -119,8 +161,8 @@ export component MachineOverlay inherits Window {
         // Compose mode (the sidebar's Control computer button): one line for the agent, Enter sends it.
         if root.composing: HorizontalLayout {
             padding-left: 16px;
-            padding-right: 6px;
-            spacing: 8px;
+            padding-right: 7px;
+            spacing: 6px;
             keys := FocusScope {
                 horizontal-stretch: 1;
                 key-pressed(event) => {
@@ -130,19 +172,34 @@ export component MachineOverlay inherits Window {
                     }
                     return reject;
                 }
-                Rectangle {
-                    if root.draft == "": Text {
+                // 修复：发送失败时输入框里还有文字，错误提示只在输入框为空时显示，所以从来看不到；现在单独占一行。
+                field := Rectangle {
+                    property <length> line-y: root.note != "" ? 4px : 0px;
+                    property <length> line-h: root.note != "" ? 22px : self.height;
+                    if root.note != "": Text {
+                        y: 25px;
                         width: parent.width;
-                        height: parent.height;
-                        text: root.note != "" ? root.note : @tr("Tell the agent what to do on this computer");
-                        color: root.note != "" ? #ff8f92 : #7d828c;
+                        height: 14px;
+                        text: root.note;
+                        color: #ff8f92;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if root.draft == "": Text {
+                        y: field.line-y;
+                        width: parent.width;
+                        height: field.line-h;
+                        text: @tr("Tell the agent what to do on this computer");
+                        color: #7d828c;
                         font-size: 14px;
                         vertical-alignment: center;
                         overflow: elide;
                     }
                     input := TextInput {
+                        y: field.line-y;
                         width: parent.width;
-                        height: parent.height;
+                        height: field.line-h;
                         text <=> root.draft;
                         color: #f2f3f5;
                         font-size: 14px;
@@ -150,6 +207,9 @@ export component MachineOverlay inherits Window {
                         vertical-alignment: center;
                         init => {
                             self.focus();
+                        }
+                        edited => {
+                            root.note = "";
                         }
                         accepted => {
                             root.submit(self.text);
@@ -159,50 +219,22 @@ export component MachineOverlay inherits Window {
             }
             VerticalLayout {
                 alignment: center;
-                Rectangle {
-                    width: 32px;
-                    height: 32px;
-                    border-radius: 16px;
-                    background: root.draft == "" ? #ffffff1f : send-ta.has-hover ? #ffffff : #e6e7ea;
-                    accessible-role: button;
-                    accessible-label: @tr("Send");
-                    send-ta := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.submit(root.draft);
-                        }
-                    }
-                    Text {
-                        text: "↑";
-                        color: root.draft == "" ? #7d828c : #1c1e24;
-                        font-size: 16px;
-                        font-weight: 700;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                PillButton {
+                    icon: Icons.arrow-up;
+                    label: @tr("Send");
+                    primary: root.draft != "";
+                    clicked => {
+                        root.submit(root.draft);
                     }
                 }
             }
             VerticalLayout {
                 alignment: center;
-                Rectangle {
-                    width: 32px;
-                    height: 32px;
-                    border-radius: 16px;
-                    background: close-ta.has-hover ? #ffffff1f : transparent;
-                    accessible-role: button;
-                    accessible-label: @tr("Close");
-                    close-ta := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.dismiss();
-                        }
-                    }
-                    Text {
-                        text: "×";
-                        color: #a9adb6;
-                        font-size: 18px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                PillButton {
+                    icon: Icons.x;
+                    label: @tr("Close");
+                    clicked => {
+                        root.dismiss();
                     }
                 }
             }

@@ -28,6 +28,8 @@ use tokio::task::JoinHandle;
 mod auth;
 mod gemini;
 mod http;
+mod private_file;
+mod random;
 mod relay;
 mod rpc;
 mod ws;
@@ -291,8 +293,12 @@ impl RemoteHandle {
     }
 
     /// Removes a device and closes its WebSocket connections.
-    pub fn revoke(&self, id: &str) {
-        self.inner.auth.revoke(id);
+    ///
+    /// # Errors
+    /// `remote.json` could not be written: the device is out now, but would be back after a restart unless a
+    /// later write works (tried again on its own).
+    pub fn revoke(&self, id: &str) -> io::Result<()> {
+        self.inner.auth.revoke(id)
     }
 
     /// Stops the listener and closes every connection.
@@ -337,8 +343,11 @@ impl RemoteHandle {
     }
 
     /// Disconnects every Gemini app (they sign in again with a new code).
-    pub fn gemini_revoke_all(&self) {
-        self.inner.gemini.revoke_all();
+    ///
+    /// # Errors
+    /// As [`Self::revoke`], for `gemini-web.json`.
+    pub fn gemini_revoke_all(&self) -> io::Result<()> {
+        self.inner.gemini.revoke_all()
     }
 
     /// `api_version` reported by `/api/v1/status`.

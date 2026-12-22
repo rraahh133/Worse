@@ -300,10 +300,11 @@ impl Gemini {
         self.notify();
     }
 
-    pub(crate) fn revoke_all(&self) {
-        self.oauth.revoke_all();
+    pub(crate) fn revoke_all(&self) -> std::io::Result<()> {
+        let saved = self.oauth.revoke_all();
         self.unbind();
         lock(&self.approvals).clear();
         self.notify();
+        saved
     }
 }

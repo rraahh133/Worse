@@ -138,7 +138,9 @@ pub(super) fn reset_link(
     }
     // 安全修复：重置链接必须同时注销所有已配对设备，否则旧设备令牌仍然有效。
     for device in server.devices() {
-        server.revoke(&device.id);
+        if let Err(error) = server.revoke(&device.id) {
+            snapshot().note = super::not_saved("The old phones", &error);
+        }
     }
     // Connected phones hold the old secret; reconnecting drops them.
     start(runtime, server, relay, url);

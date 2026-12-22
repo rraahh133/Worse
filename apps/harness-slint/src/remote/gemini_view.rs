@@ -94,7 +94,11 @@ pub(super) fn apply(handle: &RemoteHandle, cmd: Cmd) {
     match cmd {
         Cmd::Gemini { on, project } => configure(handle, on, &project),
         Cmd::GeminiDecide(id, allow) => handle.gemini_decide(&id, allow),
-        Cmd::GeminiRevoke => handle.gemini_revoke_all(),
+        Cmd::GeminiRevoke => {
+            if let Err(error) = handle.gemini_revoke_all() {
+                super::snapshot().note = super::not_saved("The web AI apps", &error);
+            }
+        }
         Cmd::GeminiMode(mode) => {
             handle.set_gemini_mode(&mode);
             store(handle);

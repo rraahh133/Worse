@@ -1,7 +1,6 @@
 //! Routing, static assets, `Host`/`Origin` checks, the body caps and the phone upload route.
 
 use std::convert::Infallible;
-use std::fmt::Write as _;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
@@ -273,7 +272,8 @@ async fn revoke(inner: &Arc<Inner>, peer: SocketAddr, req: Request<Incoming>) ->
             &json!({ "ok": false, "error": "a phone can only unpair itself" }),
         );
     }
-    inner.auth.revoke(&id);
+    // 手机注销自己：内存里已经失效，文件写入失败时 `Auth` 会自己重试。
+    let _ = inner.auth.revoke(&id);
     json_response(StatusCode::OK, &json!({ "ok": true }))
 }
 

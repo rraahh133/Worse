@@ -69,8 +69,7 @@ pub(super) fn serve(rx: mpsc::Receiver<Cmd>) {
             }
             Cmd::Revoke(id) => {
                 if let Some(running) = &handle {
-                    running.revoke(&id);
-                    snapshot().devices = running.devices();
+                    revoke(running, &id);
                 }
             }
             Cmd::PublicHost(host) => {
@@ -107,6 +106,15 @@ pub(super) fn serve(rx: mpsc::Receiver<Cmd>) {
         runtime.block_on(running.shutdown());
     }
     set_server(ServerState::Off);
+}
+
+fn revoke(running: &RemoteHandle, id: &str) {
+    let saved = running.revoke(id);
+    let mut state = snapshot();
+    state.devices = running.devices();
+    if let Err(error) = saved {
+        state.note = super::not_saved("The device", &error);
+    }
 }
 
 pub(super) fn set_server(state: ServerState) {

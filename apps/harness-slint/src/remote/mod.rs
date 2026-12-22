@@ -134,6 +134,14 @@ enum Cmd {
     GeminiMode(String),
 }
 
+/// Page notice: `what` was removed, but the file that remembers it could not be written.
+fn not_saved(what: &str, error: &std::io::Error) -> String {
+    format!(
+        "{what} can no longer connect, but this could not be saved ({error}). Harness keeps trying; if you quit \
+         now, check this page again after the next start."
+    )
+}
+
 fn snapshot() -> MutexGuard<'static, Snapshot> {
     match SNAPSHOT.lock() {
         Ok(guard) => guard,

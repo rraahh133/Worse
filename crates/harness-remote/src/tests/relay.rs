@@ -178,3 +178,25 @@ async fn phone_reaches_the_api_through_the_relay() {
 
     handle.stop().await;
 }
+
+/// Two copies of one data folder used to take the connection from each other every second, forever.
+#[tokio::test]
+async fn a_replaced_desktop_waits_for_the_user() {
+    let server = Server::start().await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let relay_url = format!("http://{}", listener.local_addr().unwrap());
+    let handle = server.handle.start_relay(&relay_url).unwrap();
+    let accept = |wait: Duration| tokio::time::timeout(wait, listener.accept());
+    let (tcp, _) = accept(TIMEOUT).await.unwrap().unwrap();
+    let mut relay = tokio_tungstenite::accept_async(tcp).await.unwrap();
+    relay
+        .send(Message::text("{\"t\":\"replaced\"}"))
+        .await
+        .unwrap();
+    assert!(accept(Duration::from_millis(2500)).await.is_err());
+    let RelayStatus::Error { message } = handle.status() else {
+        panic!("{:?}", handle.status())
+    };
+    assert!(message.contains("same identity"), "{message}");
+    tokio::time::timeout(TIMEOUT, handle.stop()).await.unwrap();
+}

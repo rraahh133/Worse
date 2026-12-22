@@ -14,9 +14,7 @@ fn b64(bytes: &[u8]) -> String {
 
 /// 32 random bytes, base64url.
 pub(crate) fn random_token() -> String {
-    let mut bytes = [0_u8; 32];
-    let _ = getrandom::fill(&mut bytes);
-    b64(&bytes)
+    b64(&crate::random::bytes::<32>())
 }
 
 /// base64url(SHA-256(text)); also the PKCE S256 transform.
@@ -30,9 +28,9 @@ pub(super) fn same(a: &str, b: &str) -> bool {
 }
 
 pub(super) fn approval_code() -> String {
-    let mut bytes = [0_u8; 4];
-    let _ = getrandom::fill(&mut bytes);
-    format!("{:08}", u32::from_le_bytes(bytes) % 100_000_000)
+    // 8 个字节取模，偏差可以忽略（4 个字节时前 2.9 亿个值会让一部分码更常见）。
+    let number = u64::from_le_bytes(crate::random::bytes::<8>()) % 100_000_000;
+    format!("{number:08}")
 }
 
 /// OAuth callbacks of the supported web AI apps (the `ChatGPT` and Gemini Developer Mode).

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::Value;
@@ -24,6 +24,11 @@ pub use identity::RelayIdentity;
 
 const PING_EVERY: Duration = Duration::from_secs(30);
 const MAX_BACKOFF: Duration = Duration::from_secs(60);
+/// A connection that lasted this long resets the backoff.
+const STEADY: Duration = Duration::from_secs(60);
+const REPLACED: &str =
+    "another Harness with the same identity (a copy of this data folder, or a second \
+                        instance) took over the connection; close it, then press Retry now";
 /// Frames queued per phone before it is dropped as too slow.
 const PHONE_QUEUE: usize = 256;
 /// Gemini Web requests answered at the same time.
@@ -160,11 +165,21 @@ async fn run(ctx: Ctx, mut stop: watch::Receiver<bool>) {
                 .await
             {
                 Ok((socket, _)) => {
-                    backoff = Duration::from_secs(1);
-                    match session(&ctx, socket, &mut stop).await {
+                    let started = Instant::now();
+                    let ended = session(&ctx, socket, &mut stop).await;
+                    // 连上又马上断开不算成功，否则每秒重连一次，永远不退避。
+                    if started.elapsed() >= STEADY {
+                        backoff = Duration::from_secs(1);
+                    }
+                    match ended {
                         Ended::Stopped => break,
+                        // 两个身份相同的 Harness 会不停互相顶掉：后来的留下，这个停下等用户重试。
                         Ended::Replaced => {
-                            "another Harness with the same identity connected".to_owned()
+                            let _ = ctx.status.send(RelayStatus::Error {
+                                message: REPLACED.to_owned(),
+                            });
+                            let _ = stop.changed().await;
+                            break;
                         }
                         Ended::Lost => "connection lost".to_owned(),
                     }
@@ -209,6 +224,7 @@ where
         identity::relay_base(&ctx.url).map(|b| format!("{b}/{}/g", ctx.identity.device_id()));
     ctx.inner.gemini.set_relay_base(base);
     let ended = loop {
+        while tasks.try_join_next().is_some() {}
         tokio::select! {
             _ = stop.changed() => {
                 let _ = sink.send(Message::Close(None)).await;

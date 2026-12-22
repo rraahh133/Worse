@@ -4,13 +4,14 @@
 //! 8-digit code Harness shows. Every token and code is 32 random bytes; only SHA-256 digests are kept
 //! (`<state_dir>/gemini-web.json`). The plain approval code lives in memory only, for the Harness UI.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
 use super::oauth_types::{Access, Client, Code, Pending, Refresh, Saved, State};
 pub(crate) use super::oauth_types::{Approved, AuthorizeRequest, Opened, Tokens};
 use super::secret::{approval_code, same, same_resource};
 pub(crate) use super::secret::{digest, now_ms, random_token, redirect_ok};
+use crate::private_file::PrivateFile;
 
 pub(crate) use super::oauth_types::SCOPE;
 use super::oauth_types::{
@@ -19,19 +20,16 @@ use super::oauth_types::{
 };
 
 pub(crate) struct OAuth {
-    path: PathBuf,
+    file: PrivateFile,
     state: Mutex<State>,
 }
 
 impl OAuth {
     pub(crate) fn load(dir: &Path) -> Self {
-        let path = dir.join(FILE);
-        let saved = std::fs::read(&path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
+        let file = PrivateFile::new(dir.join(FILE));
+        let saved = file.load();
         Self {
-            path,
+            file,
             state: Mutex::new(State {
                 saved,
                 ..State::default()
@@ -49,25 +47,20 @@ impl OAuth {
             .pending
             .retain(|p| now.saturating_sub(p.created_ms) < APPROVAL_TTL_MS);
         state.codes.retain(|c| c.expires_ms > now);
+        if self.file.due() {
+            let _ = self.save(&mut state.saved);
+        }
         f(&mut state)
     }
 
-    fn save(&self, saved: &mut Saved) {
+    // 安全修复：写入失败不再被忽略；注销后若没写进文件，旧令牌会在重启后复活。
+    fn save(&self, saved: &mut Saved) -> std::io::Result<()> {
         let now = now_ms();
         saved.access.retain(|a| a.expires_ms > now);
         saved
             .refresh
             .retain(|r| now.saturating_sub(r.last_used_ms) < REFRESH_IDLE_MS);
-        let Ok(text) = serde_json::to_vec_pretty(saved) else {
-            return;
-        };
-        if let Some(parent) = self.path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let tmp = self.path.with_extension("json.tmp");
-        if std::fs::write(&tmp, text).is_ok() {
-            let _ = std::fs::rename(&tmp, &self.path);
-        }
+        self.file.save(saved)
     }
 
     /// RFC 7591 registration; returns `(client_id, client_secret)` (`None` secret for a public client).
@@ -114,7 +107,7 @@ impl OAuth {
                 name: name.chars().take(80).collect(),
                 created_ms: now_ms(),
             });
-            self.save(&mut state.saved);
+            let _ = self.save(&mut state.saved);
         });
         Ok((id, secret))
     }
@@ -291,7 +284,7 @@ impl OAuth {
                 return Err("invalid_grant");
             }
             let tokens = Self::issue(state, client_id, &c.resource, None);
-            self.save(&mut state.saved);
+            let _ = self.save(&mut state.saved);
             Ok(tokens)
         })
     }
@@ -319,7 +312,7 @@ impl OAuth {
             r.last_used_ms = now;
             let resource = r.resource.clone();
             let tokens = Self::issue(state, client_id, &resource, Some(token.to_owned()));
-            self.save(&mut state.saved);
+            let _ = self.save(&mut state.saved);
             Ok(tokens)
         })
     }
@@ -355,18 +348,18 @@ impl OAuth {
             if let Some(client) = refresh_client {
                 state.saved.access.retain(|a| a.client_id != client);
             }
-            self.save(&mut state.saved);
+            let _ = self.save(&mut state.saved);
         });
     }
 
-    /// Forgets every client and token (Gemini has to connect again).
-    pub(crate) fn revoke_all(&self) {
+    /// Forgets every client and token (Gemini has to connect again). An error means they are still in the file.
+    pub(crate) fn revoke_all(&self) -> std::io::Result<()> {
         self.with(|state| {
             state.saved = Saved::default();
             state.pending.clear();
             state.codes.clear();
-            self.save(&mut state.saved);
-        });
+            self.save(&mut state.saved)
+        })
     }
 
     /// The code to show in Harness for the newest waiting sign-in, its expiry and the asking app.

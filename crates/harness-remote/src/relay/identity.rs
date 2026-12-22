@@ -1,5 +1,5 @@
 //! The desktop's relay identity (docs/plans/remote-relay.md §1): an Ed25519 key (its hash is the device id)
-//! and the link secret `k`, kept in `<state_dir>/relay.json` (tmp file + rename, never logged).
+//! and the link secret `k`, kept in `<state_dir>/relay.json` (readable by the user only, never logged).
 
 use std::io;
 use std::path::Path;
@@ -8,6 +8,8 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use ring::signature::{Ed25519KeyPair, KeyPair as _};
 use serde::{Deserialize, Serialize};
+
+use crate::{private_file, random};
 
 const FILE: &str = "relay.json";
 const ID_LEN: usize = 16;
@@ -31,12 +33,6 @@ impl std::fmt::Debug for RelayIdentity {
             .field("device_id", &self.device_id())
             .finish_non_exhaustive()
     }
-}
-
-fn random32() -> io::Result<[u8; 32]> {
-    let mut bytes = [0_u8; 32];
-    getrandom::fill(&mut bytes).map_err(|e| io::Error::other(e.to_string()))?;
-    Ok(bytes)
 }
 
 fn decode32(text: &str) -> Option<[u8; 32]> {
@@ -86,7 +82,7 @@ impl RelayIdentity {
     /// Loads `relay.json`, creating it with a new key and secret on first use.
     ///
     /// # Errors
-    /// The file cannot be read, parsed or written, or no randomness is available.
+    /// The file cannot be read, parsed or written.
     pub fn load_or_create(state_dir: &Path) -> io::Result<Self> {
         let file = state_dir.join(FILE);
         match std::fs::read(&file) {
@@ -100,8 +96,8 @@ impl RelayIdentity {
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
                 let identity = Self {
-                    seed: random32()?,
-                    secret: random32()?,
+                    seed: random::bytes(),
+                    secret: random::bytes(),
                 };
                 identity.save(state_dir)?;
                 Ok(identity)
@@ -116,22 +112,17 @@ impl RelayIdentity {
     /// See [`Self::load_or_create`].
     pub fn reset_secret(state_dir: &Path) -> io::Result<Self> {
         let mut identity = Self::load_or_create(state_dir)?;
-        identity.secret = random32()?;
+        identity.secret = random::bytes();
         identity.save(state_dir)?;
         Ok(identity)
     }
 
     fn save(&self, state_dir: &Path) -> io::Result<()> {
-        std::fs::create_dir_all(state_dir)?;
-        let json = serde_json::to_vec_pretty(&Stored {
+        let stored = Stored {
             seed: URL_SAFE_NO_PAD.encode(self.seed),
             secret: URL_SAFE_NO_PAD.encode(self.secret),
-        })
-        .map_err(|e| io::Error::other(e.to_string()))?;
-        let file = state_dir.join(FILE);
-        let tmp = state_dir.join(format!("{FILE}.tmp"));
-        std::fs::write(&tmp, json)?;
-        std::fs::rename(&tmp, &file)
+        };
+        private_file::write(&state_dir.join(FILE), &stored)
     }
 
     fn key_pair(&self) -> Ed25519KeyPair {

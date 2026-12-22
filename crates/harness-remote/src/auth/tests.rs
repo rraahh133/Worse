@@ -99,3 +99,41 @@ fn device_kind_comes_from_the_recorded_name() {
     assert_eq!(info("macOS · Safari").kind(), DeviceKind::Desktop);
     assert_eq!(info("Studio").kind(), DeviceKind::Unknown);
 }
+
+/// A revoked phone used to come back after a restart when `remote.json` could not be written.
+#[test]
+fn a_revoke_that_cannot_be_saved_is_reported_and_saved_later() {
+    let dir = std::env::temp_dir().join(format!("harness-remote-revoke-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let auth = Auth::load(&dir);
+    let offer = auth.new_offer("Phone");
+    let (id, token) = auth.pair(Some(&offer.token), None, None).unwrap();
+    let file = dir.join("remote.json");
+    let paired = std::fs::read(&file).unwrap();
+
+    // 用同名目录挡住写入，模拟磁盘或权限问题。
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir_all(file.join("x")).unwrap();
+    assert!(auth.revoke(&id).is_err());
+    assert!(auth.device_for_token(&token).is_none());
+
+    std::fs::remove_dir_all(&file).unwrap();
+    std::fs::write(&file, paired).unwrap();
+    auth.file.retry_now();
+    assert_eq!(auth.devices().len(), 0);
+    assert!(Auth::load(&dir).device_for_token(&token).is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn old_failures_are_forgotten() {
+    let auth = temp_auth("prune");
+    for n in 0..50_u8 {
+        auth.fail(IpAddr::from([100, 64, 0, n]));
+    }
+    for window in auth.rates().values_mut() {
+        window.start_ms = 0;
+    }
+    assert!(auth.allow("127.0.0.1".parse().unwrap()));
+    assert!(auth.rates().is_empty());
+}

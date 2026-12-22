@@ -66,6 +66,8 @@ pub(crate) async fn phone(
     let requests = Arc::new(Semaphore::new(MAX_REQUESTS));
     let mut tasks = tokio::task::JoinSet::new();
     loop {
+        // 及时回收已结束的任务，否则 JoinSet 在长连接里一直变大。
+        while tasks.try_join_next().is_some() {}
         tokio::select! {
             frame = inbound.recv() => {
                 let Some(frame) = frame else { break };

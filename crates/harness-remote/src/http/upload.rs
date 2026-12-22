@@ -1,4 +1,9 @@
-use super::*;
+use std::path::Path;
+
+use super::{
+    authenticate, empty, header_str, json, json_response, origin_ok, read_body, Arc, Body,
+    Incoming, Inner, Request, Response, SocketAddr, StatusCode, MAX_UPLOAD_BODY,
+};
 
 /// `POST /api/v1/upload`: raw body saved under `state_dir/remote-uploads/<yyyymmdd>/`, returning the
 /// absolute path so the phone can attach it as `ContextItem::File`.
@@ -24,14 +29,25 @@ pub(super) async fn upload(
             &json!({ "ok": false, "error": "empty file" }),
         );
     }
-    let dir = inner.state_dir.join("remote-uploads").join(utc_day());
+    // 上传目录以前只增不减，手机可以把磁盘写满。
+    let (uploads, today) = (inner.state_dir.join("remote-uploads"), utc_day());
+    let dir = uploads.join(&today);
+    let max = harness_config::Limits::DEFAULT.remote_uploads_max_bytes;
+    let size = body.len() as u64;
+    let room = tokio::task::spawn_blocking(move || make_room(&uploads, &today, size, max)).await;
+    if !room.unwrap_or(true) {
+        return json_response(
+            StatusCode::OK,
+            &json!({ "ok": false, "error": "the phone upload folder on the computer is full for today" }),
+        );
+    }
     if let Err(error) = tokio::fs::create_dir_all(&dir).await {
         return json_response(
             StatusCode::OK,
             &json!({ "ok": false, "error": format!("cannot create upload dir: {error}") }),
         );
     }
-    let path = dir.join(format!("{}-{name}", random_hex(8)));
+    let path = dir.join(format!("{}-{name}", crate::random::hex::<8>()));
     if let Err(error) = tokio::fs::write(&path, &body).await {
         return json_response(
             StatusCode::OK,
@@ -85,24 +101,61 @@ pub(super) fn civil_from_days(days: i64) -> (i64, i64, i64) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// `n` random bytes as hex (`getrandom`, process/time fallback like [`crate::auth`]).
-pub(super) fn random_hex(n: usize) -> String {
-    let mut bytes = vec![0_u8; n];
-    if getrandom::fill(&mut bytes).is_err() {
-        let mut state = crate::auth::now_ms()
-            .rotate_left(17)
-            .wrapping_add(u64::from(std::process::id()))
-            | 1;
-        for byte in &mut bytes {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            *byte = (state & 0xff) as u8;
+fn folder_size(dir: &Path) -> u64 {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.metadata().ok())
+        .map(|meta| meta.len())
+        .sum()
+}
+
+/// Makes room for `add` bytes: while the day folders in `uploads` hold more than `max`, the oldest one goes.
+/// `today` is never removed; `false` when it alone is too full.
+fn make_room(uploads: &Path, today: &str, add: u64, max: u64) -> bool {
+    let mut days: Vec<(String, u64)> = std::fs::read_dir(uploads)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name.len() == 8 && name.bytes().all(|b| b.is_ascii_digit()))
+        .map(|name| {
+            let size = folder_size(&uploads.join(&name));
+            (name, size)
+        })
+        .collect();
+    days.sort_unstable();
+    let mut total = days.iter().map(|(_, size)| size).sum::<u64>() + add;
+    for (name, size) in days {
+        if total <= max || name == today {
+            break;
+        }
+        if std::fs::remove_dir_all(uploads.join(&name)).is_ok() {
+            total -= size;
         }
     }
-    let mut out = String::with_capacity(n * 2);
-    for byte in bytes {
-        let _ = write!(out, "{byte:02x}");
+    total <= max
+}
+
+#[cfg(test)]
+mod tests {
+    use super::make_room;
+
+    #[test]
+    fn the_oldest_days_make_room_and_nothing_else_is_touched() {
+        let dir = std::env::temp_dir().join(format!("harness-uploads-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for day in ["20260101", "20260102", "20260103", "notes"] {
+            std::fs::create_dir_all(dir.join(day)).unwrap();
+            std::fs::write(dir.join(day).join("a"), [0; 100]).unwrap();
+        }
+        assert!(make_room(&dir, "20260103", 0, 300));
+        assert!(dir.join("20260101").exists());
+        assert!(make_room(&dir, "20260103", 50, 300));
+        assert!(!dir.join("20260101").exists() && dir.join("20260102").exists());
+        assert!(!make_room(&dir, "20260103", 300, 300));
+        assert!(dir.join("20260103").exists() && dir.join("notes").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
-    out
 }

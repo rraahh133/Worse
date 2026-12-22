@@ -1,11 +1,11 @@
 //! Device tokens, single-use pair offers and per-IP rate limiting.
 //!
-//! Devices live in `<state_dir>/remote.json`, written atomically (tmp file + rename). Tokens are
+//! Devices live in `<state_dir>/remote.json` ([`PrivateFile`]). Tokens are
 //! compared in constant time; nothing in this module logs a token or a pair code.
 
 use std::collections::HashMap;
 use std::net::IpAddr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 use tokio::sync::broadcast;
 
-use crate::{DeviceInfo, PairOffer};
+use crate::private_file::PrivateFile;
+use crate::{random, DeviceInfo, PairOffer};
 
 /// Paired device cap (spec §3.3).
 const MAX_DEVICES: usize = 8;
@@ -79,7 +80,7 @@ struct Window {
 
 /// Token store + rate limiter.
 pub(crate) struct Auth {
-    file: PathBuf,
+    file: PrivateFile,
     state: Mutex<State>,
     rates: Mutex<HashMap<IpAddr, Window>>,
     revoked: broadcast::Sender<String>,
@@ -90,14 +91,11 @@ pub(crate) struct Auth {
 impl Auth {
     /// Loads `state_dir/remote.json`; a missing or unreadable file starts empty (never fails).
     pub(crate) fn load(state_dir: &Path) -> Self {
-        let file = state_dir.join("remote.json");
-        let state = std::fs::read(&file)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<StoredFile>(&bytes).ok())
-            .map_or_else(State::default, |stored| State {
-                devices: stored.devices,
-                offers: Vec::new(),
-            });
+        let file = PrivateFile::new(state_dir.join("remote.json"));
+        let state = State {
+            devices: file.load::<StoredFile>().devices,
+            offers: Vec::new(),
+        };
         let (revoked, _) = broadcast::channel(16);
         Self {
             file,
@@ -122,7 +120,9 @@ impl Auth {
 
     pub(crate) fn devices(&self) -> Vec<DeviceInfo> {
         let online = self.online();
-        self.lock()
+        let state = self.lock();
+        self.save_if_due(&state);
+        state
             .devices
             .iter()
             .map(|device| device.info(online.contains_key(&device.id)))
@@ -152,7 +152,7 @@ impl Auth {
             let persist = now.saturating_sub(device.last_seen_ms) > 60_000;
             device.last_seen_ms = now;
             if persist {
-                self.save(&state);
+                let _ = self.save(&state);
             }
         }
     }
@@ -162,7 +162,7 @@ impl Auth {
         let now = now_ms();
         let mut state = self.lock();
         state.offers.retain(|offer| offer.expires_ms > now);
-        let token = hex(&random_bytes(32));
+        let token = random::hex::<32>();
         let code = loop {
             let candidate = short_code();
             if !state.offers.iter().any(|offer| offer.code == candidate) {
@@ -216,20 +216,20 @@ impl Auth {
             evicted.push(state.devices.remove(oldest).id);
         }
         let device = Device {
-            id: hex(&random_bytes(16)),
+            id: random::hex::<16>(),
             name: name
                 .map(str::trim)
                 .filter(|name| !name.is_empty())
                 .unwrap_or(&offer.name)
                 .to_owned(),
             // 安全修复：设备令牌重新随机生成，二维码/链接里的配对令牌用过即作废，不再成为长期凭据。
-            token: hex(&random_bytes(32)),
+            token: random::hex::<32>(),
             created_ms: now,
             last_seen_ms: now,
         };
         let pair = (device.id.clone(), device.token.clone());
         state.devices.push(device);
-        self.save(&state);
+        let _ = self.save(&state);
         // 被挤掉的旧设备要立即断开连接，而不是悄悄失效。
         for id in evicted {
             let _ = self.revoked.send(id);
@@ -249,20 +249,23 @@ impl Auth {
         // Persist `last_seen_ms` at most once a minute per device.
         if now.saturating_sub(state.devices[index].last_seen_ms) > 60_000 {
             state.devices[index].last_seen_ms = now;
-            self.save(&state);
+            let _ = self.save(&state);
         }
+        self.save_if_due(&state);
         Some(id)
     }
 
-    /// Drops a device and tells every connection of it to close.
-    pub(crate) fn revoke(&self, id: &str) {
+    /// Drops a device and tells every connection of it to close. An error means it is still in the file.
+    pub(crate) fn revoke(&self, id: &str) -> std::io::Result<()> {
         let mut state = self.lock();
         let before = state.devices.len();
         state.devices.retain(|device| device.id != id);
-        if state.devices.len() != before {
-            self.save(&state);
-            let _ = self.revoked.send(id.to_owned());
+        if state.devices.len() == before {
+            return Ok(());
         }
+        // 先断开连接再写文件：写入失败时设备也必须立刻失效。
+        let _ = self.revoked.send(id.to_owned());
+        self.save(&state)
     }
 
     pub(crate) fn revoked_rx(&self) -> broadcast::Receiver<String> {
@@ -282,19 +285,11 @@ impl Auth {
 
     /// True while `ip` is under the failed-attempt limit (checked before verifying credentials).
     pub(crate) fn allow(&self, ip: IpAddr) -> bool {
-        let now = now_ms();
         let mut rates = self.rates();
-        let window = rates.entry(ip).or_insert(Window {
-            start_ms: now,
-            failures: 0,
-        });
-        if now.saturating_sub(window.start_ms) >= RATE_WINDOW_MS {
-            *window = Window {
-                start_ms: now,
-                failures: 0,
-            };
-        }
-        window.failures < RATE_LIMIT
+        // 只保留窗口内的记录：中继给每个连接一个随机地址，表会无限增长。
+        let now = now_ms();
+        rates.retain(|_, window| now.saturating_sub(window.start_ms) < RATE_WINDOW_MS);
+        rates.get(&ip).map_or(true, |w| w.failures < RATE_LIMIT)
     }
 
     /// Records a failed attempt; returns false once the IP is over the limit (→ 429).
@@ -315,24 +310,16 @@ impl Auth {
         window.failures <= RATE_LIMIT
     }
 
-    fn save(&self, state: &State) {
-        let stored = StoredFile {
+    // 安全修复：以前写入失败被悄悄忽略，已注销的设备在重启后又能连接。现在返回错误，并稍后重试。
+    fn save(&self, state: &State) -> std::io::Result<()> {
+        self.file.save(&StoredFile {
             devices: state.devices.clone(),
-        };
-        let Ok(json) = serde_json::to_vec_pretty(&stored) else {
-            return;
-        };
-        if let Some(parent) = self.file.parent() {
-            if !parent.as_os_str().is_empty() && std::fs::create_dir_all(parent).is_err() {
-                return;
-            }
-        }
-        let tmp = self.file.with_extension("json.tmp");
-        if std::fs::write(&tmp, &json).is_err() {
-            return;
-        }
-        if std::fs::rename(&tmp, &self.file).is_err() {
-            let _ = std::fs::remove_file(&tmp);
+        })
+    }
+
+    fn save_if_due(&self, state: &State) {
+        if self.file.due() {
+            let _ = self.save(state);
         }
     }
 }
@@ -350,39 +337,9 @@ pub(crate) fn now_ms() -> u64 {
         })
 }
 
-/// `n` random bytes from the OS RNG, with a time-seeded fallback when the OS RNG fails.
-fn random_bytes(n: usize) -> Vec<u8> {
-    let mut buf = vec![0_u8; n];
-    if getrandom::fill(&mut buf).is_ok() {
-        return buf;
-    }
-    let seed = now_ms()
-        .rotate_left(17)
-        .wrapping_add(u64::from(std::process::id()))
-        | 1;
-    let mut state = seed;
-    for byte in &mut buf {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
-        *byte = u8::try_from((state >> 24) & 0xFF).unwrap_or(0);
-    }
-    buf
-}
-
-fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        out.push(char::from(DIGITS[usize::from(byte >> 4)]));
-        out.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
-    }
-    out
-}
-
 /// 8 chars of [`CODE_ALPHABET`] (uniform: the alphabet is a power of two).
 fn short_code() -> String {
-    random_bytes(8)
+    random::bytes::<8>()
         .into_iter()
         .map(|byte| char::from(CODE_ALPHABET[usize::from(byte & 31)]))
         .collect()

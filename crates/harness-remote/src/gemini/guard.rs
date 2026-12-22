@@ -9,7 +9,9 @@
 
 use std::path::Path;
 
+mod builders;
 mod git;
+mod names;
 mod paths;
 mod programs;
 mod tables;
@@ -17,6 +19,8 @@ mod words;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod trick_tests;
 
 /// Verdict for one `run_command`, weakest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,21 +63,22 @@ pub(crate) fn classify(root: &Path, command: &str) -> Verdict {
 /// Verdict on a text that is not a command but could make an agent open a secret (a prompt for `start_agent`).
 pub(crate) fn names_login(text: &str) -> bool {
     text.split_whitespace()
-        .any(|word| matches!(paths::word(word), Verdict::Blocked(_)))
+        .any(|word| matches!(names::word(word), Verdict::Blocked(_)))
 }
 
 fn judge(root: &Path, command: &str, windows: bool) -> Verdict {
     let parsed = words::parse(command, windows);
     let mut place = paths::Place::new(root, windows, parsed.grouped);
     let mut worst = Verdict::Run;
-    let mut before: Option<String> = None;
+    // 管道里更早的命令列出过文件：`gci -r | sort | gc` 会读出每一个。
+    let mut listed = false;
     for mut segment in parsed.segments {
+        listed &= segment.joined;
         worst = worst.max(programs::strip(&mut segment));
         let program = programs::name(&segment);
-        let from = before.as_deref().filter(|_| segment.piped);
-        worst = worst.max(programs::judge(&program, &segment, from));
+        worst = worst.max(programs::judge(&program, &segment, listed, windows));
         worst = worst.max(place.check(&program, &segment));
-        before = Some(program);
+        listed |= programs::lists_files(&program);
     }
     worst.max(parsed.unclear.map_or(Verdict::Run, Verdict::Confirm))
 }

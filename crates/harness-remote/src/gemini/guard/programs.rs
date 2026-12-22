@@ -2,15 +2,18 @@
 //! ones: anything else waits for the user.
 
 use super::paths::{BUILD_VARIABLES, CHANGE_DIR};
-use super::tables::{has, ACTS, BUILDS, MACHINE_WIDE, MODULES, PLAIN, READERS, SCRIPT_TOOLS};
+use super::tables::{has, ACTS, MACHINE_WIDE, MODULES, PLAIN, READERS, SCRIPT_TOOLS};
 use super::words::Segment;
 use super::Verdict;
 
-const RUN: Verdict = Verdict::Run;
-const INLINE: Verdict = Verdict::Confirm("runs code from the command line");
-const UNKNOWN: Verdict = Verdict::Confirm("runs a program Harness does not know");
-const INSTALLS: Verdict = Verdict::Confirm("installs software");
-const PUBLISHES: Verdict = Verdict::Confirm("publishes or deploys");
+pub(super) const RUN: Verdict = Verdict::Run;
+pub(super) const INLINE: Verdict = Verdict::Confirm("runs code from the command line");
+pub(super) const UNKNOWN: Verdict = Verdict::Confirm("runs a program Harness does not know");
+pub(super) const INSTALLS: Verdict = Verdict::Confirm("installs software");
+pub(super) const PUBLISHES: Verdict = Verdict::Confirm("publishes or deploys");
+/// Also said of a wildcard that names every file.
+pub(super) const EVERY: Verdict =
+    Verdict::Confirm("reads every file, secret ones too (the search tool skips those)");
 const WIPES: Verdict = Verdict::Dangerous("deleting the home folder or a whole disk is never run");
 
 /// Shell words in front of a command.
@@ -20,7 +23,7 @@ const KEYWORDS: &[&str] = &[
 ];
 
 /// Options of harmless programs that start another one.
-const RUN_ANOTHER: &[&str] = &["--compress-program", "--eval", "--pager", "-wrapper"];
+const RUN_ANOTHER: &[&str] = &["--compress-program", "--eval", "--pager"];
 
 /// Program name as it is looked up: no folder, no Windows extension, lower case.
 pub(super) fn name(segment: &Segment) -> String {
@@ -74,8 +77,28 @@ pub(super) fn starts(args: &[&str], prefixes: &[&str]) -> bool {
         .any(|a| prefixes.iter().any(|p| a.starts_with(p)))
 }
 
-/// The verdict on one command; `before` is the program that pipes into it.
-pub(super) fn judge(program: &str, segment: &Segment, before: Option<&str>) -> Verdict {
+/// One of the long options `names`, also shortened: git, GNU programs and npm take `--upload-pa` for
+/// `--upload-pack`.
+pub(super) fn long(args: &[&str], names: &[&str]) -> bool {
+    args.iter().any(|a| {
+        let given = a.split('=').next().unwrap_or_default();
+        given.len() > 3
+            && names
+                .iter()
+                .any(|n| given.starts_with(n) || n.starts_with(given))
+    })
+}
+
+/// Programs whose output is a list of files; PowerShell opens each one when it is piped into a reader.
+pub(super) fn lists_files(program: &str) -> bool {
+    has(
+        "get-childitem gci ls dir find fd get-item gi resolve-path rvpa",
+        program,
+    )
+}
+
+/// The verdict on one command. `listed`: a command before it in the same statement lists files.
+pub(super) fn judge(program: &str, segment: &Segment, listed: bool, windows: bool) -> Verdict {
     let Some(first) = segment.words.first() else {
         return RUN;
     };
@@ -91,18 +114,28 @@ pub(super) fn judge(program: &str, segment: &Segment, before: Option<&str>) -> V
     if let Some((_, why)) = ACTS.iter().find(|(names, _)| has(names, program)) {
         return Verdict::Confirm(why);
     }
-    if starts(&args, RUN_ANOTHER) || program == "cmake" && any(&args, &["-E"]) {
+    let another = long(&args, RUN_ANOTHER) || starts(&args, &["-wrapper"]);
+    if another || program == "cmake" && any(&args, &["-E"]) {
         return Verdict::Confirm("runs another program");
     }
     if has(READERS, program) {
-        return reader(program, segment, &args, before);
+        return reader(program, segment, &args, listed, windows);
+    }
+    if let Some(verdict) = super::builders::judge(program, &args, sub) {
+        return verdict;
     }
     match program {
         "git" => super::git::judge(&args),
-        "cargo" => cargo(&args, sub),
-        "npm" | "pnpm" | "yarn" | "bun" => packages(program, &args, sub),
-        "npx" | "bunx" if has(SCRIPT_TOOLS, sub) => RUN,
-        "npx" | "bunx" => Verdict::Confirm("downloads and runs a package"),
+        // `gps | % Kill` 会对每个对象调用方法。
+        "foreach-object" | "%" => {
+            let names = args.iter().filter(|a| !a.starts_with('-'));
+            let plain = |a: &&&str| a.bytes().all(|b| b.is_ascii_digit()) || is_property(a);
+            if names.clone().count() == names.filter(plain).count() {
+                RUN
+            } else {
+                Verdict::Confirm("calls a method on every object")
+            }
+        }
         "rm" | "del" | "erase" | "rd" | "rmdir" | "remove-item" | "ri" => {
             remove(program, &args, segment.group)
         }
@@ -124,23 +157,17 @@ pub(super) fn judge(program: &str, segment: &Segment, before: Option<&str>) -> V
                 RUN
             }
         }
-        "go" if ["install", "get"].contains(&sub) || args.iter().any(|a| a.contains('@')) => {
-            INSTALLS
-        }
-        "go" | "dotnet" if has(MODULES, sub) => RUN,
         _ if interpreter(program) => script(program, &args, sub),
-        _ if has(BUILDS, program) => build(&args),
         _ if has(PLAIN, program) || has(SCRIPT_TOOLS, program) => RUN,
-        _ if first.starts_with("$_.") => property(first),
+        _ if first.strip_prefix("$_.").is_some_and(is_property) => RUN,
         // 项目里的脚本和 `node x.js` 一样可以运行；项目外的由路径检查拦下。
         _ if first.contains('/') && !first.contains('$') => RUN,
         _ => UNKNOWN,
     }
 }
 
-/// `$_.Name` in a script block; methods such as `Delete` are not on the list.
-fn property(word: &str) -> Verdict {
-    let name = word.trim_start_matches("$_.").to_lowercase();
+/// `Name` of `$_.Name` in a script block; methods such as `Delete` are not on the list.
+fn is_property(name: &str) -> bool {
     let known = [
         "basename",
         "count",
@@ -156,30 +183,20 @@ fn property(word: &str) -> Verdict {
         "path",
         "psiscontainer",
     ];
-    if known.contains(&name.as_str()) {
-        RUN
-    } else {
-        UNKNOWN
-    }
+    known.contains(&name.to_lowercase().as_str())
 }
 
-fn reader(program: &str, segment: &Segment, args: &[&str], before: Option<&str>) -> Verdict {
-    const EVERY: Verdict =
-        Verdict::Confirm("reads every file, secret ones too (the search tool skips those)");
+fn reader(program: &str, segment: &Segment, args: &[&str], listed: bool, windows: bool) -> Verdict {
     let search = matches!(
         program,
         "grep" | "egrep" | "fgrep" | "rg" | "findstr" | "select-string" | "sls"
     );
-    let listed = before.is_some_and(|b| {
-        matches!(
-            b,
-            "get-childitem" | "gci" | "ls" | "dir" | "find" | "fd" | "get-item" | "gi"
-        )
-    });
+    // Get-Content 把管道里的每一行当成文件路径。
+    let paths_in = matches!(program, "gc" | "get-content" | "type") || windows && program == "cat";
     let names_file = args.iter().any(|a| !a.starts_with('-')) || !segment.files.is_empty();
     if segment.group
-        || !names_file && !segment.piped
-        || listed && (search || !names_file)
+        || !names_file && (!segment.piped || paths_in)
+        || segment.piped && listed && (search || !names_file)
         || args.iter().any(|a| a.contains("$_"))
     {
         return EVERY;
@@ -202,14 +219,25 @@ fn reader(program: &str, segment: &Segment, args: &[&str], before: Option<&str>)
             RUN
         };
     }
-    let recursive = args.iter().any(|a| {
-        let a = a.to_lowercase();
-        a.starts_with("--recurs") || a.starts_with("--dereference-rec") || a == "/s"
-    });
-    if search && (recursive || program.ends_with("grep") && short(args, "rR")) {
+    let recursive = match program {
+        "findstr" => args.iter().any(|a| {
+            // `/sin` 是 `/s /i /n`；`/f:` 从文件里读文件名。
+            let flags = a.split(':').next().unwrap_or_default().to_lowercase();
+            flags.starts_with(['/', '-']) && flags.contains(['s', 'f'])
+        }),
+        _ => {
+            short(args, "rRd")
+                || long(
+                    args,
+                    &["--recursive", "--dereference-recursive", "--directories"],
+                )
+        }
+    };
+    if recursive && (program == "findstr" || program.ends_with("grep")) {
         return EVERY;
     }
-    if program == "jq" && args.iter().any(|a| a.contains("env")) {
+    let env = |a: &&str| a.to_lowercase().contains("env");
+    if matches!(program, "jq" | "yq") && args.iter().any(env) {
         return Verdict::Confirm("reads environment variables");
     }
     RUN
@@ -274,54 +302,6 @@ fn sed_only_edits(args: &[&str]) -> bool {
     prints || substitutes
 }
 
-fn cargo(args: &[&str], sub: &str) -> Verdict {
-    if starts(args, &["--config", "-Z"]) {
-        return Verdict::Confirm("changes how cargo runs programs");
-    }
-    match sub {
-        "publish" | "yank" | "owner" | "login" => PUBLISHES,
-        "install" | "add" => INSTALLS,
-        "" => RUN,
-        _ if has(MODULES, sub) => RUN,
-        _ => UNKNOWN,
-    }
-}
-
-fn packages(program: &str, args: &[&str], sub: &str) -> Verdict {
-    let names = args.iter().skip_while(|a| **a != sub).skip(1);
-    let names = names.filter(|a| !a.starts_with('-')).count();
-    match sub {
-        "" | "test" | "t" | "start" | "ci" | "ls" | "list" | "outdated" | "why" | "audit"
-        | "view" => RUN,
-        "install" | "i" if names == 0 && !any(args, &["-g", "--global"]) => RUN,
-        "install" | "i" | "add" | "global" | "update" | "upgrade" | "up" => INSTALLS,
-        "run" | "run-script" => build(args),
-        "build" | "lint" | "check" | "typecheck" | "format" | "dev" if program != "npm" => RUN,
-        "exec" | "dlx" | "x" | "create" | "init" => {
-            Verdict::Confirm("downloads and runs a package")
-        }
-        _ if program == "bun" && sub.contains('.') => RUN,
-        _ => UNKNOWN,
-    }
-}
-
-/// Build tools and named scripts run what the project says, except when the target publishes.
-fn build(args: &[&str]) -> Verdict {
-    let publishes = args.iter().filter(|a| !a.starts_with('-')).any(|a| {
-        let a = a.to_lowercase();
-        let first = a.split([':', '-', '_']).next().unwrap_or_default();
-        ["publish", "deploy", "upload", "install", "uninstall"].contains(&first)
-            || a.rsplit(':')
-                .next()
-                .is_some_and(|l| l.starts_with("publish") || l.starts_with("deploy"))
-    });
-    if publishes {
-        PUBLISHES
-    } else {
-        RUN
-    }
-}
-
 fn interpreter(program: &str) -> bool {
     let stem = program.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
     matches!(
@@ -378,6 +358,7 @@ fn script(program: &str, args: &[&str], sub: &str) -> Verdict {
         }
     }
     match rest.first() {
+        Some(file) if file.contains("://") || file.starts_with("data:") => INLINE,
         Some(file) if !file.starts_with('-') && (file.contains('.') || file.contains('/')) => RUN,
         None if any(args, &["--test"]) => RUN,
         _ => INLINE,

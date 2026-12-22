@@ -15,6 +15,8 @@ pub(super) struct Segment {
     pub piped: bool,
     /// Followed by `(`: what the group prints is an argument.
     pub group: bool,
+    /// Part of the same statement as the command before it (a pipe, a group or a script block).
+    pub joined: bool,
 }
 
 #[derive(Debug, Default)]
@@ -35,6 +37,8 @@ struct Parser {
     current: Segment,
     word: Option<String>,
     to_file: bool,
+    /// Open `(` and `{`.
+    depth: usize,
 }
 
 impl Parser {
@@ -62,6 +66,7 @@ impl Parser {
             &mut self.current,
             Segment {
                 piped: pipe,
+                joined: pipe || self.depth > 0,
                 ..Segment::default()
             },
         );
@@ -161,7 +166,13 @@ pub(super) fn parse(command: &str, windows: bool) -> Parsed {
             '(' | ')' | '{' | '}' => {
                 p.out.grouped = true;
                 p.current.group = c == '(';
+                p.depth = if matches!(c, '(' | '{') {
+                    p.depth + 1
+                } else {
+                    p.depth.saturating_sub(1)
+                };
                 p.end(false);
+                p.current.joined = true;
             }
             c if c.is_whitespace() => p.end_word(),
             c if c.is_control() => p.unclear(ESCAPES),

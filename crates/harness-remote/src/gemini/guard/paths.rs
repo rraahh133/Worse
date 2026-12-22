@@ -2,20 +2,12 @@
 
 use std::path::Path;
 
+use super::names::{parts, secret, short_name};
+use super::programs::EVERY;
+use super::tables::{has, READERS};
 use super::words::{Segment, LITERAL_DOLLAR};
 use super::Verdict;
 
-/// Names a wildcard is tried against: `cat .e*` reads what `cat .env` reads.
-const SECRET_SAMPLES: &[&str] = &[
-    ".env",
-    ".env.local",
-    ".npmrc",
-    "auth.json",
-    "credentials.json",
-    "id_rsa",
-    "server.key",
-    "server.pem",
-];
 /// Programs whose first plain argument is a pattern or a script, not a path.
 const PATTERN_FIRST: &[&str] = &[
     "grep",
@@ -56,66 +48,26 @@ pub(super) const CHANGE_DIR: &[&str] = &[
     "set-location",
     "sl",
 ];
+/// PowerShell drives and providers that are not the file system, or reach it past the check of the path:
+/// `Set-Content function:Get-Date …` replaces a command, `FileSystem::C:/x` is a file outside the project.
+const DRIVES: &[&str] = &[
+    "alias:",
+    "cert:",
+    "env:",
+    "function:",
+    "hkcu:",
+    "hklm:",
+    "registry:",
+    "temp:",
+    "variable:",
+    "wsman:",
+    "certificate::",
+    "environment::",
+    "filesystem::",
+];
+/// Compilers, whose `-Isrc/x` holds a path right after one letter.
+const COMPILERS: &str = "gcc g++ cl clang rustc javac";
 const DEVICES: &[&str] = &["/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr"];
-
-/// Parts of a word that can be a path: the word itself, then what is left between characters paths rarely have,
-/// also after a `:` (`HEAD:.env`).
-fn parts(word: &str) -> Vec<&str> {
-    let mut out = vec![word];
-    let keep = |c: char| c.is_alphanumeric() || "._~/-+@:$*?".contains(c);
-    for part in word.split(|c| !keep(c)).filter(|p| !p.is_empty()) {
-        out.push(part);
-        match part.split_once(':') {
-            Some((head, rest)) if head.len() > 1 && !rest.starts_with("//") => out.push(rest),
-            _ => {}
-        }
-    }
-    out
-}
-
-/// `*` and `?` match as in a shell.
-fn glob(pattern: &[u8], text: &[u8]) -> bool {
-    match (pattern.first(), text.first()) {
-        (None, None) => true,
-        (Some(b'*'), _) => {
-            glob(&pattern[1..], text) || (!text.is_empty() && glob(pattern, &text[1..]))
-        }
-        (Some(b'?'), Some(_)) => glob(&pattern[1..], &text[1..]),
-        (Some(a), Some(b)) if a == b => glob(&pattern[1..], &text[1..]),
-        _ => false,
-    }
-}
-
-fn secret(part: &str) -> Verdict {
-    let part = part.to_lowercase();
-    let name = part.rsplit('/').next().unwrap_or_default();
-    if part.split('/').any(|dir| dir == ".harness") {
-        return Verdict::Blocked("Harness's own data is off limits");
-    }
-    if harness_config::secrets::is_login(Path::new(&part)) {
-        return Verdict::Blocked("logins, tokens and SSH keys are off limits");
-    }
-    // 单独的 "credentials" 多半是搜索词，不是文件。
-    if name.contains('.') && harness_config::secrets::is_secret(Path::new(name)) {
-        return Verdict::Confirm("names a file that usually holds secrets");
-    }
-    let wild = name.contains(['*', '?']) && name.bytes().any(|b| !matches!(b, b'*' | b'?'));
-    if wild
-        && SECRET_SAMPLES
-            .iter()
-            .any(|s| glob(name.as_bytes(), s.as_bytes()))
-    {
-        return Verdict::Confirm("uses a wildcard that can match secret files");
-    }
-    Verdict::Run
-}
-
-/// The strictest verdict on what `text` names.
-pub(super) fn word(text: &str) -> Verdict {
-    parts(text)
-        .into_iter()
-        .fold(Verdict::Run, |worst, part| worst.max(secret(part)))
-}
 
 /// A `$variable` in `word` that can hide a path or a key.
 fn variable(word: &str) -> Verdict {
@@ -142,12 +94,22 @@ fn variable(word: &str) -> Verdict {
         }
     }
     let lower = word.to_lowercase();
-    let drive = ["env:", "variable:", "hklm:", "hkcu:", "cert:", "registry:"]
-        .iter()
-        .any(|d| lower.starts_with(d))
-        || lower.contains("::") && lower.contains("environment");
-    if drive {
-        return Verdict::Confirm("reads environment variables or the registry");
+    let drive = parts(&lower).into_iter().any(|part| {
+        DRIVES.iter().any(|d| {
+            part.strip_prefix(d).is_some_and(|rest| {
+                let text = rest.starts_with(char::is_whitespace);
+                !text && (part == lower || !rest.is_empty())
+            })
+        })
+    });
+    // `filesystem::c:/x`：驱动器后面还有路径，所以也要看整个词。
+    if drive
+        || lower.contains("filesystem::")
+        || lower.contains("::") && lower.contains("environment")
+    {
+        return Verdict::Confirm(
+            "uses a PowerShell drive: variables, functions, registry or files elsewhere",
+        );
     }
     Verdict::Run
 }
@@ -263,6 +225,15 @@ impl<'a> Place<'a> {
         self.resolve(path).is_none()
     }
 
+    /// `cp -rt/etc`: a path right after several short options.
+    fn clustered(&self, program: &str, word: &str) -> bool {
+        let Some(flags) = word.strip_prefix('-').filter(|_| !self.windows) else {
+            return false;
+        };
+        let letters = flags.bytes().take_while(u8::is_ascii_alphabetic).count();
+        !has(COMPILERS, program) && (1..=letters).any(|at| self.resolve(&flags[at..]).is_none())
+    }
+
     /// `path` without the project folder in front, so the folder's own name does not count.
     fn below<'w>(&self, word: &'w str) -> &'w str {
         let same = word
@@ -293,9 +264,14 @@ impl<'a> Place<'a> {
     /// The verdict on every path `segment` names.
     pub(super) fn check(&mut self, program: &str, segment: &Segment) -> Verdict {
         let skip = pattern_index(program, &segment.words);
-        // 提交说明里可以提到任何文件名。
+        let all: Vec<&str> = segment.words.iter().map(String::as_str).collect();
+        // 提交说明里可以提到任何文件名；别的子命令的 `-m` 后面不是说明（`git show -m HEAD:.env`）。
+        let messages = program == "git"
+            && super::git::command(all.get(1..).unwrap_or_default())
+                .first()
+                .is_some_and(|sub| has("commit merge tag stash notes", sub));
         let message = |at: usize| {
-            program == "git"
+            messages
                 && (segment.words[at].starts_with("--message=")
                     || at > 0
                         && matches!(segment.words[at - 1].as_str(), "-m" | "-am" | "--message"))
@@ -310,6 +286,13 @@ impl<'a> Place<'a> {
             let word = word.replace(LITERAL_DOLLAR, "$");
             for part in parts(self.below(&word)) {
                 worst = worst.max(secret(part));
+                let last = part.rsplit('/').next().unwrap_or_default();
+                if has(READERS, program) && !last.is_empty() && last.bytes().all(|b| b == b'*') {
+                    worst = worst.max(EVERY);
+                }
+                if self.windows && program != "git" && short_name(part) {
+                    worst = worst.max(Verdict::Confirm("uses the short name of a file"));
+                }
                 if part.split('/').any(|dir| dir.eq_ignore_ascii_case(".git")) {
                     worst = worst.max(Verdict::Confirm("touches Git's own files"));
                 }
@@ -318,6 +301,7 @@ impl<'a> Place<'a> {
             if parts(whole)
                 .into_iter()
                 .any(|part| (part != "/" || whole == "/") && self.outside(part))
+                || self.clustered(program, whole)
             {
                 worst = worst.max(Verdict::Confirm("works outside the project folder"));
             }

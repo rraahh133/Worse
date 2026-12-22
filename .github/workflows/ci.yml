@@ -32,9 +32,12 @@ jobs:
       - name: File size
         run: node scripts/size-check.mjs
 
-  rust:
+  # 修复：原来的单个 rust job 里，编译 harness-ui 的调试代码时内存耗尽（LLVM out of memory）或卡住一个多小时。
+  # 拆成三个并行 job：只有 app 需要 harness-ui，单独跑并加大 pagefile；其余的更快出结果。
+  lint:
     needs: size
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +47,8 @@ jobs:
           rustup component add rustfmt clippy
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
 
       - name: Format
         run: cargo fmt --all -- --check
@@ -51,10 +56,59 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      # No doc tests exist; `--lib --bins --tests` skips the doctest pass (harness-ui alone took ~45s).
-      # The release workflow builds the exe, so no extra build step here.
+  # No doc tests exist; `--lib --bins --tests` skips the doctest pass (harness-ui alone took ~45s).
+  # The release workflow builds the exe, so no extra build step here.
+  test-crates:
+    needs: size
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: rustup update stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
       - name: Test
         run: >-
           cargo test --workspace --lib --bins --tests
+          --exclude harness-slint --exclude harness-ui
           --exclude harness-app --exclude harness-host --exclude harness-host-control
           --exclude harness-host-protocol --exclude harness-sidecar --exclude harness-protocol
+
+  test-app:
+    needs: size
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pinned to a commit (v1.5): third-party code.
+      - name: Larger pagefile
+        uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc
+        with:
+          minimum-size: 16GB
+          maximum-size: 40GB
+          disk-root: "C:"
+
+      - name: Toolchain
+        run: rustup update stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Test
+        env:
+          CARGO_BUILD_JOBS: "2"
+        run: cargo test -p harness-slint --lib --bins --tests
+
+      - name: Memory report
+        if: always()
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_PageFileUsage | Format-List Name, AllocatedBaseSize, PeakUsage
+          Get-PSDrive C, D -ErrorAction SilentlyContinue | Format-Table Name, Used, Free

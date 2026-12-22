@@ -101,7 +101,7 @@ export component MenuLayer inherits Rectangle {
         archive-session(id) => { root.archive-session(id); }
     }
     if root.header-menu-open: HeaderMenu {
-        x: (root.show-sidebar ? root.sidebar-w + Theme.frame-gap * 2 : 40px) + 8px;
+        x: (root.show-sidebar ? root.sidebar-w + Theme.frame-gap : 40px) + 8px;
         y: Theme.topbar-height + Theme.frame-gap;
         width: 280px;
         height: self.preferred-height;

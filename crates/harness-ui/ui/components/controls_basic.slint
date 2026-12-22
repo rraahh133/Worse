@@ -72,6 +72,7 @@ export component Glass inherits Rectangle {
     in property <length> radius: Theme.radius-xl;
     in property <bool> shadow: true;
     in property <bool> highlight: true;
+    in property <bool> rim: true;
     // "glass" | "solid" (opaque, no frost) | "clear" (no fill, rim or shadow). Settings › Appearance › Layout.
     in property <string> finish: "glass";
     // "pane" = same fill and frost as a grid widget frame (Theme.panel / glass-strong).
@@ -82,7 +83,7 @@ export component Glass inherits Rectangle {
     property <color> base: root.level == "strong" ? Theme.glass-strong : root.level == "deep" ? Theme.glass-deep : root.level == "card" ? Theme.card : Theme.glass;
     background: root.finish == "clear" ? transparent : root.finish == "pane" ? (Look.pane-style == "solid" ? Theme.glass-strong : Look.pane-style == "clear" ? transparent : Theme.panel) : root.finish == "solid" ? (root.tinted ? Theme.glass-strong.mix(root.tint, 0.82) : Theme.glass-strong) : root.base;
     border-radius: root.radius;
-    border-width: root.finish == "clear" ? 0px : 1px;
+    border-width: root.finish == "clear" || !root.rim ? 0px : 1px;
     border-color: root.level == "card" ? Theme.card-border : root.finish == "solid" ? Theme.border : Theme.glass-rim;
     drop-shadow-blur: root.shadow && root.finish != "clear" ? Theme.glass-shadow-blur : 0px;
     drop-shadow-offset-y: root.shadow && root.finish != "clear" ? Theme.glass-shadow-y : 0px;

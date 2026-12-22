@@ -31,12 +31,22 @@ export component SidebarCard inherits VerticalLayout {
     callback open-menu(string, length, length);
     callback open-group-menu(string, length, length);
     Glass {
-        radius: Look.card-radius;
+        // Docked (not a grid widget): part of the window, so no corners, rim, glow or shadow; only a divider.
+        radius: root.in-grid ? Look.card-radius : 0px;
         finish: root.in-grid ? "pane" : Look.sidebar-style;
-        shadow: !root.in-grid;
+        shadow: false;
+        rim: root.in-grid;
+        highlight: root.in-grid;
         tint: Look.sidebar-tint;
         tinted: Look.sidebar-tinted;
         clip: true;
+        if !root.in-grid: Rectangle {
+            x: Look.sidebar-right ? 0px : parent.width - self.width;
+            width: 1px;
+            height: parent.height;
+            background: Theme.border;
+            accessible-role: none;
+        }
         VerticalLayout {
             padding-top: root.top-pad;
     // Top row: icons only (new, search, back / forward … settings, Control computer, hide).

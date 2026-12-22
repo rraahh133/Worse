@@ -176,7 +176,7 @@ export component AppWindow inherits Window {
     // 0px = automatic width per tab; set when the user drags the SidePaneResizer handle.
     in-out property <length> side-pane-w: 0px;
     in-out property <bool> side-pane-wide: false;
-    property <length> main-area-w: root.win-w - (root.show-sidebar ? root.sidebar-w + Theme.frame-gap : 0px) - Theme.frame-gap * 2;
+    property <length> main-area-w: root.win-w - (root.show-sidebar ? root.sidebar-w : 0px) - Theme.frame-gap * 2;
     property <length> side-pane-max-w: max(360px, root.main-area-w - 280px);
     property <length> side-pane-actual-w: root.side-pane-wide ? max(Theme.side-pane-width, root.main-area-w * 0.7) : root.side-pane-w > 0px ? clamp(root.side-pane-w, 320px, root.side-pane-max-w) : root.side-tab == "diff" ? max(Theme.side-pane-width, root.main-area-w * 0.5) : root.side-tab == "work" ? max(460px, root.main-area-w * 0.48) : root.side-tab == "live" ? max(Theme.side-pane-width, root.main-area-w * 0.4) : Theme.side-pane-width;
 
@@ -438,20 +438,20 @@ export component AppWindow inherits Window {
             height: parent.height;
         }
         // Liquid-glass redesign: sidebar, chat and side pane float as rounded glass cards over the backdrop.
-        // Placed by hand (not a layout) so the sidebar can sit on either side (Look.sidebar-right).
+        // Placed by hand so the sidebar can sit on either side; outside the grid it is docked to the window edge.
         Rectangle {
             visible: !GraphUi.view-wide;
             // In the grid the sidebar card is the sessions widget, over its frame's body.
             if root.show-sidebar || (root.grid && GridUi.sessions.shown): VerticalLayout {
-                x: root.grid ? desk.absolute-position.x + GridUi.x(GridUi.sessions) : Look.sidebar-right ? parent.width - Theme.frame-gap - root.sidebar-w : Theme.frame-gap;
+                x: root.grid ? desk.absolute-position.x + GridUi.x(GridUi.sessions) : Look.sidebar-right ? parent.width - root.sidebar-w : 0px;
                 // 修复：网格里 Sessions 的框不填充，卡片只从标题条下面开始，标题条（拖动把手）那一条是空的缝；
                 // 现在卡片盖住整个框，内容按标题条高度下移。
-                y: root.grid ? desk.absolute-position.y + GridUi.y(GridUi.sessions) : Theme.frame-gap;
+                y: root.grid ? desk.absolute-position.y + GridUi.y(GridUi.sessions) : 0px;
                 width: root.grid ? GridUi.w(GridUi.sessions) : root.sidebar-w;
-                height: root.grid ? GridUi.h(GridUi.sessions) : parent.height - Theme.frame-gap * 2;
+                height: root.grid ? GridUi.h(GridUi.sessions) : parent.height;
                 SidebarCard {
                     in-grid: root.grid;
-                    top-pad: root.grid ? GridUi.header : 0px;
+                    top-pad: root.grid ? GridUi.header : Theme.frame-gap;
                     native-frame: root.native-frame;
                     window-width: root.width;
                     win-maximized: root.win-maximized;
@@ -471,7 +471,7 @@ export component AppWindow inherits Window {
                 }
             }
             VerticalLayout {
-            x: root.show-sidebar && !Look.sidebar-right ? Theme.frame-gap * 2 + root.sidebar-w : Theme.frame-gap;
+            x: root.show-sidebar && !Look.sidebar-right ? root.sidebar-w + Theme.frame-gap : Theme.frame-gap;
             y: Theme.frame-gap;
             width: root.main-area-w;
             height: parent.height - Theme.frame-gap * 2;
@@ -618,7 +618,7 @@ export component AppWindow inherits Window {
 
         // Sidebar resize handle (ZCode: drag the sidebar edge; 200–420px). Width is UI-local.
         if root.show-sidebar: SidebarResizer {
-            x: Look.sidebar-right ? parent.width - Theme.frame-gap - root.sidebar-w - Theme.frame-gap / 2 - 3px : Theme.frame-gap + root.sidebar-w + Theme.frame-gap / 2 - 3px;
+            x: (Look.sidebar-right ? parent.width - root.sidebar-w : root.sidebar-w) - 3px;
             y: Theme.topbar-height;
             height: parent.height - Theme.topbar-height * 2;
             sidebar-w <=> root.sidebar-w;
@@ -626,7 +626,7 @@ export component AppWindow inherits Window {
         }
         // Right side-pane resize handle: sits in the gap so dragging never hits the chat scrollbar.
         if root.files-open && !root.narrow && !root.grid: SidePaneResizer {
-            x: parent.width - Theme.frame-gap - root.side-pane-actual-w - Theme.frame-gap / 2 - 5px - (root.show-sidebar && Look.sidebar-right ? root.sidebar-w + Theme.frame-gap : 0px);
+            x: parent.width - Theme.frame-gap - root.side-pane-actual-w - Theme.frame-gap / 2 - 5px - (root.show-sidebar && Look.sidebar-right ? root.sidebar-w : 0px);
             y: Theme.topbar-height;
             height: parent.height - Theme.topbar-height - Theme.frame-gap;
             pane-w <=> root.side-pane-w;

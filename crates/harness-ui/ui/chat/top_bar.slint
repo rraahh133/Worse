@@ -1,16 +1,13 @@
 import { Theme } from "../theme/tokens.slint";
 import { Icon, IconButton, Icons, MenuItem, MenuShell } from "../components/controls.slint";
 import { AsciiArt, GlyphAnim } from "../components/ascii.slint";
-import { BoardUi } from "../board/board.slint";
-import { OrchLiveUi } from "../orchestra/live.slint";
-import { GraphUi } from "../settings/globals.slint";
 import { ChatUi } from "./globals.slint";
 import { TitleDrag } from "./title_drag.slint";
 import { Look } from "../theme/look.slint";
 import { Frost } from "../theme/backdrop.slint";
 import { SnapGrid } from "../layout/snap_grid.slint";
 import { GridMenu } from "../layout/grid_menu.slint";
-import { OrchButton, PrdButton, WindowControls, PanelsMenu } from "./top_bar_parts.slint";
+import { WindowControls, PanelsMenu } from "./top_bar_parts.slint";
 
 export component TopBar inherits Rectangle {
     in property <bool> narrow;
@@ -28,7 +25,6 @@ export component TopBar inherits Rectangle {
     in-out property <bool> files-open;
     in-out property <string> side-tab;
     callback window-action(string);
-    callback open-memory-graph();
     height: Theme.topbar-height;
     // Settings › Appearance › Layout › Top bar: "clear" floats on the backdrop (wallpaper or, with Clear, the
     // desktop); "glass" is a frosted card; "solid" an opaque one.
@@ -187,67 +183,6 @@ export component TopBar inherits Rectangle {
                     root.window-action(a);
                 }
             }
-        }
-        // Board: ghost text button (dropped on phone-size windows, where the title needs the room).
-        if !root.narrow: Rectangle {
-            y: (parent.height - self.height) / 2;
-            height: 28px;
-            width: board-t.preferred-width + 20px;
-            border-radius: Theme.radius-md;
-            background: bdta.has-hover ? Theme.hover : transparent;
-            accessible-role: button;
-            accessible-label: @tr("Board");
-            accessible-action-default => {
-                BoardUi.action("open", "");
-            }
-            board-t := Text {
-                text: @tr("Board");
-                font-size: Theme.ui-caption;
-                color: bdta.has-hover ? Theme.foreground : Theme.muted;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
-            }
-            bdta := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    BoardUi.action("open", "");
-                }
-            }
-        }
-        if !root.narrow: Rectangle {
-            y: (parent.height - self.height) / 2;
-            height: 28px;
-            width: memory-t.preferred-width + 20px;
-            border-radius: Theme.radius-md;
-            background: GraphUi.view-wide ? Theme.raised : (mmta.has-hover ? Theme.hover : transparent);
-            accessible-role: button;
-            accessible-label: @tr("Memory");
-            accessible-action-default => {
-                root.open-memory-graph();
-            }
-            memory-t := Text {
-                text: @tr("Memory");
-                font-size: Theme.ui-caption;
-                color: mmta.has-hover || GraphUi.view-wide ? Theme.foreground : Theme.muted;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
-            }
-            mmta := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    root.open-memory-graph();
-                }
-            }
-        }
-        PrdButton {
-            y: (parent.height - self.height) / 2;
-        }
-        // Orchestra · N (design 01: accent pill with a dot; N = running subagents + tasks). Opens Settings > Orchestra.
-        OrchButton {
-            y: (parent.height - self.height) / 2;
-            narrow: root.narrow;
         }
         // Snap layouts: how sessions, chat, Live and panel share the window.
         if !root.narrow: layout-btn := IconButton {

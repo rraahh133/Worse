@@ -2,6 +2,7 @@ import { Theme } from "../theme/tokens.slint";
 import { SessionRow } from "../models.slint";
 import { SettingsUi } from "../settings/globals.slint";
 import { Sidebar } from "./sidebar.slint";
+import { SidebarNav } from "./sidebar_nav.slint";
 
 export component NarrowDrawer inherits Rectangle {
     in property <[SessionRow]> sessions;
@@ -35,44 +36,53 @@ export component NarrowDrawer inherits Rectangle {
         drop-shadow-offset-y: Theme.shadow-lg-y;
         drop-shadow-color: Theme.shadow-lg-color;
         clip: true;
-        Sidebar {
-            show-new: true;
-            sessions: root.sessions;
-            initial: root.workspace-initial;
-            workspace: root.workspace-name;
-            new-session => {
-                root.close();
-                root.new-session();
+        VerticalLayout {
+            padding-top: 6px;
+            SidebarNav {
+                picked => {
+                    root.close();
+                }
             }
-            new-worktree-session => {
-                root.close();
-                root.new-worktree-session();
-            }
-            open-session(id) => {
-                root.close();
-                root.open-session(id);
-            }
-            archive-session(id) => {
-                root.archive-session(id);
-            }
-            menu(id, x, y) => {
-                root.open-menu(id, x, y);
-            }
-            new-menu(x, y) => {
-                root.close();
-                root.open-new-menu(x, y);
-            }
-            group-menu(id, x, y) => {
-                root.open-group-menu(id, x, y);
-            }
-            open-page(id) => {
-                root.close();
-                root.show-settings();
-                SettingsUi.open-page(id);
-            }
-            open-settings => {
-                root.close();
-                root.show-settings();
+            Sidebar {
+                vertical-stretch: 1;
+                show-new: true;
+                sessions: root.sessions;
+                initial: root.workspace-initial;
+                workspace: root.workspace-name;
+                new-session => {
+                    root.close();
+                    root.new-session();
+                }
+                new-worktree-session => {
+                    root.close();
+                    root.new-worktree-session();
+                }
+                open-session(id) => {
+                    root.close();
+                    root.open-session(id);
+                }
+                archive-session(id) => {
+                    root.archive-session(id);
+                }
+                menu(id, x, y) => {
+                    root.open-menu(id, x, y);
+                }
+                new-menu(x, y) => {
+                    root.close();
+                    root.open-new-menu(x, y);
+                }
+                group-menu(id, x, y) => {
+                    root.open-group-menu(id, x, y);
+                }
+                open-page(id) => {
+                    root.close();
+                    root.show-settings();
+                    SettingsUi.open-page(id);
+                }
+                open-settings => {
+                    root.close();
+                    root.show-settings();
+                }
             }
         }
     }

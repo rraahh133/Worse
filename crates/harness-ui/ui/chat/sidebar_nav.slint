@@ -129,8 +129,11 @@ export component SidebarNav inherits VerticalLayout {
     padding-right: 12px;
     padding-top: 6px;
     spacing: 1px;
+    // A row was used (the drawer closes itself).
+    callback picked();
     // Only one full-window view at a time.
     function close-views() {
+        root.picked();
         BoardUi.open = false;
         OrchLiveUi.open = false;
         PrdUi.open = false;

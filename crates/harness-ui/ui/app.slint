@@ -270,20 +270,6 @@ export component AppWindow inherits Window {
     // User bubble max width (80% of the chat column), written from the panel's changed-width callback.
     property <length> bubble-max: 600px;
 
-    function open-memory-graph() {
-        if GraphUi.view-wide {
-            GraphUi.view-wide = false;
-            return;
-        }
-        BoardUi.open = false;
-        OrchLiveUi.open = false;
-        PrdUi.open = false;
-        if !GraphUi.has-graph {
-            GraphUi.refresh();
-        }
-        GraphUi.view-wide = true;
-    }
-
     function do-send() {
         if root.draft != "" || ChatUi.chips.length > 0 {
             root.send-draft(root.draft);
@@ -492,7 +478,6 @@ export component AppWindow inherits Window {
                 files-open <=> root.files-open;
                 side-tab <=> root.side-tab;
                 window-action(a) => { root.window-action(a); }
-                open-memory-graph => { root.open-memory-graph(); }
             }
             // Everything below the top bar, placed by hand: classic columns (chat, side pane) or the widget
             // grid, whose cards, headers and grips come from GridFrames/GridOverlay.

@@ -3576,7 +3576,7 @@ dependencies = [
 
 [[package]]
 name = "harness-slint"
-version = "0.1.25"
+version = "0.1.26"
 dependencies = [
  "alacritty_terminal",
  "chrono",

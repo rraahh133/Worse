@@ -107,9 +107,6 @@ impl Default for SetupSettings {
     }
 }
 
-/// Relay of the official builds; forks deploy their own (`relay/`) and change `remote.relayUrl`.
-pub const DEFAULT_RELAY_URL: &str = "https://worse.digidaw.site";
-
 /// Phone access (phase-12-remote-phone.md §3): local HTTP/WS server plus the `cftunnel` supervisor.
 /// Loopback only; a tunnel is started from Settings, never at launch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,7 +141,8 @@ impl Default for RemoteSettings {
             tunnel_bin: "cftunnel".into(),
             subdomain: String::new(),
             tunnel_domain: String::new(),
-            relay_url: DEFAULT_RELAY_URL.into(),
+            // 官方构建的中继地址在 harness-config/assets/product.toml；fork 部署自己的 relay/ 后改那里。
+            relay_url: harness_config::product().relay_url.clone(),
             device_name: String::new(),
             gemini_web: false,
             gemini_project: String::new(),

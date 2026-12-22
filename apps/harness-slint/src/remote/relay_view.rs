@@ -42,6 +42,7 @@ pub(super) fn paint(ui: &RemoteUi<'_>, settings: Option<&harness_settings::Setti
         RelayStatus::Error { message } => message.clone(),
     }));
     ui.set_device_name_default(SharedString::from(relay::device_name("")));
+    ui.set_relay_default(SharedString::from(&harness_config::product().relay_url));
     let (server, link, qr_link, code) = {
         let state = snapshot();
         (

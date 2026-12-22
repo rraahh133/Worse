@@ -1,0 +1,20 @@
+# Values of the official build that a fork, or a change at one of these services, has to touch. Nothing here is secret.
+
+# Relay phones and web AI apps meet this computer on. The deployed route is in `relay/wrangler.toml` (a test compares them).
+relay_url = "https://worse.digidaw.site"
+
+# GitHub repository the in-app updater reads releases from.
+release_repo = "rraahh133/Worse"
+
+# Runs `computer_task` goals unless the user picked another agent in the Orchestra.
+executor_agent = "claude-code"
+executor_model = "haiku"
+
+# Public OAuth client id of Claude Code (the same in every install); renews an idle login for the usage check.
+claude_oauth_client_id = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
+
+# Identity Cloud Code expects from the agy CLI. The version is only used when the installed agy does not tell its own.
+agy_cli_version = "1.5.9"
+agy_cli_build = "1021519450"
+# Model id prefix of the agy tier that has its own quota.
+agy_separate_quota = "gemini-4-argon"

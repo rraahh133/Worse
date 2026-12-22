@@ -134,7 +134,7 @@ fn encode(text: &str) -> String {
 }
 
 /// The installed agy executable: on `PATH`, else the default per-user install folder.
-fn agy_exe() -> Option<PathBuf> {
+pub(super) fn agy_exe() -> Option<PathBuf> {
     let name = if cfg!(windows) { "agy.exe" } else { "agy" };
     let on_path = std::env::var_os("PATH")
         .into_iter()

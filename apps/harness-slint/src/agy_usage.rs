@@ -15,11 +15,9 @@ use crate::plan_usage::{parse_rfc3339, resets_in, Fetched};
 const PROD: &str = "https://cloudcode-pa.googleapis.com/v1internal";
 /// agy itself talks to the daily host; its quota summary is the one that moves with real use.
 const DAILY: &str = "https://daily-cloudcode-pa.googleapis.com/v1internal";
-/// The agy CLI identity. Cloud Code only lists the Gemini 4 Argon tiers for the CLI flavour.
-const CLI_VERSION: &str = "1.5.9";
-const CLI_BUILD: &str = "1021519450";
 
 mod bars;
+mod identity;
 mod refresh;
 use bars::{group, summary_bars};
 
@@ -60,7 +58,9 @@ fn os_arch() -> (&'static str, &'static str) {
 fn user_agent() -> String {
     let (os, arch) = os_arch();
     format!(
-        "antigravity/cli/{CLI_VERSION} (aidev_client; os_type={os}; arch={arch}; cl={CLI_BUILD}; auth_method=consumer)"
+        "antigravity/cli/{} (aidev_client; os_type={os}; arch={arch}; cl={}; auth_method=consumer)",
+        identity::version(),
+        harness_config::product().agy_cli_build
     )
 }
 
@@ -145,7 +145,7 @@ async fn post(
         .bearer_auth(token)
         .header("user-agent", user_agent())
         .header("x-client-name", "antigravity")
-        .header("x-client-version", CLI_VERSION)
+        .header("x-client-version", identity::version())
         .json(body)
         .timeout(Duration::from_secs(30))
         .send()
@@ -183,6 +183,10 @@ pub(crate) fn unavailable_rows(slots: &[AgySlot], error: &str) -> Vec<Fetched> {
 /// One row per Harness agy account that is signed in (its own profile's login file).
 pub(crate) async fn fetch(client: &reqwest::Client, slots: &[AgySlot]) -> Vec<Fetched> {
     let mut out = Vec::new();
+    if slots.is_empty() {
+        return out;
+    }
+    identity::prepare().await;
     for slot in slots.iter().filter(|s| read_login(&s.id).is_some()) {
         let id = format!("{AGY_ID}:{}", slot.id);
         let label = format!("Antigravity · {}", slot.name);

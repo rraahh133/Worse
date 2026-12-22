@@ -16,6 +16,7 @@ harness-api-agent = { path = "../harness-api-agent" }
 # Memory and session-notes tools: the same code as the `harness-memory` MCP server agents get.
 harness-agent-hub = { path = "../harness-agent-hub" }
 harness-config = { path = "../harness-config" }
+harness-fs = { path = "../harness-fs" }
 hyper = { version = "1", features = ["server", "client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"

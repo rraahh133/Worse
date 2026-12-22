@@ -57,6 +57,8 @@ export global RemoteUi {
     // 8-char pair code of the current QR offer (typed on the phone when the link was opened without the QR).
     in property <string> relay-code;
     in property <string> device-name-default;
+    // Relay of this build (harness-config product.toml).
+    in property <string> relay-default;
     in-out property <bool> advanced-open;
     callback set-enabled(bool);
     callback start-tunnel();

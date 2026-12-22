@@ -5,9 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
-const LATEST_URL: &str = "https://api.github.com/repos/rraahh133/Worse/releases/latest";
-const LATEST_PAGE: &str = "https://github.com/rraahh133/Worse/releases/latest";
-const DOWNLOAD_BASE: &str = "https://github.com/rraahh133/Worse/releases/download";
+mod checksum;
+
 const NO_UPDATE_ENV: &str = "HARNESS_NO_UPDATE";
 const FIRST_CHECK: Duration = Duration::from_secs(20);
 const CHECK_EVERY: Duration = Duration::from_secs(3 * 60 * 60);
@@ -20,6 +19,12 @@ pub(crate) const VERSION: &str = match option_env!("HARNESS_VERSION") {
     Some(version) => version,
     None => env!("CARGO_PKG_VERSION"),
 };
+
+/// `https://github.com/<owner>/<repo>/releases` of this build.
+fn releases() -> String {
+    let repo = &harness_config::product().release_repo;
+    format!("https://github.com/{repo}/releases")
+}
 
 struct Package {
     asset: &'static str,
@@ -187,7 +192,7 @@ async fn setup_for(
         return Ok(path);
     }
     let missing = || format!("release {tag} has no Windows installer yet");
-    let bytes = fetch(client, url.ok_or_else(missing)?)
+    let bytes = checksum::fetch(client, url.ok_or_else(missing)?)
         .await?
         .ok_or_else(missing)?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -207,12 +212,15 @@ async fn latest(client: &reqwest::Client, asset: &str) -> Result<(String, Option
     // 先从公开 release 页面的跳转拿版本号，下载地址按固定命名拼出；跳转失败才查 API。
     Ok(match latest_tag().await {
         Ok(tag) => {
-            let url = format!("{DOWNLOAD_BASE}/{tag}/{asset}");
+            let url = format!("{}/download/{tag}/{asset}", releases());
             (tag, Some(url))
         }
         Err(page) => {
+            let repo = &harness_config::product().release_repo;
             let release: serde_json::Value = client
-                .get(LATEST_URL)
+                .get(format!(
+                    "https://api.github.com/repos/{repo}/releases/latest"
+                ))
                 .header("Accept", "application/vnd.github+json")
                 .send()
                 .await
@@ -259,7 +267,7 @@ async fn check(package: &Package, target: &Path) -> Result<bool, String> {
     let Some(url) = url else {
         return Ok(false);
     };
-    let Some(bytes) = fetch(&client, &url).await? else {
+    let Some(bytes) = checksum::fetch(&client, &url).await? else {
         return Ok(false);
     };
     let target = target.to_path_buf();
@@ -281,7 +289,7 @@ async fn latest_tag() -> Result<String, String> {
         .build()
         .map_err(|e| format!("http client: {e}"))?;
     let response = client
-        .get(LATEST_PAGE)
+        .get(format!("{}/latest", releases()))
         .send()
         .await
         .map_err(|e| format!("latest release page: {e}"))?;

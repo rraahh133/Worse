@@ -51,7 +51,7 @@ pub(super) fn group(models: &Value) -> [Option<(f32, Option<i64>)>; 4] {
         if model["displayName"].as_str().is_none() || id.contains("image") {
             continue;
         }
-        let slot = if id.starts_with("gemini-4-argon") {
+        let slot = if id.starts_with(harness_config::product().agy_separate_quota.as_str()) {
             3
         } else if id.starts_with("gemini") {
             0

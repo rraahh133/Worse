@@ -82,6 +82,11 @@ jobs:
           $out = Join-Path (Resolve-Path dist).Path "Worse-Harness-windows-x64-setup.exe"
           & $nsis /V2 "/DVERSION=$version" "/DSRC=$src" "/DOUTFILE=$out" packaging/windows/installer.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The in-app updater installs a file only when it matches <file>.sha256.
+          foreach ($name in "Worse-Harness-windows-x64.zip", "Worse-Harness-windows-x64-setup.exe") {
+            $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
+            Set-Content -NoNewline -Path "dist/$name.sha256" -Value "$hash  $name`n"
+          }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -94,7 +99,11 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$env:TAG" dist/Worse-Harness-windows-x64.zip dist/Worse-Harness-windows-x64-setup.exe --clobber --repo "$env:GITHUB_REPOSITORY"
+        # Checksums first: a file is never there without one.
+        run: |
+          gh release upload "$env:TAG" (Get-ChildItem dist/*.sha256).FullName --clobber --repo "$env:GITHUB_REPOSITORY"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release upload "$env:TAG" dist/Worse-Harness-windows-x64.zip dist/Worse-Harness-windows-x64-setup.exe --clobber --repo "$env:GITHUB_REPOSITORY"
 
   linux:
     needs: release
@@ -172,6 +181,7 @@ jobs:
           SH
           chmod +x "$dir/install.sh"
           tar -C dist -czf dist/Worse-Harness-linux-x64.tar.gz Worse-Harness-linux-x64
+          (cd dist && sha256sum Worse-Harness-linux-x64.tar.gz > Worse-Harness-linux-x64.tar.gz.sha256)
 
       - uses: actions/upload-artifact@v4
         with:
@@ -181,7 +191,9 @@ jobs:
       - name: Attach to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" dist/Worse-Harness-linux-x64.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          gh release upload "$TAG" dist/Worse-Harness-linux-x64.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" dist/Worse-Harness-linux-x64.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
 
   # 修复：两个架构在同一个 job 里串行编译，arm64 就要 ~100 分钟，x86_64 超过 150 分钟上限被取消。
   # 现在两个架构并行各跑一个 job，并像 Linux 一样关闭 harness-ui 优化、codegen-units=16 来缩短编译。
@@ -292,6 +304,7 @@ jobs:
           done
           # The zip keeps the Harness.app layout the in-app updater expects.
           (cd dist && ditto -c -k --keepParent Harness.app Worse-Harness-macos-universal.zip)
+          (cd dist && for f in Worse-Harness-macos-universal.*; do shasum -a 256 "$f" > "$f.sha256"; done)
 
       - uses: actions/upload-artifact@v4
         with:
@@ -303,4 +316,6 @@ jobs:
       - name: Attach to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" dist/Worse-Harness-macos-universal.dmg dist/Worse-Harness-macos-universal.zip --clobber --repo "$GITHUB_REPOSITORY"
+        run: |
+          gh release upload "$TAG" dist/Worse-Harness-macos-universal.*.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" dist/Worse-Harness-macos-universal.dmg dist/Worse-Harness-macos-universal.zip --clobber --repo "$GITHUB_REPOSITORY"

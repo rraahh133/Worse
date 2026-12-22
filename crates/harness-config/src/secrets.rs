@@ -3,16 +3,15 @@
 
 use std::path::{Component, Path};
 
-/// Logins of agent CLIs and generic credential files.
-const CREDENTIAL_FILES: &[&str] = &[
+/// Logins of agent CLIs.
+const AGENT_LOGINS: &[&str] = &[
     ".credentials.json",
-    "credentials.json",
     "auth.json",
     "oauth_creds.json",
     "google_accounts.json",
 ];
-/// Harness's own tokens and keys, and the token files of common tools.
-const TOKEN_FILES: &[&str] = &[
+/// Harness's own tokens and keys, and logins to servers.
+const LOGIN_FILES: &[&str] = &[
     "providers.json",
     "remote.json",
     "relay.json",
@@ -20,14 +19,12 @@ const TOKEN_FILES: &[&str] = &[
     "agy_accounts.json",
     "gemini-web.json",
     "decision.json",
-    "credentials",
-    ".npmrc",
+    ".git-credentials",
     ".netrc",
     "_netrc",
-    ".pypirc",
-    ".git-credentials",
-    ".pgpass",
 ];
+/// Token files a project can have too.
+const TOKEN_FILES: &[&str] = &["credentials", ".npmrc", ".pypirc", ".pgpass"];
 /// Folders of keys and cloud logins.
 const DIRS: &[&str] = &[".ssh", ".aws", ".gnupg", ".azure", ".kube", ".docker"];
 const KEY_EXTENSIONS: &[&str] = &["pem", "key", "p12", "pfx", "keystore", "jks", "kdbx", "ppk"];
@@ -53,7 +50,8 @@ fn extension(name: &str) -> &str {
 #[must_use]
 pub fn is_credential(path: &Path) -> bool {
     let name = lower(path);
-    CREDENTIAL_FILES.contains(&name.as_str())
+    AGENT_LOGINS.contains(&name.as_str())
+        || name == "credentials.json"
         || matches!(extension(&name), "key" | "pem")
         || name == ".env"
         || name.starts_with(".env.")
@@ -68,8 +66,18 @@ pub fn is_secret(path: &Path) -> bool {
         return false;
     }
     is_credential(path)
+        || is_login(path)
         || TOKEN_FILES.contains(&name.as_str())
         || KEY_EXTENSIONS.contains(&extension(&name))
+}
+
+/// The part of [`is_secret`] that no project needs: logins of the agents, of Harness and of the user's servers and
+/// clouds. A project's own `.env` or `*.pem` is not in it.
+#[must_use]
+pub fn is_login(path: &Path) -> bool {
+    let name = lower(path);
+    AGENT_LOGINS.contains(&name.as_str())
+        || LOGIN_FILES.contains(&name.as_str())
         || (SSH_KEYS.iter().any(|key| name.starts_with(key)) && extension(&name) != "pub")
         || in_dir(path, DIRS)
 }
@@ -122,6 +130,22 @@ mod tests {
             ".github/workflows/ci.yml",
         ] {
             assert!(!is_secret(Path::new(path)), "{path}");
+        }
+    }
+
+    #[test]
+    fn logins_are_the_part_no_project_needs() {
+        for path in [".ssh/config", "x/auth.json", "relay.json", "id_rsa"] {
+            assert!(
+                is_login(Path::new(path)) && is_secret(Path::new(path)),
+                "{path}"
+            );
+        }
+        for path in [".env", "server.pem", ".npmrc", "credentials.json"] {
+            assert!(
+                !is_login(Path::new(path)) && is_secret(Path::new(path)),
+                "{path}"
+            );
         }
     }
 

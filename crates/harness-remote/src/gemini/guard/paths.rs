@@ -5,24 +5,6 @@ use std::path::Path;
 use super::words::{Segment, LITERAL_DOLLAR};
 use super::Verdict;
 
-/// Files with the tokens and logins of Harness and the agent CLIs: never read, also not in Machine mode.
-const LOGIN_FILES: &[&str] = &[
-    "providers.json",
-    "remote.json",
-    "relay.json",
-    "accounts.json",
-    "agy_accounts.json",
-    "gemini-web.json",
-    ".credentials.json",
-    "auth.json",
-    "oauth_creds.json",
-    "google_accounts.json",
-    ".git-credentials",
-    ".netrc",
-    "_netrc",
-];
-/// Folders with keys and cloud logins.
-const LOGIN_DIRS: &[&str] = &[".ssh", ".aws", ".gnupg", ".azure", ".kube", ".docker"];
 /// Names a wildcard is tried against: `cat .e*` reads what `cat .env` reads.
 const SECRET_SAMPLES: &[&str] = &[
     ".env",
@@ -110,13 +92,8 @@ fn secret(part: &str) -> Verdict {
     if part.split('/').any(|dir| dir == ".harness") {
         return Verdict::Blocked("Harness's own data is off limits");
     }
-    if LOGIN_FILES.contains(&name) {
-        return Verdict::Blocked("the logins and tokens of Harness and its agents are off limits");
-    }
-    if part.split('/').any(|dir| LOGIN_DIRS.contains(&dir))
-        || (name.starts_with("id_") && harness_config::secrets::is_secret(Path::new(name)))
-    {
-        return Verdict::Blocked("SSH keys and cloud logins are off limits");
+    if harness_config::secrets::is_login(Path::new(&part)) {
+        return Verdict::Blocked("logins, tokens and SSH keys are off limits");
     }
     // 单独的 "credentials" 多半是搜索词，不是文件。
     if name.contains('.') && harness_config::secrets::is_secret(Path::new(name)) {

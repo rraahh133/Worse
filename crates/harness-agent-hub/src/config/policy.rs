@@ -132,10 +132,13 @@ impl DelegationPolicy {
                 model.trim().to_owned(),
             ),
             _ if !value.is_empty() => (harness_core_api::AgentId::new(value), String::new()),
-            _ => (
-                harness_core_api::AgentId::new("claude-code"),
-                "haiku".to_owned(),
-            ),
+            _ => {
+                let product = harness_config::product();
+                (
+                    harness_core_api::AgentId::new(&product.executor_agent),
+                    product.executor_model.clone(),
+                )
+            }
         }
     }
 

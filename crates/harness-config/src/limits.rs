@@ -11,6 +11,8 @@ pub struct Limits {
     pub schedule_min_interval_secs: u32,
     pub max_subagents: usize,
     pub max_nested_subagents: usize,
+    /// Files phones sent (`remote-uploads/`); above it the oldest days are removed.
+    pub remote_uploads_max_bytes: u64,
 }
 
 impl Default for Limits {
@@ -27,6 +29,7 @@ impl Limits {
         schedule_min_interval_secs: 300,
         max_subagents: 4,
         max_nested_subagents: 4,
+        remote_uploads_max_bytes: 2 * 1024 * 1024 * 1024,
     };
 
     #[must_use]

@@ -61,6 +61,9 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "rus
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # Side Pane panels (agent A, round 8.2): workspace services + terminal emulation.
 harness-workspace = { path = "../../crates/harness-workspace" }
+harness-config = { path = "../../crates/harness-config" }
+harness-fs = { path = "../../crates/harness-fs" }
+sha2 = "0.10"
 # Phase 9.2: "Reveal workspace in file manager" (desktop SystemPathRevealer).
 harness-platform = { path = "../../crates/harness-platform" }
 # Performance recorder (spec performance-recorder.md): Perfetto trace from `crates/harness-perf`.

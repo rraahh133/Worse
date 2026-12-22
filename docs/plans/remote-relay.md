@@ -11,8 +11,18 @@ phone (browser / APK) ──wss──►  worse.digidaw.site  ◄──wss──
                                  (forwards ciphertext only)
 ```
 
-The relay never sees plaintext: phone and desktop encrypt end to end with a secret that only travels in the
+The relay forwards ciphertext only: phone and desktop encrypt end to end with a secret that only travels in the
 URL fragment (`#k=…`), which browsers never send to a server.
+
+What the relay still has to be trusted with:
+
+- **The web client.** The relay serves the JavaScript that reads `#k=…` and does the encryption. Whoever controls
+  the relay (its Cloudflare account, its deploys) can serve a client that leaks the secret, and with it control the
+  desktop. The phone checks nothing here.
+- **Web AI apps (ChatGPT, Gemini).** They speak plain HTTPS to `/<id>/g/…`; the relay sees their OAuth tokens and
+  everything the tools return, because those apps cannot do the end-to-end encryption.
+
+Whoever cannot accept that deploys their own relay (`relay/`) and sets **Relay URL**.
 
 ## 1. Identity
 
@@ -30,7 +40,7 @@ URL fragment (`#k=…`), which browsers never send to a server.
 | --- | --- | --- |
 | `GET /` | anyone | landing page |
 | `GET /<id>` | phone | the web client (static assets) |
-| `GET /<id>/host?pub=&ts=&sig=` (WebSocket) | desktop | `sig` = Ed25519 over `worse-relay/1 host <id> <ts>`; `ts` unix seconds within ±300 s; `id` must match `pub`. A new host replaces the old one. |
+| `GET /<id>/host?pub=&ts=&sig=` (WebSocket) | desktop | `sig` = Ed25519 over `worse-relay/1 host <id> <ts>`; `ts` unix seconds within ±300 s; `id` must match `pub`. A new host replaces the old one, which gets `{"t":"replaced"}` and does not reconnect until the user presses **Retry now** (two copies of one data folder would replace each other forever). |
 | `GET /<id>/client` (WebSocket) | phone | anyone may connect; everything is E2E encrypted, the host drops what it cannot decrypt |
 | `GET /healthz` | anyone | `{"ok":true}` |
 

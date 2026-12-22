@@ -14,6 +14,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -241,6 +242,8 @@ class MainActivity : AppCompatActivity() {
     private fun repair() {
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
+        // 安全修复：设备令牌和链接密钥在 localStorage 里，只清 cookie 时它们还留在手机上。
+        WebStorage.getInstance().deleteAllData()
         runCatching { WebView(this).clearCache(true) }
         PairStore.clear(this)
         startPairing()

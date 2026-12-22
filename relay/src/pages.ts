@@ -22,7 +22,8 @@ export function landing(): string {
   <h1>Worse Harness Remote Control</h1>
   <p>Continue your work from your phone. In Harness on your computer, open
      <b>Settings › Remote</b>, turn on <b>Enable Remote Control</b> and scan the QR code.</p>
-  <p>Messages are end-to-end encrypted between your phone and your computer; this relay only forwards them.</p>
+  <p>Messages between your phone and your computer are end-to-end encrypted; this relay only forwards them.
+     Web AI apps (ChatGPT, Gemini) cannot do that: this relay can read what they send and receive.</p>
   <p><a href="https://github.com/rraahh133/Worse">github.com/rraahh133/Worse</a></p>
 </main>
 </body>

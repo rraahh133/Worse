@@ -110,12 +110,15 @@ fn parse_config(options: &Value) -> Vec<ConfigOption> {
                 name: str_of(o, "name").unwrap_or_default(),
                 description: str_of(o, "description"),
                 category: str_of(o, "category"),
-                current: str_of(o, "currentValue"),
+                current: str_of(o, "currentValue").or_else(|| str_of(o, "current")),
                 values: list(o, "options")
+                    .chain(list(o, "values"))
                     .filter_map(|v| {
                         Some(ConfigValue {
-                            value: str_of(v, "value")?,
-                            name: str_of(v, "name").unwrap_or_default(),
+                            value: str_of(v, "value").or_else(|| str_of(v, "id"))?,
+                            name: str_of(v, "name")
+                                .or_else(|| str_of(v, "label"))
+                                .unwrap_or_default(),
                             description: str_of(v, "description"),
                         })
                     })

@@ -26,9 +26,22 @@ pub(super) async fn hub_config(home: &Path, store: &SettingsStore) -> Result<Hub
         // 修复：Linux 上用户把 Claude CLI 路径填进了适配器路径；CLI 路径单独保存，经环境变量交给 ACP 适配器。
         let cli = prefs.cli_path.unwrap_or_default();
         let cli = cli.trim();
-        if let Some(var) = crate::settings::cli_env(spec.id.as_str()).filter(|_| !cli.is_empty()) {
-            spec.env.retain(|(k, _)| k != var);
-            spec.env.push((var.to_owned(), cli.to_owned()));
+        // 修复：CLI 路径留空时适配器用的是它自带的旧 claude.exe（模型列表缺少新模型，如 Opus 5.6）；
+        // 现在留空就用 PATH 上用户自己更新的 claude。
+        let on_path = || {
+            harness_agent_hub::agents::resolve_program("claude")
+                .map(|p| p.to_string_lossy().into_owned())
+        };
+        if let Some(var) = crate::settings::cli_env(spec.id.as_str()) {
+            let chosen = if cli.is_empty() {
+                on_path()
+            } else {
+                Some(cli.to_owned())
+            };
+            if let Some(chosen) = chosen {
+                spec.env.retain(|(k, _)| k != var);
+                spec.env.push((var.to_owned(), chosen));
+            }
         }
         applied.insert(
             spec.id.as_str().to_owned(),

@@ -237,14 +237,15 @@ export component KitBanner inherits Rectangle {
     in property <string> text;
     in property <string> action;
     callback act();
-    min-height: 46px;
+    // 修复：固定的 min-height 会盖掉布局算出的高度，两行以上的错误文字被裁掉。
+    min-height: max(46px, content.min-height);
     border-radius: SetLook.r-md;
     background: SetLook.danger-bg;
     border-width: 1px;
     border-color: SetLook.danger.with-alpha(0.3);
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
-    HorizontalLayout {
+    content := HorizontalLayout {
         padding-left: 16px;
         padding-right: 16px;
         padding-top: 12px;

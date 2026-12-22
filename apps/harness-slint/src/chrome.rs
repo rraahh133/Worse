@@ -3,6 +3,12 @@ use super::{ui, workarea, ComponentHandle};
 pub(super) fn install_window_chrome(window: &ui::AppWindow) {
     use slint::winit_030::winit::window::ResizeDirection;
     use slint::winit_030::WinitWindowAccessor;
+    // 修复：Slint 只在“最后一个窗口”关闭时退出；电脑操作胶囊用 Win32 隐藏，仍被算作打开，
+    // 关掉主窗口后进程在后台继续运行并占用 7878 端口，新开的 Harness 无法启动远程。主窗口关闭即退出。
+    window.window().on_close_requested(|| {
+        let _ = slint::quit_event_loop();
+        slint::CloseRequestResponse::HideWindow
+    });
     let weak = window.as_weak();
     let last_down = std::cell::Cell::new(None::<std::time::Instant>);
     let saved = std::rc::Rc::new(std::cell::Cell::new(None::<workarea::Rect>));

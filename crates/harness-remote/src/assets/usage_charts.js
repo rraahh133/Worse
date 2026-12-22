@@ -365,7 +365,9 @@ export function renderLimitsTab(api, data, emptyCard, opts) {
     }
 
     const resetCount = typeof item.resetCount === 'number' ? item.resetCount : 0;
-    if (item.id === 'codex' && (resetCount > 0 || item.resetEligible || item.resetMessage)) {
+    // Only show redemption UI when the desktop reports a saved reset that can actually be used.
+    // Provider metadata such as resetEligible/resetMessage can remain stale after the reset is consumed.
+    if (item.id === 'codex' && resetCount > 0) {
       const box = api.el('div', 'us-reset-box' + (item.resetError ? ' is-err' : ''));
       const msg =
         (item.resetMessage && item.resetMessage.trim()) ||
@@ -373,7 +375,7 @@ export function renderLimitsTab(api, data, emptyCard, opts) {
           ? `${resetCount} saved reset${resetCount === 1 ? '' : 's'} clears 5-hour window`
           : 'Saved reset available for 5-hour window');
       box.appendChild(api.el('span', 'us-reset-msg', msg));
-      if (resetCount > 0 || item.resetEligible) {
+      if (resetCount > 0) {
         const btn = api.el('button', 'us-redeem-btn', opts && opts.redeeming ? 'Redeeming…' : 'Redeem');
         btn.type = 'button';
         btn.disabled = Boolean(opts && opts.redeeming);

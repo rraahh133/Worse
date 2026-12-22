@@ -72,7 +72,7 @@ export component SidebarActions inherits VerticalLayout {
     spacing: 1px;
     // New session (sidebar redesign): one full-width 40px inverted-primary button; the chevron for the
     // options menu is a split segment inside it. Hover lifts the shadow, press shrinks, the plus turns.
-    if Look.sidebar-actions == "button": new-btn := Rectangle {
+    if Look.sidebar-actions == "button" || Look.sidebar-actions == "icons": new-btn := Rectangle {
         height: Look.compact ? 34px : 40px;
         border-radius: Theme.radius-md;
         background: nbta.has-hover ? Theme.primary-hover : Theme.primary;

@@ -45,6 +45,7 @@ async fn account_email(account: &Account) -> String {
 
 async fn fetch_usage(client: &reqwest::Client, account: Account) -> Fetched {
     let path = account.dir.join(".credentials.json");
+    claude_refresh::save_pending(&path).await;
     let bytes = match tokio::fs::read(&path).await {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {

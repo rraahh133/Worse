@@ -68,9 +68,15 @@ fn write_temp_and_rename(
     data: &[u8],
     mode: Option<u32>,
 ) -> Result<(), FsError> {
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    // 安全修复：先按目标权限创建再写入，否则内容在 chmod 之前会短暂对其他用户可读。
+    #[cfg(unix)]
+    if let Some(mode) = mode {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(mode & 0o777);
+    }
+    let mut file = options
         .open(temp)
         .map_err(|e| FsError::from_io(&e, "open", temp))?;
     file.write_all(data)

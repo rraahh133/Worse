@@ -32,6 +32,8 @@ component UnboxedRow inherits HorizontalLayout {
         }
         if root.supporting != "": Text {
             text: root.supporting;
+            // 修复：布局按未扣除内边距的宽度估算换行行数；最小高度取实际宽度下的文字高度，底部不再被切掉。
+            min-height: self.preferred-height;
             font-family: OrLook.font;
             font-size: 15px + Theme.fs-delta;
             color: OrLook.on-surface-variant;
@@ -73,7 +75,8 @@ export component OrchestraLimitsRouting inherits VerticalLayout {
         VerticalLayout {
             alignment: center;
             Select {
-                width: 240px;
+                preferred-width: 240px;
+                max-width: 240px;
                 label: @tr("Computer executor");
                 options: OrchestraUi.executor-options;
                 current: root.executor;

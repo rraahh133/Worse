@@ -1,6 +1,7 @@
 // Settings › Inbox (FigCraft settings-inbox-a / -b): filter segments + "Mark all read", the notification card,
 // the GitHub watcher (switch, gh setup rows, repositories), open tickets and recent triggers.
 import { Theme } from "../theme/tokens.slint";
+import { SideScroll } from "../components/side_scroll.slint";
 import { Icons } from "../components/controls.slint";
 import { PageHeader, SettingRow, Switch } from "parts.slint";
 import { SetLook } from "look.slint";
@@ -21,7 +22,7 @@ export component InboxPage inherits VerticalLayout {
         description: @tr("Notifications from subagents, builds and pull requests.");
     }
     // Toolbar: segmented filter left, "Mark all read" right.
-    HorizontalLayout {
+    SideScroll {
         spacing: 12px;
         Rectangle {
             width: segs.preferred-width + 8px;
@@ -84,7 +85,8 @@ export component InboxPage inherits VerticalLayout {
         spacing: 10px;
         KitSection {
             title: @tr("GitHub watcher");
-            count: InboxUi.sources.length == 1 ? @tr("1 repository") : @tr("{0} repositories", InboxUi.sources.length);
+            // 修复：窄窗口放不下数量标签，"Add repository" 被切断；那里省略数量。
+            count: root.stacked ? "" : InboxUi.sources.length == 1 ? @tr("1 repository") : @tr("{0} repositories", InboxUi.sources.length);
             mono-count: true;
             VerticalLayout {
                 alignment: center;
@@ -149,6 +151,8 @@ export component InboxPage inherits VerticalLayout {
                     padding: 16px;
                     Caption {
                         text: @tr("No repository yet. Add one with the local clone Harness should work in.");
+                        // 修复：布局按未扣除内边距的宽度估算换行行数；最小高度取实际宽度下的文字高度，底部不再被切掉。
+                        min-height: self.preferred-height;
                         wrap: word-wrap;
                     }
                 }

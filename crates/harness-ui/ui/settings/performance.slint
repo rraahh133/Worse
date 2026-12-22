@@ -103,6 +103,7 @@ export component PerformancePage inherits VerticalLayout {
                 spacing: 8px;
                 Text {
                     text: PerformanceUi.status;
+                    min-height: self.preferred-height;
                     horizontal-stretch: 1;
                     font-family: SetLook.mono;
                     font-size: SetLook.t-xs;
@@ -154,6 +155,8 @@ export component PerformancePage inherits VerticalLayout {
             }
             Text {
                 text: @tr("Drag the trace file onto ui.perfetto.dev to inspect timelines. Nothing leaves this machine.");
+                // 修复：布局按未扣除内边距的宽度估算换行行数；最小高度取实际宽度下的文字高度，底部不再被切掉。
+                min-height: self.preferred-height;
                 font-family: SetLook.font;
                 font-size: 12px + Theme.fs-delta;
                 color: SetLook.muted;

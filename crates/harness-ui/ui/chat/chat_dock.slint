@@ -51,6 +51,7 @@ export component ChatDock inherits HorizontalLayout {
         spacing: 8px;
         if root.paused: Rectangle {
             vertical-stretch: 0;
+            height: max(Theme.icon-sm, pt.preferred-height) + 16px;
             background: Theme.warning-surface;
             border-radius: Theme.radius-lg;
             accessible-role: AccessibleRole.text;
@@ -78,6 +79,8 @@ export component ChatDock inherits HorizontalLayout {
         // Error banner (replaces the header error text): destructive surface, dismissible.
         if root.error-text != "": Rectangle {
             vertical-stretch: 0;
+            // 修复：文字换行时外层布局仍按一行计算高度，输入框被挤出底部；高度直接取换行后的文字高度。
+            height: max(Theme.control-sm, err-t.preferred-height) + 12px;
             background: Theme.destructive-surface;
             border-radius: Theme.radius-lg;
             accessible-role: AccessibleRole.text;
@@ -91,7 +94,7 @@ export component ChatDock inherits HorizontalLayout {
                     size: Theme.icon-sm;
                     tint: Theme.destructive-surface-foreground;
                 }
-                Text {
+                err-t := Text {
                     text: root.error-text;
                     wrap: word-wrap;
                     font-size: Theme.ui-sm;

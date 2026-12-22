@@ -25,12 +25,18 @@ export component SkillsPage inherits VerticalLayout {
         VerticalLayout {
             horizontal-stretch: 1;
             spacing: 6px;
-            Text {
-                text: @tr("Skills");
-                font-family: SetLook.font;
-                font-size: SetLook.t-title;
-                font-weight: 600;
-                color: AgLook.fg;
+            // 修复：加载动画单独占一列时把 "Add skill" 挤出页面；它现在跟在标题后面。
+            HorizontalLayout {
+                alignment: start;
+                spacing: 10px;
+                Text {
+                    text: @tr("Skills");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-title;
+                    font-weight: 600;
+                    color: AgLook.fg;
+                }
+                if SkillsUi.checking || SkillsUi.loading: VerticalLayout { alignment: center; Spinner { size: 16px; } }
             }
             Text {
                 text: root.catalog
@@ -42,7 +48,6 @@ export component SkillsPage inherits VerticalLayout {
                 wrap: word-wrap;
             }
         }
-        if SkillsUi.checking || SkillsUi.loading: VerticalLayout { alignment: center; Spinner { size: 16px; } }
         VerticalLayout {
             alignment: start;
             SkIconButton {

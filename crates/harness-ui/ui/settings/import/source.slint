@@ -1,6 +1,7 @@
 // Settings › Import › Source card (FigCraft settings-import-a): detected history folders + Scan, scan summary
 // with the amber "already imported" tag, and the source filter segments.
 import { Theme } from "../../theme/tokens.slint";
+import { SideScroll } from "../../components/side_scroll.slint";
 import { StatusLine, Dot, SegmentedControl } from "../parts.slint";
 import { SetLook } from "../look.slint";
 import { AgLook, AgButton } from "../agents/ui_parts.slint";
@@ -95,8 +96,7 @@ export component ImportSourceCard inherits DtCard {
                 }
             }
         }
-        if root.stacked: HorizontalLayout {
-            alignment: start;
+        if root.stacked: SideScroll {
             SegmentedControl {
                 label: @tr("Source");
                 options: [

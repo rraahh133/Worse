@@ -1,4 +1,5 @@
 import { Theme } from "../../theme/tokens.slint";
+import { SideScroll } from "../../components/side_scroll.slint";
 import { ConfigUi, DocUi, ResRow, FormField, SettingsUi, RecallUi, RecallRow, GraphUi } from "../globals.slint";
 import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, SearchField, UnsupportedNotice, StatusLine, SegmentedControl } from "../parts.slint";
 import { Labels } from "../labels.slint";
@@ -7,7 +8,8 @@ import { AgentDot, ConfigCopy } from "./types.slint";
 import { Pill, Btn, Dot, Hairline, DCard, CardHead, Th, Muted, AgentChip, ChipBar } from "./parts.slint";
 
 // Agent chips (left) + scope segmented control (right), designs settings-subagents/-commands/-hooks.
-export component TargetBar inherits HorizontalLayout {
+// 修复：窄窗口里这一行比页面宽，Scope 被挤到屏幕外；放不下时横向滚动。
+export component TargetBar inherits SideScroll {
     in property <string> agent;
     in property <string> scope;
     in property <bool> with-harness: false;

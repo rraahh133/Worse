@@ -244,6 +244,8 @@ export component EmptyBody inherits VerticalLayout {
     }
     Text {
         text: root.hint;
+        // 修复：布局按未扣除内边距的宽度估算换行行数；最小高度取实际宽度下的文字高度，底部不再被切掉。
+        min-height: self.preferred-height;
         font-family: SetLook.font;
         font-size: SetLook.t-xs;
         color: AgLook.muted;

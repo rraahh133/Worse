@@ -19,12 +19,14 @@ export component OrchestraFab inherits OrFab {
 export component OrchestraPage inherits Rectangle {
     in property <bool> stacked;
     background: OrLook.surface;
+    // 修复：外层按不含内边距的宽度估算换行，页面比实际矮，最后几十像素滚不到。
+    height: body.preferred-height;
 
     init => {
         DecisionUi.refresh();
     }
 
-    VerticalLayout {
+    body := VerticalLayout {
         max-width: 880px;
         padding-left: root.stacked ? 20px : 40px;
         padding-right: root.stacked ? 20px : 40px;
@@ -53,6 +55,8 @@ export component OrchestraPage inherits Rectangle {
             spacing: 24px;
             HorizontalLayout {
                 spacing: 16px;
+                // Room for the round Close button of the settings window.
+                padding-right: root.stacked ? 0px : 32px;
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 4px;

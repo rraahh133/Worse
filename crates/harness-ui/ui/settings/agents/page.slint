@@ -16,6 +16,7 @@ export component AgentsPage inherits Rectangle {
     background: AgLook.canvas;
     VerticalLayout {
         if AgentsUi.view == "": AgentsOverview {
+            stacked: root.stacked;
             fallback: root.fallback;
         }
         if AgentsUi.view == "detail": VerticalLayout {

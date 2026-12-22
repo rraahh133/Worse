@@ -118,6 +118,9 @@ export component Sidebar inherits Rectangle {
                 height: parent.height;
                 vertical-scrollbar-policy: always-off;
                 for s in root.sessions: SessionItem {
+                    // 修复：列表高度不是行高的整数倍，最后一行被硬生生切断；现在切到的行变淡，表示下面还有。
+                    property <length> cut: self.y + self.height + lv.content-y - lv.visible-height;
+                    opacity: self.cut <= 0px ? 1 : max(0.25, 1 - self.cut / 8px);
                     s: s;
                     origin-y: root.absolute-position.y;
                     drop-target <=> root.drop-target;

@@ -30,7 +30,8 @@ export component CardHeader inherits HorizontalLayout {
     in property <string> note;
     in property <string> description;
     in property <bool> unboxed: false;
-    min-height: root.unboxed ? 24px : 44px;
+    // 修复：字号调大后 24px 放不下标题加 8px 下边距，标题被切掉一截。
+    min-height: root.unboxed ? max(24px, SetLook.t-xs * 1.4 + 8px) : 44px;
     padding-left: root.unboxed ? 0px : 16px;
     padding-right: root.unboxed ? 0px : 16px;
     padding-top: root.unboxed ? 0px : (root.description != "" ? 12px : 0px);

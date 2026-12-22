@@ -112,6 +112,7 @@ export component SegmentChip inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
     in property <length> pad: 20px;
+    in property <length> font-size: Theme.ui-base;
     callback activate;
     width: ot.preferred-width + root.pad;
     border-radius: Theme.radius-sm;
@@ -130,7 +131,7 @@ export component SegmentChip inherits Rectangle {
     animate transform-scale { duration: Theme.dur-press; easing: ease-out-quint; }
     ot := Text {
         text: root.text;
-        font-size: Theme.ui-base;
+        font-size: root.font-size;
         font-weight: Theme.weight-medium;
         color: root.selected ? Theme.foreground : Theme.foreground-subtlest;
         horizontal-alignment: center;
@@ -152,6 +153,7 @@ export component Segmented inherits Rectangle {
     in property <string> current;
     // Horizontal padding inside each chip (narrow hosts such as the Side Pane use less).
     in property <length> chip-pad: 20px;
+    in property <length> font-size: Theme.ui-base;
     callback select(string);
     height: 31px;
     preferred-width: seg.preferred-width;
@@ -165,6 +167,7 @@ export component Segmented inherits Rectangle {
         spacing: 2px;
         for o in root.options: SegmentChip {
             pad: root.chip-pad;
+            font-size: root.font-size;
             text: o.label;
             selected: o.id == root.current;
             activate => {

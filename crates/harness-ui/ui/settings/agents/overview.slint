@@ -239,10 +239,11 @@ component ActionCardRow inherits Rectangle {
 
 export component AgentsOverview inherits VerticalLayout {
     in property <[FallbackRow]> fallback;
+    in property <bool> stacked;
     padding-top: 32px;
     padding-bottom: 36px;
-    padding-left: 44px;
-    padding-right: 44px;
+    padding-left: root.stacked ? 20px : 44px;
+    padding-right: root.stacked ? 20px : 44px;
     spacing: 24px;
     // Page header
     HorizontalLayout {

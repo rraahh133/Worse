@@ -1,0 +1,20 @@
+// A row of chips, segments or buttons that scrolls sideways when it does not fit, instead of pushing the page
+// wider. With room to spare it is a plain row: a stretching child still fills it.
+export component SideScroll inherits Flickable {
+    in property <length> spacing: 8px;
+    min-width: 0px;
+    preferred-width: row.preferred-width;
+    min-height: row.min-height;
+    preferred-height: row.preferred-height;
+    max-height: row.preferred-height;
+    vertical-stretch: 0;
+    interactive: row.min-width > self.width;
+    content-width: max(self.width, row.min-width);
+    content-height: self.height;
+    row := HorizontalLayout {
+        width: max(root.width, self.min-width);
+        height: root.height;
+        spacing: root.spacing;
+        @children
+    }
+}

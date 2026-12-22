@@ -1,4 +1,5 @@
 import { Theme } from "../../theme/tokens.slint";
+import { SideScroll } from "../../components/side_scroll.slint";
 import { DocUi, RecallUi, GraphUi } from "../globals.slint";
 import { PageHeader } from "../parts.slint";
 import { Icons } from "../../components/controls.slint";
@@ -37,7 +38,7 @@ export component DocPage inherits VerticalLayout {
             DocUi.select-scope(id);
         }
     }
-    if DocUi.kind == "memory": HorizontalLayout {
+    if DocUi.kind == "memory": SideScroll {
         spacing: 10px;
         ChipBar {
             AgentChip {

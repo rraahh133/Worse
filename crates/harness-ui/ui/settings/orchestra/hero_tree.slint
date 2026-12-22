@@ -136,7 +136,6 @@ export component OrchestraHeroTree inherits Rectangle {
                 padding-top: 16px;
                 padding-bottom: 24px;
                 spacing: 16px;
-                alignment: start;
                 OrButton {
                     text: @tr("Add your first helper");
                     variant: "filled";
@@ -150,6 +149,8 @@ export component OrchestraHeroTree inherits Rectangle {
                     font-size: 15px + Theme.fs-delta;
                     color: OrLook.on-surface-variant;
                     vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
                 }
             }
         }

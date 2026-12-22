@@ -43,7 +43,8 @@ export component ChatRow inherits VerticalLayout {
     if (root.item.kind == 2 || root.item.kind == 5) && root.item.head: HorizontalLayout {
         spacing: 8px;
         alignment: start;
-        height: 24px;
+        // 修复：6px 上边距 + 20px 图标比原来的 24px 行高多 2px，图标压到下面的工具行上。
+        height: 26px;
         padding-top: 6px;
         AgentTile {
             y: (parent.height - self.height) / 2;

@@ -100,6 +100,8 @@ export component SidePane inherits Rectangle {
                         { id: "work", label: "Work" },
                     ];
                     chip-pad: root.width < 470px ? 5px : 8px;
+                    // 修复：界面字号调大后六个标签放不下，"Work" 被展开按钮切断；窄面板里标签字号不超过 14px。
+                    font-size: root.width < 470px ? min(Theme.ui-base, 14px) : Theme.ui-base;
                     current: root.tab;
                     select(id) => {
                         root.tab = id;

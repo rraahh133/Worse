@@ -247,10 +247,11 @@ export component SettingsShell inherits Rectangle {
                 clicked => { ConfigUi.create(); }
             }
             if !root.narrow: Rectangle {
-                x: parent.width - self.width - 20px;
-                y: 20px;
-                width: 32px;
-                height: 32px;
+                // 修复：关闭按钮压住页头右侧按钮；它现在完全位于 44px 页边距内。
+                x: parent.width - self.width - 10px;
+                y: 10px;
+                width: 28px;
+                height: 28px;
                 border-radius: SetLook.r-sm;
                 background: close-ta.has-hover ? SetLook.hover : SetLook.input-search;
                 border-width: 1px;

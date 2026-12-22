@@ -15,6 +15,18 @@ import { MarketsView } from "plugins/markets.slint";
 import { PluginsSheet } from "plugins/sheet.slint";
 export { PluginsSheet }
 
+component KindFilter inherits PlMenuButton {
+    text: PluginsUi.kind-filter == "connector" ? @tr("Connectors")
+        : PluginsUi.kind-filter == "plugin" ? @tr("Plugins") : @tr("All types");
+    label: @tr("Filter by type");
+    chevron: true;
+    items: 3;
+    menu-width: 180px;
+    MenuItem { text: @tr("All types"); checked: PluginsUi.kind-filter == ""; clicked => { PluginsUi.kind-filter = ""; } }
+    MenuItem { text: @tr("Connectors"); checked: PluginsUi.kind-filter == "connector"; clicked => { PluginsUi.kind-filter = "connector"; } }
+    MenuItem { text: @tr("Plugins"); checked: PluginsUi.kind-filter == "plugin"; clicked => { PluginsUi.kind-filter = "plugin"; } }
+}
+
 export component PluginsPage inherits Rectangle {
     in property <bool> stacked;
     property <int> installed: PluginsUi.connectors-yours.length + PluginsUi.yours.length;
@@ -101,24 +113,24 @@ export component PluginsPage inherits Rectangle {
                 }
             }
             if !root.stacked && PluginsUi.view != "discover": Rectangle { horizontal-stretch: 1; }
-            SearchField {
+            // 修复：窄窗口里搜索框被压到 0 宽，筛选按钮超出一行；那里两者一起放到下一行。
+            if !root.stacked || PluginsUi.view == "discover": SearchField {
                 max-width: PluginsUi.view == "discover" ? 10000px : 260px;
                 placeholder: PluginsUi.view == "discover"
                     ? @tr("Search {0} plugins and connectors…", root.discover) : @tr("Search installed plugins…");
                 text <=> PluginsUi.query;
                 edited(q) => { PluginsUi.search(q); }
             }
-            if PluginsUi.view != "discover": PlMenuButton {
-                text: PluginsUi.kind-filter == "connector" ? @tr("Connectors")
-                    : PluginsUi.kind-filter == "plugin" ? @tr("Plugins") : @tr("All types");
-                label: @tr("Filter by type");
-                chevron: true;
-                items: 3;
-                menu-width: 180px;
-                MenuItem { text: @tr("All types"); checked: PluginsUi.kind-filter == ""; clicked => { PluginsUi.kind-filter = ""; } }
-                MenuItem { text: @tr("Connectors"); checked: PluginsUi.kind-filter == "connector"; clicked => { PluginsUi.kind-filter = "connector"; } }
-                MenuItem { text: @tr("Plugins"); checked: PluginsUi.kind-filter == "plugin"; clicked => { PluginsUi.kind-filter = "plugin"; } }
+            if !root.stacked && PluginsUi.view != "discover": KindFilter { }
+        }
+        if root.stacked && PluginsUi.tab != "marketplaces" && PluginsUi.view != "discover": HorizontalLayout {
+            spacing: 8px;
+            SearchField {
+                placeholder: @tr("Search installed plugins…");
+                text <=> PluginsUi.query;
+                edited(q) => { PluginsUi.search(q); }
             }
+            KindFilter { }
         }
         if PluginsUi.tab != "marketplaces" && PluginsUi.view != "discover": InstalledList { }
         if PluginsUi.tab != "marketplaces" && PluginsUi.view == "discover": DiscoverView { stacked: root.stacked; }

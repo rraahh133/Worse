@@ -117,7 +117,8 @@ export component MemoryBody inherits VerticalLayout {
         // Entries list.
         DCard {
             preferred-width: 0px;
-            min-width: 220px;
+            // 修复：220px 的最小宽度在窄窗口里把右边的详情卡推出屏幕。
+            min-width: 120px;
             horizontal-stretch: 0.38;
             VerticalLayout {
                 HorizontalLayout {
@@ -126,6 +127,7 @@ export component MemoryBody inherits VerticalLayout {
                     padding-right: 16px;
                     Text {
                         text: @tr("Entries");
+                        overflow: elide;
                         font-family: SetLook.font;
                         font-size: SetLook.t-sm;
                         font-weight: 500;

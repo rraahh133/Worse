@@ -157,7 +157,9 @@ export component UsageSkeleton inherits Rectangle {
     // 0 = stretch to the free space.
     in property <length> w;
     in property <length> h: 10px;
-    min-width: root.w;
+    // 修复：固定宽度在手机上超出卡片；放不下时占位条会缩短。
+    min-width: min(root.w, 24px);
+    preferred-width: root.w;
     max-width: root.w == 0 ? 10000px : root.w;
     height: root.h;
     horizontal-stretch: root.w == 0 ? 1 : 0;

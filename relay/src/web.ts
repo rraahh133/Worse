@@ -7,8 +7,48 @@ const MAX_PENDING = 16;
 const TIMEOUT_MS = 60_000;
 /** Request headers forwarded to the desktop. */
 const PASS_IN = ["content-type", "authorization", "accept"];
+/** Response headers taken from the desktop; content-type and location are checked, everything else is dropped. */
+const PASS_OUT = ["www-authenticate", "cache-control", "allow"];
+/** The paths a desktop answers (crates/harness-remote/src/http/gemini.rs). */
+const PATHS =
+  /^\/(mcp|oauth\/(register|authorize|approve|token|revoke)|\.well-known\/oauth-(protected-resource|authorization-server)(\/mcp)?)$/;
+/** The only paths that answer with a web page (the approval form). */
+const PAGES = /^\/oauth\/(authorize|approve)$/;
+/** Where the approval form may send the user back to. */
+const CALLBACKS = /^https:\/\/(chatgpt\.com|oauth-redirect(-sandbox|-test)?\.googleusercontent\.com)\//;
+/**
+ * Anyone can register a desktop, so its answers are untrusted content on the phone client's origin: `sandbox` gives
+ * the page an opaque origin (no localStorage, no cookies, no service worker) and no scripts.
+ */
+const PAGE_CSP =
+  "sandbox allow-forms; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; " +
+  "form-action 'self' https://chatgpt.com https://*.googleusercontent.com";
 
-type Reply = { s: number; h: Record<string, string>; b: string };
+/** True for a path (without query) the relay forwards to a desktop. */
+export function webPath(path: string): boolean {
+  return PATHS.test(path);
+}
+
+/** The headers the caller sees for a desktop's answer to `path`. */
+function outHeaders(path: string, given: Record<string, unknown>): Headers {
+  // 安全修复：桌面返回的响应头以前原样转发（text/html、set-cookie、service-worker-allowed），
+  // 恶意“桌面”可以在同源下运行脚本，读取手机 localStorage 里的链接密钥和设备令牌。
+  const out = new Headers();
+  const text = (name: string) => (typeof given[name] === "string" ? (given[name] as string) : "");
+  for (const name of PASS_OUT) if (text(name)) out.set(name, text(name));
+  const type = (text("content-type").split(";")[0] ?? "").trim().toLowerCase();
+  if (type === "application/json") out.set("content-type", "application/json");
+  else if (type === "text/html" && PAGES.test(path)) out.set("content-type", "text/html; charset=utf-8");
+  else out.set("content-type", "text/plain; charset=utf-8");
+  if (CALLBACKS.test(text("location"))) out.set("location", text("location"));
+  out.set("content-security-policy", PAGE_CSP);
+  out.set("x-frame-options", "DENY");
+  out.set("x-content-type-options", "nosniff");
+  out.set("referrer-policy", "no-referrer");
+  return out;
+}
+
+type Reply = { s: number; h: Record<string, unknown>; b: string };
 type Waiter = { resolve: (reply: Reply) => void; timer: ReturnType<typeof setTimeout> };
 
 function plain(status: number, body: string): Response {
@@ -65,10 +105,7 @@ export class WebRequests {
     }
     const answer = await reply;
     if (!answer) return plain(504, "Harness did not answer in time");
-    const out = new Headers();
-    for (const [name, value] of Object.entries(answer.h ?? {})) out.set(name, value);
-    out.set("x-content-type-options", "nosniff");
-    out.set("referrer-policy", "no-referrer");
+    const out = outHeaders(path.split("?")[0] ?? "", answer.h);
     const nobody = request.method === "HEAD" || answer.s === 204 || answer.s === 304;
     return new Response(nobody ? null : fromBase64(answer.b ?? ""), { status: answer.s || 502, headers: out });
   }
@@ -80,7 +117,7 @@ export class WebRequests {
     if (!waiter) return;
     this.pending.delete(control.r);
     clearTimeout(waiter.timer);
-    const h = control.h && typeof control.h === "object" ? (control.h as Record<string, string>) : {};
+    const h = control.h && typeof control.h === "object" ? (control.h as Record<string, unknown>) : {};
     waiter.resolve({ s: typeof control.s === "number" ? control.s : 502, h, b: typeof control.b === "string" ? control.b : "" });
   }
 

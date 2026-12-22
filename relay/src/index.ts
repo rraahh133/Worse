@@ -8,6 +8,7 @@
 
 import { ID_RE, verifyHost } from "./auth";
 import { landing } from "./pages";
+import { webPath } from "./web";
 
 export { Device } from "./device";
 
@@ -42,15 +43,16 @@ async function asset(request: Request, env: Env, path: string): Promise<Response
  * `/.well-known/oauth-*` + `/<id>/g[/<path>]`. Returns the device id and the path the desktop sees.
  */
 function geminiRoute(parts: string[]): { id: string; path: string } | null {
-  if (parts.length >= 3 && ID_RE.test(parts[0] ?? "") && parts[1] === "g") {
-    return { id: parts[0] ?? "", path: "/" + parts.slice(2).join("/") };
-  }
+  let route: { id: string; path: string } | null = null;
   const kind = parts[1] ?? "";
-  if (parts[0] === ".well-known" && kind.startsWith("oauth-") && ID_RE.test(parts[2] ?? "") && parts[3] === "g") {
+  if (parts.length >= 3 && ID_RE.test(parts[0] ?? "") && parts[1] === "g") {
+    route = { id: parts[0] ?? "", path: "/" + parts.slice(2).join("/") };
+  } else if (parts[0] === ".well-known" && ID_RE.test(parts[2] ?? "") && parts[3] === "g") {
     const rest = parts.slice(4).join("/");
-    return { id: parts[2] ?? "", path: `/.well-known/${kind}` + (rest ? "/" + rest : "") };
+    route = { id: parts[2] ?? "", path: `/.well-known/${kind}` + (rest ? "/" + rest : "") };
   }
-  return null;
+  // 安全修复：以前 /<id>/g/ 下任何路径都会转发，任何人都能注册一个“桌面”在手机客户端的同源下提供网页。
+  return route && webPath(route.path) ? route : null;
 }
 
 /** Browsers send `Origin`; only pages of this relay may open a phone socket (native clients send none). */

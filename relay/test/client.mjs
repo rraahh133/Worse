@@ -111,6 +111,8 @@ globalThis.localStorage = {
   setItem: (k, v) => storage.set(k, String(v)),
 };
 globalThis.WebSocket = FakeSocket;
+// relay.js probes the socket when the page becomes visible again.
+globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
 const realRandom = crypto.getRandomValues.bind(crypto);
 crypto.getRandomValues = (buf) => (buf.length === 16 ? (buf.set(saltC), buf) : realRandom(buf));
 

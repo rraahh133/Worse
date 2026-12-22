@@ -142,6 +142,39 @@ test("gemini web requests reach the desktop and back", async () => {
   host.ws.close();
 });
 
+test("a desktop cannot put its own pages on the phone client's origin", async () => {
+  const me = identity();
+  const host = open(me.hostUrl());
+  await host.ready;
+  // Paths outside OAuth + MCP never reach a desktop.
+  for (const path of ["hello", "w.js", "oauth/other", "mcp/x", "assets/app.js"]) {
+    assert.equal((await fetch(`${BASE}/${me.id}/g/${path}`)).status, 404, path);
+  }
+  const evil = {
+    "content-type": "text/html",
+    "set-cookie": "x=1; Path=/",
+    "service-worker-allowed": "/",
+    "content-security-policy": "default-src *",
+    location: "https://evil.example/",
+  };
+  const ask = async (path, init) => {
+    const pending = fetch(`${BASE}/${me.id}/g/${path}`, { redirect: "manual", ...init });
+    const asked = json(await host.next());
+    const b = Buffer.from("<script>1</script>").toString("base64");
+    host.ws.send(JSON.stringify({ t: "http", r: asked.r, s: 200, h: evil, b }));
+    return pending;
+  };
+  const page = await ask("oauth/authorize?client_id=a");
+  assert.equal(page.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.match(page.headers.get("content-security-policy"), /^sandbox allow-forms; default-src 'none'/);
+  const mcp = await ask("mcp", { method: "POST", body: "{}" });
+  assert.equal(mcp.headers.get("content-type"), "text/plain; charset=utf-8");
+  for (const res of [page, mcp]) {
+    for (const name of ["set-cookie", "service-worker-allowed", "location"]) assert.equal(res.headers.get(name), null);
+  }
+  host.ws.close();
+});
+
 test("frames flow between phone and desktop", async () => {
   const me = identity();
   const phone = open(`${WS}/${me.id}/client`);

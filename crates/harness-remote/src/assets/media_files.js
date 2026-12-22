@@ -22,13 +22,23 @@ function errText(err) {
   return err && err.message ? err.message : 'error';
 }
 
+/** Types a blob: URL may carry; it is same-origin, so HTML or SVG from a desktop must never open as a page. */
+const SAFE_MIME = /^(image\/(png|jpeg|gif|webp|avif|bmp)|video\/[\w.+-]+|audio\/[\w.+-]+|application\/pdf)$/;
+
+// 安全修复：blob: 页面与客户端同源，桌面给出的 text/html 或 image/svg+xml 会在这里执行脚本。
+function safeType(mime) {
+  const type = String(mime || '').split(';')[0].trim().toLowerCase();
+  return SAFE_MIME.test(type) ? type : 'application/octet-stream';
+}
+
 export async function fetchFileBlob(path, stat) {
   const url = '/api/v1/file?path=' + encodeURIComponent(path);
   const size = Number(stat && stat.size) || 0;
   if (!api.relayActive || size <= SLICE_BYTES) {
     const res = await api.apiFetch(url, { credentials: 'same-origin' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    return res.blob();
+    const blob = await res.blob();
+    return new Blob([blob], { type: safeType(blob.type) });
   }
   const parts = [];
   let offset = 0;
@@ -44,7 +54,7 @@ export async function fetchFileBlob(path, stat) {
     parts.push(buf);
     offset += buf.byteLength;
   }
-  return new Blob(parts, { type: (stat && stat.mime) || 'application/octet-stream' });
+  return new Blob(parts, { type: safeType(stat && stat.mime) });
 }
 
 function toBase64(bytes) {

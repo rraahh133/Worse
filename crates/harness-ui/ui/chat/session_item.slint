@@ -34,7 +34,7 @@ export component SessionItem inherits Rectangle {
     property <bool> meta: Look.session-meta != "none";
     // Ctrl held when the row was pressed: the click opens the session in a new grid chat widget.
     property <bool> ctrl;
-    height: (root.s.header != "" ? (root.s.header == "group" || root.s.header == "project" ? 36px : 30px) : 0px) + (root.s.id != "" ? (root.meta ? (Look.compact ? 40px : 49px) : (Look.compact ? 30px : 36px)) : 0px);
+    height: (root.s.header != "" ? (root.s.header == "group" || root.s.header == "project" ? 44px : 30px) : 0px) + (root.s.id != "" ? (root.meta ? (Look.compact ? 40px : 49px) : (Look.compact ? 30px : 36px)) : 0px);
     // While a session is dragged: every row of the group under the pointer lights up.
     if root.drag-id != "" && root.target != "*" && root.drop-target == root.target: Rectangle {
         border-radius: Theme.radius-md;
@@ -58,6 +58,13 @@ export component SessionItem inherits Rectangle {
             border-radius: Theme.radius-md;
             background: root.s.active ? Theme.raised : (sta.has-hover ? Theme.hover : Theme.hover.with-alpha(0));
             border-width: 0px;
+            if root.s.group != "": Rectangle {
+                x: 24px;
+                y: 0px;
+                width: 1px;
+                height: parent.height;
+                background: Theme.border;
+            }
             transform-scale: sta.pressed ? 0.985 : 1;
             animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
             animate transform-scale { duration: Theme.dur-press; easing: ease-out-quint; }

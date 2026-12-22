@@ -9,9 +9,9 @@ export component SessionHeader inherits VerticalLayout {
     in property <SessionRow> s;
     callback group-menu(string, length, length);
     if root.s.header == "project": Rectangle {
-        height: 36px;
+        height: 44px;
         border-radius: Theme.radius-md;
-        background: pha.has-hover ? Theme.hover : transparent;
+        background: pha.has-hover ? Theme.hover : Theme.raised;
         accessible-role: AccessibleRole.button;
         accessible-label: "project " + root.s.header-label;
         accessible-description: (root.s.collapsed ? "collapsed " : "expanded ") + root.s.header-color;
@@ -30,18 +30,21 @@ export component SessionHeader inherits VerticalLayout {
             }
         }
         HorizontalLayout {
-            padding-top: 12px;
-            padding-left: 8px;
-            padding-right: 8px;
-            spacing: 6px;
+            padding-left: 12px;
+            padding-right: 10px;
+            spacing: 10px;
+            Icon {
+                source: root.s.collapsed ? Icons.folder : Icons.folder-open;
+                size: Theme.icon-sm;
+                tint: Theme.icon;
+            }
             // Caps folder header (design 01: "ZCODE / WORSE   5").
             Text {
                 text: root.s.header-label.to-uppercase();
-                font-family: Theme.mono-font;
-                font-size: 10.5px;
+                font-family: Theme.ui-font;
+                font-size: Theme.ui-sm;
                 font-weight: Theme.weight-semibold;
-                letter-spacing: 0.8px;
-                color: Theme.caps-label;
+                color: Theme.foreground;
                 vertical-alignment: center;
                 overflow: elide;
                 accessible-role: none;
@@ -56,9 +59,9 @@ export component SessionHeader inherits VerticalLayout {
                 horizontal-stretch: 1;
             }
             Text {
-                text: root.s.header-count;
-                font-size: 10px;
-                color: Theme.caps-label;
+                text: root.s.collapsed ? "" : root.s.header-count;
+                font-size: Theme.ui-xs;
+                color: Theme.muted;
                 vertical-alignment: center;
                 accessible-role: none;
             }

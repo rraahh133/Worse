@@ -312,8 +312,10 @@ impl UiState {
             .filter(|s| !s.pinned && self.group_of(s).is_empty())
             .collect();
         if self.ui().get_by_project() {
-            // 项目树：其余会话按 `project`（工作区 key）分组，组内保持 hub 的顺序；折叠状态是界面局部状态。
-            for (header, members) in self.project_sections(rest) {
+            // 项目树：所有非置顶会话按工作区分组，避免已有用户 group 抢走项目卡片的层级。
+            let all_projects: Vec<&crate::core::SessionSummary> =
+                self.summaries.iter().filter(|s| !s.pinned).collect();
+            for (header, members) in self.project_sections(all_projects) {
                 if header.collapsed {
                     rows.push(header);
                 } else {

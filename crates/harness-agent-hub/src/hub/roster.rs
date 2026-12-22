@@ -199,7 +199,8 @@ impl HubCtx {
 }
 
 impl HubCtx {
-    /// Re-fetches `/models` from an API provider and updates the cache; non-API agents only probe when empty.
+    /// Re-fetches `/models` from an API provider and updates the cache; other agents are asked again with a
+    /// `session/new`. Returns true when the advertisement changed.
     pub(crate) async fn refresh_advertised(&self, agent: &AgentId) -> bool {
         let Some(spec) = self.specs.get(agent) else {
             return false;
@@ -209,8 +210,9 @@ impl HubCtx {
             .iter()
             .any(|arg| arg == crate::helpers::FLAG_API_AGENT)
         {
-            self.probe_advertised(agent, true).await;
-            return false;
+            // 修复：重新探测拿到了新模型（缓存已更新），这里却总是返回 false，已打开的会话收不到
+            // SessionOptionsChanged，模型下拉一直是旧列表（例如 Claude Code 更新后看不到 Opus 5.6）。
+            return self.probe_advertised(agent, true).await;
         }
         if !matches!(
             spec.probe(),

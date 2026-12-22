@@ -118,35 +118,33 @@ impl HubCtx {
     /// `session/new` 中的广播，而从未在 Harness 里聊过天的 agent（例如刚装好适配器的 Claude Code）没有缓存。
     /// 这里在缓存为空时发一次不带 prompt 的 `session/new`（cwd 为 `<HARNESS_HOME>/probe`），结果仍走唯一写入路径
     /// `record_advertised`。
-    pub(crate) async fn probe_advertised(&self, agent: &AgentId, force: bool) {
+    /// Returns true when the cached advertisement changed.
+    pub(crate) async fn probe_advertised(&self, agent: &AgentId, force: bool) -> bool {
         let empty = |a: &Advertised| a.modes.is_none() && a.models.is_none() && a.config.is_none();
         if !force && !empty(&self.advertised(agent).await) {
-            return;
+            return false;
         }
-        let Some(spec) = self.specs.get(agent) else {
-            return;
+        let ready = |s: crate::agents::AgentSpec| {
+            matches!(s.probe(), harness_core_api::Availability::Available { .. })
         };
-        if !matches!(
-            spec.probe(),
-            harness_core_api::Availability::Available { .. }
-        ) {
-            return;
+        if !self.specs.get(agent).is_some_and(ready) {
+            return false;
         }
         let _probing = self.probe_lock.lock().await;
         // 等锁期间可能已有会话或另一次探测写入了缓存（强制刷新时总是重新探测：缓存存了库，否则新模型永远出不来）。
         if !force && !empty(&self.advertised(agent).await) {
-            return;
+            return false;
         }
         let cwd = self.config.home.join("probe");
         if let Err(error) = tokio::fs::create_dir_all(&cwd).await {
             tracing::warn!(%error, %agent, "agent options probe: no probe folder");
-            return;
+            return false;
         }
         let connection = match self.pool.acquire(agent, false).await {
             Ok(connection) => connection,
             Err(error) => {
                 tracing::warn!(%error, %agent, "agent options probe: agent did not start");
-                return;
+                return false;
             }
         };
         let result = connection
@@ -159,10 +157,11 @@ impl HubCtx {
         match result {
             Ok(result) => {
                 self.record_advertised(agent, |a| a.merge_response(&result))
-                    .await;
+                    .await
             }
             Err(error) => {
                 tracing::warn!(error = %error.info().message, %agent, "agent options probe failed");
+                false
             }
         }
     }

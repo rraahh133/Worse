@@ -100,6 +100,7 @@ jobs:
     needs: release
     if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.platforms == 'all' || contains(github.event.inputs.platforms, 'linux') }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
@@ -140,10 +141,18 @@ jobs:
           CARGO_INCREMENTAL: "0"
           CARGO_BUILD_JOBS: "2"
           RUSTFLAGS: "-C linker=clang -C link-arg=-fuse-ld=lld"
-        run: >-
-          cargo build -p harness-slint --release --bins
-          --config 'profile.release.package.harness-ui.opt-level=0'
-          --config 'profile.release.codegen-units=16'
+        # 修复：编译把整机内存占满时 runner 进程会失联（v0.1.24、v0.1.26）。把 cargo 放进限 11G 内存的 cgroup，
+        # 超出部分走 swap，给 runner 留出内存；每分钟打印一次内存，便于以后排查。
+        run: |
+          (while sleep 60; do free -m | awk -v t="$(date +%T)" '/Mem:/{m=$3} /Swap:/{print "[mem " t "] used " m " MB, swap " $3 " MB"}'; done) &
+          monitor=$!
+          trap 'kill $monitor 2>/dev/null || true' EXIT
+          sudo -E systemd-run --scope --quiet --uid="$(id -u)" --gid="$(id -g)" \
+            -p MemoryMax=11G -p MemorySwapMax=infinity \
+            env PATH="$PATH" HOME="$HOME" \
+            cargo build -p harness-slint --release --bins \
+            --config 'profile.release.package.harness-ui.opt-level=0' \
+            --config 'profile.release.codegen-units=16'
 
       - name: Package
         run: |
@@ -273,8 +282,14 @@ jobs:
           mkdir -p dist/dmg
           ditto "$app" "dist/dmg/Worse Harness.app"
           ln -s /Applications dist/dmg/Applications
-          hdiutil create -volname "Worse Harness" -srcfolder dist/dmg -ov -format UDZO \
-            dist/Worse-Harness-macos-universal.dmg
+          # 修复：hdiutil 在 runner 上偶发 "Resource busy"（v0.1.26 因此没有 macOS 包），重试几次。
+          for try in 1 2 3 4 5; do
+            if hdiutil create -volname "Worse Harness" -srcfolder dist/dmg -ov -format UDZO \
+              dist/Worse-Harness-macos-universal.dmg; then break; fi
+            if [ "$try" = 5 ]; then exit 1; fi
+            echo "hdiutil failed (try $try), retrying"
+            sleep $((try * 10))
+          done
           # The zip keeps the Harness.app layout the in-app updater expects.
           (cd dist && ditto -c -k --keepParent Harness.app Worse-Harness-macos-universal.zip)
 

@@ -20,6 +20,9 @@ pub(super) fn active() -> bool {
 
 /// Opens the pill with an empty text field and gives it the keyboard.
 pub(super) fn open(app: &AppWindow) {
+    if super::WATCH.with(|cell| cell.borrow().off) {
+        return;
+    }
     let created = match ensure(app) {
         Ok(created) => created,
         Err(error) => {

@@ -90,6 +90,14 @@ pub(crate) fn install(app: &AppWindow, home: &Path) {
             eprintln!("harness-slint: saving the overlay switch failed: {error}");
         }
         WATCH.with(|cell| cell.borrow_mut().off = !on);
+        if !on {
+            OVERLAY.with(|cell| {
+                if let Some(overlay) = cell.borrow().as_ref() {
+                    native::set_visible(overlay.window(), false);
+                }
+            });
+            compose::close();
+        }
     });
     let weak = app.as_weak();
     WATCH.with(|cell| {
@@ -145,6 +153,10 @@ fn machine_turns() -> Vec<(String, String)> {
 }
 
 fn poll(app: &AppWindow) {
+    if WATCH.with(|cell| cell.borrow().off) {
+        update(app, None);
+        return;
+    }
     // The text field is open: the pill belongs to it until it is sent or closed.
     if compose::active() {
         compose::tick();
@@ -196,7 +208,7 @@ fn poll(app: &AppWindow) {
     let field = |key: &str| event.get(key).and_then(Value::as_str).unwrap_or_default();
     let busy = age < BUSY;
     let action = if busy {
-        describe(field("kind"), field("text"))
+        view::describe(field("kind"), field("text"))
     } else {
         String::new()
     };
@@ -351,39 +363,13 @@ fn raise(app: &AppWindow) {
     });
 }
 
-/// One line for the pill: what the action was, from an event of the log.
-fn describe(kind: &str, text: &str) -> String {
-    let verb = match kind {
-        "click" => "Click",
-        "double" => "Double-click",
-        "right" => "Right-click",
-        "move" => "Move",
-        "drag" => "Drag",
-        "drop" => "Drop",
-        "scroll" => "Scroll",
-        "type" => "Type",
-        "key" => "Press",
-        "screenshot" => "Look at the screen",
-        "windows" => "List the windows",
-        "open" => "Open",
-        "elements" => "Read the controls",
-        other => other,
-    };
-    let text = text.trim();
-    if text.is_empty() {
-        verb.to_owned()
-    } else {
-        let short: String = text.chars().take(70).collect();
-        format!("{verb} {short}")
-    }
-}
-
 mod compose;
 mod native;
+mod view;
 
 #[cfg(test)]
 mod tests {
-    use super::describe;
+    use super::view::describe;
 
     #[test]
     fn describes_actions_in_one_line() {

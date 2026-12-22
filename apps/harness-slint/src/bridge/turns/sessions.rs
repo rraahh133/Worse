@@ -256,6 +256,7 @@ impl UiState {
                 worktree: s.branch.is_some(),
                 slot: crate::grid_layout::slot_of(&s.id, self.is_active(&s.id)),
                 group: sv(self.group_of(s)),
+                project_tree: self.ui().get_by_project() && !s.pinned,
                 ..SessionRow::default()
             }
         };

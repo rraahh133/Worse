@@ -58,11 +58,18 @@ export component SessionItem inherits Rectangle {
             border-radius: Theme.radius-md;
             background: root.s.active ? Theme.raised : (sta.has-hover ? Theme.hover : Theme.hover.with-alpha(0));
             border-width: 0px;
-            if root.s.group != "": Rectangle {
+            if root.s.project-tree: Rectangle {
                 x: 24px;
                 y: 0px;
                 width: 1px;
                 height: parent.height;
+                background: Theme.border;
+            }
+            if root.s.project-tree: Rectangle {
+                x: 24px;
+                y: (parent.height - 1px) / 2;
+                width: 12px;
+                height: 1px;
                 background: Theme.border;
             }
             transform-scale: sta.pressed ? 0.985 : 1;

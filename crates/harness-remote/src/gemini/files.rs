@@ -94,14 +94,8 @@ pub(crate) fn inside(root: &Path, path: &str) -> Result<PathBuf, String> {
         .unwrap_or(&options[0])
         .clone();
     let real = canonical(&joined);
-    if real.starts_with(&top) {
-        let secret = real.components().any(|c| {
-            matches!(
-                c.as_os_str().to_str(),
-                Some(".ssh" | ".git-credentials" | ".env")
-            )
-        });
-        if secret {
+    if let Ok(below) = real.strip_prefix(&top) {
+        if harness_config::secrets::is_secret(below) || harness_config::secrets::in_git_dir(below) {
             return Err(format!("{path} is off limits"));
         }
         Ok(joined)
@@ -208,7 +202,17 @@ a/b.txt"
         assert!(!top.contains("b.txt"), "{top}");
         assert!(super::inside(&root, "a/b.txt").is_ok());
         assert!(super::inside(&root, "../x").is_err());
-        assert!(super::inside(&root, ".ssh/k").is_err());
+        for secret in [
+            ".ssh/k",
+            ".env",
+            ".env.local",
+            "a/server.pem",
+            ".git/hooks/pre-commit",
+        ] {
+            assert!(super::inside(&root, secret).is_err(), "{secret}");
+        }
+        assert!(super::inside(&root, ".env.example").is_ok());
+        assert!(super::inside(&root, ".gitignore").is_ok());
         // 网页模型的各种写法都指向项目内。
         let name = root.file_name().unwrap().to_string_lossy().into_owned();
         assert_eq!(super::inside(&root, "/").unwrap(), root);

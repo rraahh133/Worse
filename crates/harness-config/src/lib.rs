@@ -6,6 +6,7 @@ mod agents;
 mod limits;
 mod paths;
 mod prompts;
+pub mod secrets;
 
 pub use agents::{builtin_agents, BuiltinAgent, Dialect};
 pub use limits::Limits;

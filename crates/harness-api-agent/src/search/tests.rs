@@ -32,6 +32,7 @@ fn request(dir: &std::path::Path, pattern: &str) -> Request {
         insensitive: false,
         files_only: false,
         context: 0,
+        skip_secrets: false,
     }
 }
 
@@ -118,4 +119,19 @@ fn recognises_recursive_shell_searches() {
     ] {
         assert!(!shell_search(no), "{no}");
     }
+}
+
+#[test]
+fn a_web_search_leaves_secret_files_out() {
+    let dir = tree();
+    std::fs::write(dir.join(".env"), "needle=1\n").unwrap();
+    std::fs::write(dir.join("server.pem"), "needle\n").unwrap();
+    let mut request = request(&dir, "needle");
+    request.glob = Some("*.{env,pem}".into());
+    let all = run(&request, &AtomicBool::new(false), Duration::from_secs(5)).unwrap();
+    assert!(all.contains(".env") && all.contains("server.pem"), "{all}");
+    request.skip_secrets = true;
+    let web = run(&request, &AtomicBool::new(false), Duration::from_secs(5)).unwrap();
+    assert_eq!(web, "no matches");
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -14,7 +14,7 @@ use tokio::sync::watch;
 
 mod agents;
 mod approve;
-mod command;
+mod bound;
 mod files;
 pub(crate) mod form;
 mod guard;
@@ -44,6 +44,9 @@ const ACTIVITY_MAX: usize = 30;
 #[serde(rename_all = "camelCase")]
 pub struct CommandApproval {
     pub id: String,
+    /// Identifies the exact action and folder ([`approve::key`]); `command` is only what the user reads.
+    #[serde(skip)]
+    pub(crate) key: String,
     pub command: String,
     pub reason: String,
     /// The user allowed it; Gemini's next identical `run_command` runs it once.
@@ -94,12 +97,16 @@ pub struct GeminiStatus {
 
 pub(crate) struct Gemini {
     pub(crate) oauth: OAuth,
+    /// `<HARNESS_HOME>`.
+    home: PathBuf,
     enabled: AtomicBool,
     project: RwLock<Option<PathBuf>>,
     focus: RwLock<Option<ChatFocus>>,
     /// Approval mode (`approve`): `ask`, `acceptEdits` or `readOnly`.
     mode: RwLock<&'static str>,
     approvals: Mutex<Vec<CommandApproval>>,
+    /// Where each web conversation works ([`bound`]).
+    bindings: Mutex<bound::Bindings>,
     activity: Mutex<Vec<GeminiCall>>,
     changed: watch::Sender<u64>,
     /// `https://<relay>/<device id>/g` while the relay connection is up.
@@ -116,11 +123,13 @@ impl Gemini {
     pub(crate) fn new(state_dir: &std::path::Path) -> Self {
         Self {
             oauth: OAuth::load(state_dir),
+            home: state_dir.to_path_buf(),
             enabled: AtomicBool::new(false),
             project: RwLock::new(None),
             focus: RwLock::new(None),
             mode: RwLock::new(approve::ACCEPT_EDITS),
             approvals: Mutex::new(Vec::new()),
+            bindings: Mutex::default(),
             activity: Mutex::new(Vec::new()),
             changed: watch::channel(0).0,
             relay_base: RwLock::new(None),
@@ -145,6 +154,7 @@ impl Gemini {
         if let Ok(mut slot) = self.project.write() {
             *slot = project.filter(|p| p.is_dir());
         }
+        self.unbind();
         self.notify();
     }
 
@@ -200,7 +210,7 @@ impl Gemini {
             .filter(|f| f.workspace.is_dir())
     }
 
-    /// Where the tools work: the open chat's folder, else the folder chosen on the card.
+    /// Where a new conversation works: the open chat's folder, else the folder chosen on the card.
     pub(crate) fn project(&self) -> Option<PathBuf> {
         self.focus()
             .map(|f| f.workspace)
@@ -245,11 +255,11 @@ impl Gemini {
     }
 
     /// `Some(true)`: approved, run it now (consumed). `Some(false)`: still waiting. `None`: not asked yet.
-    fn take_approval(&self, command: &str) -> Option<bool> {
+    fn take_approval(&self, key: &str) -> Option<bool> {
         let mut approvals = lock(&self.approvals);
         let now = oauth::now_ms();
         approvals.retain(|a| now.saturating_sub(a.created_ms) < APPROVAL_TTL_MS);
-        let at = approvals.iter().position(|a| a.command == command)?;
+        let at = approvals.iter().position(|a| a.key == key)?;
         if approvals[at].approved {
             approvals.remove(at);
             Some(true)
@@ -258,13 +268,14 @@ impl Gemini {
         }
     }
 
-    fn ask_approval(&self, command: &str, reason: &str) {
+    fn ask_approval(&self, key: &str, command: &str, reason: &str) {
         let mut approvals = lock(&self.approvals);
         if approvals.len() >= MAX_APPROVALS {
             approvals.remove(0);
         }
         approvals.push(CommandApproval {
             id: oauth::random_token(),
+            key: key.to_owned(),
             command: command.to_owned(),
             reason: reason.to_owned(),
             approved: false,
@@ -291,6 +302,8 @@ impl Gemini {
 
     pub(crate) fn revoke_all(&self) {
         self.oauth.revoke_all();
+        self.unbind();
+        lock(&self.approvals).clear();
         self.notify();
     }
 }

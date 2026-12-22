@@ -64,7 +64,7 @@ pub async fn run(name: &str, args: &Value, cwd: &Path, max_secs: u64) -> (bool, 
             .await
         }
         "list_dir" => files::list_dir(cwd, args).await,
-        "search" => files::search(cwd, args, &token).await,
+        "search" => files::search(cwd, args, &token, true).await,
         "write_file" => files::write_file(cwd, args).await,
         "edit_file" => files::edit_file(cwd, args).await,
         "run_command" => match str_arg(args, "command") {

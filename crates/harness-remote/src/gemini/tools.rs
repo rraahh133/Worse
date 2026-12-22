@@ -8,9 +8,11 @@ use harness_api_agent::builtin;
 use harness_core_api::{ExternalSay, HarnessCore, SessionId};
 use serde_json::{json, Value};
 
+use super::approve::Action;
+use super::bound::Place;
 use super::files::str_arg;
 use super::guard::{classify, Verdict};
-use super::{agents, approve, command, files, jobs, memory, record, session, Gemini};
+use super::{agents, approve, files, jobs, memory, record, session, Gemini};
 
 const READ_ONLY: &str = "read";
 const WRITES: &str = "write";
@@ -119,6 +121,9 @@ pub(crate) fn definitions(mode: &str) -> Vec<Value> {
               &json!({"type": "object", "properties": {"session_id": {"type": "string"}},
                   "required": ["session_id"]})),
     ]);
+    if mode == approve::READ_ONLY {
+        out.retain(|t| !t["name"].as_str().is_some_and(approve::writes));
+    }
     out
 }
 
@@ -128,8 +133,9 @@ fn web_notes(root: &Path) -> String {
         "\n\n# Working through Harness from a web chat\n\
          - You have real access to the project folder on the user's computer through these tools; never say you \
          cannot reach their files or terminal. Files outside {} are off limits.\n\
-         - Risky commands (push, network, installs, deletes, paths outside the project) answer NEEDS APPROVAL: ask \
-         the user to approve it in Harness (Settings → Remote → Web AI apps, or the phone), then call run_command \
+         - Commands Harness cannot judge (push, network, installs, deletes, inline code such as node -e, environment \
+         variables, unknown programs, paths outside the project) answer NEEDS APPROVAL. Prefer the file tools and \
+         plain build, test and git commands; otherwise ask the user to approve it in Harness (Settings → Remote → Web AI apps, or the phone), then call run_command \
          again with exactly the same command.\n\
          - run_command answers after {} s with a command id when the command is still running; command_output \
          waits for the rest. Servers and watchers that never end belong to start_agent.\n\
@@ -192,29 +198,35 @@ fn title(name: &str, args: &Value) -> String {
     }
 }
 
-async fn run_command(gemini: &Gemini, root: &Path, args: &Value) -> Result<String, String> {
+async fn run_command(gemini: &Gemini, place: &Place, args: &Value) -> Result<String, String> {
+    let root = place.root.as_path();
     let cmd = str_arg(args, "command")
         .map(str::trim)
         .filter(|c| !c.is_empty())
         .ok_or("command is required")?;
-    match classify(cmd, command::names_outside(root, cmd)) {
+    let ask = |reason: &str| {
+        let action = Action {
+            tool: "run_command",
+            exact: json!(cmd),
+            shown: cmd.to_owned(),
+            reason: format!("command {reason}"),
+        };
+        approve::gate(gemini, place, &action)
+    };
+    match classify(root, cmd) {
         Verdict::Blocked(reason) => {
             return Err(format!("BLOCKED: {reason}. This command will not run."))
         }
         // Machine 模式：用户允许一切，危险命令也照常运行（读取密钥的命令仍然拦截）。
-        Verdict::Dangerous(_) if approve::machine_on(gemini) => {}
+        Verdict::Dangerous(_) if gemini.machine_on(place.chat.as_ref()) => {}
         Verdict::Dangerous(reason) => {
             return Err(format!(
                 "BLOCKED: {reason} (it runs only when the chat open in Harness is in Machine mode)."
             ))
         }
-        Verdict::Confirm(reason) => {
-            approve::gate(gemini, cmd, &format!("command {reason}"), "run_command")?;
-        }
+        Verdict::Confirm(reason) => ask(reason)?,
         // Ask 模式：和 API agent 一样，每条命令都要用户批准。
-        Verdict::Run if gemini.mode() == approve::ASK => {
-            approve::gate(gemini, cmd, "command runs in Ask mode", "run_command")?;
-        }
+        Verdict::Run if gemini.mode() == approve::ASK => ask("runs in Ask mode")?,
         Verdict::Run => {}
     }
     let (ok, text) = jobs::run(root.to_path_buf(), args).await;
@@ -237,20 +249,39 @@ async fn file_tool(root: &Path, name: &str, args: &Value) -> Result<String, Stri
     }
 }
 
+/// Who calls: the app's name for the user, and its conversation when the app tells it.
+#[derive(Clone, Copy)]
+pub(crate) struct Caller<'a> {
+    pub app: &'a str,
+    pub conversation: Option<&'a str>,
+}
+
 /// Runs one tool; `(ok, text)`. With a chat open in Harness the call shows there live.
 pub(crate) async fn call(
     gemini: &Gemini,
     core: &Arc<dyn HarnessCore>,
-    app: &str,
+    caller: Caller<'_>,
     name: &str,
     args: &Value,
 ) -> (bool, String) {
-    let Some(root) = gemini.project() else {
+    let app = caller.app;
+    let prompt = name == "harness_say" && str_arg(args, "kind") == Some("prompt");
+    let who = format!("{app} {}", caller.conversation.unwrap_or_default());
+    let Some((place, moved)) = gemini.place(&who, prompt || name == "get_context") else {
         return (false, "No project is chosen. Ask the user to pick one in Harness: Settings → Remote → Web AI apps.".into());
     };
-    let chat = gemini.focus().map(|f| SessionId::new(f.session));
+    let root = place.root.clone();
+    let chat = place.chat.as_ref().map(|f| SessionId::new(&f.session));
     if name == "harness_say" {
-        return say(core, chat, app, args).await;
+        let (ok, mut text) = say(core, chat, app, args).await;
+        if moved {
+            let _ = write!(
+                text,
+                ". The user has another chat open now: you work in {} from here on; call get_context for its rules",
+                root.display()
+            );
+        }
+        return (ok, text);
     }
     let id = record::new_id();
     if let Some(session) = &chat {
@@ -258,7 +289,7 @@ pub(crate) async fn call(
         let why = str_arg(args, "why");
         record::started(core.as_ref(), session.clone(), app, why, view).await;
     }
-    let (ok, text) = match dispatch(gemini, core.as_ref(), &root, name, args).await {
+    let (ok, mut text) = match dispatch(gemini, core.as_ref(), &place, name, args).await {
         Ok(text) => (true, text),
         Err(text) => (false, text),
     };
@@ -267,6 +298,7 @@ pub(crate) async fn call(
         let view = record::view(&root, &id, name, title(name, args), args, Some((ok, &text)));
         record::finished(core, session, app, view).await;
     }
+    text.push_str(&gemini.elsewhere(&place).unwrap_or_default());
     (ok, text)
 }
 
@@ -294,36 +326,38 @@ async fn say(
 async fn dispatch(
     gemini: &Gemini,
     core: &dyn HarnessCore,
-    root: &Path,
+    place: &Place,
     name: &str,
     args: &Value,
 ) -> Result<String, String> {
+    let (root, chat) = (place.root.as_path(), place.chat.as_ref());
+    // 只读模式必须最先判断：以前 run_command 和 start_agent 排在它前面，照样能改文件。
+    if gemini.mode() == approve::READ_ONLY && approve::writes(name) {
+        return Err("refused: Web AI apps are in read-only mode in Harness".into());
+    }
     match name {
         "get_context" => Ok(instructions(
             root,
-            gemini.focus().as_ref(),
+            chat,
             gemini.mode(),
-            approve::machine_on(gemini),
+            gemini.machine_on(chat),
         )),
-        "run_command" => run_command(gemini, root, args).await,
+        "run_command" => run_command(gemini, place, args).await,
         "command_output" => jobs::output(args).await,
-        _ if gemini.mode() == approve::READ_ONLY && builtin::WRITE_NAMES.contains(&name) => {
-            Err("refused: Web AI apps are in read-only mode in Harness".into())
-        }
         "read_file" | "list_dir" | "search" => file_tool(root, name, args).await,
         "write_file" | "edit_file" => {
             if gemini.mode() == approve::ASK {
-                approve::file_change(gemini, name, args)?;
+                approve::file_change(gemini, place, name, args)?;
             }
             file_tool(root, name, args).await
         }
         "list_agents" => agents::list(core).await,
-        "start_agent" => agents::start(core, root, args).await,
+        "start_agent" => agents::start(gemini, core, place, args).await,
         "agent_result" => agents::result(core, root, args).await,
-        "read_session" => session::read(gemini, core, root, args).await,
+        "read_session" => session::read(core, place, args).await,
         "list_sessions" => session::list(gemini, core, root, args).await,
         other if memory::handles(other) => {
-            memory::call(root, gemini.focus().map(|f| f.session), other, args).await
+            memory::call(root, chat.map(|f| f.session.clone()), other, args).await
         }
         other => Err(format!("unknown tool {other}")),
     }

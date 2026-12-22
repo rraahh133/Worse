@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -27,6 +28,34 @@ struct Job {
 
 static JOBS: Mutex<Option<HashMap<String, Job>>> = Mutex::new(None);
 
+/// Commands a call is waiting for right now; they are not in [`JOBS`].
+static WAITING: AtomicUsize = AtomicUsize::new(0);
+
+/// A command while a call waits for it. Whatever ends the wait (time is up, the web app hangs up), an unfinished
+/// command goes back to [`JOBS`]: it stays countable, and `command_output` finds it.
+struct Held {
+    id: String,
+    job: Option<Job>,
+}
+
+impl Held {
+    fn new(id: String, job: Job) -> Self {
+        WAITING.fetch_add(1, Ordering::Relaxed);
+        Self { id, job: Some(job) }
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        WAITING.fetch_sub(1, Ordering::Relaxed);
+        // 以前满员或连接断开时直接丢掉句柄：命令继续跑，却再也没有 id 能取到或停掉它。
+        if let Some(job) = self.job.take() {
+            let id = std::mem::take(&mut self.id);
+            with_jobs(|jobs| jobs.insert(id, job));
+        }
+    }
+}
+
 fn with_jobs<T>(f: impl FnOnce(&mut HashMap<String, Job>) -> T) -> T {
     let mut slot = JOBS
         .lock()
@@ -43,38 +72,44 @@ fn with_jobs<T>(f: impl FnOnce(&mut HashMap<String, Job>) -> T) -> T {
     f(jobs)
 }
 
-async fn wait(id: String, mut job: Job) -> (bool, String) {
+async fn wait(id: String, job: Job) -> (bool, String) {
+    let started = job.started;
+    let mut held = Held::new(id, job);
+    let Some(job) = held.job.as_mut() else {
+        return (false, "the command task is gone".into());
+    };
     match tokio::time::timeout(Duration::from_secs(WAIT_SECS), &mut job.task).await {
-        Ok(Ok(result)) => result,
-        Ok(Err(e)) => (false, format!("the command task failed: {e}")),
-        Err(_) => {
-            let secs = job.started.elapsed().as_secs();
-            let full = with_jobs(|jobs| {
-                if jobs.len() >= JOBS_MAX {
-                    return true;
-                }
-                jobs.insert(id.clone(), job);
-                false
-            });
-            if full {
-                return (
-                    false,
-                    "too many commands are still running; wait for one with command_output".into(),
-                );
-            }
-            (
-                true,
-                format!(
-                    "still running after {secs} s (command id {id}). Call command_output with this id to wait for \
-                     the rest; the command keeps running until it ends or reaches its timeout_secs."
-                ),
-            )
+        Ok(result) => {
+            held.job = None;
+            result.unwrap_or_else(|e| (false, format!("the command task failed: {e}")))
         }
+        Err(_) => (
+            true,
+            format!(
+                "still running after {} s (command id {}). Call command_output with this id to wait for the rest; \
+                 the command keeps running until it ends or reaches its timeout_secs.",
+                started.elapsed().as_secs(),
+                held.id
+            ),
+        ),
     }
+}
+
+/// Commands still running, waited for or not.
+fn running() -> usize {
+    with_jobs(|jobs| jobs.values().filter(|j| !j.task.is_finished()).count())
+        + WAITING.load(Ordering::Relaxed)
 }
 
 /// Starts the agent's `run_command` in `root` and waits up to [`WAIT_SECS`].
 pub(crate) async fn run(root: PathBuf, args: &Value) -> (bool, String) {
+    let running = running();
+    if running >= JOBS_MAX {
+        return (
+            false,
+            format!("{running} commands are still running; wait for one with command_output first"),
+        );
+    }
     let args = args.clone();
     let task =
         tokio::spawn(async move { builtin::run("run_command", &args, &root, MAX_SECS).await });
@@ -126,5 +161,33 @@ mod tests {
             "{text}"
         );
         assert!(super::output(&json!({"id": "nope"})).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_command_the_app_hung_up_on_is_still_known() {
+        let sleep = if cfg!(windows) {
+            "Start-Sleep 5; echo done"
+        } else {
+            "sleep 5; echo done"
+        };
+        let id = "hung-up".to_owned();
+        let root = std::env::temp_dir();
+        let task = tokio::spawn(async move {
+            harness_api_agent::builtin::run("run_command", &json!({"command": sleep}), &root, 60)
+                .await
+        });
+        let job = super::Job {
+            task,
+            started: std::time::Instant::now(),
+        };
+        let call = super::wait(id.clone(), job);
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(200), call)
+                .await
+                .is_err()
+        );
+        assert!(super::running() >= 1);
+        let (_, text) = (true, super::output(&json!({"id": id})).await.unwrap());
+        assert!(text.contains("done"), "{text}");
     }
 }

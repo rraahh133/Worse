@@ -28,8 +28,12 @@ fn instructions(gemini: &Gemini) -> String {
     let intro = "Harness gives you real access to one project folder on the user's own computer: read, \
                  search, edit files, run commands and hand tasks to their coding agents. Never say you cannot \
                  access their files or terminal. Call get_context first, then follow the instructions below.";
-    match gemini.project() {
-        Some(root) => format!("{intro}\n\n{}", tools::instructions(&root, gemini.focus().as_ref(), gemini.mode(), super::approve::machine_on(gemini))),
+    match gemini.open_place() {
+        Some(place) => {
+            let chat = place.chat.as_ref();
+            let machine = gemini.machine_on(chat);
+            format!("{intro}\n\n{}", tools::instructions(&place.root, chat, gemini.mode(), machine))
+        }
         None => format!("{intro} No project is chosen yet: the user picks one in Harness (Settings → Remote → Web AI apps)."),
     }
 }
@@ -48,7 +52,7 @@ pub(crate) async fn handle(
     };
     let params = message.get("params").cloned().unwrap_or(Value::Null);
     if method != "tools/call" {
-        super::log::line(app, method, None);
+        super::log::line(&gemini.home, app, method, None);
     }
     Some(match method {
         "initialize" => {
@@ -80,8 +84,18 @@ pub(crate) async fn handle(
                 .get("arguments")
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            let (ok, text) = tools::call(gemini, core, app, name, &args).await;
-            super::log::line(app, "tools/call", Some((name, &args, ok, &text)));
+            // ChatGPT 在 _meta 里给出匿名的会话 id；没有时整个应用共用一个绑定。
+            let conversation = params
+                .pointer("/_meta/openai~1session")
+                .and_then(Value::as_str);
+            let caller = tools::Caller { app, conversation };
+            let (ok, text) = tools::call(gemini, core, caller, name, &args).await;
+            super::log::line(
+                &gemini.home,
+                app,
+                "tools/call",
+                Some((name, &args, ok, &text)),
+            );
             reply(
                 id,
                 json!({"content": [{"type": "text", "text": text}], "isError": !ok}),

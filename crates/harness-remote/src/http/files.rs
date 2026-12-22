@@ -22,27 +22,6 @@ const MAX_WHOLE: u64 = 32 * 1024 * 1024;
 /// Largest slice answered for one `Range` request (open ranges are cut here; clients ask again).
 const MAX_SLICE: u64 = 8 * 1024 * 1024;
 
-/// Folders never served, whatever the root (compared case-insensitively).
-const DENY_DIRS: &[&str] = &[
-    ".git", ".ssh", ".aws", ".gnupg", ".azure", ".kube", ".docker",
-];
-/// File names never served.
-const DENY_FILES: &[&str] = &[
-    ".npmrc",
-    ".netrc",
-    ".pypirc",
-    ".git-credentials",
-    "providers.json",
-    "remote.json",
-    "accounts.json",
-    "auth.json",
-    "credentials.json",
-    "credentials",
-    ".credentials.json",
-    "decision.json",
-];
-const DENY_EXT: &[&str] = &["pem", "key", "p12", "pfx", "keystore", "jks", "kdbx", "ppk"];
-
 /// Types a browser may show inline.
 const INLINE: &[(&str, &str)] = &[
     ("png", "image/png"),
@@ -241,26 +220,11 @@ fn percent_decode(text: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-/// True when a name on the way to the file is a credential folder or the file looks like a secret.
+/// True when a name on the way to the file is a credential or VCS folder or the file looks like a secret.
 pub(crate) fn denied(path: &Path) -> bool {
-    let lower = |s: &std::ffi::OsStr| s.to_string_lossy().to_ascii_lowercase();
-    if path.components().any(|c| {
-        let name = lower(c.as_os_str());
-        DENY_DIRS.contains(&name.as_str())
-    }) {
-        return true;
-    }
-    let Some(name) = path.file_name().map(lower) else {
-        return true;
-    };
-    let ext = path.extension().map(lower).unwrap_or_default();
-    DENY_FILES.contains(&name.as_str())
-        || DENY_EXT.contains(&ext.as_str())
-        || name == ".env"
-        || name.starts_with(".env.")
-        || name.starts_with("id_rsa")
-        || name.starts_with("id_ed25519")
-        || name.starts_with("id_ecdsa")
+    path.file_name().is_none()
+        || harness_config::secrets::is_secret(path)
+        || harness_config::secrets::in_git_dir(path)
 }
 
 /// Canonical path of `raw` when it may be served.

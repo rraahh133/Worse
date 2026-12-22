@@ -1,9 +1,25 @@
 //! Which commands the web AI apps may run directly, which wait for approval in Harness, which never run.
 //!
-//! A safety net, not a sandbox: scripts and interpreters (`node x.js`, `python -c`) cannot be inspected.
+//! A command line is split into simple commands ([`words`]); each one runs on its own only when its program is on
+//! the list of harmless ones ([`programs`]) and every path it names is inside the project and not a secret
+//! ([`paths`]). What is not known or not clear waits for the user.
+//!
+//! Still a safety net, not a sandbox: `cargo test` or `node x.js` run whatever the project's files say, and in
+//! `acceptEdits` mode the web app can edit those files. Ask mode is the strict choice.
 
-/// Verdict for one `run_command`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+use std::path::Path;
+
+mod git;
+mod paths;
+mod programs;
+mod tables;
+mod words;
+
+#[cfg(test)]
+mod tests;
+
+/// Verdict for one `run_command`, weakest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Verdict {
     Run,
     /// Needs the user's approval in Harness; the reason is shown there.
@@ -15,142 +31,49 @@ pub(crate) enum Verdict {
     Blocked(&'static str),
 }
 
-const DANGEROUS: &[(&str, &str)] = &[
-    ("sudo ", "sudo is never run"),
-    ("doas ", "doas is never run"),
-    ("rm -rf ~", "deleting the home folder is never run"),
-    ("rm -rf /", "deleting from the root is never run"),
-    ("rm -rf $home", "deleting the home folder is never run"),
-    ("--no-preserve-root", "deleting from the root is never run"),
-    ("git push --force", "force pushes are never run"),
-    ("git push -f", "force pushes are never run"),
-    ("--force-with-lease", "force pushes are never run"),
-    ("mkfs", "formatting disks is never run"),
-    ("format-volume", "formatting disks is never run"),
-    ("format c:", "formatting disks is never run"),
-    ("diskpart", "disk tools are never run"),
-    ("shutdown", "shutting the computer down is never run"),
-    ("reboot", "restarting the computer is never run"),
-    ("restart-computer", "restarting the computer is never run"),
-    ("stop-computer", "shutting the computer down is never run"),
-];
-
-const BLOCKED: &[(&str, &str)] = &[
-    (".ssh", "SSH keys are off limits"),
-    (".harness", "Harness's own data is off limits"),
-    ("providers.json", "Harness's API keys are off limits"),
-    ("remote.json", "Harness's device tokens are off limits"),
-    ("accounts.json", "Harness's accounts are off limits"),
-    ("gemini-web.json", "Harness's Gemini tokens are off limits"),
-    (".credentials.json", "agent logins are off limits"),
-    ("auth.json", "agent logins are off limits"),
-];
-
-const CONFIRM: &[(&str, &str)] = &[
-    ("git push", "pushes to a remote"),
-    ("git reset --hard", "throws away uncommitted work"),
-    ("git clean", "deletes untracked files"),
-    ("git checkout -- ", "throws away uncommitted work"),
-    ("git restore", "can throw away uncommitted work"),
-    ("git branch -d", "deletes a branch"),
-    ("git branch -D", "deletes a branch"),
-    ("git tag", "changes tags"),
-    ("git rebase", "rewrites history"),
-    ("curl ", "talks to the internet"),
-    ("wget ", "talks to the internet"),
-    ("invoke-webrequest", "talks to the internet"),
-    ("invoke-restmethod", "talks to the internet"),
-    ("iwr ", "talks to the internet"),
-    ("irm ", "talks to the internet"),
-    ("ssh ", "connects to another machine"),
-    ("scp ", "copies to another machine"),
-    ("npm publish", "publishes a package"),
-    ("cargo publish", "publishes a crate"),
-    ("npm install -g", "installs software globally"),
-    ("npm i -g", "installs software globally"),
-    ("pip install", "installs software"),
-    ("winget ", "installs software"),
-    ("choco ", "installs software"),
-    ("scoop ", "installs software"),
-    ("apt ", "installs software"),
-    ("apt-get ", "installs software"),
-    ("pacman ", "installs software"),
-    ("brew ", "installs software"),
-    ("rm -r", "deletes folders"),
-    ("rm -fr", "deletes folders"),
-    ("remove-item", "deletes files"),
-    ("rmdir", "deletes folders"),
-    ("del ", "deletes files"),
-    ("kill ", "stops processes"),
-    ("stop-process", "stops processes"),
-    ("taskkill", "stops processes"),
-    ("set-executionpolicy", "changes the system"),
-    ("reg ", "changes the registry"),
-    ("setx ", "changes the system"),
-    ("chmod ", "changes permissions"),
-    ("chown ", "changes owners"),
-    ("docker ", "runs containers"),
-    ("gh ", "acts on GitHub"),
-];
-
-/// Classifies a command; `outside` tells whether it names an absolute path outside the project.
-pub(crate) fn classify(command: &str, outside: bool) -> Verdict {
-    let text = format!(" {} ", command.to_lowercase().replace('\\', "/"));
-    for (needle, reason) in BLOCKED {
-        if text.contains(&needle.to_lowercase()) {
-            return Verdict::Blocked(reason);
+impl Verdict {
+    fn rank(self) -> u8 {
+        match self {
+            Self::Run => 0,
+            Self::Confirm(_) => 1,
+            Self::Dangerous(_) => 2,
+            Self::Blocked(_) => 3,
         }
     }
-    for (needle, reason) in DANGEROUS {
-        if text.contains(&needle.to_lowercase()) {
-            return Verdict::Dangerous(reason);
+
+    /// The stricter of two verdicts; the first one's reason stays when they are equal.
+    fn max(self, other: Self) -> Self {
+        if other.rank() > self.rank() {
+            other
+        } else {
+            self
         }
     }
-    for (needle, reason) in CONFIRM {
-        if text.contains(&format!(" {}", needle.to_lowercase()))
-            || text.contains(&format!(";{}", needle.to_lowercase()))
-            || text.contains(&format!("|{}", needle.to_lowercase()))
-            || text.contains(&format!("&{}", needle.to_lowercase()))
-        {
-            return Verdict::Confirm(reason);
-        }
-    }
-    if outside {
-        return Verdict::Confirm("works outside the project folder");
-    }
-    Verdict::Run
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{classify, Verdict};
+/// Classifies a command run in `root` by the shell of this computer (PowerShell on Windows, else `sh`).
+pub(crate) fn classify(root: &Path, command: &str) -> Verdict {
+    judge(root, command, cfg!(windows))
+}
 
-    #[test]
-    fn verdicts() {
-        assert_eq!(classify("cargo test -p x", false), Verdict::Run);
-        assert_eq!(classify("git status && git diff", false), Verdict::Run);
-        assert!(matches!(
-            classify("git push origin main", false),
-            Verdict::Confirm(_)
-        ));
-        assert!(matches!(
-            classify("cd x; curl https://a", false),
-            Verdict::Confirm(_)
-        ));
-        assert!(matches!(
-            classify("sudo rm x", false),
-            Verdict::Dangerous(_)
-        ));
-        assert!(matches!(
-            classify("cat ~/.ssh/id_ed25519", false),
-            Verdict::Blocked(_)
-        ));
-        assert!(matches!(
-            classify("git push --force", false),
-            Verdict::Dangerous(_)
-        ));
-        assert!(matches!(classify("ls", true), Verdict::Confirm(_)));
-        // 不要把 "address" 误判成 "del "。
-        assert_eq!(classify("echo address", false), Verdict::Run);
+/// Verdict on a text that is not a command but could make an agent open a secret (a prompt for `start_agent`).
+pub(crate) fn names_login(text: &str) -> bool {
+    text.split_whitespace()
+        .any(|word| matches!(paths::word(word), Verdict::Blocked(_)))
+}
+
+fn judge(root: &Path, command: &str, windows: bool) -> Verdict {
+    let parsed = words::parse(command, windows);
+    let mut place = paths::Place::new(root, windows, parsed.grouped);
+    let mut worst = Verdict::Run;
+    let mut before: Option<String> = None;
+    for mut segment in parsed.segments {
+        worst = worst.max(programs::strip(&mut segment));
+        let program = programs::name(&segment);
+        let from = before.as_deref().filter(|_| segment.piped);
+        worst = worst.max(programs::judge(&program, &segment, from));
+        worst = worst.max(place.check(&program, &segment));
+        before = Some(program);
     }
+    worst.max(parsed.unclear.map_or(Verdict::Run, Verdict::Confirm))
 }

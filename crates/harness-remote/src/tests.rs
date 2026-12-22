@@ -23,6 +23,7 @@ mod stub;
 
 use stub::{StubCore, TIMEOUT};
 
+mod gemini_tools;
 mod lockout;
 mod pairing;
 mod redesign;

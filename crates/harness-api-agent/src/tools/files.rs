@@ -178,7 +178,12 @@ pub(crate) async fn list_dir(cwd: &Path, args: &Value) -> Outcome {
     Outcome::ok(out)
 }
 
-pub(crate) async fn search(cwd: &Path, args: &Value, token: &CancellationToken) -> Outcome {
+pub(crate) async fn search(
+    cwd: &Path,
+    args: &Value,
+    token: &CancellationToken,
+    skip_secrets: bool,
+) -> Outcome {
     let Some(pattern) = str_arg(args, "pattern").map(str::to_owned) else {
         return Outcome::err("pattern is required");
     };
@@ -197,6 +202,7 @@ pub(crate) async fn search(cwd: &Path, args: &Value, token: &CancellationToken) 
         context: args.get("context").and_then(Value::as_u64).map_or(0, |n| {
             usize::try_from(n).unwrap_or(crate::search::CONTEXT_MAX)
         }),
+        skip_secrets,
     };
     let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let flag = std::sync::Arc::clone(&cancel);

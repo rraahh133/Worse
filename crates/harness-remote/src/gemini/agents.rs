@@ -7,9 +7,12 @@ use std::path::Path;
 use harness_core_api::{
     AgentId, Availability, CreateSession, HarnessCore, SendMessage, SessionId, TurnStatus,
 };
-use serde_json::Value;
+use serde_json::{json, Value};
 
+use super::approve::{self, Action};
+use super::bound::Place;
 use super::files::str_arg;
+use super::{guard, Gemini};
 
 const ANSWER_MAX: usize = 20_000;
 
@@ -37,11 +40,25 @@ pub(crate) async fn list(core: &dyn HarnessCore) -> Result<String, String> {
     })
 }
 
+/// Why the user decides on this start. A new session asks for its own permissions like any chat; a chat in
+/// Machine mode does not, so handing it a task is running commands.
+fn needs_approval(gemini: &Gemini, place: &Place, session: Option<&str>) -> Option<&'static str> {
+    if gemini.mode() == approve::ASK {
+        return Some("starts an agent");
+    }
+    let other = session.filter(|s| Some(*s) != place.session());
+    other
+        .is_some_and(|s| gemini.machine_chat(s))
+        .then_some("gives work to a chat in Machine mode, where everything runs without asking")
+}
+
 pub(crate) async fn start(
+    gemini: &Gemini,
     core: &dyn HarnessCore,
-    root: &Path,
+    place: &Place,
     args: &Value,
 ) -> Result<String, String> {
+    let root = place.root.as_path();
     let prompt = str_arg(args, "prompt")
         .map(str::trim)
         .filter(|p| !p.is_empty())
@@ -50,11 +67,32 @@ pub(crate) async fn start(
         .map(str::trim)
         .filter(|a| !a.is_empty())
         .map(AgentId::from);
-    let session_id = if let Some(id) = str_arg(args, "session_id")
+    let continued = str_arg(args, "session_id")
         .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
+        .filter(|s| !s.is_empty());
+    if let Some(id) = continued {
         own_session(core, root, id).await?;
+    }
+    let action = |reason: &str| Action {
+        tool: "start_agent",
+        exact: json!([prompt, continued, agent.as_ref().map(ToString::to_string)]),
+        shown: format!(
+            "start_agent {}",
+            prompt.chars().take(400).collect::<String>()
+        ),
+        reason: reason.to_owned(),
+    };
+    // 直接读密钥的命令会被拦下；让 agent 代读再用 agent_result 取回也必须由用户决定，Machine 模式也一样。
+    if guard::names_login(prompt) {
+        approve::confirm(
+            gemini,
+            place,
+            &action("task names files with logins or keys"),
+        )?;
+    } else if let Some(reason) = needs_approval(gemini, place, continued) {
+        approve::gate(gemini, place, &action(reason))?;
+    }
+    let session_id = if let Some(id) = continued {
         SessionId::from(id)
     } else {
         let title: String = prompt.chars().take(60).collect();

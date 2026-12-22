@@ -9,6 +9,7 @@ use harness_core_api::{HarnessCore, ListSessions, TurnStatus, TurnView};
 use serde_json::Value;
 
 use super::agents::{key, own_session};
+use super::bound::Place;
 use super::files::str_arg;
 use super::Gemini;
 
@@ -77,20 +78,19 @@ fn turn_text(turn: &TurnView) -> String {
     out
 }
 
-/// `read_session`: the open chat (default) or `session_id`, newest `turns` turns.
+/// `read_session`: the chat it works in (default) or `session_id`, newest `turns` turns.
 pub(crate) async fn read(
-    gemini: &Gemini,
     core: &dyn HarnessCore,
-    root: &Path,
+    place: &Place,
     args: &Value,
 ) -> Result<String, String> {
     let id = str_arg(args, "session_id")
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
-        .or_else(|| gemini.focus().map(|f| f.session))
+        .or_else(|| place.chat.as_ref().map(|f| f.session.clone()))
         .ok_or("No chat is open in Harness. Ask the user to open one, or pass session_id from list_sessions.")?;
-    let detail = own_session(core, root, &id).await?;
+    let detail = own_session(core, &place.root, &id).await?;
     let wanted = args
         .get("turns")
         .and_then(Value::as_u64)

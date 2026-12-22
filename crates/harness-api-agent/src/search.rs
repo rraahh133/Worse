@@ -46,6 +46,8 @@ pub struct Request {
     pub insensitive: bool,
     pub files_only: bool,
     pub context: usize,
+    /// Leaves out files that hold secrets: the text goes to a web app.
+    pub skip_secrets: bool,
 }
 
 struct FileHits {
@@ -202,6 +204,10 @@ pub fn run(request: &Request, cancel: &AtomicBool, deadline: Duration) -> Result
                 return WalkState::Continue;
             }
             let path = entry.path();
+            // `glob: ".env"` 会让 ignore 放行隐藏文件，所以按文件名再挡一次。
+            if request.skip_secrets && harness_config::secrets::is_secret(path) {
+                return WalkState::Continue;
+            }
             let shown = path
                 .strip_prefix(&request.cwd)
                 .unwrap_or(path)

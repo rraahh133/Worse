@@ -372,7 +372,7 @@ impl Ctx<'_> {
         match name {
             "read_file" => self.read_file(args).await,
             "list_dir" => files::list_dir(self.cwd, args).await,
-            "search" => files::search(self.cwd, args, self.token).await,
+            "search" => files::search(self.cwd, args, self.token, false).await,
             "write_file" => files::write_file(self.cwd, args).await,
             "edit_file" => files::edit_file(self.cwd, args).await,
             "run_command" => self.run_command(args).await,

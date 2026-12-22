@@ -9,29 +9,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use tokio::io::AsyncWriteExt;
 
-/// File names Harness must never open (credentials of agent CLIs and generic secret files).
-const FORBIDDEN_NAMES: &[&str] = &[
-    ".credentials.json",
-    "credentials.json",
-    "auth.json",
-    "oauth_creds.json",
-    "google_accounts.json",
-];
-
 /// True for credential files (by name): `.credentials.json`, `credentials.json`, `auth.json`,
 /// `oauth_creds.json`, `google_accounts.json`, `*.key`, `*.pem`, `.env` and `.env.*`.
 #[must_use]
 pub fn is_forbidden(path: &Path) -> bool {
-    let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-        return false;
-    };
-    let lower = name.to_ascii_lowercase();
-    FORBIDDEN_NAMES.contains(&lower.as_str())
-        || path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("key") || e.eq_ignore_ascii_case("pem"))
-        || lower == ".env"
-        || lower.starts_with(".env.")
+    harness_config::secrets::is_credential(path)
 }
 
 fn forbidden(path: &Path) -> io::Error {

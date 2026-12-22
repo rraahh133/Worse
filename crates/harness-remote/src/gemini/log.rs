@@ -3,6 +3,7 @@
 //! Local only; rotates to `web-ai.log.old` at 1 MB.
 
 use std::io::Write as _;
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -18,10 +19,7 @@ fn short(text: &str, max: usize) -> String {
 }
 
 /// Appends one line; errors are ignored (logging never breaks a call).
-pub(crate) fn line(app: &str, method: &str, tool: Option<(&str, &Value, bool, &str)>) {
-    let Some(home) = harness_config::harness_home() else {
-        return;
-    };
+pub(crate) fn line(home: &Path, app: &str, method: &str, tool: Option<(&str, &Value, bool, &str)>) {
     let dir = home.join("logs");
     let path = dir.join("web-ai.log");
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_BYTES) {

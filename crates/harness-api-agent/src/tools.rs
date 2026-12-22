@@ -22,7 +22,7 @@ mod provider;
 pub use provider::{providers, ToolEnv, ToolProvider};
 
 #[cfg_attr(not(windows), allow(dead_code))]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// Longest tool result handed back to the model.
 pub const OUTPUT_MAX: usize = 30_000;
 const READ_LINES: usize = 2000;

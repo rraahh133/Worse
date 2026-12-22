@@ -22,6 +22,7 @@ mod llm;
 mod mcp;
 mod models;
 mod papers;
+mod process_tree;
 mod project_docs;
 mod prompt_source;
 mod search;

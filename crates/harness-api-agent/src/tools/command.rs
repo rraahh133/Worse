@@ -2,6 +2,8 @@ use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
+use crate::process_tree::Tree;
+
 use super::{
     shell, str_arg, truncate, Ctx, Duration, Outcome, Stdio, Value, COMMAND_DEFAULT_SECS,
     COMMAND_MAX_SECS, OUTPUT_MAX,
@@ -43,27 +45,30 @@ pub(crate) async fn run_shell(
     let mut process = shell(command);
     process
         .current_dir(cwd)
-        .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    let child = match process.spawn() {
-        Ok(child) => child,
+        .stderr(Stdio::piped());
+    let mut tree = match Tree::spawn(&mut process) {
+        Ok(tree) => tree,
         Err(e) => return Outcome::err(format!("cannot start the shell: {e}")),
     };
-    let output = tokio::select! {
-        () = token.cancelled() => return Outcome::err("cancelled"),
-        out = tokio::time::timeout(Duration::from_secs(secs), child.wait_with_output()) => out,
+    let ended = tokio::select! {
+        () = token.cancelled() => None,
+        ended = tokio::time::timeout(Duration::from_secs(secs), tree.output()) => Some(ended),
     };
-    let output = match output {
-        Err(_) => return Outcome::err(format!("timed out after {secs} s")),
-        Ok(Err(e)) => return Outcome::err(e.to_string()),
-        Ok(Ok(output)) => output,
+    // 超时或取消时结束整棵进程树：以前只杀 shell，cargo/node 等子进程继续在后台运行。
+    let (status, stdout, stderr) = match ended {
+        Some(Ok(Ok(output))) => output,
+        Some(Ok(Err(e))) => return Outcome::err(e.to_string()),
+        Some(Err(_)) => {
+            tree.kill().await;
+            return Outcome::err(format!("timed out after {secs} s"));
+        }
+        None => {
+            tree.kill().await;
+            return Outcome::err("cancelled");
+        }
     };
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let code = output
-        .status
+    let code = status
         .code()
         .map_or_else(|| "killed".to_owned(), |c| c.to_string());
     let mut text = format!("exit code: {code}\n");
@@ -76,7 +81,7 @@ pub(crate) async fn run_shell(
         text.push_str(stderr.trim_end());
     }
     let text = truncate(&text, OUTPUT_MAX);
-    if output.status.success() {
+    if status.success() {
         Outcome::ok(text)
     } else {
         let mut outcome = Outcome::ok(text);

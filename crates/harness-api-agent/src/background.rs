@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
+use crate::process_tree::Tree;
 use crate::{session, Agent};
 
 const MAX_RUNNING: usize = 8;
@@ -139,13 +140,9 @@ pub fn start_command(
     let mut process = crate::tools::shell(command);
     process
         .current_dir(cwd)
-        .stdin(Stdio::null())
         .stdout(Stdio::from(file))
-        .stderr(Stdio::from(err_file))
-        .kill_on_drop(true);
-    let mut child = process
-        .spawn()
-        .map_err(|e| format!("cannot start the shell: {e}"))?;
+        .stderr(Stdio::from(err_file));
+    let mut tree = Tree::spawn(&mut process).map_err(|e| format!("cannot start the shell: {e}"))?;
     let token = CancellationToken::new();
     agent.jobs.insert(&id, session, Kind::Command, &token);
     let path = output.to_string_lossy().into_owned();
@@ -168,10 +165,10 @@ pub fn start_command(
     tokio::spawn(async move {
         let status = tokio::select! {
             () = token.cancelled() => {
-                let _ = child.kill().await;
+                tree.kill().await;
                 None
             }
-            status = child.wait() => status.ok(),
+            status = tree.wait() => status.ok(),
         };
         let (state, code) = match status {
             None => ("stopped", "stopped".to_owned()),

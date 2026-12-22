@@ -384,6 +384,15 @@ export function renderLimitsTab(api, data, emptyCard, opts) {
       }
       card.appendChild(box);
     }
+    if (item.id === 'claude-code' && resetCount <= 0) {
+      const nextReset = [item.sessionReset, item.weekReset]
+        .find((value) => typeof value === 'string' && value.trim());
+      if (nextReset) {
+        const box = api.el('div', 'us-reset-box');
+        box.appendChild(api.el('span', 'us-reset-msg', `Next reset ${fmtReset(nextReset)}`));
+        card.appendChild(box);
+      }
+    }
 
     nodes.push(card);
   }

@@ -18,7 +18,8 @@ pub(crate) struct Server {
 }
 
 /// Runs the server until stdin closes.
-#[must_use]
+// 修复：新版 clippy 要求返回 ExitCode 的函数上的 #[must_use] 带说明文字（CI 报 double_must_use）。
+#[must_use = "the process should end with this exit code"]
 pub fn run() -> ExitCode {
     let Some(home) = std::env::var_os("HARNESS_HOME").filter(|v| !v.is_empty()) else {
         eprintln!("harness browser-mcp: HARNESS_HOME is not set");

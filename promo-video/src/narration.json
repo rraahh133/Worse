@@ -1,0 +1,22 @@
+{
+  "voice": "am_michael",
+  "speed": 1.05,
+  "lines": [
+    ["intro", 1.2, "Meet Worse Harness. One harness for every coding agent."],
+    ["ask", 0.8, "You have great agents. So why run only one at a time?"],
+    ["picker", 0.5, "Claude Code, Codex, Antigravity, or any model you like. All in one window."],
+    ["failover", 0.7, "Hit a usage limit? No waiting. The session moves to the next agent, with the whole conversation intact."],
+    ["orchestra", 0.7, "Need a team? Agents delegate to other agents. You watch every one of them, live."],
+    ["memory", 0.5, "And they share one memory. What one learns, the next already knows."],
+    ["showcase", 0.4, "Arrange your desk your way."],
+    ["showcase", 4.6, "Follow every line they touch."],
+    ["showcase", 8.9, "Watch them use your computer."],
+    ["phone", 0.6, "Away from your desk? Steer it all from your phone."],
+    ["manifesto", 0.6, "One native app, written in Rust. No Electron, and fully open source."],
+    ["verbs", 0.2, "Code."],
+    ["verbs", 1.47, "Build."],
+    ["verbs", 2.73, "Delegate."],
+    ["verbs", 4.0, "Ship."],
+    ["outro", 0.7, "Worse Harness. Every coding agent, one window."]
+  ]
+}

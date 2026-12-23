@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "studio": "remotion studio src/index.ts",
+    "voice": "python scripts/voice.py",
     "sound": "node scripts/soundtrack.mjs",
     "render": "npm run sound && remotion render src/index.ts Promo out/worse-harness-promo.mp4",
     "render:blue": "npm run sound && remotion render src/index.ts PromoBlue out/worse-harness-promo-blue.mp4",

@@ -1,0 +1,16 @@
+{
+  "fps": 30,
+  "scenes": [
+    ["intro", 150],
+    ["ask", 180],
+    ["picker", 180],
+    ["failover", 240],
+    ["orchestra", 270],
+    ["memory", 180],
+    ["showcase", 390],
+    ["phone", 150],
+    ["manifesto", 165],
+    ["verbs", 165],
+    ["outro", 180]
+  ]
+}

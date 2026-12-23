@@ -1,0 +1,21 @@
+{
+  "name": "worse-harness-promo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "sound": "node scripts/soundtrack.mjs",
+    "render": "npm run sound && remotion render src/index.ts Promo out/worse-harness-promo.mp4",
+    "render:blue": "npm run sound && remotion render src/index.ts PromoBlue out/worse-harness-promo-blue.mp4",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.551",
+    "@remotion/google-fonts": "^4.0.551",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.551",
+    "typescript": "^7.1.2"
+  }
+}

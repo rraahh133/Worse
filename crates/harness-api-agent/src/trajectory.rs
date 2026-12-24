@@ -38,6 +38,8 @@ struct State {
     /// Model calls since the last recorded answer (one, or more when an answer was empty or cut off).
     pending: Usage,
     reasoning: String,
+    /// When the last model call ended.
+    answered: String,
     total: Usage,
 }
 
@@ -75,6 +77,7 @@ impl Recorder {
             s.pending.add(completion);
             s.total.add(completion);
             s.reasoning.clone_from(&completion.reasoning);
+            s.answered = now();
         });
     }
 
@@ -99,6 +102,10 @@ impl Recorder {
     }
 }
 
+fn now() -> String {
+    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+}
+
 impl State {
     fn add(&mut self, message: &Value) {
         let text = content_text(message.get("content")).unwrap_or_default();
@@ -120,8 +127,9 @@ impl State {
             }
             _ => {
                 let id = self.steps.len() + 1;
-                self.steps
-                    .push(json!({"step_id": id, "source": "user", "message": text}));
+                self.steps.push(
+                    json!({"step_id": id, "source": "user", "timestamp": now(), "message": text}),
+                );
             }
         }
     }
@@ -131,6 +139,7 @@ impl State {
         let mut step = json!({
             "step_id": self.steps.len() + 1,
             "source": "agent",
+            "timestamp": self.answered,
             "message": text,
             "llm_call_count": usage.calls,
             "metrics": {
@@ -228,6 +237,9 @@ mod tests {
             assert_eq!(step["observation"]["results"][1]["content"], "two");
             assert_eq!(s.steps[3]["message"], "done");
             assert_eq!(s.steps[3]["reasoning_content"], "why");
+            assert!(s.steps[3]["timestamp"]
+                .as_str()
+                .is_some_and(|t| t.ends_with('Z')));
             assert_eq!(s.total.input, 60);
         });
     }

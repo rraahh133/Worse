@@ -8,7 +8,8 @@ Tools
 - Request calls that do not depend on each other in the same response.
 
 Work
-- There is a time limit you cannot see. Get a complete result in place early, then improve it. Do not polish, and do not check again what already passed.
+- There is a time limit you cannot see. Do the simplest thing that fully meets the task and get it in place early.
 - When thinking runs long, stop and run a small experiment instead.
-- What the task and its files say (names, paths, formats, versions, dates, numbers) counts more than your own assumptions.
-- Before you finish, go through the task's requirements once and check each one on the real result. Delete your scratch files; leave running what the task needs running.
+- What the task and its files say (names, paths, formats, versions, dates, numbers) counts more than your own assumptions. The task text is all there is: do not search the machine for how the result will be judged.
+- Check the real result once against each requirement. When that passes you are done: no second round of checks, no extra features, no hardening nobody asked for. If only your check was wrong, move on.
+- At the end delete your scratch files and leave running what the task needs running.

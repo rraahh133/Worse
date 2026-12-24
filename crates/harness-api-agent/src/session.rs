@@ -40,6 +40,7 @@ pub struct Session {
     mcp_specs: Vec<Value>,
     mcp: Option<McpSet>,
     always: HashSet<String>,
+    clock: crate::unattended::Clock,
 }
 
 fn session_file(state: &Path, id: &str) -> Option<PathBuf> {
@@ -65,6 +66,7 @@ impl Session {
             mcp_specs,
             mcp: None,
             always: HashSet::new(),
+            clock: crate::unattended::Clock::default(),
         }
     }
 
@@ -141,15 +143,15 @@ impl Session {
         self.folds.fit(&mut self.messages);
     }
 
-    /// Asks the model to fold finished work when the context grows. A headless run has no tools for that.
+    /// Asks the model to fold finished work when the context grows; a headless run hears the time instead.
     fn nudge(&mut self) {
-        if self.mode == UNATTENDED {
-            return;
-        }
-        if let Some(note) = compress_tools::nudge(&mut self.folds, &self.messages) {
-            if let Some(last) = self.messages.last_mut() {
-                compress_tools::append_note(last, &note);
-            }
+        let note = if self.mode == UNATTENDED {
+            self.clock.note()
+        } else {
+            compress_tools::nudge(&mut self.folds, &self.messages)
+        };
+        if let (Some(note), Some(last)) = (note, self.messages.last_mut()) {
+            compress_tools::append_note(last, &note);
         }
     }
 

@@ -19,9 +19,11 @@ const WRITE: &[(&str, &str)] = &[("contents", "content"), ("text", "content")];
 const EDIT: &[(&str, &str)] = &[
     ("old_str", "old_string"),
     ("oldText", "old_string"),
+    ("old_text", "old_string"),
     ("oldString", "old_string"),
     ("new_str", "new_string"),
     ("newText", "new_string"),
+    ("new_text", "new_string"),
     ("newString", "new_string"),
     ("replaceAll", "replace_all"),
 ];

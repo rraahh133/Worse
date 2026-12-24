@@ -106,6 +106,9 @@ fn recognises_recursive_shell_searches() {
         "grep --recursive foo",
         "findstr /s /i foo *.ts",
         "dir /s | Select-String x",
+        "Select-String foo (gci -Recurse *.rs)",
+        "cd /app && grep -inR 'a|b' src | head",
+        "find . -name '*.c' | xargs grep -rl foo",
     ] {
         assert!(shell_search(yes), "{yes}");
     }
@@ -116,6 +119,14 @@ fn recognises_recursive_shell_searches() {
         "Get-ChildItem -Recurse src | Measure-Object",
         "rg foo",
         "cargo test",
+        // Only filter the output of another command, whose own flags contain an r.
+        "rm -rf out; make 2>&1 | grep -iE \"error|warning\"",
+        "ldd bin/app | grep -i needed; ls -R /tmp",
+        "pmars -e -r 1 a.red | grep -c Results",
+        "sort -rn sizes.txt | grep \"a -r b\"",
+        "grep -eerror build.log",
+        "grep -n -- -r notes.txt",
+        "Remove-Item -Recurse out; Select-String -Path a.log -Pattern x",
     ] {
         assert!(!shell_search(no), "{no}");
     }

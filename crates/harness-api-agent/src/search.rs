@@ -312,34 +312,8 @@ fn render(
     out.trim_end().to_owned()
 }
 
-#[must_use]
-pub fn shell_search(command: &str) -> bool {
-    let lower = command.to_ascii_lowercase();
-    let words: Vec<&str> = lower
-        .split(|c: char| c.is_whitespace() || matches!(c, '|' | ';' | '(' | ')' | '&'))
-        .filter(|w| !w.is_empty())
-        .collect();
-    let has = |w: &str| words.contains(&w);
-    let listing = words
-        .iter()
-        .any(|w| matches!(*w, "get-childitem" | "gci" | "dir" | "ls"));
-    let recursive = words
-        .iter()
-        .any(|w| matches!(*w, "-recurse" | "-r" | "-rec" | "-s" | "/s"));
-    if (has("select-string") || has("sls")) && listing && recursive {
-        return true;
-    }
-    let grep = (has("grep") || has("egrep") || has("fgrep"))
-        && words.iter().any(|w| {
-            *w == "--recursive"
-                || (w.starts_with('-')
-                    && !w.starts_with("--")
-                    && w[1..].chars().all(|c| c.is_ascii_alphabetic())
-                    && w.contains(['r', 'R'].as_slice()))
-        });
-    let findstr = has("findstr") && has("/s");
-    grep || findstr
-}
+mod shell;
+pub use shell::shell_search;
 
 #[cfg(test)]
 mod tests;

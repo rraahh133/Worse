@@ -46,13 +46,25 @@ impl Tree {
         self.ended = true;
     }
 
-    /// Collects stdout and stderr (set to pipes by the caller) until the command ends.
-    pub async fn output(&mut self) -> io::Result<(ExitStatus, String, String)> {
-        let out = Reader::start(self.child.stdout.take());
-        let err = Reader::start(self.child.stderr.take());
-        let status = self.wait().await?;
-        let (out, err) = tokio::join!(out.finish(), err.finish());
-        Ok((status, out, err))
+    /// Starts collecting stdout and stderr (set to pipes by the caller).
+    pub fn capture(&mut self) -> Capture {
+        Capture {
+            out: Reader::start(self.child.stdout.take()),
+            err: Reader::start(self.child.stderr.take()),
+        }
+    }
+}
+
+/// What a running command prints. Independent of the [`Tree`], so it is still there after a timeout.
+pub struct Capture {
+    out: Reader,
+    err: Reader,
+}
+
+impl Capture {
+    /// Stdout and stderr; call it once the command ended.
+    pub async fn finish(self) -> (String, String) {
+        tokio::join!(self.out.finish(), self.err.finish())
     }
 }
 
@@ -215,6 +227,21 @@ mod tests {
         tokio::time::sleep(Duration::from_secs(4)).await;
         assert!(!dir.join("late.txt").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_timeout_keeps_what_was_printed() {
+        let command = if cfg!(windows) {
+            "echo step-one; ping -n 20 127.0.0.1 | Out-Null"
+        } else {
+            "echo step-one; sleep 20"
+        };
+        let args = json!({"command": command, "timeout_secs": 4});
+        let (ok, text) = builtin::run("run_command", &args, &std::env::temp_dir(), 60).await;
+        assert!(
+            !ok && text.contains("timed out after 4 s") && text.contains("step-one"),
+            "{text}"
+        );
     }
 
     #[tokio::test]

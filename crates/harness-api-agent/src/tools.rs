@@ -13,6 +13,7 @@ use crate::llm::ToolCall;
 use crate::mcp::McpSet;
 use crate::Agent;
 
+mod args;
 pub mod builtin;
 mod command;
 // 修复：#[cfg(windows)] 误贴到 mod files 上，Linux/macOS 上缺少 read_file 等工具导致编译失败。
@@ -324,7 +325,7 @@ impl Ctx<'_> {
             json!({})
         } else {
             match serde_json::from_str(&call.arguments) {
-                Ok(args) => args,
+                Ok(args) => args::normalize(&call.name, args),
                 Err(e) => return format!("Error: arguments are not valid JSON ({e})"),
             }
         };

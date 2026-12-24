@@ -2,7 +2,7 @@ use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
-use crate::process_tree::Tree;
+use crate::process_tree::{Capture, Tree};
 
 use super::{
     shell, str_arg, truncate, Ctx, Duration, Outcome, Stdio, Value, COMMAND_DEFAULT_SECS,
@@ -51,17 +51,25 @@ pub(crate) async fn run_shell(
         Ok(tree) => tree,
         Err(e) => return Outcome::err(format!("cannot start the shell: {e}")),
     };
+    let capture = tree.capture();
     let ended = tokio::select! {
         () = token.cancelled() => None,
-        ended = tokio::time::timeout(Duration::from_secs(secs), tree.output()) => Some(ended),
+        ended = tokio::time::timeout(Duration::from_secs(secs), tree.wait()) => Some(ended),
     };
     // 超时或取消时结束整棵进程树：以前只杀 shell，cargo/node 等子进程继续在后台运行。
-    let (status, stdout, stderr) = match ended {
-        Some(Ok(Ok(output))) => output,
+    let status = match ended {
+        Some(Ok(Ok(status))) => status,
         Some(Ok(Err(e))) => return Outcome::err(e.to_string()),
         Some(Err(_)) => {
             tree.kill().await;
-            return Outcome::err(format!("timed out after {secs} s"));
+            // 修复：超时后原来只返回一句话，命令已经打印的内容全部丢失，模型只能重跑一遍才知道卡在哪里。
+            let printed = printed(capture).await;
+            let text = if printed.is_empty() {
+                format!("timed out after {secs} s and was stopped; it printed nothing")
+            } else {
+                format!("timed out after {secs} s and was stopped. It printed:\n{printed}")
+            };
+            return Outcome::err(truncate(&text, OUTPUT_MAX));
         }
         None => {
             tree.kill().await;
@@ -71,15 +79,7 @@ pub(crate) async fn run_shell(
     let code = status
         .code()
         .map_or_else(|| "killed".to_owned(), |c| c.to_string());
-    let mut text = format!("exit code: {code}\n");
-    if !stdout.trim().is_empty() {
-        text.push_str(stdout.trim_end());
-        text.push('\n');
-    }
-    if !stderr.trim().is_empty() {
-        text.push_str("stderr:\n");
-        text.push_str(stderr.trim_end());
-    }
+    let text = format!("exit code: {code}\n{}", printed(capture).await);
     let text = truncate(&text, OUTPUT_MAX);
     if status.success() {
         Outcome::ok(text)
@@ -88,4 +88,19 @@ pub(crate) async fn run_shell(
         outcome.ok = false;
         outcome
     }
+}
+
+/// The output of a command as the model reads it.
+async fn printed(capture: Capture) -> String {
+    let (stdout, stderr) = capture.finish().await;
+    let mut text = String::new();
+    if !stdout.trim().is_empty() {
+        text.push_str(stdout.trim_end());
+        text.push('\n');
+    }
+    if !stderr.trim().is_empty() {
+        text.push_str("stderr:\n");
+        text.push_str(stderr.trim_end());
+    }
+    text
 }

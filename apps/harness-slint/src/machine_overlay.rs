@@ -357,8 +357,8 @@ fn update(app: &AppWindow, view: Option<View<'_>>) {
     });
 }
 
-/// Brings Harness to the front (the pill was clicked).
-fn raise(app: &AppWindow) {
+/// Brings Harness to the front (the pill was clicked, or Harness was started again).
+pub(crate) fn raise(app: &AppWindow) {
     use slint::winit_030::WinitWindowAccessor;
     let _ = app.show();
     app.window().with_winit_window(|w| {

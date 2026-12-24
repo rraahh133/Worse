@@ -37,6 +37,7 @@ mod release_update;
 mod remote;
 mod settings;
 mod setup;
+mod single_instance;
 mod skills;
 mod speed;
 mod turn_clock;
@@ -80,6 +81,15 @@ pub fn run() -> ExitCode {
     }
     // Then drop the shadow variables from the environment, so children do not inherit them.
     live_update::take_shadow_env();
+    // Held until the process ends; the restart for an update waits for it.
+    let _instance = match single_instance::acquire(&harness_home(), startup::chosen().as_deref()) {
+        single_instance::Start::Run(lock) => lock,
+        single_instance::Start::Shown => return ExitCode::SUCCESS,
+        single_instance::Start::Stuck => {
+            single_instance::report_stuck();
+            return ExitCode::FAILURE;
+        }
+    };
     prepare_process();
     let window = match ui::AppWindow::new() {
         Ok(window) => window,
@@ -190,7 +200,9 @@ pub fn run() -> ExitCode {
         install::cleanup_replaced_exe();
     }
     release_update::watch(window.as_weak());
+    let requests = single_instance::listen(&window, &base);
     let result = window.run();
+    drop(requests);
     panels::trace("main: event loop returned");
     let restarting = startup::restarting();
     // A restart for an update waits less: the window is already hidden and the user waits for the new one.

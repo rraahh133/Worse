@@ -17,13 +17,27 @@ pub(super) fn harness_home() -> PathBuf {
 /// terminal, else the last workspace, else the home folder. Like Antigravity, a start from the app
 /// menu, a shortcut, Finder or the installer never opens the folder holding the executable.
 pub(super) fn workspace(last: Option<&str>) -> PathBuf {
+    if let Some(dir) = chosen() {
+        return dir;
+    }
+    if let Some(last) = last.map(PathBuf::from).filter(|p| p.is_dir()) {
+        return last;
+    }
+    user_home().unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
+fn user_home() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .map(PathBuf::from)
+        .filter(|p| p.is_dir())
+}
+
+/// The folder this start asks for, when it asks for one.
+pub(super) fn chosen() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("HARNESS_WORKSPACE").filter(|v| !v.is_empty()) {
-        return PathBuf::from(dir);
+        return Some(PathBuf::from(dir));
     }
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .map(PathBuf::from)
-        .filter(|p| p.is_dir());
     // The exe that owns the shipped files: the source exe when this is a live-update shadow copy.
     let exe_dir = live_update::launch_exe().parent().map(Path::to_path_buf);
     let same = |a: &Path, b: &Path| match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
@@ -33,18 +47,12 @@ pub(super) fn workspace(last: Option<&str>) -> PathBuf {
     let system = std::env::var_os("SystemRoot").map(PathBuf::from);
     // 修复：从开始菜单/快捷方式/安装程序启动时，cwd 是安装目录或 System32，不能当成工作区。
     let not_chosen = cwd.parent().is_none()
-        || [exe_dir, crate::install::install_dir(), home.clone()]
+        || [exe_dir, crate::install::install_dir(), user_home()]
             .iter()
             .flatten()
             .any(|dir| same(dir, &cwd))
         || system.is_some_and(|dir| cwd.starts_with(dir));
-    if !not_chosen {
-        return cwd;
-    }
-    if let Some(last) = last.map(PathBuf::from).filter(|p| p.is_dir()) {
-        return last;
-    }
-    home.unwrap_or(cwd)
+    (!not_chosen).then_some(cwd)
 }
 
 pub(super) fn prepare_process() {

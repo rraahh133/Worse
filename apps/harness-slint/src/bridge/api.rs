@@ -165,6 +165,11 @@ pub fn install_open_folder(window: &AppWindow) {
     });
 }
 
+/// Harness was started again in `dir`: that folder becomes the project of the new session draft.
+pub fn open_folder(dir: PathBuf) {
+    with_state(|s| s.start_draft(false, super::draft::DraftTarget::Folder(dir)));
+}
+
 pub fn orchestra_agents() -> Vec<(String, String, bool)> {
     let mut out = Vec::new();
     with_state(|s| {

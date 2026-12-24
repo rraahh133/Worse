@@ -26,6 +26,11 @@
 </p>
 
 <p align="center">
+  <a href="https://rraahh133.github.io/Worse/promo.mp4"><img src="docs/screenshots/promo.webp" alt="Preview of the Worse Harness video: pick an agent, a session moving from Claude Code to Codex at a usage limit, a team of subagents, live code and the phone client" width="100%"></a>
+  <br><sub>▶ <a href="https://rraahh133.github.io/Worse/promo.mp4"><b>Watch the full video</b></a> (75 seconds, with sound)</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/hero-blackhole.webp" alt="A session over a black hole wallpaper: the plan, a code block, the team of subagents and the side panel, all on frosted glass" width="100%">
 </p>
 

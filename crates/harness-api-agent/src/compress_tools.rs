@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use serde_json::{json, Value};
 
-use crate::compress::{clip, role, text_of, Folds, KEEP_TAIL, VIEW_CHARS};
+use crate::compress::{clip, role, text_of, view_chars, Folds, KEEP_TAIL};
 use crate::llm::{self, ToolCall};
 use crate::Agent;
 
@@ -15,8 +15,10 @@ pub const NAMES: [&str; 4] = [
     "context_search",
     "context_status",
 ];
-/// Visible size from which the model is asked to fold (~75k tokens, three quarters of [`VIEW_CHARS`]).
-const NUDGE_FROM: usize = VIEW_CHARS / 4 * 3;
+/// Visible size from which the model is asked to fold (~75k tokens, three quarters of [`view_chars`]).
+fn nudge_from() -> usize {
+    view_chars() / 4 * 3
+}
 /// Growth between two nudges (~30k tokens).
 const NUDGE_STEP: usize = 120_000;
 const SEARCH_HITS: usize = 12;
@@ -286,7 +288,7 @@ pub fn status(folds: &Folds, messages: &[Value]) -> String {
     let mut out = format!(
         "Context: ~{} tokens visible of a ~{} token budget; messages m{}-m{}.\n",
         tokens(view),
-        tokens(VIEW_CHARS),
+        tokens(view_chars()),
         folds.base,
         (folds.base + u64::try_from(messages.len()).unwrap_or(0)).saturating_sub(1)
     );
@@ -327,7 +329,7 @@ pub fn nudge(folds: &mut Folds, messages: &[Value]) -> Option<String> {
     // 修复：从 ~40k token 起每涨 ~30k 就让模型折叠一次，上下文一直被压在 35k–60k token，每次折叠都改写
     // 后面的全部消息，提示缓存命中率从 ~95% 掉到 50%–70%。现在到预算的四分之三才提示；模型折叠回阈值
     // 以下后重新计数，下次涨回阈值时再提示。
-    if size < NUDGE_FROM {
+    if size < nudge_from() {
         folds.nudged_at = 0;
         return None;
     }

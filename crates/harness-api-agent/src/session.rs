@@ -196,13 +196,15 @@ pub async fn run_turn(
             tool_defs.push(definition);
         }
         tool_defs.extend(compress_tools::definitions());
+        let system = system_prompt(agent, session, &instructions);
+        agent.trace(session, &system, &tool_defs);
         session.trim();
         let messages = request_messages(
-            &system_prompt(agent, session, &instructions),
+            &system,
             &session.folds.view(&session.messages),
             system_as_user,
         );
-        let completion = llm::complete(agent, id, &messages, &tool_defs, token).await?;
+        let completion = crate::headless::complete(agent, id, &messages, &tool_defs, token).await?;
         input_tokens += completion.input_tokens;
         output_tokens += completion.output_tokens;
         cached_read += completion.cache_read_tokens;

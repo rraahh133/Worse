@@ -10,10 +10,29 @@ use serde_json::{json, Value};
 
 use crate::llm;
 
-/// Budget of the context sent to the model, in characters (~100k tokens).
-pub const VIEW_CHARS: usize = 400_000;
-/// Once over [`VIEW_CHARS`], folding goes down to this, so the following requests share a stable prefix.
-const VIEW_LOW_CHARS: usize = 280_000;
+/// Largest budget of the context sent to the model, in characters (~100k tokens).
+const VIEW_CHARS: usize = 400_000;
+
+/// Budget of the context sent to the model, in characters: [`VIEW_CHARS`], or 60 % of a model window too small
+/// for it (`HARNESS_PROVIDER_CONTEXT_TOKENS`). The rest is for the system prompt, the tools and the answer.
+pub fn view_chars() -> usize {
+    static BUDGET: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *BUDGET.get_or_init(|| {
+        let window = std::env::var("HARNESS_PROVIDER_CONTEXT_TOKENS").ok();
+        budget(window.and_then(|w| w.trim().parse().ok()))
+    })
+}
+
+fn budget(window_tokens: Option<usize>) -> usize {
+    window_tokens.map_or(VIEW_CHARS, |w| {
+        (w.saturating_mul(4) / 5 * 3).clamp(20_000, VIEW_CHARS)
+    })
+}
+
+/// Once over [`view_chars`], folding goes down to this, so the following requests share a stable prefix.
+fn view_low_chars() -> usize {
+    view_chars() / 10 * 7
+}
 /// Originals kept on disk before the oldest turns are dropped for good.
 const ARCHIVE_CHARS: usize = 8_000_000;
 /// Newest messages never folded automatically.
@@ -249,7 +268,7 @@ impl Folds {
             .position(|f| f.id == id)
             .ok_or_else(|| format!("there is no fold f{id}; context_status lists the folds"))?;
         let fold = self.folds.remove(pos);
-        if self.view_size(messages) > VIEW_CHARS {
+        if self.view_size(messages) > view_chars() {
             self.folds.insert(pos, fold);
             return Err(format!(
                 "restoring f{id} would overflow the context budget: use context_search for the detail you need, \
@@ -299,10 +318,10 @@ impl Folds {
         // 修复：原来超过预算后每次只折叠到刚好低于上限，下一次请求加入工具结果又超出，于是几乎每个请求都折叠
         // 一段、并改写第一段折叠摘要；系统提示之后的前缀每次都变，提示缓存只命中系统提示，长会话缓存率极低。
         // 现在一旦超出就折叠到低水位，之后很多个请求前缀不变，缓存能持续命中。
-        if self.view_size(messages) <= VIEW_CHARS && total_size(messages) <= ARCHIVE_CHARS {
+        if self.view_size(messages) <= view_chars() && total_size(messages) <= ARCHIVE_CHARS {
             return;
         }
-        while self.view_size(messages) > VIEW_LOW_CHARS {
+        while self.view_size(messages) > view_low_chars() {
             let limit = messages.len().saturating_sub(KEEP_TAIL);
             let Some(&(start, end)) = self.ranges(messages, limit).first() else {
                 break;
@@ -320,7 +339,7 @@ impl Folds {
                 break;
             }
         }
-        while self.view_size(messages) > VIEW_CHARS || total_size(messages) > ARCHIVE_CHARS {
+        while self.view_size(messages) > view_chars() || total_size(messages) > ARCHIVE_CHARS {
             let base = self.base;
             let Some(cut) = (1..messages.len()).find(|&i| {
                 let at = base + abs(i);

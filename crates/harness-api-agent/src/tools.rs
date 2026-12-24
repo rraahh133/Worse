@@ -272,7 +272,10 @@ impl Ctx<'_> {
     }
 
     fn needs_permission(&self, name: &str, args: &Value) -> bool {
-        if !writes(name, args) || self.always.contains(name) {
+        if !writes(name, args)
+            || self.always.contains(name)
+            || self.mode == crate::headless::UNATTENDED
+        {
             return false;
         }
         if name == "run_command" {

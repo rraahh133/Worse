@@ -1,6 +1,6 @@
 use super::{
     json, oneshot, Arc, AsyncBufReadExt, AsyncWriteExt, BufReader, Child, ChildStdin, Duration,
-    HashMap, Mutex, Stdio, Value, CALL_TIMEOUT, CREATE_NO_WINDOW, START_TIMEOUT,
+    HashMap, Mutex, Stdio, Value, CALL_TIMEOUT, START_TIMEOUT,
 };
 use crate::mcp::http::Http;
 
@@ -47,7 +47,7 @@ fn spawn(spec: &Value) -> Result<Piped, String> {
         .stderr(Stdio::null())
         .kill_on_drop(true);
     #[cfg(windows)]
-    process.creation_flags(CREATE_NO_WINDOW);
+    process.creation_flags(crate::tools::CREATE_NO_WINDOW);
     let mut child = process.spawn().map_err(|e| format!("{command}: {e}"))?;
     let stdin = child.stdin.take().ok_or("MCP server has no stdin")?;
     let stdout = child.stdout.take().ok_or("MCP server has no stdout")?;

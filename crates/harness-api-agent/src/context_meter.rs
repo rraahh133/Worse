@@ -1,12 +1,12 @@
 //! ACP `usage_update` for the client's context meter.
 //!
-//! The agent keeps its visible history under `compress::VIEW_CHARS` by folding old messages itself, so
+//! The agent keeps its visible history under `compress::view_chars` by folding old messages itself, so
 //! the window the meter shows is that budget plus what every request carries besides the history
 //! (system prompt, tools). `used` is the provider's own prompt count when it reports one.
 
 use serde_json::{json, Value};
 
-use crate::compress::VIEW_CHARS;
+use crate::compress;
 
 /// Characters per token, the estimate used across the agent.
 const CHARS_PER_TOKEN: u64 = 4;
@@ -22,7 +22,7 @@ pub fn update(input: u64, output: u64, request_chars: usize, view_chars: usize) 
     json!({
         "sessionUpdate": "usage_update",
         "used": used,
-        "size": chars(VIEW_CHARS) + overhead,
+        "size": chars(compress::view_chars()) + overhead,
     })
 }
 

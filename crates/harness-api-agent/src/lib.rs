@@ -45,8 +45,11 @@ use tokio_util::sync::CancellationToken;
 use crate::session::Session;
 
 mod handlers;
+mod headless;
 mod server;
+mod trajectory;
 
+pub use headless::run_task;
 pub use server::run;
 use server::text_param;
 pub use tools::builtin;
@@ -67,6 +70,8 @@ pub(crate) struct Provider {
     pub system_role: SystemRole,
     /// What the endpoint is (`HARNESS_PROVIDER_KIND`: `hermes`, `openai`, or `auto` = ask it once).
     pub kind: Kind,
+    /// `reasoning_effort` sent with every request (`HARNESS_PROVIDER_EFFORT`); empty leaves it to the provider.
+    pub effort: String,
 }
 
 /// What answers at the provider's endpoint: a model API, or a Hermes gateway (a whole agent that runs its
@@ -130,6 +135,7 @@ impl Provider {
                 "openai" => Kind::OpenAi,
                 _ => Kind::Auto,
             },
+            effort: var("HARNESS_PROVIDER_EFFORT"),
         }
     }
 }
@@ -141,6 +147,8 @@ pub(crate) struct Agent {
     pub provider: Provider,
     pub prompts: Box<dyn prompt_source::PromptSource>,
     pub http: reqwest::Client,
+    /// Set for `harness-api-agent run`; `None` while an ACP client drives the agent.
+    pub headless: Option<headless::Headless>,
     out: mpsc::UnboundedSender<String>,
     pending: Mutex<HashMap<u64, oneshot::Sender<Value>>>,
     next_id: Mutex<u64>,

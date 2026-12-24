@@ -36,6 +36,7 @@ pub(crate) fn mode_line(mode: &str) -> &'static str {
     match mode {
         "readOnly" => "Read-only mode: you can read and search but not change files or run commands.",
         "acceptEdits" => "File edits inside the working directory are applied without asking; commands need the user's approval.",
+        crate::headless::UNATTENDED => "Nobody is watching this run: file changes and commands are applied without asking and no question will be answered, so finish the task on your own.",
         _ => "Every file change and command needs the user's approval; if one is denied, adapt instead of retrying it.",
     }
 }

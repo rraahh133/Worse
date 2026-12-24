@@ -126,7 +126,7 @@ fn fit_folds_oldest_turns_before_dropping_anything() {
     let mut folds = Folds::default();
     folds.fit(&mut messages);
     assert_eq!(messages.len(), count, "originals are kept");
-    assert!(folds.view_size(&messages) <= VIEW_CHARS);
+    assert!(folds.view_size(&messages) <= view_chars());
     assert!(folds.folds.iter().all(|f| f.auto));
     assert_eq!(folds.folds.len(), 1, "adjacent automatic folds merge");
     assert!(folds.folds[0].summary.contains("task 0"));
@@ -146,7 +146,7 @@ fn fit_leaves_room_so_the_next_requests_keep_their_prefix() {
     }
     let mut folds = Folds::default();
     folds.fit(&mut messages);
-    assert!(folds.view_size(&messages) <= VIEW_LOW_CHARS);
+    assert!(folds.view_size(&messages) <= view_low_chars());
     // 下一步的工具结果加进来后，前面的内容（含折叠摘要）不变：提示缓存的前缀保持稳定。
     let before = folds.view(&messages);
     messages.push(call("n1", "read_file"));
@@ -185,4 +185,12 @@ fn status_lists_valid_ranges_and_nudge_fires_once_per_step() {
     assert!(compress_tools::nudge(&mut folds, &messages).is_none());
     messages[2] = result("c1", &big);
     assert!(compress_tools::nudge(&mut folds, &messages).is_some());
+}
+
+#[test]
+fn a_small_model_window_shrinks_the_budget() {
+    assert_eq!(budget(None), VIEW_CHARS);
+    assert_eq!(budget(Some(1_000_000)), VIEW_CHARS);
+    assert_eq!(budget(Some(100_000)), 240_000);
+    assert_eq!(budget(Some(1)), 20_000);
 }

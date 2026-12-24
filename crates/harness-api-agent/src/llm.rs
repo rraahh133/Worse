@@ -159,6 +159,9 @@ async fn send(
     if provider.max_tokens > 0 {
         body["max_tokens"] = json!(provider.max_tokens);
     }
+    if !provider.effort.is_empty() {
+        body["reasoning_effort"] = json!(provider.effort);
+    }
     if !tools.is_empty() {
         body["tools"] = json!(tools);
     }

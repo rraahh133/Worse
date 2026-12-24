@@ -1,6 +1,6 @@
 //! Win32 side of the overlay pill: no focus, no taskbar button, out of screen captures, top centre.
 
-pub(super) use imp::{activatable, prepare, set_visible};
+pub(super) use imp::{activatable, fit, prepare, set_visible};
 
 #[cfg(windows)]
 #[allow(unsafe_code)]
@@ -12,10 +12,11 @@ mod imp {
         GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetForegroundWindow,
-        SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE,
-        HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOSIZE, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE,
-        WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        GetCursorPos, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, IsZoomed,
+        SetForegroundWindow, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+        GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
+        SW_SHOW, SW_SHOWNOACTIVATE, WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+        WS_EX_TOOLWINDOW,
     };
 
     /// Gap between the top of the work area and the pill, in physical pixels.
@@ -54,34 +55,74 @@ mod imp {
                 (ex | (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) as isize) & !(WS_EX_APPWINDOW as isize);
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex);
             let excluded = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != 0;
-            clip(hwnd);
+            let size = pill_window(window.scale_factor());
+            clip(hwnd, size);
+            resize(hwnd, size);
             place(hwnd) && excluded
         }
     }
 
     /// Size of the pill window in logical pixels and the pill's inset in it (`ui/machine_overlay.slint`).
-    const WINDOW_HEIGHT: f32 = 56.0;
+    const WINDOW: (f32, f32) = (520.0, 56.0);
     const INSET: f32 = 6.0;
+
+    /// The size the window has to have, in physical pixels.
+    #[allow(clippy::cast_possible_truncation)]
+    fn pill_window(scale: f32) -> (i32, i32) {
+        (
+            (WINDOW.0 * scale).round() as i32,
+            (WINDOW.1 * scale).round() as i32,
+        )
+    }
 
     // 修复：GPU 渲染时透明窗口可能画不出逐像素透明，胶囊外面露出一个黑色方框；用圆角区域把窗口裁成
     // 胶囊形状，方框就不会出现。
-    fn clip(hwnd: HWND) {
+    // 修复：以前按窗口的实际大小裁剪，窗口被系统最大化时就裁出一个盖住整个屏幕的巨大胶囊；
+    // 现在只按胶囊应有的大小裁剪，窗口再大也只露出（并只接收点击）胶囊那一块。
+    fn clip(hwnd: HWND, (w, h): (i32, i32)) {
         use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
-        let Some(r) = rect(hwnd) else {
-            return;
-        };
-        let (w, h) = (r.right - r.left, r.bottom - r.top);
-        if h <= 0 {
-            return;
-        }
         #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-        let inset = (INSET * h as f32 / WINDOW_HEIGHT).round() as i32;
+        let inset = (INSET * h as f32 / WINDOW.1).round() as i32;
         let pill = h - 2 * inset;
         // SAFETY: the region is created here and handed to the system on success (deleted on failure).
         unsafe {
             let region = CreateRoundRectRgn(inset, inset, w - inset + 1, h - inset + 1, pill, pill);
             if !region.is_null() && SetWindowRgn(hwnd, region, 1) == 0 {
                 DeleteObject(region);
+            }
+        }
+    }
+
+    /// Gives a visible window its own size back; true when it had another one.
+    fn resize(hwnd: HWND, (w, h): (i32, i32)) -> bool {
+        // SAFETY: plain Win32 calls on our own live window.
+        unsafe {
+            let zoomed = IsZoomed(hwnd) != 0;
+            let same = rect(hwnd).is_some_and(|r| {
+                (r.right - r.left - w).abs() <= 2 && (r.bottom - r.top - h).abs() <= 2
+            });
+            if IsWindowVisible(hwnd) == 0 || (same && !zoomed) {
+                return false;
+            }
+            if zoomed {
+                // Restores without activating.
+                ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            }
+            let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
+            SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, w, h, flags);
+        }
+        true
+    }
+
+    // 修复：平板模式（ROG Ally 等掌机）会把普通窗口最大化，胶囊窗口也被放大到整个屏幕；每次轮询都检查，
+    // 被放大就恢复原来的大小和位置。
+    /// Undoes a size the system gave the pill (tablet mode maximizes windows). Called on every poll.
+    pub(in crate::machine_overlay) fn fit(window: &slint::Window) {
+        if let Some(hwnd) = hwnd(window) {
+            let size = pill_window(window.scale_factor());
+            if resize(hwnd, size) {
+                clip(hwnd, size);
+                place(hwnd);
             }
         }
     }
@@ -193,10 +234,65 @@ mod imp {
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         }
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{clip, pill_window, rect, resize, IsZoomed, ShowWindow};
+        use windows_sys::Win32::Graphics::Gdi::GetWindowRgnBox;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, SetLayeredWindowAttributes, LWA_ALPHA, SW_MAXIMIZE,
+            WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_MAXIMIZEBOX,
+            WS_POPUP,
+        };
+
+        /// A real window, fully transparent and never focused.
+        #[test]
+        fn a_maximized_pill_gets_its_size_back() {
+            let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+            let size = pill_window(1.5);
+            assert_eq!(size, (780, 84));
+            // SAFETY: a window of this thread, destroyed at the end; the out pointer is a valid local.
+            unsafe {
+                let hwnd = CreateWindowExW(
+                    WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                    class.as_ptr(),
+                    std::ptr::null(),
+                    WS_POPUP | WS_MAXIMIZEBOX,
+                    0,
+                    0,
+                    size.0,
+                    size.1,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null(),
+                );
+                assert!(!hwnd.is_null());
+                SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+                ShowWindow(hwnd, SW_MAXIMIZE);
+                let big = rect(hwnd).map(|r| (r.right - r.left, r.bottom - r.top));
+                assert!(IsZoomed(hwnd) != 0 && big != Some(size));
+
+                // Even while it is that large, only the pill shows.
+                clip(hwnd, size);
+                let mut shown = std::mem::zeroed();
+                GetWindowRgnBox(hwnd, &mut shown);
+                assert!(shown.right <= size.0 && shown.bottom <= size.1);
+
+                assert!(resize(hwnd, size));
+                let own = rect(hwnd).map(|r| (r.right - r.left, r.bottom - r.top));
+                assert_eq!((IsZoomed(hwnd), own), (0, Some(size)));
+                assert!(!resize(hwnd, size), "nothing left to do");
+                DestroyWindow(hwnd);
+            }
+        }
+    }
 }
 
 #[cfg(not(windows))]
 mod imp {
+    pub(in crate::machine_overlay) fn fit(_window: &slint::Window) {}
+
     pub(in crate::machine_overlay) fn activatable(window: &slint::Window, on: bool) -> bool {
         if on {
             let _ = window.show();

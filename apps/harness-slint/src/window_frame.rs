@@ -70,7 +70,9 @@ pub fn attributes(attributes: WindowAttributes) -> WindowAttributes {
         let attributes = attributes
             .with_transparent(true)
             .with_active(false)
-            .with_resizable(false);
+            .with_resizable(false)
+            // 修复：Slint 先显示窗口、之后才去掉最大化按钮，平板模式在这一刻就把胶囊最大化了；创建时就去掉。
+            .with_enabled_buttons(slint::winit_030::winit::window::WindowButtons::CLOSE);
         #[cfg(windows)]
         {
             use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;

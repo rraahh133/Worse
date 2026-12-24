@@ -153,6 +153,11 @@ fn acted_since(dir: &Path, started: SystemTime) -> bool {
 }
 
 fn poll(app: &AppWindow) {
+    OVERLAY.with(|cell| {
+        if let Some(overlay) = cell.borrow().as_ref() {
+            native::fit(overlay.window());
+        }
+    });
     // The text field is open: the pill belongs to it until it is sent or closed (also with the status pill off).
     if compose::active() {
         compose::tick();
@@ -275,14 +280,6 @@ fn stop(app: &AppWindow) {
     update(app, None);
 }
 
-/// What the pill shows.
-struct View<'a> {
-    agent: &'a str,
-    agent_name: &'a str,
-    action: &'a str,
-    busy: bool,
-}
-
 /// Creates the pill window on first use (true when it was created now).
 fn ensure(app: &AppWindow) -> Result<bool, String> {
     OVERLAY.with(|cell| {
@@ -366,6 +363,8 @@ pub(crate) fn raise(app: &AppWindow) {
 mod compose;
 mod native;
 mod view;
+
+use view::View;
 
 #[cfg(test)]
 mod tests {

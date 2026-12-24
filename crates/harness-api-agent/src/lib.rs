@@ -18,6 +18,7 @@ mod context_meter;
 mod factcheck;
 mod factcheck_claims;
 mod hermes;
+mod http_client;
 mod llm;
 mod mcp;
 mod models;

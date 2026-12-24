@@ -39,10 +39,8 @@ impl Http {
                     .collect()
             })
             .unwrap_or_default();
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let client = reqwest::Client::builder()
-            .build()
-            .map_err(|e| format!("{url}: {e}"))?;
+        let client =
+            crate::http_client::build(|client| client).map_err(|e| format!("{url}: {e}"))?;
         Ok(Self {
             client,
             url,

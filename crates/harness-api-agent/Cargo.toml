@@ -25,6 +25,8 @@ grep-regex = { workspace = true }
 # 与 tauri-plugin-updater 相同的 reqwest 0.13 + rustls(ring)，不引入新的 TLS 后端。
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "rustls-no-provider", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# TLS roots for machines without any (minimal containers); the system's own roots come first.
+webpki-root-certs = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 tokio-util = { version = "0.7", default-features = false }
 # Code mode (HARNESS_CODE_MODE=1): scripts run in an embedded QuickJS engine, one context per run.

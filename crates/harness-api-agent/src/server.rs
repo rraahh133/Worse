@@ -32,13 +32,11 @@ pub(super) fn agent(
     out: mpsc::UnboundedSender<String>,
     headless: Option<crate::headless::Headless>,
 ) -> Result<Arc<Agent>, String> {
-    // reqwest 使用 rustls-no-provider：进程内先装 ring 作为默认加密实现，否则 HTTPS 请求会失败。
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let http = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_secs(30))
-        .user_agent(concat!("harness-api-agent/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|error| format!("http client: {error}"))?;
+    let http = crate::http_client::build(|client| {
+        client
+            .connect_timeout(std::time::Duration::from_secs(30))
+            .user_agent(concat!("harness-api-agent/", env!("CARGO_PKG_VERSION")))
+    })?;
     Ok(Arc::new_cyclic(|me| Agent {
         provider: Provider::from_env(),
         prompts: Box::new(crate::prompt_source::ConfigPrompts),

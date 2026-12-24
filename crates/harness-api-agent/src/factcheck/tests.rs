@@ -91,7 +91,9 @@ fn dispatch_guards_the_actions() {
     assert_eq!(title(&json!({"action": "extract"})), "Extract claims");
     assert_eq!(title(&json!({})), "Extract claims");
     assert!(run(&json!({"action": "extract", "report": ""})).is_err());
-    assert!(run(&json!({"action": "write", "claims": []})).is_err());
+    // 已记录的结论按 question 存在进程级全局里：用独有的 question，避免并行的 record 测试先写入同一个键。
+    let unrecorded = json!({"action": "write", "claims": [], "question": "never recorded"});
+    assert!(run(&unrecorded).is_err());
     assert!(run(&json!({"action": ""})).is_err());
     assert!(run(&json!({"action": "nope"})).is_err());
 }

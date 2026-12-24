@@ -49,6 +49,7 @@ mod handlers;
 mod headless;
 mod server;
 mod trajectory;
+mod unattended;
 
 pub use headless::run_task;
 pub use server::run;

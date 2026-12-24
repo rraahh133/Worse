@@ -8,6 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::compress::Folds;
 use crate::compress_tools;
+use crate::headless::UNATTENDED;
 use crate::llm;
 use crate::mcp::McpSet;
 use crate::project_docs;
@@ -136,7 +137,41 @@ impl Session {
 
     /// Folds (then, as a last resort, drops) the oldest messages until the visible history fits the budget.
     fn trim(&mut self) {
+        self.folds.plain = self.mode == UNATTENDED;
         self.folds.fit(&mut self.messages);
+    }
+
+    /// Asks the model to fold finished work when the context grows. A headless run has no tools for that.
+    fn nudge(&mut self) {
+        if self.mode == UNATTENDED {
+            return;
+        }
+        if let Some(note) = compress_tools::nudge(&mut self.folds, &self.messages) {
+            if let Some(last) = self.messages.last_mut() {
+                compress_tools::append_note(last, &note);
+            }
+        }
+    }
+
+    async fn tools(&self, agent: &Agent) -> Vec<Value> {
+        let unattended = self.mode == UNATTENDED;
+        let mut definitions = if unattended {
+            crate::unattended::definitions()
+        } else {
+            tools::definitions(&self.mode, agent.async_tasks())
+        };
+        if let Some(mcp) = &self.mcp {
+            definitions.extend(mcp.definitions().await);
+        }
+        if unattended {
+            return definitions;
+        }
+        if crate::code_mode::enabled() {
+            let code_mode = crate::code_mode::definition(&definitions);
+            definitions.push(code_mode);
+        }
+        definitions.extend(compress_tools::definitions());
+        definitions
     }
 }
 
@@ -170,11 +205,7 @@ pub async fn run_turn(
     agent.open_steers(id);
     llm::prune_images(&mut session.messages, KEEP_IMAGES);
     session.trim();
-    if let Some(note) = compress_tools::nudge(&mut session.folds, &session.messages) {
-        if let Some(last) = session.messages.last_mut() {
-            compress_tools::append_note(last, &note);
-        }
-    }
+    session.nudge();
     let mut input_tokens = 0;
     let mut output_tokens = 0;
     let mut cached_read = 0;
@@ -187,15 +218,7 @@ pub async fn run_turn(
     // Decided once per turn so every request of the turn has the same prefix (prompt caching).
     let system_as_user = agent.system_as_user().await;
     loop {
-        let mut tool_defs = tools::definitions(&session.mode, agent.async_tasks());
-        if let Some(mcp) = &session.mcp {
-            tool_defs.extend(mcp.definitions().await);
-        }
-        if crate::code_mode::enabled() {
-            let definition = crate::code_mode::definition(&tool_defs);
-            tool_defs.push(definition);
-        }
-        tool_defs.extend(compress_tools::definitions());
+        let tool_defs = session.tools(agent).await;
         let system = system_prompt(agent, session, &instructions);
         agent.trace(session, &system, &tool_defs);
         session.trim();
@@ -312,11 +335,7 @@ pub async fn run_turn(
         }
         session.always = always;
         session.messages.extend(results);
-        if let Some(note) = compress_tools::nudge(&mut session.folds, &session.messages) {
-            if let Some(last) = session.messages.last_mut() {
-                compress_tools::append_note(last, &note);
-            }
-        }
+        session.nudge();
         let images = images.into_inner().unwrap_or_default();
         if !images.is_empty() {
             let mut parts = vec![

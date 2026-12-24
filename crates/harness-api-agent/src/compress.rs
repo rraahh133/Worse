@@ -61,6 +61,8 @@ pub struct Folds {
     next_id: u32,
     /// Visible size when the model was last asked to fold.
     pub nudged_at: usize,
+    /// The model has no context tools (headless run): what it reads about a fold does not name them.
+    pub plain: bool,
 }
 
 pub fn role(message: &Value) -> &str {
@@ -139,6 +141,7 @@ impl Folds {
             folds,
             next_id: u32::try_from(num(value, "nextId")).unwrap_or(0),
             nudged_at: usize::try_from(num(value, "nudgedAt")).unwrap_or(0),
+            plain: false,
         }
     }
 
@@ -152,7 +155,13 @@ impl Folds {
         self.folds.iter().find(|f| f.start <= at && at < f.end)
     }
 
-    pub fn carrier(fold: &Fold) -> Value {
+    fn carrier(&self, fold: &Fold) -> Value {
+        if self.plain {
+            return json!({"role": "user", "content": format!(
+                "[The older part of this conversation was shortened to this list to save space.]\n{}",
+                fold.summary
+            )});
+        }
         json!({"role": "user", "content": format!(
             "[Harness folded context f{id}: messages m{}-m{} were compressed into this summary; \
              context_decompress {{\"id\":\"f{id}\"}} restores them]\n{}",
@@ -183,7 +192,7 @@ impl Folds {
         let mut out = Vec::with_capacity(messages.len());
         self.walk(messages, |item| match item {
             Ok(i) => out.push(messages[i].clone()),
-            Err(fold) => out.push(Self::carrier(fold)),
+            Err(fold) => out.push(self.carrier(fold)),
         });
         out
     }
@@ -193,7 +202,7 @@ impl Folds {
         self.walk(messages, |item| {
             size += match item {
                 Ok(i) => llm::message_size(&messages[i]),
-                Err(fold) => llm::message_size(&Self::carrier(fold)),
+                Err(fold) => llm::message_size(&self.carrier(fold)),
             };
         });
         size
@@ -329,12 +338,12 @@ impl Folds {
             if end >= messages.len() {
                 break;
             }
-            let summary = digest(&messages[start..end]);
+            let summary = digest(&messages[start..end], self.plain);
             let from = self.base + abs(start);
             let to = self.base + abs(end) - 1;
             if let Some(prev) = self.folds.iter_mut().find(|f| f.end == from && f.auto) {
                 prev.end = to + 1;
-                prev.summary = join_capped(&prev.summary, &summary);
+                prev.summary = join_capped(&prev.summary, &summary, self.plain);
             } else if self.compress(messages, from, to, &summary, true).is_err() {
                 break;
             }

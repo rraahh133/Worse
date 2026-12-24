@@ -14,9 +14,14 @@ impl Ctx<'_> {
         let Some(command) = str_arg(args, "command") else {
             return Outcome::err("command is required");
         };
-        let secs = args
-            .get("timeout_secs")
-            .and_then(Value::as_u64)
+        let secs = args.get("timeout_secs").and_then(Value::as_u64);
+        if self.mode == crate::headless::UNATTENDED {
+            return match crate::unattended::run_command(self.cwd, self.token, command, secs).await {
+                Ok(text) => Outcome::ok(text),
+                Err(text) => Outcome::failed(text),
+            };
+        }
+        let secs = secs
             .unwrap_or(COMMAND_DEFAULT_SECS)
             .clamp(1, COMMAND_MAX_SECS);
         if self.agent.async_tasks() && args.get("background").and_then(Value::as_bool) == Some(true)
@@ -84,9 +89,7 @@ pub(crate) async fn run_shell(
     if status.success() {
         Outcome::ok(text)
     } else {
-        let mut outcome = Outcome::ok(text);
-        outcome.ok = false;
-        outcome
+        Outcome::failed(text)
     }
 }
 

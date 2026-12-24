@@ -32,5 +32,8 @@ tokio-util = { version = "0.7", default-features = false }
 # Code mode (HARNESS_CODE_MODE=1): scripts run in an embedded QuickJS engine, one context per run.
 rquickjs = { version = "0.14", default-features = false, features = ["std", "futures"] }
 
+[target.'cfg(unix)'.dependencies]
+nix = { workspace = true }
+
 [lints]
 workspace = true

@@ -5,6 +5,8 @@ pub const PROMPTS_DIR: &str = "prompts";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PromptId {
     ApiAgentSystem,
+    /// The API agent without a client (`harness-api-agent run`).
+    ApiAgentTask,
     /// Notice for a session whose sibling sessions run in the same workspace (`{peers}`, `{claims}`).
     PeerSessions,
     /// Messages a sibling session left with `message_peer` (`{messages}`).
@@ -16,6 +18,7 @@ impl PromptId {
     pub const fn file_name(self) -> &'static str {
         match self {
             Self::ApiAgentSystem => "api-agent-system.md",
+            Self::ApiAgentTask => "api-agent-task.md",
             Self::PeerSessions => "peer-sessions.md",
             Self::PeerMessages => "peer-messages.md",
         }
@@ -25,6 +28,7 @@ impl PromptId {
     pub const fn embedded(self) -> &'static str {
         match self {
             Self::ApiAgentSystem => include_str!("../assets/prompts/api-agent-system.md"),
+            Self::ApiAgentTask => include_str!("../assets/prompts/api-agent-task.md"),
             Self::PeerSessions => include_str!("../assets/prompts/peer-sessions.md"),
             Self::PeerMessages => include_str!("../assets/prompts/peer-messages.md"),
         }

@@ -26,7 +26,7 @@ pub(super) fn large_work_book_hint(path: &Path, len: u64) -> Option<String> {
 }
 
 /// The refusal for grep/edit on a large workbook file, if path is one.
-async fn large_book_guard(path: &Path) -> Option<Outcome> {
+pub(super) async fn large_book_guard(path: &Path) -> Option<Outcome> {
     let meta = tokio::fs::metadata(path).await.ok()?;
     large_work_book_hint(path, meta.len()).map(Outcome::err)
 }
@@ -128,11 +128,19 @@ pub(crate) async fn read_file(
         .clamp(1, READ_LINES);
     let total = text.lines().count();
     let mut out = String::new();
+    let mut last = offset - 1;
+    // 修复：超过结果上限时原来从中间截断，模型看不出缺了哪些行；现在读到上限就停，并给出下一个 offset。
+    let mut room = READ_CHARS;
     for (i, line) in text.lines().enumerate().skip(offset - 1).take(limit) {
         let line: String = line.chars().take(LINE_MAX).collect();
+        let used = line.chars().count() + 8;
+        if used > room && last >= offset {
+            break;
+        }
+        room = room.saturating_sub(used);
         let _ = writeln!(out, "{:>6}\t{line}", i + 1);
+        last = i + 1;
     }
-    let last = (offset - 1 + limit).min(total);
     if last < total {
         let _ = writeln!(
             out,
@@ -244,56 +252,6 @@ pub(crate) async fn write_file(cwd: &Path, args: &Value) -> Outcome {
     ));
     outcome.content = vec![
         json!({"type": "diff", "path": path.to_string_lossy(), "oldText": old, "newText": content}),
-    ];
-    outcome
-}
-
-pub(crate) async fn edit_file(cwd: &Path, args: &Value) -> Outcome {
-    let (Some(path), Some(old_string), Some(new_string)) = (
-        str_arg(args, "path"),
-        str_arg(args, "old_string"),
-        str_arg(args, "new_string"),
-    ) else {
-        return Outcome::err("path, old_string and new_string are required");
-    };
-    if old_string.is_empty() {
-        return Outcome::err("old_string must not be empty; use write_file to create a file");
-    }
-    let replace_all = args
-        .get("replace_all")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
-    let path = resolve(cwd, path);
-    if let Some(blocked) = large_book_guard(&path).await {
-        return blocked;
-    }
-    let old = match tokio::fs::read_to_string(&path).await {
-        Ok(text) => text,
-        Err(e) => return Outcome::err(format!("{}: {e}", path.display())),
-    };
-    let count = old.matches(old_string).count();
-    if count == 0 {
-        return Outcome::err("old_string was not found in the file");
-    }
-    if count > 1 && !replace_all {
-        return Outcome::err(format!(
-            "old_string was found {count} times; add more context or set replace_all"
-        ));
-    }
-    let new = if replace_all {
-        old.replace(old_string, new_string)
-    } else {
-        old.replacen(old_string, new_string, 1)
-    };
-    if let Err(e) = tokio::fs::write(&path, &new).await {
-        return Outcome::err(format!("{}: {e}", path.display()));
-    }
-    let mut outcome = Outcome::ok(format!(
-        "edited {} ({count} replacement(s))",
-        path.display()
-    ));
-    outcome.content = vec![
-        json!({"type": "diff", "path": path.to_string_lossy(), "oldText": old, "newText": new}),
     ];
     outcome
 }

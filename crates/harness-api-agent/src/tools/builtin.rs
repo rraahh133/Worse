@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use super::{command, files, str_arg, truncate, Outcome, COMMAND_DEFAULT_SECS, OUTPUT_MAX};
+use super::{command, edit, files, str_arg, truncate, Outcome, COMMAND_DEFAULT_SECS, OUTPUT_MAX};
 
 /// The built-in tools, in the agent's order.
 pub const NAMES: [&str; 6] = [
@@ -66,7 +66,7 @@ pub async fn run(name: &str, args: &Value, cwd: &Path, max_secs: u64) -> (bool, 
         "list_dir" => files::list_dir(cwd, args).await,
         "search" => files::search(cwd, args, &token, true).await,
         "write_file" => files::write_file(cwd, args).await,
-        "edit_file" => files::edit_file(cwd, args).await,
+        "edit_file" => edit::edit_file(cwd, args).await,
         "run_command" => match str_arg(args, "command") {
             None => Outcome::err("command is required"),
             Some(command) => {
@@ -158,6 +158,28 @@ mod tests {
         assert!(ok && text.contains("a.txt"), "{text}");
         let (ok, text) = super::run("run_command", &json!({"command": "echo hi"}), &dir, 45).await;
         assert!(ok && text.starts_with("exit code: 0"), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_long_file_is_read_in_parts_without_a_gap() {
+        let dir = std::env::temp_dir().join(format!("builtin-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let line = format!("{}\n", "x".repeat(74));
+        let text = line.repeat(900);
+        std::fs::write(dir.join("long.txt"), text).unwrap();
+        let (mut offset, mut seen) = (1, 0);
+        for _ in 0..4 {
+            let args = json!({"path": "long.txt", "offset": offset});
+            let (ok, text) = super::run("read_file", &args, &dir, 45).await;
+            assert!(ok && !text.contains("truncated"), "{text}");
+            seen += text.lines().filter(|l| l.contains("xxx")).count();
+            match text.split("use offset=").nth(1) {
+                Some(next) => offset = next.trim().parse().unwrap(),
+                None => break,
+            }
+        }
+        assert_eq!(seen, 900);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

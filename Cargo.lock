@@ -3252,6 +3252,7 @@ dependencies = [
  "grep-searcher",
  "harness-config",
  "ignore",
+ "nix 0.28.0",
  "reqwest",
  "rquickjs",
  "rustls",

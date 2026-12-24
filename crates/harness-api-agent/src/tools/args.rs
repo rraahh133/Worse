@@ -58,6 +58,18 @@ pub fn normalize(name: &str, mut args: Value) -> Value {
         for (from, to) in tables.iter().copied().flatten() {
             rename(map, from, to);
         }
+        for edit in map
+            .get_mut("edits")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(edit) = edit.as_object_mut() {
+                for (from, to) in EDIT {
+                    rename(edit, from, to);
+                }
+            }
+        }
         for key in NUMBERS {
             if let Some(number) = map.get(key).and_then(whole) {
                 map.insert(key.into(), json!(number));

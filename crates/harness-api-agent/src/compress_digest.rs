@@ -10,22 +10,30 @@ use crate::llm;
 const AUTO_SUMMARY_CHARS: usize = 6_000;
 const DIGEST_CHARS: usize = 3_000;
 
-pub(super) fn join_capped(old: &str, new: &str) -> String {
+pub(super) fn join_capped(old: &str, new: &str, plain: bool) -> String {
     let joined = format!("{old}\n{new}");
     let count = joined.chars().count();
     if count <= AUTO_SUMMARY_CHARS {
         return joined;
     }
     let tail: String = joined.chars().skip(count - AUTO_SUMMARY_CHARS).collect();
-    format!("(older digest lines dropped; context_search still finds them)\n{tail}")
+    let note = if plain {
+        "(older lines dropped)"
+    } else {
+        "(older digest lines dropped; context_search still finds them)"
+    };
+    format!("{note}\n{tail}")
 }
 
 /// Mechanical summary of a range, used when the context overflowed before the model folded it.
-pub fn digest(messages: &[Value]) -> String {
-    let mut out = String::from(
-        "(automatic digest written by Harness when the context filled up; context_search or \
-         context_decompress recover the full messages)",
-    );
+pub fn digest(messages: &[Value], plain: bool) -> String {
+    let mut out = String::new();
+    if !plain {
+        out.push_str(
+            "(automatic digest written by Harness when the context filled up; context_search or \
+             context_decompress recover the full messages)",
+        );
+    }
     let mut omitted = 0usize;
     for message in messages {
         let content = llm::content_text(message.get("content")).unwrap_or_default();

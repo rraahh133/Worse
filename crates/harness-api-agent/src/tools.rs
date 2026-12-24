@@ -16,10 +16,13 @@ use crate::Agent;
 mod args;
 pub mod builtin;
 mod command;
+mod edit;
 // 修复：#[cfg(windows)] 误贴到 mod files 上，Linux/macOS 上缺少 read_file 等工具导致编译失败。
 mod files;
+mod outcome;
 mod provider;
 
+use outcome::Outcome;
 pub use provider::{providers, ToolEnv, ToolProvider};
 
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -28,6 +31,8 @@ pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub const OUTPUT_MAX: usize = 30_000;
 const READ_LINES: usize = 2000;
 const LINE_MAX: usize = 2000;
+/// Text of one `read_file` answer; below [`OUTPUT_MAX`] so that it is never cut in the middle.
+const READ_CHARS: usize = OUTPUT_MAX - 1_000;
 const READ_BYTES_MAX: u64 = 10 * 1024 * 1024;
 const LIST_MAX: usize = 1000;
 const COMMAND_DEFAULT_SECS: u64 = 120;
@@ -207,33 +212,6 @@ pub fn truncate(text: &str, max: usize) -> String {
     format!("{head}\n… [output truncated] …\n{tail}")
 }
 
-struct Outcome {
-    text: String,
-    ok: bool,
-    content: Vec<Value>,
-}
-
-impl Outcome {
-    fn ok(text: String) -> Self {
-        Self {
-            content: vec![
-                json!({"type": "content", "content": {"type": "text", "text": truncate(&text, 4000)}}),
-            ],
-            text,
-            ok: true,
-        }
-    }
-
-    fn err(text: impl Into<String>) -> Self {
-        let text = text.into();
-        Self {
-            content: vec![json!({"type": "content", "content": {"type": "text", "text": text}})],
-            text: format!("Error: {text}"),
-            ok: false,
-        }
-    }
-}
-
 pub(crate) fn str_arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
     args.get(key).and_then(Value::as_str)
 }
@@ -339,6 +317,7 @@ impl Ctx<'_> {
         update["sessionUpdate"] = json!("tool_call");
         self.update(&update);
         let outcome = if call.name == "run_command"
+            && self.mode != crate::headless::UNATTENDED
             && str_arg(&args, "command").is_some_and(crate::search::shell_search)
         {
             Outcome::err(
@@ -378,7 +357,7 @@ impl Ctx<'_> {
             "list_dir" => files::list_dir(self.cwd, args).await,
             "search" => files::search(self.cwd, args, self.token, false).await,
             "write_file" => files::write_file(self.cwd, args).await,
-            "edit_file" => files::edit_file(self.cwd, args).await,
+            "edit_file" => edit::edit_file(self.cwd, args).await,
             "run_command" => self.run_command(args).await,
             other if McpSet::handles(other) => match self.mcp.call(other, args.clone()).await {
                 Ok((text, images)) => Outcome::ok(self.attach_images(text, images)),

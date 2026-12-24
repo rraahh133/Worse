@@ -15,6 +15,9 @@ const KEEP: usize = 2 * 1024 * 1024;
 /// After the shell ended, how long its last output may take. A program it left running keeps the pipe open.
 const DRAIN: Duration = Duration::from_secs(2);
 
+#[cfg(unix)]
+mod foreground;
+
 pub struct Tree {
     child: Child,
     ended: bool,
@@ -39,11 +42,26 @@ impl Tree {
     }
 
     pub async fn kill(&mut self) {
-        if let Some(command) = self.child.id().filter(|_| !self.ended).map(killer) {
-            let _ = Command::from(command).status().await;
+        if let Some(pid) = self.child.id().filter(|_| !self.ended) {
+            #[cfg(windows)]
+            let _ = Command::from(killer(pid)).status().await;
+            #[cfg(unix)]
+            foreground::kill_group(pid);
         }
         let _ = self.child.kill().await;
         self.ended = true;
+    }
+
+    /// Stops what the command waits for; jobs it put in the background (`cmd &`) go on. Windows has no such
+    /// difference: everything ends.
+    pub async fn stop_foreground(&mut self) {
+        #[cfg(windows)]
+        self.kill().await;
+        #[cfg(unix)]
+        if !self.ended {
+            foreground::stop(&mut self.child).await;
+            self.ended = true;
+        }
     }
 
     /// Starts collecting stdout and stderr (set to pipes by the caller).
@@ -73,14 +91,11 @@ impl Drop for Tree {
         if self.ended {
             return;
         }
-        let started = self.child.id().map(killer).is_some_and(|mut command| {
-            // Unix 上 kill 立刻结束，顺便回收；Windows 上 taskkill 较慢，不等它。
-            if cfg!(unix) {
-                command.status().is_ok()
-            } else {
-                command.spawn().is_ok()
-            }
-        });
+        #[cfg(windows)]
+        let started = (self.child.id()).is_some_and(|pid| killer(pid).spawn().is_ok());
+        // 修复：原来靠外部程序 `kill`；精简容器里没有它，超时后只有 shell 结束，子进程一直占着 CPU。
+        #[cfg(unix)]
+        let started = self.child.id().is_some_and(foreground::kill_group);
         if !started {
             let _ = self.child.start_kill();
         }
@@ -88,23 +103,13 @@ impl Drop for Tree {
 }
 
 /// The command that ends the tree of `pid`, which must still be running.
+#[cfg(windows)]
 fn killer(pid: u32) -> std::process::Command {
-    #[cfg(windows)]
-    let mut command = {
-        use std::os::windows::process::CommandExt as _;
-        let mut command = std::process::Command::new("taskkill");
-        command
-            .args(["/T", "/F", "/PID", &pid.to_string()])
-            .creation_flags(crate::tools::CREATE_NO_WINDOW);
-        command
-    };
-    #[cfg(not(windows))]
-    let mut command = {
-        let mut command = std::process::Command::new("kill");
-        command.args(["-s", "KILL", "--", &format!("-{pid}")]);
-        command
-    };
+    use std::os::windows::process::CommandExt as _;
+    let mut command = std::process::Command::new("taskkill");
     command
+        .args(["/T", "/F", "/PID", &pid.to_string()])
+        .creation_flags(crate::tools::CREATE_NO_WINDOW)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

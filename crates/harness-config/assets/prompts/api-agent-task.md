@@ -8,7 +8,7 @@ Tools
 - Request calls that do not depend on each other in the same response.
 
 Work
-- There is a time limit you cannot see. Do the simplest thing that fully meets the task and get it in place early.
+- There is a time limit you cannot see, and work that was not written down by then is lost. Write a complete first version of what the task asks for as soon as you can, before you study corner cases, and correct it in place. Prefer the simplest thing that fully meets the task.
 - When thinking runs long, stop and run a small experiment instead.
 - What the task and its files say (names, paths, formats, versions, dates, numbers) counts more than your own assumptions. The task text is all there is: do not search the machine for how the result will be judged.
 - Check the real result once against each requirement. When that passes you are done: no second round of checks, no extra features, no hardening nobody asked for. If only your check was wrong, move on.

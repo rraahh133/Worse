@@ -31,15 +31,14 @@ const LINGER: Duration = Duration::from_secs(20);
 #[derive(Default)]
 struct Watch {
     root: PathBuf,
-    home: PathBuf,
     timer: Timer,
-    /// Sessions whose turn runs now (`Event::Running`), by session id.
-    running: std::collections::BTreeSet<String>,
+    /// Sessions whose turn runs now (`Event::Running`), by session id, with the time it started.
+    running: std::collections::BTreeMap<String, SystemTime>,
     /// When a session's last turn ended, by its `machine-live` directory name.
     ended: std::collections::BTreeMap<String, SystemTime>,
     /// Session whose log is newest (Stop cancels it).
     session: String,
-    /// Turned off with the Live tab's overlay button (`<home>/overlay-off` exists).
+    /// Off unless turned on with the Live tab's overlay button (`<home>/overlay-on` exists).
     off: bool,
     /// When Stop was pressed: the pill stays away until a newer action.
     stopped: Option<SystemTime>,
@@ -63,8 +62,9 @@ thread_local! {
 
 /// Starts watching the action logs of every session.
 pub(crate) fn install(app: &AppWindow, home: &Path) {
-    let marker = home.join("overlay-off");
-    let off = marker.exists();
+    // 修复：胶囊以前默认开启，用户没有打开它也会一直浮在所有窗口上面；现在默认关闭，由用户在 Live 里打开。
+    let marker = home.join("overlay-on");
+    let off = !marker.exists();
     let screen = app.global::<ScreenUi>();
     screen.set_overlay(!off);
     let weak = app.as_weak();
@@ -78,6 +78,8 @@ pub(crate) fn install(app: &AppWindow, home: &Path) {
     });
     screen.on_set_overlay(move |on| {
         let saved = if on {
+            std::fs::write(&marker, b"")
+        } else {
             std::fs::remove_file(&marker).or_else(|e| {
                 if e.kind() == std::io::ErrorKind::NotFound {
                     Ok(())
@@ -85,8 +87,6 @@ pub(crate) fn install(app: &AppWindow, home: &Path) {
                     Err(e)
                 }
             })
-        } else {
-            std::fs::write(&marker, b"")
         };
         if let Err(error) = saved {
             eprintln!("harness-slint: saving the overlay switch failed: {error}");
@@ -106,7 +106,6 @@ pub(crate) fn install(app: &AppWindow, home: &Path) {
         let mut w = cell.borrow_mut();
         w.off = off;
         w.root = home.join("machine-live");
-        w.home = home.to_path_buf();
         w.timer.start(TimerMode::Repeated, POLL, move || {
             if let Some(app) = weak.upgrade() {
                 poll(&app);
@@ -122,37 +121,35 @@ pub(crate) fn set_running(session: &str, running: bool) {
         if running {
             // A new turn: an earlier Stop no longer applies.
             w.stopped = None;
-            w.running.insert(session.to_owned());
-        } else if w.running.remove(session) {
+            w.running
+                .entry(session.to_owned())
+                .or_insert_with(SystemTime::now);
+        } else if w.running.remove(session).is_some() {
             let dir = harness_agent_hub::machine::gate_name(session);
             w.ended.insert(dir, SystemTime::now());
         }
     });
 }
 
-/// A session whose action log changed this recently counts as controlling the computer while its turn runs.
-const RECENT_ACTIONS: Duration = Duration::from_secs(600);
-
-/// Running sessions that control the computer, by their `machine-live` directory name → session id.
+/// Sessions that controlled the computer in the turn they run now, by `machine-live` directory → session id.
 fn machine_turns() -> Vec<(String, String)> {
     WATCH.with(|cell| {
         let w = cell.borrow();
         w.running
             .iter()
-            .map(|id| (harness_agent_hub::machine::gate_name(id), id))
-            // 修复：没开 Machine 模式但用了 computer 工具的会话（例如 Sumopod 接手的回合）以前只显示
-            // 最后一次动作后的 20 秒，思考久一点胶囊就消失；最近 10 分钟有动作的运行中会话也算。
-            .filter(|(dir, id)| {
-                harness_agent_hub::machine::gate_path(&w.home, id).exists()
-                    || std::fs::metadata(w.root.join(dir).join("events.jsonl"))
-                        .and_then(|m| m.modified())
-                        .ok()
-                        .and_then(|t| t.elapsed().ok())
-                        .is_some_and(|age| age < RECENT_ACTIONS)
-            })
-            .map(|(dir, id)| (dir, id.clone()))
+            .map(|(id, started)| (harness_agent_hub::machine::gate_name(id), id, started))
+            // 修复：以前只要会话是 Machine 模式，回合一开始就显示“正在思考”，即使根本没有操作电脑；
+            // 现在要本回合里真的有过电脑操作才显示，之后一直保留到回合结束。
+            .filter(|(dir, _, started)| acted_since(&w.root.join(dir), **started))
+            .map(|(dir, id, _)| (dir, id.clone()))
             .collect()
     })
+}
+
+fn acted_since(dir: &Path, started: SystemTime) -> bool {
+    std::fs::metadata(dir.join("events.jsonl"))
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at >= started)
 }
 
 fn poll(app: &AppWindow) {
@@ -169,8 +166,7 @@ fn poll(app: &AppWindow) {
         update(app, None);
         return;
     }
-    // 修复：以前只看最后一次动作，模型思考超过 20 秒（或第一次动作之前）胶囊就消失；
-    // 现在只要 Machine 模式的会话回合还在跑，胶囊就一直显示（思考中）。
+    // 修复：以前只看最后一次动作，模型思考超过 20 秒胶囊就消失；操作过电脑的回合还在跑时一直显示。
     let turns = machine_turns();
     let found = newest(&root);
     let (dir, path, modified) = match found {
@@ -374,6 +370,21 @@ mod view;
 #[cfg(test)]
 mod tests {
     use super::view::describe;
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn a_turn_counts_only_after_it_used_the_computer() {
+        let dir = std::env::temp_dir().join(format!("harness-overlay-{}", uuid::Uuid::new_v4()));
+        let hour = std::time::Duration::from_secs(3600);
+        let now = std::time::SystemTime::now();
+        assert!(!super::acted_since(&dir, now - hour));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("events.jsonl"), "{}\n").unwrap();
+        assert!(super::acted_since(&dir, now - hour));
+        // The log is from an earlier turn.
+        assert!(!super::acted_since(&dir, now + hour));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn describes_actions_in_one_line() {

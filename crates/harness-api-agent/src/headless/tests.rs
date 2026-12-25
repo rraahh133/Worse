@@ -47,8 +47,8 @@ fn only_passing_errors_are_retried() {
 enum Answer {
     /// Thinks until the connection is closed.
     Endless,
-    /// HTTP 400.
-    Refuse,
+    /// Thinks this many characters and ends at the output limit.
+    Long(usize),
     Text(&'static str),
     /// `write_file` with this path and content.
     Write(&'static str, &'static str),
@@ -65,10 +65,10 @@ fn event(delta: &Value, finish: Option<&str>) -> String {
     format!("data: {chunk}\n\n")
 }
 
-/// The characters written before the agent closed the connection.
-fn think(stream: &mut TcpStream) -> usize {
+/// The characters written, `most` or fewer when the agent closed the connection.
+fn think(stream: &mut TcpStream, most: usize) -> usize {
     let mut sent = 0;
-    while sent < FAR_TOO_MUCH {
+    while sent < most {
         let piece = "let me see. ".repeat(20);
         if stream
             .write_all(event(&json!({"reasoning_content": piece}), None).as_bytes())
@@ -105,15 +105,14 @@ fn provider(answers: Vec<Answer>) -> (String, JoinHandle<Vec<(Value, usize)>>) {
             let mut body = vec![0; length];
             reader.read_exact(&mut body).unwrap();
             let request: Value = serde_json::from_slice(&body).unwrap();
-            let status = if matches!(answer, Answer::Refuse) {
-                "400 Bad Request"
-            } else {
-                "200 OK"
-            };
-            write!(stream, "HTTP/1.1 {status}\r\nconnection: close\r\n\r\n").unwrap();
+            write!(stream, "HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n").unwrap();
+            let mut sent = 0;
             let (delta, finish) = match answer {
-                Answer::Endless => return (request, think(&mut stream)),
-                Answer::Refuse => return (request, 0),
+                Answer::Endless => return (request, think(&mut stream, FAR_TOO_MUCH)),
+                Answer::Long(most) => {
+                    sent = think(&mut stream, most);
+                    (json!({}), "length")
+                }
                 Answer::Text(text) => (json!({"content": text}), "stop"),
                 Answer::Write(path, content) => (
                     json!({"tool_calls": [{"index": 0, "id": "c", "function": {
@@ -125,7 +124,7 @@ fn provider(answers: Vec<Answer>) -> (String, JoinHandle<Vec<(Value, usize)>>) {
             };
             let end = event(&delta, Some(finish));
             write!(stream, "{end}data: [DONE]\n\n").unwrap();
-            (request, 0)
+            (request, sent)
         };
         answers.into_iter().map(give).collect()
     });
@@ -142,7 +141,7 @@ struct Run {
 }
 
 /// Runs a task in a new directory with a provider that gives `answers`.
-async fn run(name: &str, answers: Vec<Answer>) -> Run {
+async fn run(name: &str, max_tokens: u64, answers: Vec<Answer>) -> Run {
     let dir = std::env::temp_dir().join(format!("harness-headless-{name}-{}", std::process::id()));
     std::fs::create_dir_all(dir.join(".git")).unwrap();
     let (base_url, server) = provider(answers);
@@ -152,7 +151,7 @@ async fn run(name: &str, answers: Vec<Answer>) -> Run {
         api_key: "key".into(),
         label: "Test".into(),
         state_dir: None,
-        max_tokens: 32_768,
+        max_tokens,
         prompt_cache: true,
         system_role: SystemRole::System,
         kind: Kind::OpenAi,
@@ -161,7 +160,7 @@ async fn run(name: &str, answers: Vec<Answer>) -> Run {
     let file = dir.join("trajectory.json");
     let headless = Headless {
         trace: Some(Recorder::new(file.clone())),
-        answer: AnswerLimit::default(),
+        last: LastRequest::default(),
     };
     let (out, _updates) = mpsc::unbounded_channel();
     let agent = server::agent(provider, out, Some(headless)).unwrap();
@@ -191,68 +190,66 @@ fn last_message(request: &Value) -> &str {
 }
 
 #[tokio::test]
-async fn long_thinking_is_closed_and_its_notes_are_acted_on() {
+async fn an_answer_far_beyond_max_tokens_is_closed_and_goes_on_from_its_notes() {
     let run = run(
-        "stop",
+        "endless",
+        1_000,
         vec![
             Answer::Write("a.txt", "one"),
             Answer::Endless,
-            Answer::Text("Now I will write the file."),
             Answer::Write("b.txt", "two"),
             Answer::Text("Both files are written."),
         ],
     )
     .await;
-    let efforts: Vec<_> = run
-        .requests
-        .iter()
-        .map(|(request, _)| request["reasoning_effort"].as_str().unwrap())
-        .collect();
-    assert_eq!(efforts, ["low", "low", "none", "low", "low"]);
+    // One effort for all requests.
+    for (request, _) in &run.requests {
+        assert_eq!(request["reasoning_effort"], "low");
+    }
     // The connection was closed: what got through on top of the limit is what the sockets had buffered.
     let sent = run.requests[1].1;
-    assert!((20_000..FAR_TOO_MUCH).contains(&sent), "{sent}");
+    assert!((6_000..FAR_TOO_MUCH).contains(&sent), "{sent}");
     let notes = last_message(&run.requests[2].0);
     assert!(
         notes.contains("<notes>\nlet me see. let me see."),
         "{notes}"
     );
-    assert!(notes.len() < 22_000, "{}", notes.len());
-    // Announcing the next step does not end the run.
-    assert!(last_message(&run.requests[3].0).contains("go on with it now"));
     assert_eq!(
         std::fs::read_to_string(run.dir.join("b.txt")).unwrap(),
         "two"
     );
     assert_eq!(run.answer, "Both files are written.");
-    // The stopped answer counts with an estimate, and the file says so.
+    // The closed answer counts with an estimate, and the file says so.
     let total = &run.trajectory["final_metrics"];
     assert_eq!(total["extra"]["calls_with_estimated_usage"], 1);
-    assert!(total["total_prompt_tokens"].as_u64().unwrap() > 5 * 3_900);
-    assert!(total["total_completion_tokens"].as_u64().unwrap() > 4 * 50 + 6_600);
+    assert!(total["total_prompt_tokens"].as_u64().unwrap() > 4 * 3_900);
+    assert!(total["total_completion_tokens"].as_u64().unwrap() > 3 * 50 + 2_000);
     std::fs::remove_dir_all(run.dir).unwrap();
 }
 
 #[tokio::test]
-async fn a_provider_that_always_thinks_is_asked_with_the_usual_effort() {
+async fn an_answer_cut_at_max_tokens_goes_on_from_the_end_of_its_notes() {
     let run = run(
-        "refuse",
+        "cut",
+        32_768,
         vec![
-            Answer::Endless,
-            Answer::Refuse,
+            Answer::Long(60_000),
             Answer::Write("a.txt", "one"),
             Answer::Text("Done."),
         ],
     )
     .await;
-    let efforts: Vec<_> = run
-        .requests
-        .iter()
-        .map(|(request, _)| request["reasoning_effort"].as_str().unwrap())
-        .collect();
-    assert_eq!(efforts, ["low", "none", "low", "low"]);
-    let marked = |i: usize| run.requests[i].0.to_string().contains("cache_control");
-    assert!(marked(2), "the refusal is not blamed on the cache marks");
+    assert_eq!(run.requests[0].1, 60_000, "the provider ended it");
+    let notes = last_message(&run.requests[1].0);
+    assert!(
+        notes.starts_with("do it\n\n[Harness]") && notes.contains("<notes>\n[...]\n"),
+        "{notes}"
+    );
+    assert!((20_000..21_000).contains(&notes.len()), "{}", notes.len());
     assert_eq!(run.answer, "Done.");
+    // Nothing is estimated: the provider reported all of it.
+    let total = &run.trajectory["final_metrics"];
+    assert_eq!(total["total_completion_tokens"], 3 * 50);
+    assert_eq!(total.get("extra"), None);
     std::fs::remove_dir_all(run.dir).unwrap();
 }

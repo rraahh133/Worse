@@ -47,7 +47,7 @@ pub struct Completion {
     /// Prompt tokens written into the provider's cache.
     pub cache_write_tokens: u64,
     pub cancelled: bool,
-    /// The agent closed the stream because the answer thought for too long (headless runs only).
+    /// The agent closed the stream: the provider went on after `max_tokens` (headless runs only).
     pub stopped: bool,
 }
 
@@ -161,9 +161,8 @@ async fn send(
     if provider.max_tokens > 0 {
         body["max_tokens"] = json!(provider.max_tokens);
     }
-    let effort = agent.effort();
-    if !effort.is_empty() {
-        body["reasoning_effort"] = json!(effort);
+    if !provider.effort.is_empty() {
+        body["reasoning_effort"] = json!(provider.effort);
     }
     if !tools.is_empty() {
         body["tools"] = json!(tools);
@@ -277,8 +276,6 @@ pub async fn complete(
                 agent.disable_vision();
                 seeing = false;
             }
-            // An answer without thinking is not known everywhere: the same request again with the usual effort.
-            Sent::Status(400 | 422, _, _) if agent.effort_refused() => {}
             Sent::Status(400, _, _) if sends < 4 && (marked || (echoing && echoed)) => {
                 if marked {
                     marked = false;
@@ -346,7 +343,7 @@ pub async fn complete(
                 }
                 if let Ok(value) = serde_json::from_str::<Value>(data) {
                     acc.chunk(&value)?;
-                    // 修复：有的服务不把思考算进 max_tokens，一次回答能一直想到两万 token；只能自己数，够了就断开连接。
+                    // 修复：有的服务不把思考算进 max_tokens，一次回答会一直想下去；只能自己数，远远超过上限就断开连接。
                     if acc.thought_enough() {
                         return Ok(acc.stop());
                     }

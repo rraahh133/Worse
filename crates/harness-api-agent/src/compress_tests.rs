@@ -198,3 +198,23 @@ fn a_small_model_window_shrinks_the_budget() {
     assert_eq!(budget(Some(100_000), RUN_VIEW_CHARS), 240_000);
     assert_eq!(budget(None, RUN_VIEW_CHARS), VIEW_CHARS);
 }
+
+#[test]
+fn the_task_of_a_headless_run_is_never_folded() {
+    let task = "Write /app/out.csv. ".repeat(100);
+    let mut messages = vec![user(&task)];
+    for i in 0..60 {
+        messages.push(call(&format!("c{i}"), "read_file"));
+        messages.push(result(&format!("c{i}"), &"z".repeat(20_000)));
+    }
+    let mut folds = Folds {
+        plain: true,
+        ..Folds::default()
+    };
+    folds.fit(&mut messages);
+    let view = folds.view(&messages);
+    assert_eq!(view[0], user(&task));
+    assert!(view.len() < 100, "{}", view.len());
+    let digest = view[1]["content"].as_str().unwrap();
+    assert!(digest.contains("called read_file"), "{digest}");
+}

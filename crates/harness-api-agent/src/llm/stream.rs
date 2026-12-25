@@ -116,7 +116,7 @@ impl Accumulator<'_> {
         Ok(())
     }
 
-    /// The answer has done nothing but think, and that for long enough.
+    /// The answer has done nothing but think, far beyond `max_tokens`.
     pub(super) fn thought_enough(&self) -> bool {
         self.calls.is_empty()
             && self.out.content.trim().is_empty()

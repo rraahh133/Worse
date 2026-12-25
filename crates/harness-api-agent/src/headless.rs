@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 use crate::llm::{self, Completion};
 use crate::session::{run_turn, Session};
 use crate::trajectory::Recorder;
-use crate::unattended::AnswerLimit;
+use crate::unattended::{self, LastRequest};
 use crate::{server, Agent, Provider};
 
 /// Permission mode of a headless run. Not offered over ACP (`set_mode` refuses it).
@@ -28,7 +28,7 @@ const WAIT_MAX_SECS: u64 = 60;
 /// What a headless run adds to the agent.
 pub struct Headless {
     pub trace: Option<Recorder>,
-    pub answer: AnswerLimit,
+    pub last: LastRequest,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -84,7 +84,7 @@ async fn execute(options: Options) -> ExitCode {
     let (out, mut updates) = mpsc::unbounded_channel::<String>();
     let headless = Headless {
         trace: options.trajectory.map(Recorder::new),
-        answer: AnswerLimit::default(),
+        last: LastRequest::default(),
     };
     let agent = match server::agent(Provider::from_env(), out, Some(headless)) {
         Ok(agent) => agent,
@@ -128,29 +128,16 @@ async fn execute(options: Options) -> ExitCode {
 }
 
 impl Agent {
-    /// `reasoning_effort` of the next request; empty leaves it to the provider.
-    pub fn effort(&self) -> &str {
-        let usual = self.provider.effort.as_str();
-        self.headless
-            .as_ref()
-            .map_or(usual, |h| h.answer.effort(usual))
-    }
-
-    /// The provider answered "bad request": whether to send it again with another effort.
-    pub fn effort_refused(&self) -> bool {
-        self.headless.as_ref().is_some_and(|h| h.answer.refuse())
-    }
-
     /// Whether an answer that has only thought so far is stopped. Never over ACP: there the user can.
     pub fn thought_enough(&self, thinking: &str) -> bool {
-        self.headless
-            .as_ref()
-            .is_some_and(|h| h.answer.reached(thinking))
+        self.headless.is_some() && unattended::endless(thinking, self.provider.max_tokens)
     }
 
     /// The note for a headless run after an answer that was stopped or hit `max_tokens`.
     pub fn cut_note(&self, answer: &Completion) -> Option<String> {
-        self.headless.as_ref()?.answer.cut(answer)
+        self.headless
+            .as_ref()
+            .and_then(|_| unattended::cut_note(answer))
     }
 
     /// Adds what happened since the last call to the trajectory file of a headless run.
@@ -206,19 +193,16 @@ pub async fn complete(
         match result {
             Ok(mut completion) => {
                 headless
-                    .answer
+                    .last
                     .measure(&mut completion, llm::request_size(messages, tools));
                 if completion.stopped {
                     eprintln!(
-                        "thinking stopped after {} characters",
+                        "closed an answer far beyond max_tokens: {} characters of thinking",
                         completion.reasoning.len()
                     );
                 }
                 if let Some(trace) = &headless.trace {
                     trace.call(&completion);
-                }
-                if completion.finish_reason.as_deref() != Some("length") {
-                    headless.answer.reset();
                 }
                 return Ok(completion);
             }

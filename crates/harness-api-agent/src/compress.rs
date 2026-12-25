@@ -347,7 +347,11 @@ impl Folds {
         }
         while self.view_size(messages) > low {
             let limit = messages.len().saturating_sub(KEEP_TAIL);
-            let Some(&(start, end)) = self.ranges(messages, limit).first() else {
+            // 修复：无人值守运行的第一条消息就是任务，折叠后只剩开头 400 个字符，模型会忘记任务要求；它始终保留原文。
+            let task = usize::from(self.plain && self.base == 0);
+            let ranges = self.ranges(messages, limit).into_iter();
+            let mut rest = ranges.map(|(start, end)| (start.max(task), end));
+            let Some((start, end)) = rest.find(|(start, end)| start < end) else {
                 break;
             };
             if end >= messages.len() {

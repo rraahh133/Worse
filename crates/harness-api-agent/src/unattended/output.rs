@@ -70,7 +70,7 @@ fn line_end_before(text: &str, at: usize) -> usize {
     }
 }
 
-fn line_start_after(text: &str, at: usize) -> usize {
+pub fn line_start_after(text: &str, at: usize) -> usize {
     let at = boundary(text, at);
     match text[at..].find('\n') {
         Some(end) if end <= (text.len() - at) / 2 => at + end + 1,

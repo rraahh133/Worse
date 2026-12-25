@@ -157,6 +157,7 @@ impl Session {
                     // 只看任务点名的文件和文件工具写过的文件，会漏掉命令改的文件，
                     // 把还在改的运行误当成停住了；所以改看整个工作目录。
                     fresh: crate::unattended::last_change(task, cwd),
+                    repository: cwd.ancestors().any(|dir| dir.join(".git").exists()),
                 }
             })
         } else {

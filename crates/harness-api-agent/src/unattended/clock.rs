@@ -14,6 +14,9 @@ use std::time::{Duration, Instant};
 
 /// The first note; each later one comes after twice the time.
 const FIRST: Duration = Duration::from_secs(3 * 60);
+/// No plain note before this time while code is being written in a repository: such a change takes longer, and being
+/// asked whether it is finished only cuts its checks short.
+const REPOSITORY: Duration = Duration::from_secs(10 * 60);
 /// While files are missing the next note comes after this time, later in the run after a quarter of the time so far.
 const AGAIN: Duration = Duration::from_secs(2 * 60);
 /// Notes about the same missing files that changed nothing before the note asks for them and nothing else.
@@ -35,6 +38,8 @@ pub struct Work {
     pub begun: bool,
     /// How long ago a file last changed, in the working directory or among those the task names, where that is known.
     pub fresh: Option<Duration>,
+    /// Whether the working directory is in a git repository.
+    pub repository: bool,
 }
 
 pub struct Clock {
@@ -81,6 +86,7 @@ impl Clock {
             missing,
             begun,
             fresh,
+            repository,
         } = work();
         let due = elapsed >= self.next;
         while self.next <= elapsed {
@@ -109,7 +115,8 @@ impl Clock {
             elapsed + IDLE.saturating_sub(since).max(PAUSE)
         });
         self.look = self.next.min(idle_at);
-        due.then(|| in_place(minutes, begun))
+        let early = repository && begun && elapsed < REPOSITORY;
+        (due && !early).then(|| in_place(minutes, begun))
     }
 }
 
@@ -133,7 +140,7 @@ fn finish(minutes: u64, since: u64, calls: usize) -> String {
         "\n\n[Harness] {minutes} min since the start. In the last {since} min and {calls} calls no file changed in \
          the working directory or among those the task names. If your last check of the result passed, finish now with \
          a short summary. If it failed or something the task asks for is still open, do that and check that one thing \
-         again. Cases and inputs the task does not mention are not part of it."
+         again."
     )
 }
 
@@ -210,6 +217,26 @@ mod tests {
     }
 
     #[test]
+    fn a_change_in_a_repository_is_left_alone_for_ten_minutes() {
+        let plain = |repository: bool, begun: bool| {
+            let mut clock = Clock::default();
+            let mut at = |minute: &u64| {
+                let work = || Work {
+                    begun,
+                    repository,
+                    ..Work::default()
+                };
+                clock.at(Duration::from_secs(minute * 60), work).is_some()
+            };
+            (0..=24).filter(|minute| at(minute)).collect::<Vec<u64>>()
+        };
+        assert_eq!(plain(true, true), [12, 24]);
+        // As long as nothing is written it is still asked for.
+        assert_eq!(plain(true, false), [3, 6, 12, 24]);
+        assert_eq!(plain(false, true), [3, 6, 12, 24]);
+    }
+
+    #[test]
     fn missing_files_are_named_until_they_are_there() {
         assert_eq!(notes(12, 8), (vec![3, 5, 7], vec![12]));
         assert_eq!(notes(30, 99).0, [3, 5, 7, 9, 12, 15, 19, 24, 30]);
@@ -222,7 +249,7 @@ mod tests {
             let work = || Work {
                 missing: vec!["vm.js".to_owned()],
                 begun: false,
-                fresh: None,
+                ..Work::default()
             };
             clock
                 .at(Duration::from_secs(minutes * 60), work)

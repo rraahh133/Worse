@@ -14,7 +14,7 @@ mod shell;
 pub use clock::{Clock, Work};
 pub use commit::Commit;
 pub use limit::{cut_note, endless, LastRequest};
-pub use named::{begun, missing_files};
+pub use named::{begun, last_change, missing_files};
 pub use patience::Patience;
 pub use shell::{name as shell_name, run as run_command, DEFAULT_SECS};
 

@@ -3,6 +3,7 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
 
@@ -25,12 +26,8 @@ const ENDINGS: &str = "7z adoc asm avi awk bam bash bat bed bib bin bmp bz2 c cb
 
 /// The files that the task, the first of `messages`, names and that are not there.
 pub fn missing_files(messages: &[Value], cwd: &Path) -> Vec<String> {
-    let first = messages
-        .first()
-        .and_then(|m| content_text(m.get("content")));
-    let first = first.unwrap_or_default();
-    // Notes on the first answer stand behind the task.
-    let task = first.split("\n\n[Harness]").next().unwrap_or_default();
+    let first = task_text(messages);
+    let task = first.as_str();
     let used = |name: &str| {
         messages
             .iter()
@@ -40,6 +37,33 @@ pub fn missing_files(messages: &[Value], cwd: &Path) -> Vec<String> {
             .any(|arguments| arguments.contains(name))
     };
     missing(task, cwd, used)
+}
+
+/// The task, the first of `messages`, without the notes that were appended to it.
+fn task_text(messages: &[Value]) -> String {
+    let first = messages
+        .first()
+        .and_then(|m| content_text(m.get("content")))
+        .unwrap_or_default();
+    first
+        .split("\n\n[Harness]")
+        .next()
+        .unwrap_or_default()
+        .into()
+}
+
+/// How long ago the result last changed: the newest write to a file the task names. `None` when it names none that
+/// exists, and then nothing is known about the result. A file older than the run was there before it.
+pub fn last_change(messages: &[Value], cwd: &Path) -> Option<Duration> {
+    let task = task_text(messages);
+    let newest = named(&task)
+        .iter()
+        .map(|name| cwd.join(name))
+        .filter_map(|path| path.metadata().ok())
+        .filter(std::fs::Metadata::is_file)
+        .filter_map(|data| data.modified().ok())
+        .max()?;
+    SystemTime::now().duration_since(newest).ok()
 }
 
 /// Whether a file tool was used on anything but a temporary file.
@@ -216,6 +240,20 @@ mod tests {
         ]));
         assert!(begun(&[call("edit_file", "src/a.rs")]));
         assert!(begun(&[call("write_file", "/app/a.py")]));
+    }
+
+    #[test]
+    fn the_last_change_is_the_newest_write_to_a_file_the_task_names() {
+        let dir = std::env::temp_dir().join(format!("harness-change-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("other.txt"), "").unwrap();
+        let task = |text: &str| vec![serde_json::json!({"role": "user", "content": text})];
+        assert_eq!(last_change(&task("Write out.csv now."), &dir), None);
+        assert_eq!(last_change(&task("Nothing is named here."), &dir), None);
+        std::fs::write(dir.join("out.csv"), "x").unwrap();
+        let since = last_change(&task("Write out.csv now."), &dir).unwrap();
+        assert!(since < Duration::from_secs(60), "{since:?}");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -148,10 +148,14 @@ impl Session {
         let note = if self.mode == UNATTENDED {
             let whole = self.folds.base == 0;
             let (messages, cwd) = (&self.messages, Path::new(&self.cwd));
-            self.clock.note(|| crate::unattended::Work {
-                begun: crate::unattended::begun(messages),
+            self.clock.note(|| {
                 // The task is the first message, unless the oldest ones were dropped.
-                missing: crate::unattended::missing_files(if whole { messages } else { &[] }, cwd),
+                let task: &[Value] = if whole { messages } else { &[] };
+                crate::unattended::Work {
+                    begun: crate::unattended::begun(messages),
+                    missing: crate::unattended::missing_files(task, cwd),
+                    fresh: crate::unattended::last_change(task, cwd),
+                }
             })
         } else {
             compress_tools::nudge(&mut self.folds, &self.messages)

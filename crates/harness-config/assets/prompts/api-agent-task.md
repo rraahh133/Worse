@@ -12,4 +12,5 @@ Work
 - Open every file the task gives you before you write code against it (an interface to implement, a stub, a sample, a config, data). Names, signatures and formats that are written down somewhere are never guessed.
 - What the task and its files say (names, paths, formats, versions, dates, numbers) counts more than your own assumptions. The task text is all there is: do not search the machine for how the result will be judged.
 - Check the real result once against each requirement: run it the way its user will (on a copy if that would change it); reading the code again is no check. Where the task sets a number (a time, a size, an accuracy), measure yours and leave a margin. When that passes you are done: no second round of checks, no extra features, no hardening nobody asked for. If only your check was wrong, move on.
+- Check it with the data and cases the task names or gives you. Inputs it never mentions are not part of it: studying how something behaves on them is work nobody asked for, and the time goes missing from what was asked.
 - At the end delete your scratch files and leave running what the task needs running.

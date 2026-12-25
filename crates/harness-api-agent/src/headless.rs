@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 use crate::llm::{self, Completion};
 use crate::session::{run_turn, Session};
 use crate::trajectory::Recorder;
-use crate::unattended::{self, Commit, LastRequest};
+use crate::unattended::{self, Commit, LastRequest, Patience};
 use crate::{server, Agent, Provider};
 
 /// Permission mode of a headless run. Not offered over ACP (`set_mode` refuses it).
@@ -29,6 +29,7 @@ const WAIT_MAX_SECS: u64 = 60;
 pub struct Headless {
     pub trace: Option<Recorder>,
     pub last: LastRequest,
+    pub patience: Patience,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -85,6 +86,7 @@ async fn execute(options: Options) -> ExitCode {
     let headless = Headless {
         trace: options.trajectory.map(Recorder::new),
         last: LastRequest::default(),
+        patience: Patience::default(),
     };
     let agent = match server::agent(Provider::from_env(), out, Some(headless)) {
         Ok(agent) => agent,
@@ -154,6 +156,18 @@ impl Agent {
     /// Whether an answer that has only thought so far is stopped. Never over ACP: there the user can.
     pub fn thought_enough(&self, thinking: &str) -> bool {
         self.headless.is_some() && unattended::endless(thinking, self.provider.max_tokens)
+    }
+
+    /// How long the provider may say nothing in a headless run. `thinking`: this answer has shown some.
+    pub fn patience(&self, thinking: bool) -> Option<Duration> {
+        self.headless.as_ref().map(|h| h.patience.wait(thinking))
+    }
+
+    /// The provider was silent for longer than that.
+    pub fn gave_up(&self) {
+        if let Some(headless) = &self.headless {
+            headless.patience.give_up();
+        }
     }
 
     /// The note for a headless run after an answer that was stopped or hit `max_tokens`.

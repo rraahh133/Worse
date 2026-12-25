@@ -20,8 +20,10 @@ pub use images::{
 pub use probe::probe_system_role;
 use stream::Accumulator;
 
-/// No byte from the provider for this long ends the call as a transient error.
+/// No byte from the provider for this long ends the call as a transient error. Headless runs have their own limit.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
+/// The same for the start of the answer: a model on the user's own machine reads a long prompt for minutes.
+const START_TIMEOUT: Duration = Duration::from_secs(600);
 /// A `Retry-After` up to this many seconds is a short rate limit (transient), above it the quota is gone.
 const SHORT_RETRY_SECS: u64 = 120;
 const BODY_PREVIEW: usize = 500;
@@ -174,9 +176,13 @@ async fn send(
     if !provider.api_key.is_empty() {
         request = request.bearer_auth(&provider.api_key);
     }
+    // 修复：只有收到响应头之后才有超时；连接建立后服务器一直不回应时，这一次调用会永远等下去。
+    let wait = agent.patience(false).unwrap_or(START_TIMEOUT);
     let response = tokio::select! {
         () = token.cancelled() => return Ok(Sent::Cancelled),
-        sent = request.send() => sent.map_err(|e| transient(&format!("{}: cannot reach {} ({})", provider.label, provider.base_url, e.without_url()), None))?,
+        sent = tokio::time::timeout(wait, request.send()) => sent
+            .map_err(|_| silent(agent, wait))?
+            .map_err(|e| transient(&format!("{}: cannot reach {} ({})", provider.label, provider.base_url, e.without_url()), None))?,
     };
     if response.status().is_success() {
         return Ok(Sent::Ok(response));
@@ -185,6 +191,13 @@ async fn send(
     let after = retry_after(response.headers());
     let text = response.text().await.unwrap_or_default();
     Ok(Sent::Status(status, after, text))
+}
+
+/// The error for a provider that said nothing for `wait`.
+fn silent(agent: &Agent, wait: Duration) -> Value {
+    agent.gave_up();
+    let (label, secs) = (&agent.provider.label, wait.as_secs());
+    transient(&format!("{label}: no data for {secs} seconds"), None)
 }
 
 /// `messages` without any `reasoning_content` field.
@@ -305,6 +318,8 @@ pub async fn complete(
     let mut raw = String::new();
     let mut saw_data = false;
     loop {
+        let wait = agent.patience(!acc.out.reasoning.is_empty());
+        let wait = wait.unwrap_or(IDLE_TIMEOUT);
         let next = tokio::select! {
             () = token.cancelled() => {
                 let mut out = acc.finish();
@@ -312,15 +327,10 @@ pub async fn complete(
                 out.tool_calls.clear();
                 return Ok(out);
             }
-            next = tokio::time::timeout(IDLE_TIMEOUT, stream.next()) => next,
+            next = tokio::time::timeout(wait, stream.next()) => next,
         };
         let bytes = match next {
-            Err(_) => {
-                return Err(transient(
-                    &format!("{}: no data for 5 minutes", provider.label),
-                    None,
-                ))
-            }
+            Err(_) => return Err(silent(agent, wait)),
             Ok(None) => break,
             Ok(Some(Err(e))) => {
                 return Err(transient(

@@ -36,6 +36,8 @@ pub(super) fn agent(
     let http = crate::http_client::build(|client| {
         client
             .connect_timeout(std::time::Duration::from_secs(30))
+            // 修复：不少服务的网关在 60 秒空闲后就关闭连接，而 reqwest 默认保留 90 秒，下一次请求可能用到已经失效的连接。
+            .pool_idle_timeout(std::time::Duration::from_secs(45))
             .user_agent(concat!("harness-api-agent/", env!("CARGO_PKG_VERSION")))
     })?;
     Ok(Arc::new_cyclic(|me| Agent {

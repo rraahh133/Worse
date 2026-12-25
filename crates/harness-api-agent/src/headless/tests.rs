@@ -53,6 +53,10 @@ enum Answer {
     /// `write_file` with this path and content.
     Write(&'static str, &'static str),
     Command(&'static str),
+    /// Says nothing at all until the connection is closed.
+    Silent,
+    /// Thinks this many characters, then the same.
+    Stuck(usize),
 }
 
 /// Thinking an [`Answer::Endless`] gives up after: the agent did not stop it.
@@ -112,6 +116,10 @@ fn provider(answers: Vec<Answer>) -> (String, JoinHandle<Vec<(Value, usize)>>) {
             let mut body = vec![0; length];
             reader.read_exact(&mut body).unwrap();
             let request: Value = serde_json::from_slice(&body).unwrap();
+            if matches!(answer, Answer::Silent) {
+                let _ = reader.read(&mut [0]);
+                return (request, 0);
+            }
             write!(stream, "HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n").unwrap();
             let mut sent = 0;
             let (delta, finish) = match answer {
@@ -119,6 +127,12 @@ fn provider(answers: Vec<Answer>) -> (String, JoinHandle<Vec<(Value, usize)>>) {
                 Answer::Long(most) => {
                     sent = think(&mut stream, most);
                     (json!({}), "length")
+                }
+                Answer::Silent => unreachable!(),
+                Answer::Stuck(most) => {
+                    sent = think(&mut stream, most);
+                    let _ = reader.read(&mut [0]);
+                    return (request, sent);
                 }
                 Answer::Text(text) => (json!({"content": text}), "stop"),
                 Answer::Write(path, content) => {
@@ -166,6 +180,7 @@ async fn run(name: &str, task: &str, max_tokens: u64, answers: Vec<Answer>) -> R
     let headless = Headless {
         trace: Some(Recorder::new(file.clone())),
         last: LastRequest::default(),
+        patience: Patience::new(Duration::from_secs(2), Duration::from_secs(4)),
     };
     let (out, _updates) = mpsc::unbounded_channel();
     let agent = server::agent(provider, out, Some(headless)).unwrap();
@@ -291,4 +306,27 @@ async fn changes_left_out_of_the_commit_the_task_asks_for_come_back() {
     assert!(messages(5).starts_with(&messages(4)));
     assert_eq!(run.answer, "Both files are written.\n\nCommitted.");
     std::fs::remove_dir_all(run.dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_provider_that_says_nothing_is_asked_again() {
+    let silent = run(
+        "silent",
+        "do it",
+        1_000,
+        vec![Answer::Silent, Answer::Text("Done.")],
+    );
+    let stuck = run(
+        "stuck",
+        "do it",
+        1_000,
+        vec![Answer::Stuck(400), Answer::Text("Done.")],
+    );
+    for run in <[Run; 2]>::from(tokio::join!(silent, stuck)) {
+        assert_eq!(run.answer, "Done.");
+        // The same request again: nothing of the lost answer is in it.
+        assert_eq!(run.requests.len(), 2);
+        assert_eq!(run.requests[0].0, run.requests[1].0);
+        std::fs::remove_dir_all(run.dir).unwrap();
+    }
 }

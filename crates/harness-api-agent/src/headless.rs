@@ -15,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 use crate::llm::{self, Completion};
 use crate::session::{run_turn, Session};
 use crate::trajectory::Recorder;
+use crate::unattended::AnswerLimit;
 use crate::{server, Agent};
 
 /// Permission mode of a headless run. Not offered over ACP (`set_mode` refuses it).
@@ -27,6 +28,7 @@ const WAIT_MAX_SECS: u64 = 60;
 /// What a headless run adds to the agent.
 pub struct Headless {
     pub trace: Option<Recorder>,
+    pub answer: AnswerLimit,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -82,6 +84,7 @@ async fn execute(options: Options) -> ExitCode {
     let (out, mut updates) = mpsc::unbounded_channel::<String>();
     let headless = Headless {
         trace: options.trajectory.map(Recorder::new),
+        answer: AnswerLimit::default(),
     };
     let agent = match server::agent(out, Some(headless)) {
         Ok(agent) => agent,
@@ -125,6 +128,19 @@ async fn execute(options: Options) -> ExitCode {
 }
 
 impl Agent {
+    /// `max_tokens` of the next request.
+    pub fn max_tokens(&self) -> u64 {
+        let most = self.provider.max_tokens;
+        self.headless
+            .as_ref()
+            .map_or(most, |h| h.answer.tokens(most))
+    }
+
+    /// The note for a headless run after an answer that hit `max_tokens`.
+    pub fn cut_note(&self, answer: &Completion) -> Option<String> {
+        self.headless.as_ref()?.answer.cut(answer)
+    }
+
     /// Adds what happened since the last call to the trajectory file of a headless run.
     pub fn trace(&self, session: &Session, system: &str, tools: &[Value]) {
         if let Some(trace) = self.headless.as_ref().and_then(|h| h.trace.as_ref()) {
@@ -179,6 +195,9 @@ pub async fn complete(
             Ok(completion) => {
                 if let Some(trace) = &headless.trace {
                     trace.call(&completion);
+                }
+                if completion.finish_reason.as_deref() != Some("length") {
+                    headless.answer.reset();
                 }
                 return Ok(completion);
             }

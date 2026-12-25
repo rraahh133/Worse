@@ -76,7 +76,11 @@ impl Recorder {
         self.with(|s| {
             s.pending.add(completion);
             s.total.add(completion);
-            s.reasoning.clone_from(&completion.reasoning);
+            // An answer that was cut off is followed by another one: the step keeps the thinking of both.
+            if !s.reasoning.is_empty() {
+                s.reasoning.push_str("\n\n");
+            }
+            s.reasoning.push_str(&completion.reasoning);
             s.answered = now();
         });
     }

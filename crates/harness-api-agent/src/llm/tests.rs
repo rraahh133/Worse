@@ -87,10 +87,16 @@ fn images_strip_to_plain_text() {
 #[test]
 fn prune_keeps_newest_images() {
     let img = |t: &str| json!({"role": "user", "content": [{"type": "text", "text": t}, image_part("image/png", "AAAA")]});
-    let mut m = vec![img("a"), img("b"), img("c")];
+    let mut m = vec![img("a"), img("b"), img("c"), img("d")];
     prune_images(&mut m, 2);
-    assert!(m[0]["content"].is_string());
-    assert!(m[1]["content"].is_array() && m[2]["content"].is_array());
+    assert!(
+        m.iter().all(|m| m["content"].is_array()),
+        "no change before there are twice as many, so the cached prefix stays"
+    );
+    m.push(img("e"));
+    prune_images(&mut m, 2);
+    assert!(m[..3].iter().all(|m| m["content"].is_string()));
+    assert!(m[3..].iter().all(|m| m["content"].is_array()));
 }
 
 #[test]

@@ -146,7 +146,7 @@ fn fit_leaves_room_so_the_next_requests_keep_their_prefix() {
     }
     let mut folds = Folds::default();
     folds.fit(&mut messages);
-    assert!(folds.view_size(&messages) <= view_low_chars());
+    assert!(folds.view_size(&messages) <= view_chars() / 10 * 7);
     // 下一步的工具结果加进来后，前面的内容（含折叠摘要）不变：提示缓存的前缀保持稳定。
     let before = folds.view(&messages);
     messages.push(call("n1", "read_file"));
@@ -189,8 +189,12 @@ fn status_lists_valid_ranges_and_nudge_fires_once_per_step() {
 
 #[test]
 fn a_small_model_window_shrinks_the_budget() {
-    assert_eq!(budget(None), VIEW_CHARS);
-    assert_eq!(budget(Some(1_000_000)), VIEW_CHARS);
-    assert_eq!(budget(Some(100_000)), 240_000);
-    assert_eq!(budget(Some(1)), 20_000);
+    assert_eq!(budget(None, VIEW_CHARS), VIEW_CHARS);
+    assert_eq!(budget(Some(1_000_000), VIEW_CHARS), VIEW_CHARS);
+    assert_eq!(budget(Some(100_000), VIEW_CHARS), 240_000);
+    assert_eq!(budget(Some(1), VIEW_CHARS), 20_000);
+    // A headless run gets more room, but only when the window is known to hold it.
+    assert_eq!(budget(Some(1_000_000), RUN_VIEW_CHARS), RUN_VIEW_CHARS);
+    assert_eq!(budget(Some(100_000), RUN_VIEW_CHARS), 240_000);
+    assert_eq!(budget(None, RUN_VIEW_CHARS), VIEW_CHARS);
 }

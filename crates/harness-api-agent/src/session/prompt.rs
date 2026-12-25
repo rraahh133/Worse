@@ -139,3 +139,32 @@ pub fn prompt_content(prompt: Option<&Value>) -> Value {
     parts.extend(images);
     json!(parts)
 }
+
+#[cfg(test)]
+mod request_messages_tests {
+    use super::request_messages;
+    use serde_json::json;
+
+    #[test]
+    fn system_role_by_default() {
+        let history = vec![json!({"role": "user", "content": "hi"})];
+        let m = request_messages("be brief", &history, false);
+        assert_eq!(m.len(), 2);
+        assert_eq!(m[0], json!({"role": "system", "content": "be brief"}));
+        assert_eq!(m[1]["role"], "user");
+    }
+
+    #[test]
+    fn folded_into_first_user_message() {
+        let history = vec![json!({"role": "user", "content": "hi"})];
+        let m = request_messages("be brief", &history, true);
+        assert_eq!(m.len(), 3);
+        assert_eq!(m[0]["role"], "user");
+        assert!(m[0]["content"]
+            .as_str()
+            .is_some_and(|c| c.contains("be brief")));
+        assert_eq!(m[1], json!({"role": "assistant", "content": "Understood."}));
+        assert_eq!(m[2]["content"], "hi");
+        assert!(m.iter().all(|x| x["role"] != "system"));
+    }
+}

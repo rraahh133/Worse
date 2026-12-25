@@ -156,8 +156,9 @@ async fn send(
         "stream": true,
         "stream_options": {"include_usage": true}
     });
-    if provider.max_tokens > 0 {
-        body["max_tokens"] = json!(provider.max_tokens);
+    let max_tokens = agent.max_tokens();
+    if max_tokens > 0 {
+        body["max_tokens"] = json!(max_tokens);
     }
     if !provider.effort.is_empty() {
         body["reasoning_effort"] = json!(provider.effort);

@@ -91,8 +91,14 @@ pub fn strip_images(messages: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// Keeps images only in the newest messages that carry them, up to `keep` images.
+/// Keeps images only in the newest messages that carry them, up to `keep` images, once there are twice as many.
+// 修复：原来超过上限后每来一张新图就删掉最旧的一张，历史中段每次都变，那之后的提示缓存每次都失效。
+// 现在攒到两倍才一次删到上限，中间的请求前缀不变。
 pub fn prune_images(messages: &mut [Value], keep: usize) {
+    let all: usize = messages.iter().map(|m| image_parts(m).count()).sum();
+    if all <= keep * 2 {
+        return;
+    }
     let mut seen = 0;
     for message in messages.iter_mut().rev() {
         let count = image_parts(message).count();

@@ -4,10 +4,12 @@
 use serde_json::{json, Value};
 
 mod clock;
+mod limit;
 mod output;
 mod shell;
 
 pub use clock::Clock;
+pub use limit::AnswerLimit;
 pub use shell::{name as shell_name, run as run_command, DEFAULT_SECS};
 
 fn function(name: &str, description: &str, properties: &Value, required: &[&str]) -> Value {

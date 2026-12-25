@@ -249,6 +249,14 @@ pub async fn run_turn(
         if !completion.cancelled && completion.finish_reason.as_deref() == Some("length") {
             // Cut off at the output limit: tool calls may be truncated JSON, so drop them, keep any text and
             // ask the model to continue in smaller steps instead of ending the turn silently.
+            // 修复：思考到上限被截断时，已经想过的内容全部丢掉，模型只能从头再想一遍，白花一次输出。
+            // 无人值守运行把这段思考作为笔记附在最后一条消息后面：前缀不变，缓存照样命中。
+            if let (Some(note), Some(last)) =
+                (agent.cut_note(&completion), session.messages.last_mut())
+            {
+                compress_tools::append_note(last, &note);
+                continue;
+            }
             if !completion.content.trim().is_empty() {
                 session
                     .messages
@@ -366,33 +374,4 @@ fn usage(input: u64, output: u64, cached_read: u64, cached_write: u64) -> Value 
         "cachedReadTokens": cached_read,
         "cachedWriteTokens": cached_write
     })
-}
-
-#[cfg(test)]
-mod request_messages_tests {
-    use super::request_messages;
-    use serde_json::json;
-
-    #[test]
-    fn system_role_by_default() {
-        let history = vec![json!({"role": "user", "content": "hi"})];
-        let m = request_messages("be brief", &history, false);
-        assert_eq!(m.len(), 2);
-        assert_eq!(m[0], json!({"role": "system", "content": "be brief"}));
-        assert_eq!(m[1]["role"], "user");
-    }
-
-    #[test]
-    fn folded_into_first_user_message() {
-        let history = vec![json!({"role": "user", "content": "hi"})];
-        let m = request_messages("be brief", &history, true);
-        assert_eq!(m.len(), 3);
-        assert_eq!(m[0]["role"], "user");
-        assert!(m[0]["content"]
-            .as_str()
-            .is_some_and(|c| c.contains("be brief")));
-        assert_eq!(m[1], json!({"role": "assistant", "content": "Understood."}));
-        assert_eq!(m[2]["content"], "hi");
-        assert!(m.iter().all(|x| x["role"] != "system"));
-    }
 }

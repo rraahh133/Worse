@@ -7,8 +7,8 @@
 //! Two things a plain note does not do are said outright. A note that was already given twice and changed nothing
 //! names the files again and asks for them in that call and nothing else: runs were seen that answered every note
 //! with "let me write it now" and then read one more thing instead, four times over. And once everything is there
-//! but the result has not changed for a while, the note is about finishing: the time after the last change went
-//! into corner cases nobody asked about.
+//! but nothing has changed for many calls, the note is about finishing: that time went into corner cases nobody
+//! asked about.
 
 use std::time::{Duration, Instant};
 
@@ -18,9 +18,13 @@ const FIRST: Duration = Duration::from_secs(3 * 60);
 const AGAIN: Duration = Duration::from_secs(2 * 60);
 /// Notes about the same missing files that changed nothing before the note asks for them and nothing else.
 const PASSED_OVER: u32 = 2;
-/// Nothing has changed in the result for this long: the note is about finishing. Checking a finished result took
-/// up to 5 minutes in runs that passed, so this is about where a run stops adding to it and starts going around.
+/// Nothing has changed for this long and for more than `STILL` calls: the note is about finishing. The time alone
+/// says little, as long thinking and slow answers take minutes too: of 82 recorded runs 24 had such a gap, and 20 of
+/// them still changed something afterwards. With the calls it was 5 runs, and 3 of them.
 const IDLE: Duration = Duration::from_secs(4 * 60);
+const STILL: usize = 16;
+/// The least time between two looks at a result that stands still: each one walks the working directory.
+const PAUSE: Duration = Duration::from_secs(30);
 
 /// What the run has to show so far.
 #[derive(Default)]
@@ -29,7 +33,7 @@ pub struct Work {
     pub missing: Vec<String>,
     /// Whether it has written any file yet.
     pub begun: bool,
-    /// How long ago the result last changed, where that is known (a file the task names was written in this run).
+    /// How long ago a file last changed, in the working directory or among those the task names, where that is known.
     pub fresh: Option<Duration>,
 }
 
@@ -41,6 +45,8 @@ pub struct Clock {
     look: Duration,
     /// Notes given so far about files that are still missing.
     asked: u32,
+    /// When each call to the model was made.
+    calls: Vec<Duration>,
 }
 
 impl Default for Clock {
@@ -50,12 +56,13 @@ impl Default for Clock {
             next: FIRST,
             look: FIRST,
             asked: 0,
+            calls: Vec::new(),
         }
     }
 }
 
 impl Clock {
-    /// The note that is due, if any. `work` looks what is there.
+    /// The note that is due, if any; asked before every call to the model. `work` looks what is there.
     pub fn note(&mut self, work: impl FnOnce() -> Work) -> Option<String> {
         self.at(self.started.elapsed(), work)
     }
@@ -66,6 +73,7 @@ impl Clock {
     }
 
     fn at(&mut self, elapsed: Duration, work: impl FnOnce() -> Work) -> Option<String> {
+        self.calls.push(elapsed);
         if elapsed < self.look {
             return None;
         }
@@ -89,11 +97,17 @@ impl Clock {
         // before it and tells nothing about the result.
         let standing = fresh.filter(|since| *since < elapsed && begun);
         if let Some(since) = standing.filter(|since| *since >= IDLE) {
-            self.look = elapsed + IDLE;
-            return Some(finish(minutes, since.as_secs() / 60));
+            let changed = elapsed.saturating_sub(since);
+            let calls = self.calls.iter().filter(|at| **at > changed).count();
+            if calls > STILL {
+                self.look = elapsed + IDLE;
+                return Some(finish(minutes, since.as_secs() / 60, calls - 1));
+            }
         }
         // The plain note keeps its places; the result is looked at again as soon as it could have stood still.
-        let idle_at = standing.map_or(self.next, |since| elapsed + IDLE.saturating_sub(since));
+        let idle_at = standing.map_or(self.next, |since| {
+            elapsed + IDLE.saturating_sub(since).max(PAUSE)
+        });
         self.look = self.next.min(idle_at);
         due.then(|| in_place(minutes, begun))
     }
@@ -112,12 +126,14 @@ fn in_place(minutes: u64, begun: bool) -> String {
     )
 }
 
-/// The note once the result has stopped changing: what is left is to finish or to fix what failed.
-fn finish(minutes: u64, since: u64) -> String {
+/// The note once the result has stopped changing: what is left is to finish or to do what is still open. It says
+/// what was looked at and no more, because a change somewhere else is not seen.
+fn finish(minutes: u64, since: u64, calls: usize) -> String {
     format!(
-        "\n\n[Harness] {minutes} min since the start, and the result has not changed for {since} min: these calls \
-         added nothing to it. If your last check of it passed, finish now with a short summary. If it failed, change \
-         what is wrong and check that one thing again. Cases and inputs the task does not mention are not part of it."
+        "\n\n[Harness] {minutes} min since the start. In the last {since} min and {calls} calls no file changed in \
+         the working directory or among those the task names. If your last check of the result passed, finish now with \
+         a short summary. If it failed or something the task asks for is still open, do that and check that one thing \
+         again. Cases and inputs the task does not mention are not part of it."
     )
 }
 
@@ -225,52 +241,58 @@ mod tests {
         assert!(note(&mut clock, 12).contains("do not exist yet: vm.js"));
     }
 
-    #[test]
-    fn a_result_that_stopped_changing_is_a_note_about_finishing() {
-        let note = |minutes: u64, change: Option<u64>, begun: bool| {
+    /// The seconds at which a run is told to finish, with a call every `pace` seconds for 20 minutes and the last
+    /// change after 2 minutes.
+    fn told_to_finish(pace: usize, begun: bool, changed: Option<u64>) -> Vec<u64> {
+        let mut clock = Clock::default();
+        let mut told = Vec::new();
+        for second in (0..=1200_u64).step_by(pace) {
             let work = || Work {
                 begun,
-                fresh: change.map(|m| Duration::from_secs(m * 60)),
+                fresh: changed.map(|at| Duration::from_secs(second.saturating_sub(at))),
                 ..Work::default()
             };
-            Clock::default()
-                .at(Duration::from_secs(minutes * 60), work)
-                .unwrap_or_default()
-        };
-        let done = note(12, Some(8), true);
-        assert!(
-            done.contains("12 min since the start, and the result has not changed for 8 min")
-                && done.contains("finish now with a short summary"),
-            "{done}"
-        );
-        // A result that stands still is seen between the plain notes, and said again after a while.
-        let mut clock = Clock::default();
-        let mut notes = Vec::new();
-        for minute in 3..=18 {
-            let work = || Work {
-                begun: true,
-                fresh: Some(Duration::from_secs((minute - 2) * 60)),
-                ..Work::default()
-            };
-            if let Some(note) = clock.at(Duration::from_secs(minute * 60), work) {
-                notes.push((minute, note.contains("has not changed for")));
+            let note = clock.at(Duration::from_secs(second), work);
+            if note.is_some_and(|note| note.contains("finish now with a short summary")) {
+                told.push(second);
             }
         }
-        assert_eq!(
-            notes,
-            [(3, false), (6, true), (10, true), (14, true), (18, true)]
-        );
-        // Nothing written, a change just now, or a file older than the run: the plain note.
-        for work in [
-            (12, Some(8), false),
-            (12, Some(2), true),
-            (12, Some(20), true),
-        ] {
-            let plain = note(work.0, work.1, work.2);
-            assert!(
-                plain.contains("Is every file or change the task asks for"),
-                "{plain}"
-            );
+        told
+    }
+
+    const NEVER: [u64; 0] = [];
+
+    #[test]
+    fn a_result_that_stands_still_for_many_calls_is_a_note_about_finishing() {
+        // Quick calls: the time decides. It is said again after the same time.
+        assert_eq!(told_to_finish(10, true, Some(120)), [360, 600, 840, 1080]);
+        // Slow ones: 4 minutes without a change are only a few calls, and nothing is said before there are enough.
+        assert_eq!(told_to_finish(30, true, Some(120)), [630, 870, 1110]);
+        assert_eq!(told_to_finish(120, true, Some(120)), NEVER);
+        // Nothing written, nothing known, or only a file that was there before the run.
+        assert_eq!(told_to_finish(10, false, Some(120)), NEVER);
+        assert_eq!(told_to_finish(10, true, None), NEVER);
+        assert_eq!(told_to_finish(10, true, Some(0)), NEVER);
+    }
+
+    #[test]
+    fn the_note_about_finishing_says_what_was_looked_at() {
+        let mut clock = Clock::default();
+        let mut last = None;
+        for second in (0..=360_u64).step_by(10) {
+            let work = || Work {
+                begun: true,
+                fresh: Some(Duration::from_secs(second.saturating_sub(120))),
+                ..Work::default()
+            };
+            last = clock.at(Duration::from_secs(second), work);
         }
+        let note = last.unwrap_or_default();
+        assert!(
+            note.contains(
+                "] 6 min since the start. In the last 4 min and 23 calls no file changed"
+            ),
+            "{note}"
+        );
     }
 }

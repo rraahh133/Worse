@@ -52,19 +52,19 @@ fn task_text(messages: &[Value]) -> String {
         .into()
 }
 
-/// How long ago the result last changed: the newest write to a file the task names or the run made itself. `None`
-/// when there is no such file, and then nothing is known about the result. A file older than the run was there
-/// before it. Both halves are needed: a task names files it only reads, and a change across a repository touches
-/// files no task names.
+/// How long ago a file last changed: below `cwd`, among those the task names or among those a file tool wrote. A
+/// command changes files as well, so looking at what the file tools wrote is not enough. `None` when that is not
+/// known: the task was dropped from `messages`, or there is too much to look at.
 pub fn last_change(messages: &[Value], cwd: &Path) -> Option<Duration> {
+    messages.first()?;
     let task = task_text(messages);
-    let names: Vec<PathBuf> = named(&task).iter().map(|name| cwd.join(name)).collect();
-    let newest = names
+    // A directory changes when something in it is made, renamed or removed.
+    let newest = below(VecDeque::from([cwd.to_path_buf()]))?
         .into_iter()
+        .chain([cwd.to_path_buf()])
+        .chain(named(&task).iter().map(|name| cwd.join(name)))
         .chain(written(messages).map(|path| cwd.join(path)))
-        .filter_map(|path| path.metadata().ok())
-        .filter(std::fs::Metadata::is_file)
-        .filter_map(|data| data.modified().ok())
+        .filter_map(|path| path.metadata().ok()?.modified().ok())
         .max()?;
     SystemTime::now().duration_since(newest).ok()
 }
@@ -250,29 +250,39 @@ mod tests {
     }
 
     #[test]
-    fn the_last_change_is_the_newest_write_to_a_file_the_task_names() {
-        let dir = std::env::temp_dir().join(format!("harness-change-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("other.txt"), "").unwrap();
-        let task = |text: &str| vec![serde_json::json!({"role": "user", "content": text})];
-        assert_eq!(last_change(&task("Write out.csv now."), &dir), None);
-        assert_eq!(last_change(&task("Nothing is named here."), &dir), None);
-        std::fs::write(dir.join("out.csv"), "x").unwrap();
-        let since = last_change(&task("Write out.csv now."), &dir).unwrap();
-        assert!(since < Duration::from_secs(60), "{since:?}");
-        // A file the run wrote itself counts as well, whether the task names it or not.
-        let wrote = |path: &str| {
-            let arguments = serde_json::json!({"path": path, "content": "x"}).to_string();
-            serde_json::json!({"role": "assistant", "tool_calls": [
-                {"function": {"name": "write_file", "arguments": arguments}}
-            ]})
+    fn a_change_is_seen_whoever_made_it() {
+        let root = std::env::temp_dir().join(format!("harness-change-{}", std::process::id()));
+        let (cwd, away) = (root.join("app"), root.join("away.csv"));
+        let deep = cwd.join("src/a.rs");
+        std::fs::create_dir_all(cwd.join("src")).unwrap();
+        std::fs::write(&deep, "").unwrap();
+        std::fs::write(&away, "").unwrap();
+        // A time ahead of now gives no age: that shows here which files are looked at.
+        let ahead = |path: &Path, seconds: u64| {
+            let file = std::fs::File::options().write(true).open(path).unwrap();
+            let time = SystemTime::now() + Duration::from_secs(seconds);
+            file.set_modified(time).unwrap();
         };
-        let mut messages = task("Nothing is named here.");
-        messages.push(wrote("/tmp/scratch.py"));
-        assert_eq!(last_change(&messages, &dir), None);
-        messages.push(wrote("other.txt"));
-        assert!(last_change(&messages, &dir).is_some());
-        std::fs::remove_dir_all(dir).unwrap();
+        let task = |text: &str| vec![serde_json::json!({"role": "user", "content": text})];
+        let plain = task("Nothing is named here.");
+        let since = last_change(&plain, &cwd).unwrap();
+        assert!(since < Duration::from_secs(60), "{since:?}");
+        assert_eq!(last_change(&[], &cwd), None);
+        // One that no task names and no file tool wrote, as a command leaves it.
+        ahead(&deep, 3600);
+        assert_eq!(last_change(&plain, &cwd), None);
+        std::fs::remove_file(&deep).unwrap();
+        // One elsewhere counts when the task names it or a file tool wrote it.
+        ahead(&away, 3600);
+        assert!(last_change(&plain, &cwd).is_some());
+        assert_eq!(last_change(&task("Write ../away.csv now."), &cwd), None);
+        let arguments = serde_json::json!({"path": "../away.csv", "content": "x"}).to_string();
+        let mut wrote = plain;
+        wrote.push(serde_json::json!({"role": "assistant", "tool_calls": [
+            {"function": {"name": "write_file", "arguments": arguments}}
+        ]}));
+        assert_eq!(last_change(&wrote, &cwd), None);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

@@ -1,7 +1,8 @@
 //! Tells the model now and then how long it has been working: it has no clock of its own. Without this, runs
 //! end at the time limit of whoever started them with the work done and checked over and over, or with
 //! everything studied and nothing written. Files the task names that are still not there are listed: that is
-//! harder to pass over than the question whether all is in place.
+//! harder to pass over than the question whether all is in place. A first version of everything at once is only
+//! asked for while nothing is written; a change across many files goes on where it is.
 
 use std::time::{Duration, Instant};
 
@@ -9,6 +10,15 @@ use std::time::{Duration, Instant};
 const FIRST: Duration = Duration::from_secs(3 * 60);
 /// While files are missing the next note comes after this time, later in the run after a quarter of the time so far.
 const AGAIN: Duration = Duration::from_secs(2 * 60);
+
+/// What the run has to show so far.
+#[derive(Default)]
+pub struct Work {
+    /// The files of the task that are not there.
+    pub missing: Vec<String>,
+    /// Whether it has written any file yet.
+    pub begun: bool,
+}
 
 pub struct Clock {
     started: Instant,
@@ -29,9 +39,9 @@ impl Default for Clock {
 }
 
 impl Clock {
-    /// The note that is due, if any. `missing` looks which files of the task are not there.
-    pub fn note(&mut self, missing: impl FnOnce() -> Vec<String>) -> Option<String> {
-        self.at(self.started.elapsed(), missing)
+    /// The note that is due, if any. `work` looks what is there.
+    pub fn note(&mut self, work: impl FnOnce() -> Work) -> Option<String> {
+        self.at(self.started.elapsed(), work)
     }
 
     #[cfg(test)]
@@ -39,23 +49,28 @@ impl Clock {
         self.look = Duration::ZERO;
     }
 
-    fn at(&mut self, elapsed: Duration, missing: impl FnOnce() -> Vec<String>) -> Option<String> {
+    fn at(&mut self, elapsed: Duration, work: impl FnOnce() -> Work) -> Option<String> {
         if elapsed < self.look {
             return None;
         }
-        let files = missing();
+        let Work { missing, begun } = work();
         let due = elapsed >= self.next;
         while self.next <= elapsed {
             self.next *= 2;
         }
         let minutes = elapsed.as_secs() / 60;
-        if files.is_empty() {
+        if missing.is_empty() {
             self.look = self.next;
+            let next = if begun {
+                "write what is missing next"
+            } else {
+                "write a complete first version in your next call from what you know now"
+            };
             return due.then(|| {
                 format!(
                     "\n\n[Harness] {minutes} min since the start. Is every file or change the task asks for in place? \
-                     If not, write a complete first version in your next call from what you know now, open questions \
-                     or not, and correct it afterwards. If it is in place and checked, finish."
+                     If not, {next}, open questions or not, and correct it afterwards. If it is in place and checked, \
+                     finish."
                 )
             });
         }
@@ -64,28 +79,28 @@ impl Clock {
             "\n\n[Harness] {minutes} min since the start. These files are named in the task and do not exist yet: {}. \
              Write the ones you are asked to make in your next call: a complete first version from what you know \
              now, open questions or not. Correct it afterwards.",
-            files.join(", ")
+            missing.join(", ")
         ))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Clock, Duration};
+    use super::{Clock, Duration, Work};
 
     /// The minutes from 0 to `end` that have a note, with a call every minute; `there` = when the file appears.
     fn notes(end: u64, there: u64) -> (Vec<u64>, Vec<u64>) {
         let mut clock = Clock::default();
         let (mut named, mut plain) = (Vec::new(), Vec::new());
         for minute in 0..=end {
-            let files = || {
+            let work = || {
+                let mut work = Work::default();
                 if minute < there {
-                    vec!["/app/a.py".to_owned(), "b.csv".to_owned()]
-                } else {
-                    Vec::new()
+                    work.missing = vec!["/app/a.py".to_owned(), "b.csv".to_owned()];
                 }
+                work
             };
-            let Some(note) = clock.at(Duration::from_secs(minute * 60), files) else {
+            let Some(note) = clock.at(Duration::from_secs(minute * 60), work) else {
                 continue;
             };
             assert!(note.contains(&format!("] {minute} min ")), "{note}");
@@ -104,10 +119,24 @@ mod tests {
         let mut clock = Clock::default();
         let mut at = |minutes: u64| {
             clock
-                .at(Duration::from_secs(minutes * 60), Vec::new)
+                .at(Duration::from_secs(minutes * 60), Work::default)
                 .is_some()
         };
         assert!(!at(2) && at(4) && !at(5) && at(13) && !at(23) && at(24));
+    }
+
+    #[test]
+    fn a_first_version_is_asked_for_until_something_is_written() {
+        let note = |begun: bool| {
+            let work = || Work {
+                begun,
+                ..Work::default()
+            };
+            let note = Clock::default().at(Duration::from_secs(200), work);
+            note.unwrap_or_default()
+        };
+        assert!(note(false).contains("If not, write a complete first version in your next call"));
+        assert!(note(true).contains("If not, write what is missing next, open questions or not"));
     }
 
     #[test]

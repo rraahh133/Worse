@@ -42,6 +42,20 @@ pub fn missing_files(messages: &[Value], cwd: &Path) -> Vec<String> {
     missing(task, cwd, used)
 }
 
+/// Whether a file tool was used on anything but a temporary file.
+pub fn begun(messages: &[Value]) -> bool {
+    let calls = messages
+        .iter()
+        .filter_map(|m| m["tool_calls"].as_array())
+        .flatten();
+    calls
+        .map(|call| &call["function"])
+        .filter(|function| matches!(function["name"].as_str(), Some("edit_file" | "write_file")))
+        .filter_map(|function| serde_json::from_str::<Value>(function["arguments"].as_str()?).ok())
+        .filter_map(|arguments| arguments["path"].as_str().map(PathBuf::from))
+        .any(|path| !path.starts_with("/tmp") && !path.starts_with(std::env::temp_dir()))
+}
+
 /// The files `task` names that do not exist, in its order. One without a full path may be meant anywhere: it counts
 /// as there when it is below `cwd` or below a directory the task names, or once a call has `used` its name.
 fn missing(task: &str, cwd: &Path, used: impl Fn(&str) -> bool) -> Vec<String> {
@@ -186,6 +200,22 @@ mod tests {
                     run-*.log, $HOME/a.txt, {name}.csv and ${DIR}/b.txt per run. GET /status answers and/or \
                     waits at 5 p.m. ... done.";
         assert_eq!(named(task), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn a_scratch_file_is_no_beginning() {
+        let call = |name: &str, path: &str| {
+            let arguments = serde_json::json!({"path": path, "content": "x"}).to_string();
+            serde_json::json!({"role": "assistant", "tool_calls": [
+                {"function": {"name": name, "arguments": arguments}}
+            ]})
+        };
+        assert!(!begun(&[
+            call("read_file", "src/a.rs"),
+            call("write_file", "/tmp/try.py")
+        ]));
+        assert!(begun(&[call("edit_file", "src/a.rs")]));
+        assert!(begun(&[call("write_file", "/app/a.py")]));
     }
 
     #[test]

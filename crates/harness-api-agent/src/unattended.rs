@@ -10,10 +10,10 @@ mod named;
 mod output;
 mod shell;
 
-pub use clock::Clock;
+pub use clock::{Clock, Work};
 pub use commit::Commit;
 pub use limit::{cut_note, endless, LastRequest};
-pub use named::missing_files;
+pub use named::{begun, missing_files};
 pub use shell::{name as shell_name, run as run_command, DEFAULT_SECS};
 
 fn function(name: &str, description: &str, properties: &Value, required: &[&str]) -> Value {

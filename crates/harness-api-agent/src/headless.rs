@@ -15,7 +15,7 @@ use tokio_util::sync::CancellationToken;
 use crate::llm::{self, Completion};
 use crate::session::{run_turn, Session};
 use crate::trajectory::Recorder;
-use crate::unattended::{self, LastRequest};
+use crate::unattended::{self, Commit, LastRequest};
 use crate::{server, Agent, Provider};
 
 /// Permission mode of a headless run. Not offered over ACP (`set_mode` refuses it).
@@ -102,8 +102,7 @@ async fn execute(options: Options) -> ExitCode {
     });
     let mut session = Session::new(options.cwd.to_string_lossy().into_owned(), Vec::new());
     UNATTENDED.clone_into(&mut session.mode);
-    let token = CancellationToken::new();
-    let result = run_turn(&agent, SESSION, &mut session, json!(options.task), &token).await;
+    let result = work(&agent, &mut session, &options.task).await;
     if let Some(trace) = agent.headless.as_ref().and_then(|h| h.trace.as_ref()) {
         trace.messages(session.folds.base, &session.messages);
         trace.save(&agent.provider);
@@ -111,10 +110,8 @@ async fn execute(options: Options) -> ExitCode {
     drop(agent);
     let _ = tokio::time::timeout(Duration::from_secs(1), log).await;
     match result {
-        Ok(_) => {
-            if let Some((false, answer)) = session.transcript().last() {
-                println!("{answer}");
-            }
+        Ok(answer) => {
+            println!("{answer}");
             ExitCode::SUCCESS
         }
         Err(error) => {
@@ -124,6 +121,32 @@ async fn execute(options: Options) -> ExitCode {
             );
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Works on `task` until the model is done with it, and once more when it left something out of the commit the task
+/// asks for. Returns what it said at the end.
+async fn work(agent: &Agent, session: &mut Session, task: &str) -> Result<String, Value> {
+    let token = CancellationToken::new();
+    let cwd = PathBuf::from(&session.cwd);
+    let commit = Commit::asked(task, &cwd).await;
+    run_turn(agent, SESSION, session, json!(task), &token).await?;
+    let mut answer = last_answer(session);
+    let note = match commit {
+        Some(commit) => commit.missing(&cwd).await,
+        None => None,
+    };
+    if let Some(note) = note {
+        run_turn(agent, SESSION, session, json!(note), &token).await?;
+        answer = format!("{answer}\n\n{}", last_answer(session));
+    }
+    Ok(answer)
+}
+
+fn last_answer(session: &Session) -> String {
+    match session.transcript().pop() {
+        Some((false, answer)) => answer,
+        _ => String::new(),
     }
 }
 

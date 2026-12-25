@@ -52,6 +52,7 @@ enum Answer {
     Text(&'static str),
     /// `write_file` with this path and content.
     Write(&'static str, &'static str),
+    Command(&'static str),
 }
 
 /// Thinking an [`Answer::Endless`] gives up after: the agent did not stop it.
@@ -63,6 +64,12 @@ fn event(delta: &Value, finish: Option<&str>) -> String {
     });
     let chunk = json!({"choices": [{"delta": delta, "finish_reason": finish}], "usage": usage});
     format!("data: {chunk}\n\n")
+}
+
+fn call(tool: &str, arguments: &Value) -> (Value, &'static str) {
+    let function = json!({"name": tool, "arguments": arguments.to_string()});
+    let delta = json!({"tool_calls": [{"index": 0, "id": "c", "function": function}]});
+    (delta, "tool_calls")
 }
 
 /// The characters written, `most` or fewer when the agent closed the connection.
@@ -114,13 +121,10 @@ fn provider(answers: Vec<Answer>) -> (String, JoinHandle<Vec<(Value, usize)>>) {
                     (json!({}), "length")
                 }
                 Answer::Text(text) => (json!({"content": text}), "stop"),
-                Answer::Write(path, content) => (
-                    json!({"tool_calls": [{"index": 0, "id": "c", "function": {
-                        "name": "write_file",
-                        "arguments": json!({"path": path, "content": content}).to_string()
-                    }}]}),
-                    "tool_calls",
-                ),
+                Answer::Write(path, content) => {
+                    call("write_file", &json!({"path": path, "content": content}))
+                }
+                Answer::Command(command) => call("run_command", &json!({"command": command})),
             };
             let end = event(&delta, Some(finish));
             write!(stream, "{end}data: [DONE]\n\n").unwrap();
@@ -140,8 +144,9 @@ struct Run {
     dir: PathBuf,
 }
 
-/// Runs a task in a new directory with a provider that gives `answers`.
-async fn run(name: &str, max_tokens: u64, answers: Vec<Answer>) -> Run {
+/// Runs `task` in a new directory with a provider that gives `answers`. The directory is a repository when the first
+/// command makes it one.
+async fn run(name: &str, task: &str, max_tokens: u64, answers: Vec<Answer>) -> Run {
     let dir = std::env::temp_dir().join(format!("harness-headless-{name}-{}", std::process::id()));
     std::fs::create_dir_all(dir.join(".git")).unwrap();
     let (base_url, server) = provider(answers);
@@ -166,16 +171,13 @@ async fn run(name: &str, max_tokens: u64, answers: Vec<Answer>) -> Run {
     let agent = server::agent(provider, out, Some(headless)).unwrap();
     let mut session = Session::new(dir.to_string_lossy().into_owned(), Vec::new());
     UNATTENDED.clone_into(&mut session.mode);
-    let token = CancellationToken::new();
-    run_turn(&agent, SESSION, &mut session, json!("do it"), &token)
-        .await
-        .unwrap();
+    let answer = work(&agent, &mut session, task).await.unwrap();
     let trace = agent.headless.as_ref().unwrap().trace.as_ref().unwrap();
     trace.messages(session.folds.base, &session.messages);
     trace.save(&agent.provider);
     Run {
         requests: server.join().unwrap(),
-        answer: session.transcript().pop().unwrap().1,
+        answer,
         trajectory: serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap(),
         dir,
     }
@@ -193,6 +195,7 @@ fn last_message(request: &Value) -> &str {
 async fn an_answer_far_beyond_max_tokens_is_closed_and_goes_on_from_its_notes() {
     let run = run(
         "endless",
+        "do it",
         1_000,
         vec![
             Answer::Write("a.txt", "one"),
@@ -231,6 +234,7 @@ async fn an_answer_far_beyond_max_tokens_is_closed_and_goes_on_from_its_notes() 
 async fn an_answer_cut_at_max_tokens_goes_on_from_the_end_of_its_notes() {
     let run = run(
         "cut",
+        "do it",
         32_768,
         vec![
             Answer::Long(60_000),
@@ -251,5 +255,40 @@ async fn an_answer_cut_at_max_tokens_goes_on_from_the_end_of_its_notes() {
     let total = &run.trajectory["final_metrics"];
     assert_eq!(total["total_completion_tokens"], 3 * 50);
     assert_eq!(total.get("extra"), None);
+    std::fs::remove_dir_all(run.dir).unwrap();
+}
+
+#[tokio::test]
+async fn changes_left_out_of_the_commit_the_task_asks_for_come_back() {
+    let run = run(
+        "commit",
+        "Write a.txt and b.txt and commit everything.",
+        32_768,
+        vec![
+            Answer::Command("git init -q ."),
+            Answer::Write("a.txt", "one"),
+            Answer::Command("git add a.txt; git -c commit.gpgsign=false commit -q -m a"),
+            Answer::Write("b.txt", "two"),
+            Answer::Text("Both files are written."),
+            Answer::Command("git add b.txt; git -c commit.gpgsign=false commit -q -m b"),
+            Answer::Text("Committed."),
+        ],
+    )
+    .await;
+    let note = last_message(&run.requests[5].0);
+    assert!(
+        note.starts_with("[Harness] The task asks for a commit") && note.contains("\n?? b.txt\n"),
+        "{note}"
+    );
+    assert!(!note.contains("a.txt"), "{note}");
+    // The history before the note is the same, so that the provider's cache still holds it. Only the marker for
+    // the end of the cached part moves on.
+    let messages = |n: usize| {
+        let list = run.requests[n].0["messages"].as_array().unwrap();
+        let text = |m: &Value| (m["role"].clone(), llm::content_text(m.get("content")));
+        list.iter().map(text).collect::<Vec<_>>()
+    };
+    assert!(messages(5).starts_with(&messages(4)));
+    assert_eq!(run.answer, "Both files are written.\n\nCommitted.");
     std::fs::remove_dir_all(run.dir).unwrap();
 }

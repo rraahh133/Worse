@@ -4,12 +4,14 @@
 use serde_json::{json, Value};
 
 mod clock;
+mod commit;
 mod limit;
 mod named;
 mod output;
 mod shell;
 
 pub use clock::Clock;
+pub use commit::Commit;
 pub use limit::{cut_note, endless, LastRequest};
 pub use named::missing_files;
 pub use shell::{name as shell_name, run as run_command, DEFAULT_SECS};

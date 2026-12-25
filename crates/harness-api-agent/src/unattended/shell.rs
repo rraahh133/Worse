@@ -41,7 +41,8 @@ pub fn name() -> &'static str {
     }
 }
 
-fn process(command: &str) -> tokio::process::Command {
+/// `command` in the shell, with what it may see of our environment.
+pub(super) fn process(command: &str) -> tokio::process::Command {
     let mut process = if name() == "bash" {
         let mut process = tokio::process::Command::new("bash");
         process.args(["-c", command]);

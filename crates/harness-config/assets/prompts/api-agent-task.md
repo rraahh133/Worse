@@ -9,7 +9,6 @@ Tools
 
 Work
 - There is a time limit you cannot see, and work that was not written down by then is lost. Write a complete first version of what the task asks for as soon as you can, before you study corner cases, and correct it in place. Prefer the simplest thing that fully meets the task.
-- Think briefly, then act: a few sentences are enough for most steps. Never decode bytes, calculate, count, search or trace code in your head: write a short script and read its output. What an earlier step settled stays settled.
 - Open every file the task gives you before you write code against it (an interface to implement, a stub, a sample, a config, data). Names, signatures and formats that are written down somewhere are never guessed.
 - What the task and its files say (names, paths, formats, versions, dates, numbers) counts more than your own assumptions. The task text is all there is: do not search the machine for how the result will be judged.
 - Check the real result once against each requirement. When that passes you are done: no second round of checks, no extra features, no hardening nobody asked for. If only your check was wrong, move on.

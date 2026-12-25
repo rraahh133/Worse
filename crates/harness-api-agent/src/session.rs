@@ -25,6 +25,9 @@ pub(crate) use prompt::{mode_line, request_messages};
 const EMPTY_RETRIES: u32 = 2;
 /// Sent after a response was cut off at `max_tokens`.
 const CUT_OFF_NOTE: &str = "[Harness] Your last response hit the output limit and was cut off; any tool call in it was dropped. Continue the task: keep your reasoning short and split large edits into several smaller edit_file calls.";
+/// Sent when the answer that acts on the notes of a stopped one has no tool call: without thinking a model may
+/// announce the next step instead of taking it, and that must not end the run.
+const GO_ON_NOTE: &str = "[Harness] If something of the task is still open, go on with it now. If all of it is done and checked, answer with the short summary.";
 /// Images kept in the history; older ones are replaced by a short note.
 const KEEP_IMAGES: usize = 4;
 
@@ -213,6 +216,8 @@ pub async fn run_turn(
     let mut cached_read = 0;
     let mut cached_write = 0;
     let mut empty_answers = 0;
+    // The last answer ended in its thinking, which went back to the model as notes.
+    let mut noted = false;
     // No cap on model calls per turn: the turn runs until the model answers without tools or is cancelled.
     // Project instructions (AGENTS.md / CLAUDE.md) are read once for the whole turn: the system prompt
     // must stay byte-identical across the model requests of a turn for prompt caching to hit.
@@ -235,14 +240,12 @@ pub async fn run_turn(
         cached_read += completion.cache_read_tokens;
         cached_write += completion.cache_write_tokens;
         // 修复：API agent 从不报 usage_update，切到自定义 provider 后上下文面板一直显示 Claude 的旧数字。
-        let request_chars = messages.iter().map(llm::message_size).sum::<usize>()
-            + serde_json::to_string(&tool_defs).map_or(0, |s| s.len());
         agent.update(
             id,
             &crate::context_meter::update(
                 completion.input_tokens,
                 completion.output_tokens,
-                request_chars,
+                llm::request_size(&messages, &tool_defs),
                 session.folds.view_size(&session.messages),
             ),
         );
@@ -255,6 +258,7 @@ pub async fn run_turn(
                 (agent.cut_note(&completion), session.messages.last_mut())
             {
                 compress_tools::append_note(last, &note);
+                noted = true;
                 continue;
             }
             if !completion.content.trim().is_empty() {
@@ -304,7 +308,14 @@ pub async fn run_turn(
         if completion.cancelled {
             return Ok(json!({"stopReason": "cancelled"}));
         }
+        let after_notes = std::mem::take(&mut noted);
         if completion.tool_calls.is_empty() {
+            if after_notes {
+                session
+                    .messages
+                    .push(json!({"role": "user", "content": GO_ON_NOTE}));
+                continue;
+            }
             // 修复：父会话/用户在这一轮里 Steer 的消息原来只能排队；还有未读的就继续这一轮。
             let steered = agent.take_steers_or_close(id);
             if !steered.is_empty() {

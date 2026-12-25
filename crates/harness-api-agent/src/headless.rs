@@ -16,7 +16,7 @@ use crate::llm::{self, Completion};
 use crate::session::{run_turn, Session};
 use crate::trajectory::Recorder;
 use crate::unattended::AnswerLimit;
-use crate::{server, Agent};
+use crate::{server, Agent, Provider};
 
 /// Permission mode of a headless run. Not offered over ACP (`set_mode` refuses it).
 pub const UNATTENDED: &str = "unattended";
@@ -86,7 +86,7 @@ async fn execute(options: Options) -> ExitCode {
         trace: options.trajectory.map(Recorder::new),
         answer: AnswerLimit::default(),
     };
-    let agent = match server::agent(out, Some(headless)) {
+    let agent = match server::agent(Provider::from_env(), out, Some(headless)) {
         Ok(agent) => agent,
         Err(error) => {
             eprintln!("harness-api-agent run: {error}");
@@ -128,15 +128,27 @@ async fn execute(options: Options) -> ExitCode {
 }
 
 impl Agent {
-    /// `max_tokens` of the next request.
-    pub fn max_tokens(&self) -> u64 {
-        let most = self.provider.max_tokens;
+    /// `reasoning_effort` of the next request; empty leaves it to the provider.
+    pub fn effort(&self) -> &str {
+        let usual = self.provider.effort.as_str();
         self.headless
             .as_ref()
-            .map_or(most, |h| h.answer.tokens(most))
+            .map_or(usual, |h| h.answer.effort(usual))
     }
 
-    /// The note for a headless run after an answer that hit `max_tokens`.
+    /// The provider answered "bad request": whether to send it again with another effort.
+    pub fn effort_refused(&self) -> bool {
+        self.headless.as_ref().is_some_and(|h| h.answer.refuse())
+    }
+
+    /// Whether an answer that has only thought so far is stopped. Never over ACP: there the user can.
+    pub fn thought_enough(&self, thinking: &str) -> bool {
+        self.headless
+            .as_ref()
+            .is_some_and(|h| h.answer.reached(thinking))
+    }
+
+    /// The note for a headless run after an answer that was stopped or hit `max_tokens`.
     pub fn cut_note(&self, answer: &Completion) -> Option<String> {
         self.headless.as_ref()?.answer.cut(answer)
     }
@@ -192,7 +204,16 @@ pub async fn complete(
             return result;
         };
         match result {
-            Ok(completion) => {
+            Ok(mut completion) => {
+                headless
+                    .answer
+                    .measure(&mut completion, llm::request_size(messages, tools));
+                if completion.stopped {
+                    eprintln!(
+                        "thinking stopped after {} characters",
+                        completion.reasoning.len()
+                    );
+                }
                 if let Some(trace) = &headless.trace {
                     trace.call(&completion);
                 }
@@ -218,44 +239,4 @@ pub async fn complete(
 }
 
 #[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-
-    use super::*;
-
-    fn parse(args: &[&str]) -> Result<Options, String> {
-        options(args.iter().map(|a| (*a).to_owned()))
-    }
-
-    #[test]
-    fn options_need_a_task() {
-        let o = parse(&[
-            "--task",
-            "do it",
-            "--cwd",
-            "/app",
-            "--trajectory",
-            "/t.json",
-        ])
-        .unwrap();
-        assert_eq!(o.task, "do it");
-        assert_eq!(o.cwd, PathBuf::from("/app"));
-        assert_eq!(o.trajectory, Some(PathBuf::from("/t.json")));
-        assert!(parse(&["--cwd", "/app"]).is_err());
-        assert!(parse(&["--task"]).is_err());
-        assert!(parse(&["--task", "x", "--nope", "y"]).is_err());
-    }
-
-    #[test]
-    fn only_passing_errors_are_retried() {
-        let limited =
-            json!({"message": "m", "data": {"harnessErrorKind": "transient", "retryAfterSecs": 7}});
-        assert_eq!(retry_wait(&limited, 0), Some(Duration::from_secs(7)));
-        assert_eq!(retry_wait(&limited, RETRIES), None);
-        let quota = json!({"data": {"harnessErrorKind": "quota_exhausted"}});
-        assert_eq!(retry_wait(&quota, 1), Some(Duration::from_secs(4)));
-        assert_eq!(retry_wait(&quota, 9), Some(Duration::from_secs(60)));
-        let key = json!({"message": "Authentication required", "data": {"detail": ""}});
-        assert_eq!(retry_wait(&key, 0), None);
-    }
-}
+mod tests;

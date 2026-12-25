@@ -55,6 +55,12 @@ pub fn message_size(message: &Value) -> usize {
     message.to_string().len().saturating_sub(data) + count * IMAGE_COST
 }
 
+/// Size of a whole request, counted the same way.
+pub fn request_size(messages: &[Value], tools: &[Value]) -> usize {
+    messages.iter().map(message_size).sum::<usize>()
+        + serde_json::to_string(tools).map_or(0, |s| s.len())
+}
+
 pub(super) fn replace_images(message: &mut Value, note: &str) {
     let Some(parts) = message.get_mut("content").and_then(Value::as_array_mut) else {
         return;

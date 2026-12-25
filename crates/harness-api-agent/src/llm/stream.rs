@@ -116,6 +116,21 @@ impl Accumulator<'_> {
         Ok(())
     }
 
+    /// The answer has done nothing but think, and that for long enough.
+    pub(super) fn thought_enough(&self) -> bool {
+        self.calls.is_empty()
+            && self.out.content.trim().is_empty()
+            && self.agent.thought_enough(&self.out.reasoning)
+    }
+
+    /// Ends the answer here, as if the provider had cut it off.
+    pub(super) fn stop(self) -> Completion {
+        let mut out = self.finish();
+        out.finish_reason = Some("length".into());
+        out.stopped = true;
+        out
+    }
+
     pub(super) fn finish(mut self) -> Completion {
         for (i, (id, name, arguments)) in self.calls.into_iter().enumerate() {
             if name.is_empty() {

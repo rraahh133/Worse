@@ -14,7 +14,7 @@ mod stream;
 
 use images::image_rejection;
 pub use images::{
-    has_images, image_part, mcp_images, message_size, prune_images, strip_images,
+    has_images, image_part, mcp_images, message_size, prune_images, request_size, strip_images,
     with_cache_breakpoints,
 };
 pub use probe::probe_system_role;
@@ -47,6 +47,8 @@ pub struct Completion {
     /// Prompt tokens written into the provider's cache.
     pub cache_write_tokens: u64,
     pub cancelled: bool,
+    /// The agent closed the stream because the answer thought for too long (headless runs only).
+    pub stopped: bool,
 }
 
 fn now_secs() -> u64 {
@@ -156,12 +158,12 @@ async fn send(
         "stream": true,
         "stream_options": {"include_usage": true}
     });
-    let max_tokens = agent.max_tokens();
-    if max_tokens > 0 {
-        body["max_tokens"] = json!(max_tokens);
+    if provider.max_tokens > 0 {
+        body["max_tokens"] = json!(provider.max_tokens);
     }
-    if !provider.effort.is_empty() {
-        body["reasoning_effort"] = json!(provider.effort);
+    let effort = agent.effort();
+    if !effort.is_empty() {
+        body["reasoning_effort"] = json!(effort);
     }
     if !tools.is_empty() {
         body["tools"] = json!(tools);
@@ -275,6 +277,8 @@ pub async fn complete(
                 agent.disable_vision();
                 seeing = false;
             }
+            // An answer without thinking is not known everywhere: the same request again with the usual effort.
+            Sent::Status(400 | 422, _, _) if agent.effort_refused() => {}
             Sent::Status(400, _, _) if sends < 4 && (marked || (echoing && echoed)) => {
                 if marked {
                     marked = false;
@@ -342,6 +346,10 @@ pub async fn complete(
                 }
                 if let Ok(value) = serde_json::from_str::<Value>(data) {
                     acc.chunk(&value)?;
+                    // 修复：有的服务不把思考算进 max_tokens，一次回答能一直想到两万 token；只能自己数，够了就断开连接。
+                    if acc.thought_enough() {
+                        return Ok(acc.stop());
+                    }
                 }
             } else if !saw_data && !line.starts_with(':') && !line.starts_with("event:") {
                 raw.push_str(line);

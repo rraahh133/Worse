@@ -18,6 +18,8 @@ struct Usage {
     input: u64,
     output: u64,
     cached: u64,
+    /// Calls the agent stopped: the provider never reported their tokens, so those are estimated.
+    stopped: u64,
 }
 
 impl Usage {
@@ -26,6 +28,14 @@ impl Usage {
         self.input += c.input_tokens;
         self.output += c.output_tokens;
         self.cached += c.cache_read_tokens;
+        self.stopped += u64::from(c.stopped);
+    }
+
+    /// Says in `metrics` how many of its calls are estimated.
+    fn mark(self, metrics: &mut Value) {
+        if self.stopped > 0 {
+            metrics["extra"] = json!({"calls_with_estimated_usage": self.stopped});
+        }
     }
 }
 
@@ -152,6 +162,7 @@ impl State {
                 "cached_tokens": usage.cached
             }
         });
+        usage.mark(&mut step["metrics"]);
         let reasoning = std::mem::take(&mut self.reasoning);
         if !reasoning.is_empty() {
             step["reasoning_content"] = json!(reasoning);
@@ -177,7 +188,7 @@ impl State {
     }
 
     fn document(&self, provider: &Provider) -> Value {
-        json!({
+        let mut document = json!({
             "schema_version": SCHEMA,
             "agent": {
                 "name": "worse-harness",
@@ -192,7 +203,9 @@ impl State {
                 "total_cached_tokens": self.total.cached,
                 "total_steps": self.steps.len()
             }
-        })
+        });
+        self.total.mark(&mut document["final_metrics"]);
+        document
     }
 }
 

@@ -27,8 +27,9 @@ pub(super) fn block_on(
     runtime.block_on(work)
 }
 
-/// The agent with its provider settings from the environment; `out` receives every ACP line it sends.
+/// The agent for one provider; `out` receives every ACP line it sends.
 pub(super) fn agent(
+    provider: Provider,
     out: mpsc::UnboundedSender<String>,
     headless: Option<crate::headless::Headless>,
 ) -> Result<Arc<Agent>, String> {
@@ -38,7 +39,7 @@ pub(super) fn agent(
             .user_agent(concat!("harness-api-agent/", env!("CARGO_PKG_VERSION")))
     })?;
     Ok(Arc::new_cyclic(|me| Agent {
-        provider: Provider::from_env(),
+        provider,
         prompts: Box::new(crate::prompt_source::ConfigPrompts),
         http,
         headless,
@@ -75,7 +76,7 @@ pub(super) async fn serve() -> std::process::ExitCode {
             }
         }
     });
-    let agent = match agent(out, None) {
+    let agent = match agent(Provider::from_env(), out, None) {
         Ok(agent) => agent,
         Err(error) => {
             eprintln!("harness-api-agent: {error}");

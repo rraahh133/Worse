@@ -52,13 +52,16 @@ fn task_text(messages: &[Value]) -> String {
         .into()
 }
 
-/// How long ago the result last changed: the newest write to a file the task names. `None` when it names none that
-/// exists, and then nothing is known about the result. A file older than the run was there before it.
+/// How long ago the result last changed: the newest write to a file the task names or the run made itself. `None`
+/// when there is no such file, and then nothing is known about the result. A file older than the run was there
+/// before it. Both halves are needed: a task names files it only reads, and a change across a repository touches
+/// files no task names.
 pub fn last_change(messages: &[Value], cwd: &Path) -> Option<Duration> {
     let task = task_text(messages);
-    let newest = named(&task)
-        .iter()
-        .map(|name| cwd.join(name))
+    let names: Vec<PathBuf> = named(&task).iter().map(|name| cwd.join(name)).collect();
+    let newest = names
+        .into_iter()
+        .chain(written(messages).map(|path| cwd.join(path)))
         .filter_map(|path| path.metadata().ok())
         .filter(std::fs::Metadata::is_file)
         .filter_map(|data| data.modified().ok())
@@ -68,16 +71,20 @@ pub fn last_change(messages: &[Value], cwd: &Path) -> Option<Duration> {
 
 /// Whether a file tool was used on anything but a temporary file.
 pub fn begun(messages: &[Value]) -> bool {
-    let calls = messages
+    written(messages).next().is_some()
+}
+
+/// The paths the run wrote itself, scratch files aside.
+fn written(messages: &[Value]) -> impl Iterator<Item = PathBuf> + '_ {
+    messages
         .iter()
         .filter_map(|m| m["tool_calls"].as_array())
-        .flatten();
-    calls
+        .flatten()
         .map(|call| &call["function"])
         .filter(|function| matches!(function["name"].as_str(), Some("edit_file" | "write_file")))
         .filter_map(|function| serde_json::from_str::<Value>(function["arguments"].as_str()?).ok())
         .filter_map(|arguments| arguments["path"].as_str().map(PathBuf::from))
-        .any(|path| !path.starts_with("/tmp") && !path.starts_with(std::env::temp_dir()))
+        .filter(|path| !path.starts_with("/tmp") && !path.starts_with(std::env::temp_dir()))
 }
 
 /// The files `task` names that do not exist, in its order. One without a full path may be meant anywhere: it counts
@@ -253,6 +260,18 @@ mod tests {
         std::fs::write(dir.join("out.csv"), "x").unwrap();
         let since = last_change(&task("Write out.csv now."), &dir).unwrap();
         assert!(since < Duration::from_secs(60), "{since:?}");
+        // A file the run wrote itself counts as well, whether the task names it or not.
+        let wrote = |path: &str| {
+            let arguments = serde_json::json!({"path": path, "content": "x"}).to_string();
+            serde_json::json!({"role": "assistant", "tool_calls": [
+                {"function": {"name": "write_file", "arguments": arguments}}
+            ]})
+        };
+        let mut messages = task("Nothing is named here.");
+        messages.push(wrote("/tmp/scratch.py"));
+        assert_eq!(last_change(&messages, &dir), None);
+        messages.push(wrote("other.txt"));
+        assert!(last_change(&messages, &dir).is_some());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

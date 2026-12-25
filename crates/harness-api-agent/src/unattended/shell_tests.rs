@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use super::run;
+use super::{environment, run};
 #[cfg(unix)]
 use super::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
@@ -70,4 +70,29 @@ async fn a_timeout_stops_the_foreground_only() {
     );
     assert!(!file("foreground").exists(), "the foreground went on");
     let _ = std::fs::remove_file(file("background"));
+}
+
+#[test]
+fn commands_do_not_see_the_provider_and_git_has_an_address() {
+    let changed = |vars: &[(&str, &str)], name: &str| {
+        let mut process = tokio::process::Command::new("sh");
+        environment(
+            &mut process,
+            vars.iter().map(|(name, value)| (name.into(), value.into())),
+        );
+        let found = process.as_std().get_envs().find(|(n, _)| *n == name);
+        found.map(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+    };
+    let vars = [
+        ("HARNESS_PROVIDER_API_KEY", "key"),
+        ("HARNESS_PROVIDER_BASE_URL", "http://model"),
+        ("HOME", "/root"),
+    ];
+    assert_eq!(changed(&vars, "HARNESS_PROVIDER_API_KEY"), Some(None));
+    assert_eq!(changed(&vars, "HARNESS_PROVIDER_BASE_URL"), Some(None));
+    assert_eq!(changed(&vars, "HOME"), None);
+    let address = |vars: &[(&str, &str)]| changed(vars, "EMAIL").flatten().unwrap();
+    assert_eq!(address(&vars), "worse-harness@localhost");
+    // One the user has set stays.
+    assert_eq!(address(&[("EMAIL", "ada@example.org")]), "ada@example.org");
 }

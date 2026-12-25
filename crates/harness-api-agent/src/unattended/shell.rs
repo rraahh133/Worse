@@ -1,6 +1,7 @@
 //! `run_command` of a headless run. Unlike the interactive one it writes the output to a file: a server started
 //! with `&` keeps running after the call because its output still has somewhere to go.
 
+use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -48,13 +49,32 @@ fn process(command: &str) -> tokio::process::Command {
     } else {
         crate::tools::shell(command)
     };
+    environment(&mut process, std::env::vars_os());
+    process
+}
+
+/// What a command sees that this process, with `vars`, does not, and the other way round.
+fn environment(
+    process: &mut tokio::process::Command,
+    vars: impl Iterator<Item = (OsString, OsString)>,
+) {
     // Nobody is there to leave a pager or to answer an installer.
     process
-        .env_remove("HARNESS_PROVIDER_API_KEY")
         .env("PAGER", "cat")
         .env("GIT_PAGER", "cat")
-        .env("DEBIAN_FRONTEND", "noninteractive");
-    process
+        .env("DEBIAN_FRONTEND", "noninteractive")
+        // 修复：容器里没有配置 git 身份，commit 直接报错，任务要求提交的改动就等于没做。只有在没有
+        // user.email 时 git 才会用 EMAIL，用户自己的身份不会被覆盖。
+        .env("EMAIL", "worse-harness@localhost");
+    for (name, value) in vars {
+        let known = name.to_string_lossy();
+        if known.starts_with("HARNESS_PROVIDER_") {
+            // How the agent reaches its model, key included, is not for the commands it runs.
+            process.env_remove(&name);
+        } else if known == "EMAIL" {
+            process.env(&name, value);
+        }
+    }
 }
 
 fn output_file() -> std::io::Result<(PathBuf, std::fs::File)> {

@@ -39,6 +39,8 @@ fn only_passing_errors_are_retried() {
     let quota = json!({"data": {"harnessErrorKind": "quota_exhausted"}});
     assert_eq!(retry_wait(&quota, 1), Some(Duration::from_secs(4)));
     assert_eq!(retry_wait(&quota, 9), Some(Duration::from_secs(60)));
+    let broken = json!({"data": {llm::BROKE_OFF: true}});
+    assert_eq!(retry_wait(&broken, 0), Some(Duration::from_secs(2)));
     let key = json!({"message": "Authentication required", "data": {"detail": ""}});
     assert_eq!(retry_wait(&key, 0), None);
 }
@@ -53,6 +55,8 @@ enum Answer {
     /// `write_file` with this path and content.
     Write(&'static str, &'static str),
     Command(&'static str),
+    /// Takes the request and reports this error inside the answer.
+    Broken(&'static str),
     /// Says nothing at all until the connection is closed.
     Silent,
     /// Thinks this many characters, then the same.
@@ -129,6 +133,10 @@ fn provider(answers: Vec<Answer>) -> (String, JoinHandle<Vec<(Value, usize)>>) {
                     (json!({}), "length")
                 }
                 Answer::Silent => unreachable!(),
+                Answer::Broken(error) => {
+                    write!(stream, "data: {{\"error\":{error}}}\n\n").unwrap();
+                    return (request, 0);
+                }
                 Answer::Stuck(most) => {
                     sent = think(&mut stream, most);
                     let _ = reader.read(&mut [0]);
@@ -309,7 +317,7 @@ async fn changes_left_out_of_the_commit_the_task_asks_for_come_back() {
 }
 
 #[tokio::test]
-async fn a_provider_that_says_nothing_is_asked_again() {
+async fn a_provider_that_says_nothing_or_breaks_off_is_asked_again() {
     let silent = run(
         "silent",
         "do it",
@@ -322,7 +330,16 @@ async fn a_provider_that_says_nothing_is_asked_again() {
         1_000,
         vec![Answer::Stuck(400), Answer::Text("Done.")],
     );
-    for run in <[Run; 2]>::from(tokio::join!(silent, stuck)) {
+    let broken = run(
+        "broken",
+        "do it",
+        1_000,
+        vec![
+            Answer::Broken(r#"{"message":"upstream failed"}"#),
+            Answer::Text("Done."),
+        ],
+    );
+    for run in <[Run; 3]>::from(tokio::join!(silent, stuck, broken)) {
         assert_eq!(run.answer, "Done.");
         // The same request again: nothing of the lost answer is in it.
         assert_eq!(run.requests.len(), 2);

@@ -202,8 +202,10 @@ fn progress(line: &str) -> Option<String> {
 /// How long to wait before the next try, `None` when another try cannot help (wrong key, bad request).
 fn retry_wait(error: &Value, tried: u32) -> Option<Duration> {
     let data = error.get("data")?;
-    let kind = data.get("harnessErrorKind").and_then(Value::as_str)?;
-    if tried >= RETRIES || !matches!(kind, "transient" | "quota_exhausted") {
+    let kind = data.get("harnessErrorKind").and_then(Value::as_str);
+    let passes = matches!(kind, Some("transient" | "quota_exhausted"))
+        || data.get(llm::BROKE_OFF) == Some(&json!(true));
+    if tried >= RETRIES || !passes {
         return None;
     }
     let secs = data

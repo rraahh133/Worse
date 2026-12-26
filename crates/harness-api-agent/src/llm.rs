@@ -27,6 +27,8 @@ const START_TIMEOUT: Duration = Duration::from_secs(600);
 /// A `Retry-After` up to this many seconds is a short rate limit (transient), above it the quota is gone.
 const SHORT_RETRY_SECS: u64 = 120;
 const BODY_PREVIEW: usize = 500;
+/// In the `data` of an error: the provider took the request and reported a failure inside its answer.
+pub const BROKE_OFF: &str = "answerBrokeOff";
 
 pub struct ToolCall {
     pub id: String,
@@ -349,6 +351,7 @@ pub async fn complete(
                 saw_data = true;
                 let data = data.trim();
                 if data == "[DONE]" {
+                    stream::read_to_end(&mut stream).await;
                     return Ok(acc.finish());
                 }
                 if let Ok(value) = serde_json::from_str::<Value>(data) {

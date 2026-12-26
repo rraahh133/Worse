@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used)]
+
 use super::*;
 
 fn messages() -> Vec<Value> {
@@ -150,4 +152,102 @@ fn streamed_tool_names_are_not_doubled() {
     assert_eq!(merged(&["read_file", "", ""]), "read_file");
     assert_eq!(merged(&["run_", "command"]), "run_command");
     assert_eq!(merged(&["run_", "run_command"]), "run_command");
+}
+
+fn agent(base_url: String) -> std::sync::Arc<Agent> {
+    let provider = crate::Provider {
+        base_url,
+        model: "test".into(),
+        api_key: "key".into(),
+        label: "Test".into(),
+        state_dir: None,
+        max_tokens: 1_000,
+        prompt_cache: true,
+        system_role: crate::SystemRole::System,
+        kind: crate::Kind::OpenAi,
+        effort: String::new(),
+    };
+    let (out, _) = tokio::sync::mpsc::unbounded_channel();
+    crate::server::agent(provider, out, None).unwrap()
+}
+
+#[test]
+fn an_error_inside_the_answer_says_whether_it_can_pass() {
+    let agent = agent("http://127.0.0.1:1/v1".into());
+    let broke_off = |error: Value| {
+        let mut acc = Accumulator {
+            agent: &agent,
+            session: "s",
+            out: Completion::default(),
+            calls: Vec::new(),
+        };
+        let error = acc.chunk(&json!({"error": error})).unwrap_err();
+        assert!(error["message"].as_str().unwrap().starts_with("Test: "));
+        error["data"][BROKE_OFF] == true
+    };
+    assert!(broke_off(json!({"message": "upstream failed"})));
+    assert!(broke_off(json!({"message": "overloaded", "code": 503})));
+    assert!(broke_off(json!("something went wrong")));
+    assert!(!broke_off(
+        json!({"message": "too long", "code": "context_length_exceeded"})
+    ));
+    assert!(!broke_off(
+        json!({"message": "no", "type": "invalid_request_error"})
+    ));
+    assert!(!broke_off(json!({"message": "no", "code": 400})));
+}
+
+/// Answers two requests on one connection. The end of each response comes a little after `[DONE]`.
+fn one_connection() -> (String, std::thread::JoinHandle<usize>) {
+    use std::io::{BufRead as _, Read as _, Write as _};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let thread = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut reader = std::io::BufReader::new(stream.try_clone().unwrap());
+        for answered in 0..2 {
+            let mut length = 0;
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                    return answered;
+                }
+                if let Some(n) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = n.trim().parse().unwrap();
+                }
+                if line.trim().is_empty() {
+                    break;
+                }
+            }
+            reader.read_exact(&mut vec![0; length]).unwrap();
+            let chunk = json!({"choices": [{"delta": {"content": "ok"}, "finish_reason": "stop"}]});
+            let body = format!("data: {chunk}\n\ndata: [DONE]\n\n");
+            let head = "HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n";
+            write!(stream, "{head}{:x}\r\n{body}\r\n", body.len()).unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+            let _ = stream.write_all(b"0\r\n\r\n");
+        }
+        2
+    });
+    (url, thread)
+}
+
+#[tokio::test]
+async fn the_connection_of_an_answer_is_used_again() {
+    let (url, server) = one_connection();
+    let (agent, token) = (agent(url), CancellationToken::new());
+    let task = [json!({"role": "user", "content": "hi"})];
+    for _ in 0..2 {
+        let answer = complete(&agent, "s", &task, &[], &token).await;
+        assert_eq!(answer.ok().unwrap().content, "ok");
+    }
+    assert_eq!(server.join().unwrap(), 2);
+}
+
+#[tokio::test]
+async fn a_response_that_never_ends_is_not_waited_for() {
+    super::stream::read_to_end(&mut futures_util::stream::pending::<()>()).await;
 }

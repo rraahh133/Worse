@@ -1,5 +1,37 @@
 use super::*;
 
+/// How long the end of a response may take after its last event.
+const TAIL: Duration = Duration::from_secs(1);
+
+/// Reads what is left of a response after `[DONE]`, so that its connection ends in order and is used again.
+// 修复：收到 [DONE] 就丢掉响应，连接在结尾到达之前被切断：每次调用都要重新连接，
+// 而且有的透明代理会把同一个请求再发一遍，服务商白白多算一次，也更快碰到限速。
+pub(super) async fn read_to_end<T>(stream: &mut (impl futures_util::Stream<Item = T> + Unpin)) {
+    let rest = async { while stream.next().await.is_some() {} };
+    let _ = tokio::time::timeout(TAIL, rest).await;
+}
+
+/// Whether the provider will say no to the same request every time.
+fn refused(error: &Value) -> bool {
+    ["code", "type", "status"].iter().any(|key| {
+        let text = match error.get(*key) {
+            Some(Value::String(text)) => text.to_lowercase(),
+            Some(Value::Number(number)) => number.to_string(),
+            _ => return false,
+        };
+        matches!(text.as_str(), "400" | "401" | "403" | "404" | "413" | "422")
+            || [
+                "invalid",
+                "context_length",
+                "authentication",
+                "permission",
+                "not_found",
+            ]
+            .iter()
+            .any(|word| text.contains(word))
+    })
+}
+
 /// Adds a streamed `function.name` piece to the name so far.
 // 修复：DeepSeek 等服务在每个分片里都重复完整的函数名，直接拼接得到 "run_commandrun_command…"，
 // 工具找不到。重复的完整名或累计名直接覆盖，只有真正的片段才拼接。
@@ -87,9 +119,12 @@ impl Accumulator<'_> {
                 .get("message")
                 .and_then(Value::as_str)
                 .map_or_else(|| error.to_string(), str::to_owned);
-            return Err(
-                json!({"code": -32603, "message": format!("{}: {}", self.agent.provider.label, preview(self.agent, &message))}),
-            );
+            let mut out = json!({"code": -32603, "message": format!("{}: {}", self.agent.provider.label, preview(self.agent, &message))});
+            // 修复：服务商先回 200、回答途中才报错时，错误没有任何分类，无人值守运行一次就放弃，之前做的全部白费。
+            if !refused(error) {
+                out["data"] = json!({ BROKE_OFF: true });
+            }
+            return Err(out);
         }
         self.usage(value.get("usage"));
         let Some(choice) = value.pointer("/choices/0") else {

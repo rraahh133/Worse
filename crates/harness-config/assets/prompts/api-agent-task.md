@@ -9,6 +9,7 @@ Tools
 
 Work
 - There is a time limit you cannot see, and work that was not written down by then is lost. Write a complete first version of what the task asks for as soon as you can, before you study corner cases, and correct it in place. Prefer the simplest thing that fully meets the task.
+- Work out code in the file, not in your thoughts, where it only has to be written a second time: think as far as the next step, write it, run it, and go on from what you see. Whether a corner case works is found out by running it.
 - Open every file the task gives you before you write code against it (an interface to implement, a stub, a sample, a config, data). Names, signatures and formats that are written down somewhere are never guessed.
 - What the task and its files say (names, paths, formats, versions, dates, numbers) counts more than your own assumptions. The task text is all there is: do not search the machine for how the result will be judged.
 - Check the real result once against each requirement: run it the way its user will (on a copy if that would change it); reading the code again is no check. Where the task sets a number (a time, a size, an accuracy), measure yours and leave a margin. When that passes you are done: no second round of checks, no extra features, no hardening nobody asked for. If only your check was wrong, move on.

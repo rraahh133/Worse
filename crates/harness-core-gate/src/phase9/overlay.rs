@@ -41,6 +41,18 @@ pub(super) fn logged_news(env: &Env, agent: &str) -> Vec<(String, Vec<String>)> 
         .collect()
 }
 
+/// Checks that the overlay the `harness-tools` gateway of fake-a reads has the servers `wanted`.
+async fn behind_gateway(env: &Env, wanted: &[&str]) -> R<()> {
+    let servers = harness_agent_config::overlay::servers(&env.home, A)
+        .await
+        .map_err(|e| e.to_string())?;
+    let names: Vec<_> = servers.iter().map(|s| s.name.as_str()).collect();
+    check(
+        wanted.iter().all(|w| names.contains(w)),
+        format!("servers behind the gateway: {names:?}, expected {wanted:?}"),
+    )
+}
+
 pub(super) async fn overlay_session_new(env: &Env, svc: &AgentConfigService) -> R<SessionId> {
     let target = ConfigTarget::new(AgentKind::Harness, Scope::User);
     for body in [
@@ -56,10 +68,13 @@ pub(super) async fn overlay_session_new(env: &Env, svc: &AgentConfigService) -> 
     gate.completed(&s1, &t).await?;
     let news = logged_news(env, A);
     let (_, names) = news.last().ok_or("no session/new logged")?;
+    // 修复：用户的 stdio / http 服务器不再逐个交给 agent，而是都在 harness-tools 网关后面。
+    let expected = ["harness-memory", "harness-delegate", "harness-tools"];
     check(
-        names == &["harness-memory", "harness-delegate", "gate-stdio"],
-        format!("session/new mcpServers {names:?}, expected harness-memory + harness-delegate + gate-stdio"),
+        names == &expected,
+        format!("session/new mcpServers {names:?}, expected {expected:?}"),
     )?;
+    behind_gateway(env, &["gate-stdio", "gate-http"]).await?;
     // Edit while the native session exists: the running native session keeps what it got.
     let plan = cfg(
         "overlay",
@@ -85,9 +100,10 @@ pub(super) async fn overlay_session_new(env: &Env, svc: &AgentConfigService) -> 
         .cloned()
         .ok_or("no session/new logged")?;
     check(
-        names.iter().any(|n| n == "gate-late"),
-        format!("next session/new did not see the overlay edit: {names:?}"),
+        names == expected,
+        format!("mcpServers of the next session/new: {names:?}"),
     )?;
+    behind_gateway(env, &["gate-stdio", "gate-http", "gate-late"]).await?;
     gate.hub.shutdown().await.map_err(|e| e.to_string())?;
     step("overlay_session_new");
     Ok(s1)

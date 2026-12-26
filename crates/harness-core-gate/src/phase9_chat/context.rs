@@ -132,6 +132,21 @@ pub(super) async fn context(env: &Env, gate: &Gate, other: &SessionId) -> R<()> 
     let stored = gate.turn(&sa, &ta).await?;
     check(stored.context.len() == 5, "turn context not stored")?;
 
+    // 修复：超过内联上限的图片文件不再被拒绝，而是只发路径；只有直接粘贴的大图片才拒绝。
+    let big = vec![ContextItem::Image {
+        path: Some("big.png".into()),
+        data_base64: None,
+        mime: "image/png".into(),
+    }];
+    let tc = api("send big", send_ctx(gate, &sa, "big prompt", big).await)?;
+    gate.completed(&sa, &tc).await?;
+    let types = tail_types(env, A, "big prompt")?;
+    check(
+        types.ends_with(&["resource_link".into(), "text".into()])
+            && !types.contains(&"image".into()),
+        format!("6 MB image file: block types {types:?}"),
+    )?;
+
     let eleven: Vec<ContextItem> = (0..11)
         .map(|i| ContextItem::Text {
             title: None,
@@ -141,10 +156,10 @@ pub(super) async fn context(env: &Env, gate: &Gate, other: &SessionId) -> R<()> 
     for (what, items) in [
         ("11 items", eleven),
         (
-            "6 MB image",
+            "6 MB pasted image",
             vec![ContextItem::Image {
-                path: Some("big.png".into()),
-                data_base64: None,
+                path: None,
+                data_base64: Some("A".repeat(8 * 1024 * 1024)),
                 mime: "image/png".into(),
             }],
         ),

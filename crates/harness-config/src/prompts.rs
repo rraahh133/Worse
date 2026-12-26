@@ -11,6 +11,8 @@ pub enum PromptId {
     PeerSessions,
     /// Messages a sibling session left with `message_peer` (`{messages}`).
     PeerMessages,
+    /// How to work on code, given to every agent the hub starts (Settings > Memory > Working rules).
+    WorkRules,
 }
 
 impl PromptId {
@@ -21,6 +23,7 @@ impl PromptId {
             Self::ApiAgentTask => "api-agent-task.md",
             Self::PeerSessions => "peer-sessions.md",
             Self::PeerMessages => "peer-messages.md",
+            Self::WorkRules => "work-rules.md",
         }
     }
 
@@ -31,6 +34,7 @@ impl PromptId {
             Self::ApiAgentTask => include_str!("../assets/prompts/api-agent-task.md"),
             Self::PeerSessions => include_str!("../assets/prompts/peer-sessions.md"),
             Self::PeerMessages => include_str!("../assets/prompts/peer-messages.md"),
+            Self::WorkRules => include_str!("../assets/prompts/work-rules.md"),
         }
     }
 }
@@ -97,5 +101,13 @@ mod tests {
         assert!(!text.contains('\r'));
         assert!(text.starts_with("You are {label}"));
         assert!(text.ends_with("assumptions."));
+    }
+
+    #[test]
+    fn work_rules_stay_small() {
+        // Every session of every agent carries them.
+        let text = normalize(PromptId::WorkRules.embedded());
+        assert!(text.starts_with("<harness-work>") && text.ends_with("</harness-work>"));
+        assert!(text.len() < 1200, "{}", text.len());
     }
 }

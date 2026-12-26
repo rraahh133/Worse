@@ -287,6 +287,7 @@ fn config_defaults_on_and_round_trips() {
             graph: true,
             graph_auto: true,
             concise: true,
+            work_rules: true,
             handover: 0
         }
     );

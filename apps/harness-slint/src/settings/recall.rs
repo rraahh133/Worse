@@ -60,6 +60,7 @@ pub fn install(window: &AppWindow, home: &Path, workspace: &Path) {
     ui.set_auto_recall(config.recall);
     ui.set_auto_capture(config.capture);
     ui.set_concise(config.concise);
+    ui.set_work_rules(config.work_rules);
     ui.set_handover(handover(config));
 
     let c = ctx.clone();
@@ -118,6 +119,8 @@ pub fn install(window: &AppWindow, home: &Path, workspace: &Path) {
     ui.on_set_auto_capture(move |on| set_config(&c, move |config| config.capture = on));
     let c = ctx.clone();
     ui.on_set_concise(move |on| set_config(&c, move |config| config.concise = on));
+    let c = ctx.clone();
+    ui.on_set_work_rules(move |on| set_config(&c, move |config| config.work_rules = on));
     let c = ctx;
     ui.on_set_handover(move |chars| {
         let chars = u32::try_from(chars).unwrap_or(0);
@@ -160,6 +163,7 @@ fn set_config(ctx: &Ctx, change: impl FnOnce(&mut recall::Config) + Send + 'stat
             ui.set_auto_recall(config.recall);
             ui.set_auto_capture(config.capture);
             ui.set_concise(config.concise);
+            ui.set_work_rules(config.work_rules);
             ui.set_handover(handover(config));
             if let Some(error) = failed {
                 ui.set_note(format!("Could not save the setting: {error}").into());

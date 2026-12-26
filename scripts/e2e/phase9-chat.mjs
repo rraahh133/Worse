@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Phase 9.2 chat and workspace gate, core half (spec docs/specs/harness/phase-9-parity.md §9.2.4).
-// Builds the release binaries and runs `harness-core-gate phase9-chat` in an isolated home: organize (rename, pin,
+// Builds the release binaries and runs `harness-core-gate phase9-chat` in an isolated home: what an agent is told once
+// per session (as its system prompt or in the first message), organize (rename, pin,
 // unread, groups), fork, rewind / edit-and-resend / retry, file undo / reapply, find in session, context blocks and
 // limits, slash commands (agent + config merge), plan / usage / tool content, all four permission options, command
 // search, read-only import from fixture stores (bytes and mtimes unchanged) and scheduled prompts (off by default,
@@ -25,6 +26,7 @@ const targetDir = process.env.CARGO_TARGET_DIR ? path.resolve(process.env.CARGO_
 const exe = (name) => path.join(targetDir, "release", process.platform === "win32" ? `${name}.exe` : name);
 const GATE_TIMEOUT_MS = 300_000;
 const EXPECTED_STEPS = [
+  "brief",
   "organize",
   "fork",
   "rewind_edit_retry",

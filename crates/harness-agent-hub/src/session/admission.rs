@@ -1,5 +1,5 @@
 use super::{
-    drive_setup, format_utc, json, now_secs, take_before_snapshot, ActorMsg, AgentErrorInfo,
+    brief, drive_setup, format_utc, json, now_secs, take_before_snapshot, ActorMsg, AgentErrorInfo,
     AgentId, Arc, EventKind, Handle, PauseReason, PrefPlan, QuotaState, Ready, RpcError, Running,
     SessionActor, SwitchReason, TurnAttempt, TurnId, TurnOutcome, TurnStatus,
 };
@@ -305,8 +305,23 @@ impl SessionActor {
         let (image, embedded) = ready.connection.prompt_capabilities();
         let caps = crate::context::Caps { image, embedded };
         self.ctx.chat.set_caps(&agent, caps);
+        let mut brief = ready.brief;
+        // 修复：不支持 systemPrompt 的 agent 压缩上下文后，Harness 说明、回复风格和工作规则也一起被压掉，这里重新带上。
+        if brief.is_none()
+            && self.recompact.contains(&agent)
+            && !ready.connection.supports_system_prompt()
+        {
+            brief = Some(brief::text(&self.ctx, &self.row.id, &self.row.workspace_path).await);
+        }
         let blocks = self
-            .prompt_blocks(&turn_id, &agent, ready.fresh, previous_seq, caps)
+            .prompt_blocks(
+                &turn_id,
+                &agent,
+                ready.fresh,
+                previous_seq,
+                caps,
+                brief.as_deref(),
+            )
             .await;
         self.recompact.remove(&agent);
         crate::debug_log::name_session(&ready.native, self.row.id.as_str());

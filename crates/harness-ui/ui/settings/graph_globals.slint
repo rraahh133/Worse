@@ -13,6 +13,7 @@ export global RecallUi {
     in property <bool> auto-recall: true;
     in property <bool> auto-capture: true;
     in property <bool> concise: true;
+    in property <bool> work-rules: true;
     // Hand-over budget in characters (catchup::history_budget, already clamped).
     in property <int> handover: 40000;
     in-out property <string> draft;
@@ -25,6 +26,7 @@ export global RecallUi {
     callback set-auto-recall(bool);
     callback set-auto-capture(bool);
     callback set-concise(bool);
+    callback set-work-rules(bool);
     callback set-handover(int);
 }
 

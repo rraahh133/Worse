@@ -190,6 +190,9 @@ pub struct Config {
     /// old); Harness only refreshes a graph that already exists.
     pub graph_auto: bool,
     pub concise: bool,
+    /// Give every agent the working rules (`work-rules.md`): read before writing, follow the code around, run
+    /// the project's tests, check the result once.
+    pub work_rules: bool,
     /// Characters of earlier turns handed to an agent that joins (or rejoins) the conversation
     /// ([`crate::catchup::history_budget`]; 0 = default).
     pub handover: u32,
@@ -203,6 +206,7 @@ impl Default for Config {
             graph: true,
             graph_auto: true,
             concise: true,
+            work_rules: true,
             handover: 0,
         }
     }

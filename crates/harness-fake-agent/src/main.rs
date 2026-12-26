@@ -24,6 +24,9 @@
 //! line to stderr and exits mid-prompt, `[[fail other]]` fails with -32603 plus `data`, `[[fail transient [SECS]]]`
 //! fails with `harnessErrorKind: "transient"` (and `retryAfterSecs`). A `<state>/<name>.initfail` file makes
 //! `session/new` and `session/load` fail.
+//! `--caps system-prompt` advertises `sessionCapabilities.systemPrompt`; the text of a `systemPrompt` is logged with
+//! new/load, and a `<state>/<name>.nosystem` file makes a request that carries one fail with -32602. `[[compact]]`
+//! reports a finished context compaction.
 //! `[[bg]]` announces a background task, ends it after 300 ms and then runs an autonomous turn "autonomous ok".
 
 use std::collections::HashMap;
@@ -106,6 +109,8 @@ struct Agent {
     /// `promptCapabilities.image` / `embeddedContext` (`--caps`).
     image: bool,
     embedded: bool,
+    /// `sessionCapabilities.systemPrompt` (`--caps`).
+    system_prompt: bool,
 }
 
 type Reply = Result<Value, Value>;
@@ -147,6 +152,7 @@ async fn main() {
         next_id: Mutex::new(0),
         image: caps.split(',').any(|c| c == "image"),
         embedded: caps.split(',').any(|c| c == "embedded"),
+        system_prompt: caps.split(',').any(|c| c == "system-prompt"),
         name,
         out,
     });

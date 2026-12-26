@@ -116,6 +116,17 @@ export component RecallBody inherits VerticalLayout {
             }
         }
         SettingRow {
+            title: "Working rules";
+            description: "Every agent is asked to read files before writing against them, follow the code around a change, run the project's tests and check the result once. Applies to new sessions.";
+            Switch {
+                label: "Working rules";
+                checked: RecallUi.work-rules;
+                toggled(on) => {
+                    RecallUi.set-work-rules(on);
+                }
+            }
+        }
+        SettingRow {
             title: "Hand-over history";
             description: "How much prior conversation an agent receives when joining a session or after failover. Newest turns stay word for word; older ones are summarised.";
             SegmentedControl {

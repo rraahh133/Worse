@@ -18,6 +18,7 @@ impl SessionActor {
         fresh: bool,
         previous_seq: u32,
         caps: crate::context::Caps,
+        brief: Option<&str>,
     ) -> Vec<Value> {
         let Some(turn) = self.turn(turn_id) else {
             return Vec::new();
@@ -61,8 +62,10 @@ impl SessionActor {
             sizes.push((name, text.len()));
             blocks.push(text_block(text));
         };
+        if let Some(brief) = brief {
+            push(&mut blocks, "about", brief);
+        }
         if fresh {
-            push(&mut blocks, "about", &self.about_block().await);
             push(&mut blocks, "memory", &self.memory_block().await);
             if let Some(recall) = self.recall_block(&turn.user_text).await {
                 push(&mut blocks, "recall", &recall);
@@ -230,41 +233,6 @@ impl SessionActor {
         .await
         .ok()
         .flatten()
-    }
-
-    /// What Harness is and which of its tool servers this session has.
-    pub(super) async fn about_block(&self) -> String {
-        let child = self.ctx.subagents.is_child(&self.row.id);
-        let delegate = self.ctx.subagents.endpoint.get().is_some();
-        let computer = matches!(
-            self.ctx.config.helpers,
-            crate::helpers::HelperLaunch::SelfExe { .. }
-        );
-        let home = self.ctx.config.home.clone();
-        let workspace = self.row.workspace_path.clone();
-        let (graph, concise) = tokio::task::spawn_blocking(move || {
-            let config = crate::recall::Store::new(&home).config();
-            (
-                config.graph && crate::graphify::mcp_server(&workspace).is_some(),
-                config.concise,
-            )
-        })
-        .await
-        .unwrap_or((false, true));
-        let figcraft = crate::figcraft::active(&self.ctx.config.home).await;
-        let mut text = crate::about::block(crate::about::Attached {
-            delegate: delegate && !child,
-            child: delegate && child,
-            computer,
-            graph,
-            figcraft: figcraft.is_some(),
-            figcraft_live: figcraft.is_some_and(|s| !s.headless),
-        });
-        if concise {
-            text.push('\n');
-            text.push_str(crate::about::STYLE);
-        }
-        text
     }
 
     /// The note about the project's Graphify graph; `None` without a graph or with the switch off.

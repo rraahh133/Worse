@@ -192,6 +192,16 @@ impl AcpConnection {
             })
     }
 
+    /// `sessionCapabilities.systemPrompt` from `initialize`: `session/new` and `session/load` take a
+    /// `systemPrompt` that is added to the agent's own.
+    #[must_use]
+    pub fn supports_system_prompt(&self) -> bool {
+        self.agent_capabilities.lock().is_ok_and(|c| {
+            c.pointer("/sessionCapabilities/systemPrompt")
+                .is_some_and(|v| !v.is_null())
+        })
+    }
+
     #[must_use]
     pub fn supports_steering(&self) -> bool {
         self.steering.load(std::sync::atomic::Ordering::Relaxed)

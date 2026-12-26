@@ -33,6 +33,7 @@ mod queue;
 pub(crate) use chat::{Resend, RewindCmd, RewindOutcome};
 
 mod admission;
+mod brief;
 mod commands;
 mod driver_setup;
 mod external;
@@ -42,7 +43,7 @@ mod prompt;
 mod tool_views;
 mod turn_end;
 
-use driver_setup::{drive_setup, take_after_snapshot, take_before_snapshot};
+use driver_setup::{drive_setup, take_after_snapshot, take_before_snapshot, PrefPlan};
 use tool_views::{permission_option, scope_paths, text_block, tool_digests, tool_view};
 
 /// UI-originated commands.
@@ -94,13 +95,8 @@ pub(crate) struct Ready {
     advertised: Option<Value>,
     /// Choices now in effect in the native session.
     applied: Prefs,
-}
-
-/// What the driver needs to bring a native session to the session's choices.
-struct PrefPlan {
-    own: Prefs,
-    defaults: Option<harness_core_api::AgentDefaults>,
-    applied: Option<Prefs>,
+    /// [`brief::text`] the next prompt has to carry, because the agent did not take it as its system prompt.
+    brief: Option<String>,
 }
 
 /// Everything the actor consumes, in one FIFO.

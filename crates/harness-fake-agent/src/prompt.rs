@@ -85,6 +85,10 @@ impl Agent {
                 "plan" => self.send_plan(&session, &args.join(" ")),
                 "tools" => self.send_tools(&session),
                 "commands" => self.update(&session, &commands_update()),
+                "compact" => self.update(
+                    &session,
+                    &json!({"sessionUpdate": "compaction_update", "compactionId": "c1", "status": "completed"}),
+                ),
                 "bg" => self.background(&session),
                 "usage" => usage = Some(self.send_usage(&session, args)),
                 "options" => notes.push(self.options_note(&session)),

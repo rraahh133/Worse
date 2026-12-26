@@ -84,6 +84,22 @@ impl Agent {
             .is_some_and(|d| d.join(format!("{}.initfail", self.name)).exists())
     }
 
+    fn session_capabilities(&self) -> Value {
+        if self.system_prompt {
+            json!({"systemPrompt": {}})
+        } else {
+            json!({})
+        }
+    }
+
+    fn refuses_system(&self, params: &Value) -> bool {
+        params.get("systemPrompt").is_some()
+            && self
+                .state_dir
+                .as_ref()
+                .is_some_and(|d| d.join(format!("{}.nosystem", self.name)).exists())
+    }
+
     /// `[[fail KIND ...]]` errors (phase-9-parity.md §9.2.5 R20).
     pub(super) fn fail_error(&self, args: &[String]) -> Value {
         match args.first().map(String::as_str) {
@@ -116,7 +132,7 @@ impl Agent {
         match method {
             "initialize" => Ok(json!({
                 "protocolVersion": 1,
-                "agentCapabilities": {"loadSession": true, "promptCapabilities": {"image": self.image, "audio": false, "embeddedContext": self.embedded}, "mcpCapabilities": {"http": false, "sse": false}},
+                "agentCapabilities": {"loadSession": true, "sessionCapabilities": self.session_capabilities(), "promptCapabilities": {"image": self.image, "audio": false, "embeddedContext": self.embedded}, "mcpCapabilities": {"http": false, "sse": false}},
                 "authMethods": [],
                 "agentInfo": {"name": self.name, "version": "0.1.0"}
             })),
@@ -124,6 +140,10 @@ impl Agent {
                 "code": -32603,
                 "message": format!("{} could not start the session", self.name),
                 "data": {"reason": "initfail flag"}
+            })),
+            "session/new" | "session/load" if self.refuses_system(params) => Err(json!({
+                "code": -32602,
+                "message": format!("{} cannot change systemPrompt", self.name)
             })),
             "session/new" => Ok(self.new_session(params)),
             "session/load" => self.load_session(params),
@@ -157,7 +177,7 @@ impl Agent {
             sessions.insert(id.clone(), data);
         }
         self.persist();
-        self.log(&json!({"agent": self.name, "pid": std::process::id(), "event": "new", "sessionId": id, "mcpServers": mcp}));
+        self.log(&json!({"agent": self.name, "pid": std::process::id(), "event": "new", "sessionId": id, "mcpServers": mcp, "systemPrompt": params.pointer("/systemPrompt/content/0/text")}));
         result["sessionId"] = json!(id);
         result
     }
@@ -195,7 +215,7 @@ impl Agent {
                 &json!({"sessionUpdate": kind, "content": {"type": "text", "text": text}}),
             );
         }
-        self.log(&json!({"agent": self.name, "pid": std::process::id(), "event": "load", "sessionId": id, "replayed": history.len(), "mcpServers": mcp}));
+        self.log(&json!({"agent": self.name, "pid": std::process::id(), "event": "load", "sessionId": id, "replayed": history.len(), "mcpServers": mcp, "systemPrompt": params.pointer("/systemPrompt/content/0/text")}));
         Ok(result)
     }
 

@@ -26,6 +26,7 @@ use super::{check, step, Env, Gate, A, B, C, R};
 
 mod more;
 
+mod brief;
 mod context;
 mod import;
 mod organize;
@@ -33,6 +34,7 @@ mod rewind;
 mod schedules;
 mod tools;
 
+use brief::brief;
 use context::{context, find};
 use import::import;
 use organize::{fork, organize};
@@ -116,6 +118,10 @@ fn config(chat: &Chat) -> R<HubConfig> {
     if let Some(a) = config.agents.iter_mut().find(|a| a.id.as_str() == A) {
         a.args.extend(["--caps".into(), "image,embedded".into()]);
     }
+    // fake-c 接受客户端的 systemPrompt（与 Claude Code、Codex 适配器相同）。
+    if let Some(c) = config.agents.iter_mut().find(|a| a.id.as_str() == C) {
+        c.args.extend(["--caps".into(), "system-prompt".into()]);
+    }
     config.turn_snapshots = true;
     config.file_search = Some(SharedFileSearch(Arc::new(
         harness_workspace::WorkspaceFileSearch::new(),
@@ -139,6 +145,7 @@ async fn run() -> R<()> {
     let chat = chat_env()?;
     seed_workspace(&chat)?;
     let gate = super::phase9::start(config(&chat)?).await?;
+    brief(&chat.env, &gate).await?;
     organize(&chat.env, &gate).await?;
     fork(&chat.env, &gate).await?;
     let rewound = rewind_edit_retry(&chat.env, &gate).await?;

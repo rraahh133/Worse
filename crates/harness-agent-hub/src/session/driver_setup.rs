@@ -1,5 +1,5 @@
 use super::{
-    json, store, AcpConnection, ActorMsg, ActorTx, AgentErrorInfo, AgentId, Arc, HubCtx, PrefPlan,
+    brief, json, store, AcpConnection, ActorMsg, ActorTx, AgentErrorInfo, AgentId, Arc, HubCtx,
     Prefs, Ready, RouteSink, TurnId, Value,
 };
 
@@ -56,6 +56,16 @@ pub(super) async fn take_after_snapshot(ctx: &Arc<HubCtx>, turn_id: &TurnId, wor
     }
 }
 
+/// What the driver needs to bring a native session to the session's choices.
+pub(super) struct PrefPlan {
+    pub(super) own: Prefs,
+    pub(super) defaults: Option<harness_core_api::AgentDefaults>,
+    pub(super) applied: Option<Prefs>,
+}
+
+/// JSON-RPC `invalid_params`.
+const INVALID_PARAMS: i64 = -32602;
+
 /// Appends one line to `<home>/logs/agent-sessions.log`: Harness has no log subscriber, so a native session
 /// that would not load was invisible. No prompt text or secrets, only ids and the agent's error message.
 fn note_load_failure(ctx: &HubCtx, agent: &AgentId, native: &str, what: &str) {
@@ -73,17 +83,31 @@ fn note_load_failure(ctx: &HubCtx, agent: &AgentId, native: &str, what: &str) {
     tracing::warn!(%agent, native, what, "native session did not load");
 }
 
-/// `session/load` of `native`, tried twice (not again when the agent exited); each failure is noted.
+/// `params` with the brief as the agent's system prompt, when it takes one.
+fn with_system(params: &Value, system: Option<&Value>) -> Value {
+    let mut params = params.clone();
+    if let Some(system) = system {
+        params["systemPrompt"] = system.clone();
+    }
+    params
+}
+
+/// `session/load` of `native`, tried twice (not again when the agent exited); each failure is noted. The second
+/// try goes without the system prompt: Codex refuses to change the one of a session it still has open, and the
+/// conversation counts more. Returns the result and whether the agent has the system prompt.
 async fn load(
     ctx: &HubCtx,
     connection: &AcpConnection,
     agent: &AgentId,
     native: &str,
-    params: Value,
-) -> Option<Value> {
+    params: &Value,
+    system: Option<&Value>,
+) -> Option<(Value, bool)> {
     for attempt in 0..2 {
-        match connection.call("session/load", params.clone()).await {
-            Ok(result) => return Some(result),
+        let system = system.filter(|_| attempt == 0);
+        let params = with_system(params, system);
+        match connection.call("session/load", params).await {
+            Ok(result) => return Some((result, system.is_some())),
             Err(error) => {
                 note_load_failure(ctx, agent, native, &error.info().message);
                 if attempt == 1 || error.code == crate::acp::RpcError::EXITED {
@@ -93,6 +117,28 @@ async fn load(
         }
     }
     None
+}
+
+/// `session/new`: the native id, the result and whether the agent has the system prompt. An agent that calls
+/// the system prompt invalid gets the session without it.
+async fn start(
+    connection: &AcpConnection,
+    params: &Value,
+    system: Option<&Value>,
+) -> Result<(String, Value, bool), AgentErrorInfo> {
+    let mut told = system.is_some();
+    let mut answer = connection
+        .call("session/new", with_system(params, system))
+        .await;
+    if told && matches!(&answer, Err(error) if error.code == INVALID_PARAMS) {
+        told = false;
+        answer = connection.call("session/new", params.clone()).await;
+    }
+    let result = answer.map_err(|error| error.info())?;
+    let Some(native) = result.get("sessionId").and_then(Value::as_str) else {
+        return Err(plain_error("session/new returned no sessionId".into()));
+    };
+    Ok((native.to_owned(), result, told))
 }
 
 fn plain_error(message: String) -> AgentErrorInfo {
@@ -130,6 +176,19 @@ pub(super) async fn drive_setup(
         .mcp_servers(agent, cwd, connection.mcp_capabilities(), session)
         .await;
     log_mcp_servers(agent, &mcp_servers);
+    let live = matches!(&handle, Some((_, g)) if *g == Some(connection.generation()));
+    // What the agent is told about Harness once per session; a session it still has open knows it already.
+    let brief = if live {
+        None
+    } else {
+        Some(brief::text(ctx, session, cwd).await)
+    };
+    let system = brief
+        .as_deref()
+        .filter(|_| connection.supports_system_prompt())
+        .map(brief::system_prompt);
+    // The agent has the brief: as its system prompt or, in a session that goes on, from its first message.
+    let mut told = system.is_none();
     // (native, fresh, advertisement, choices already in effect)
     let mut established: Option<(String, bool, Option<Value>, Prefs)> = None;
     // The agent's earlier session when it could not be loaded: the new one is asked to carry it on.
@@ -143,8 +202,9 @@ pub(super) async fn drive_setup(
             // 修复：重启后 session/load 失败时原来静默新建一个空会话（自定义提供商“全忘了”），错误也被丢掉。
             // 现在记录错误、重试一次；仍失败则在 session/new 里带上旧会话 id，让代理接着用旧的对话。
             let params = json!({"sessionId": native, "cwd": cwd, "mcpServers": mcp_servers});
-            match load(ctx, &connection, agent, &native, params).await {
-                Some(result) => {
+            match load(ctx, &connection, agent, &native, &params, system.as_ref()).await {
+                Some((result, taken)) => {
+                    told |= taken;
                     // Route only after the load response: replayed history is dropped (spec §7).
                     connection.register_route(&native, sink.clone());
                     established = Some((native, false, Some(result), Prefs::default()));
@@ -159,17 +219,8 @@ pub(super) async fn drive_setup(
     }
     let (native, fresh, advertised, applied) = match established {
         Some(found) => found,
-        None => match connection.call("session/new", new_params).await {
-            Ok(result) => {
-                let Some(native) = result.get("sessionId").and_then(Value::as_str) else {
-                    ctx.pool.release(agent, connection.generation()).await;
-                    return Err(AgentErrorInfo {
-                        code: None,
-                        message: "session/new returned no sessionId".into(),
-                        data: None,
-                    });
-                };
-                let native = native.to_owned();
+        None => match start(&connection, &new_params, system.as_ref()).await {
+            Ok((native, result, taken)) => {
                 connection.register_route(&native, sink);
                 // An agent that carried the old conversation on is not fresh: no seed of earlier turns.
                 let resumed = result
@@ -180,11 +231,12 @@ pub(super) async fn drive_setup(
                     let outcome = if resumed { "resumed" } else { "started empty" };
                     note_load_failure(ctx, agent, old, &format!("new session {native} {outcome}"));
                 }
+                told = taken || resumed;
                 (native, !resumed, Some(result), Prefs::default())
             }
             Err(error) => {
                 ctx.pool.release(agent, connection.generation()).await;
-                return Err(error.info());
+                return Err(error);
             }
         },
     };
@@ -214,6 +266,7 @@ pub(super) async fn drive_setup(
         fresh,
         advertised,
         applied,
+        brief: brief.filter(|_| !told),
     })
 }
 

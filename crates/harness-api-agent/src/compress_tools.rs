@@ -105,7 +105,10 @@ pub fn run(
     messages: &[Value],
     call: &ToolCall,
 ) -> String {
-    let args: Value = serde_json::from_str(&call.arguments).unwrap_or_else(|_| json!({}));
+    let args = match crate::tools::args::parse(&call.arguments) {
+        Ok(args) => args,
+        Err(e) => return format!("Error: arguments are not valid JSON ({e})"),
+    };
     let closed = &messages[..messages.len().saturating_sub(1)];
     let result = match call.name.as_str() {
         "context_compress" => {

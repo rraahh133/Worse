@@ -13,7 +13,7 @@ use crate::llm::ToolCall;
 use crate::mcp::McpSet;
 use crate::Agent;
 
-mod args;
+pub(crate) mod args;
 pub mod builtin;
 mod command;
 mod edit;
@@ -299,13 +299,9 @@ impl Ctx<'_> {
 
     /// Runs one model tool call with ACP reporting; returns the text for the `tool` message.
     pub async fn run(&mut self, call: &ToolCall) -> String {
-        let args: Value = if call.arguments.trim().is_empty() {
-            json!({})
-        } else {
-            match serde_json::from_str(&call.arguments) {
-                Ok(args) => args::normalize(&call.name, args),
-                Err(e) => return format!("Error: arguments are not valid JSON ({e})"),
-            }
+        let args = match args::parse(&call.arguments) {
+            Ok(args) => args::normalize(&call.name, args),
+            Err(e) => return format!("Error: arguments are not valid JSON ({e})"),
         };
         let (title, kind) = title_of(&call.name, &args);
         let id = format!("{}-{}", call.id, uuid::Uuid::new_v4().simple());

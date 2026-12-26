@@ -55,6 +55,8 @@ enum Answer {
     /// `write_file` with this path and content.
     Write(&'static str, &'static str),
     Command(&'static str),
+    /// `write_file` with this text as its arguments.
+    Raw(&'static str),
     /// Takes the request and reports this error inside the answer.
     Broken(&'static str),
     /// Says nothing at all until the connection is closed.
@@ -75,7 +77,11 @@ fn event(delta: &Value, finish: Option<&str>) -> String {
 }
 
 fn call(tool: &str, arguments: &Value) -> (Value, &'static str) {
-    let function = json!({"name": tool, "arguments": arguments.to_string()});
+    raw_call(tool, &arguments.to_string())
+}
+
+fn raw_call(tool: &str, arguments: &str) -> (Value, &'static str) {
+    let function = json!({"name": tool, "arguments": arguments});
     let delta = json!({"tool_calls": [{"index": 0, "id": "c", "function": function}]});
     (delta, "tool_calls")
 }
@@ -147,6 +153,7 @@ fn provider(answers: Vec<Answer>) -> (String, JoinHandle<Vec<(Value, usize)>>) {
                     call("write_file", &json!({"path": path, "content": content}))
                 }
                 Answer::Command(command) => call("run_command", &json!({"command": command})),
+                Answer::Raw(arguments) => raw_call("write_file", arguments),
             };
             let end = event(&delta, Some(finish));
             write!(stream, "{end}data: [DONE]\n\n").unwrap();
@@ -313,6 +320,34 @@ async fn changes_left_out_of_the_commit_the_task_asks_for_come_back() {
     };
     assert!(messages(5).starts_with(&messages(4)));
     assert_eq!(run.answer, "Both files are written.\n\nCommitted.");
+    std::fs::remove_dir_all(run.dir).unwrap();
+}
+
+#[tokio::test]
+async fn arguments_that_are_not_quite_json_run_and_never_go_back_as_they_were() {
+    let run = run(
+        "raw",
+        "do it",
+        1_000,
+        vec![
+            Answer::Raw("{\"path\": \"a.txt\", \"content\": \"one\n\ttwo\n\"}"),
+            Answer::Raw("{\"path\": \"b.txt\", \"content\": \"on"),
+            Answer::Text("Done."),
+        ],
+    )
+    .await;
+    let written = std::fs::read_to_string(run.dir.join("a.txt")).unwrap();
+    assert_eq!(written, "one\n\ttwo\n");
+    assert!(!run.dir.join("b.txt").exists());
+    let last = &run.requests[2].0;
+    assert!(last_message(last).contains("arguments are not valid JSON"));
+    let sent = last["messages"].as_array().unwrap().iter();
+    let sent: Vec<Value> = sent
+        .filter_map(|m| m["tool_calls"][0]["function"]["arguments"].as_str())
+        .map(|arguments| serde_json::from_str(arguments).unwrap())
+        .collect();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[0]["content"], "one\n\ttwo\n");
     std::fs::remove_dir_all(run.dir).unwrap();
 }
 

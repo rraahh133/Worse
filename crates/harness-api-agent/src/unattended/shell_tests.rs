@@ -34,6 +34,18 @@ async fn long_output_is_shortened_and_kept_in_a_file() {
     std::fs::remove_file(file).unwrap();
 }
 
+#[tokio::test]
+async fn output_a_little_too_long_is_shown_whole() {
+    let command = if cfg!(windows) {
+        "1..1500 | % { \"line $_\" }"
+    } else {
+        "seq -f 'line %.0f' 1500"
+    };
+    let text = sh(command, 60).await.unwrap();
+    assert!(text.len() > 13_000, "{}", text.len());
+    assert_eq!(text.lines().count(), 1_500);
+}
+
 /// A server left running, with nothing done about its output, must neither hold the call nor die after it.
 #[cfg(unix)]
 #[tokio::test]

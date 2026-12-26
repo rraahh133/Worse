@@ -308,7 +308,7 @@ pub async fn run_turn(
             assistant["tool_calls"] = json!(completion
                 .tool_calls
                 .iter()
-                .map(|c| json!({"id": c.id, "type": "function", "function": {"name": c.name, "arguments": if c.arguments.trim().is_empty() { "{}" } else { c.arguments.as_str() }}}))
+                .map(|c| json!({"id": c.id, "type": "function", "function": {"name": c.name, "arguments": crate::tools::args::sendable(&c.arguments)}}))
                 .collect::<Vec<_>>());
         }
         session.messages.push(assistant);

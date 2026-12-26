@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
 
-use super::output::{shorten, tidy, SHOWN_CHARS};
+use super::output::{shorten, tidy, SHOWN_CHARS, WHOLE_CHARS};
 use crate::process_tree::Tree;
 
 pub const DEFAULT_SECS: u64 = 300;
@@ -173,9 +173,11 @@ fn printed(path: &Path) -> (String, bool) {
         return (String::new(), false);
     };
     let text = tidy(&text);
-    let kept = !whole || text.len() > SHOWN_CHARS;
+    if whole && text.len() <= WHOLE_CHARS {
+        return (text, false);
+    }
     let shown = shorten(&text, SHOWN_CHARS, &path.to_string_lossy(), whole);
-    (shown, kept)
+    (shown, true)
 }
 
 /// The file as text; only both ends of a very large one (`false`).

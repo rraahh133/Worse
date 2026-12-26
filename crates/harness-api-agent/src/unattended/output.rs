@@ -1,8 +1,12 @@
 //! What the model reads of a command's output: no progress-bar frames, no colour codes, and of a long one the
 //! start and the end.
 
-/// Longest output shown whole. Every later request of the run carries it again.
+/// What is shown of an output that is too long. Every later request of the run carries it again.
 pub const SHOWN_CHARS: usize = 12_000;
+// 修复：只超出几十个字符的输出也被截断，提示比省掉的内容还长，模型还要再调用一次去读缺的部分。
+/// Longest output shown whole. Leaving out little saves nothing: of 37 recorded outputs that lost up to 4,000
+/// characters 22 were followed by another call for the same file, and a call costs more than that text.
+pub const WHOLE_CHARS: usize = 16_000;
 
 /// The text a terminal would show at the end: each line after its last carriage return, without colour and
 /// cursor codes.

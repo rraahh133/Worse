@@ -1,47 +1,48 @@
-/* New chat start page (newchat.js) and its bottom sheets (newchat_sheet.js). */
-:root {
-  --nh-spring: cubic-bezier(0.32, 0.72, 0, 1);
-  --nh-pop: cubic-bezier(0.34, 1.4, 0.64, 1);
-}
+/* New session sheet (newchat.js) and its bottom sheets (newchat_sheet.js). */
 
 .nh-wrap {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 60;
   display: flex;
   flex-direction: column;
   height: 100dvh;
   background: var(--bg);
   color: var(--fg);
   opacity: 0;
-  transform: translateY(18px) scale(0.985);
-  transition: opacity 0.28s ease, transform 0.5s var(--nh-spring);
+  transform: translate3d(0, 14px, 0);
+  transition: opacity 220ms var(--ease-in), transform 220ms var(--ease-in);
 }
+
 .nh-wrap.is-open { opacity: 1; transform: none; }
-.nh-wrap.is-closing { opacity: 0; transform: translateY(14px); transition-duration: 0.22s, 0.26s; }
+.nh-wrap.is-closing { opacity: 0; transform: translate3d(0, 10px, 0); transition-duration: 140ms; }
 
 .nh-top {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: calc(10px + env(safe-area-inset-top)) 14px 6px;
+  min-height: 60px;
+  padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
 }
-.nh-top-pad { width: 42px; flex: 0 0 auto; }
+
+.nh-top-pad { width: 44px; flex: 0 0 auto; }
+
 .nh-icon-btn {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 50%;
-  background: var(--bg2);
+  border-radius: 12px;
+  background: transparent;
   color: var(--fg);
   cursor: pointer;
-  transition: transform 0.18s var(--nh-pop), background 0.15s;
 }
-.nh-icon-btn:active { transform: scale(0.9); background: var(--bg3); }
+
+.nh-icon-btn:active { transform: scale(0.97); background: var(--bg-active); }
+
 .nh-proj {
   flex: 0 1 auto;
   min-width: 0;
@@ -49,20 +50,20 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  height: 38px;
-  padding: 0 12px 0 13px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--bg2);
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-card);
   color: var(--fg);
-  font: 500 14px/1 var(--font);
+  font: 500 13px/1 var(--font);
   cursor: pointer;
-  transition: transform 0.18s var(--nh-pop);
 }
-.nh-proj:active { transform: scale(0.96); }
-.nh-proj .nh-ic-folder { color: var(--acc); width: 17px; height: 17px; }
+
+.nh-proj:active { transform: scale(0.97); }
+.nh-proj .nh-ic-folder { color: var(--fg2); width: 16px; height: 16px; }
 .nh-proj-t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nh-ic-chev { flex: 0 0 auto; opacity: 0.6; }
+.nh-ic-chev { flex: 0 0 auto; color: var(--fg3); }
 
 .nh-hero {
   flex: 1 1 auto;
@@ -71,123 +72,102 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   padding: 0 28px 6vh;
   text-align: center;
-  transition: opacity 0.3s ease, transform 0.4s var(--nh-spring);
 }
-.nh-logo {
-  width: 54px;
-  height: 54px;
-  border-radius: 15px;
-  opacity: 0;
-  transform: scale(0.55) rotate(-24deg);
-  transition: opacity 0.35s ease 0.05s, transform 0.75s var(--nh-pop) 0.05s;
-}
-.nh-greet {
-  margin: 6px 0 0;
-  font: 500 29px/1.15 var(--font);
-  letter-spacing: -0.6px;
-  opacity: 0;
-  transform: translateY(12px);
-  transition: opacity 0.4s ease 0.12s, transform 0.6s var(--nh-spring) 0.12s;
-}
-.nh-sub {
-  margin: 0;
-  max-width: 30ch;
-  color: var(--fg2);
-  font: 400 15px/1.45 var(--font);
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 0.4s ease 0.2s, transform 0.6s var(--nh-spring) 0.2s;
-}
-.nh-wrap.is-open :is(.nh-logo, .nh-greet, .nh-sub) { opacity: 1; transform: none; }
-.nh-wrap.is-starting .nh-hero { opacity: 0.35; transform: translateY(-10px) scale(0.98); }
+
+.nh-logo { width: 48px; height: 48px; border-radius: 14px; }
+.nh-greet { margin: 6px 0 0; font: 600 28px/34px var(--font); letter-spacing: -0.025em; color: var(--fg); }
+.nh-sub { margin: 0; max-width: 30ch; color: var(--fg2); font: 400 14px/22px var(--font); }
+.nh-wrap.is-starting .nh-hero { opacity: 0.45; }
 
 .nh-dock {
-  padding: 6px calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom))
-    calc(16px + env(safe-area-inset-left));
-  opacity: 0;
-  transform: translateY(26px);
-  transition: opacity 0.35s ease 0.08s, transform 0.6s var(--nh-spring) 0.08s;
+  padding: 6px calc(12px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom))
+    calc(12px + env(safe-area-inset-left));
 }
-.nh-wrap.is-open .nh-dock { opacity: 1; transform: none; }
+
 .nh-comp {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 10px 10px;
-  border-radius: 26px;
-  background: var(--bg2);
-  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.22);
-  transition: box-shadow 0.2s ease;
+  gap: 6px;
+  padding: 10px 8px 6px;
+  border-radius: 22px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line2);
+  box-shadow: var(--shadow-lift);
 }
-.nh-comp:focus-within { box-shadow: 0 10px 34px rgba(0, 0, 0, 0.22), inset 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent); }
+
+.nh-comp:focus-within { border-color: var(--fg3); }
+
 .nh-input {
   display: block;
   width: 100%;
-  min-height: 26px;
+  min-height: 28px;
   padding: 2px 8px;
-  box-sizing: border-box;
   border: 0;
   outline: 0;
   resize: none;
   overflow-y: hidden;
   background: transparent;
   color: var(--fg);
-  font: 400 16.5px/1.45 var(--font);
+  font: 400 16px/23px var(--font);
 }
-.nh-input::placeholder { color: var(--fg2); }
-.nh-bar { display: flex; align-items: center; gap: 8px; }
+
+.nh-input::placeholder { color: var(--fg3); }
+.nh-bar { display: flex; align-items: center; gap: 6px; }
 .nh-bar-pad { flex: 1 1 auto; }
+
 .nh-model {
   min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 36px;
-  padding: 0 11px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 999px;
-  background: var(--bg3);
+  border-radius: 10px;
+  background: transparent;
   color: var(--fg);
-  font: 500 13.5px/1 var(--font);
+  font: 500 13px/1 var(--font);
   cursor: pointer;
-  transition: transform 0.18s var(--nh-pop);
 }
-.nh-model:active { transform: scale(0.95); }
+
+.nh-model:active { background: var(--bg-active); }
 .nh-model-m { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nh-model-e { color: var(--fg2); white-space: nowrap; }
+.nh-model-e { color: var(--fg3); white-space: nowrap; }
+
 .nh-send {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 50%;
-  background: var(--bg3);
-  color: var(--fg2);
+  border-radius: 16px;
+  background: var(--cell-off);
+  color: var(--fg3);
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.25s var(--nh-pop);
 }
-.nh-send.is-ready { background: var(--acc); color: var(--acc-fg); transform: scale(1.04); }
-.nh-send:active { transform: scale(0.88); }
+
+.nh-send.is-ready { background: var(--solid); color: var(--ink-inv); }
+.nh-send:active { transform: scale(0.97); }
 .nh-send:disabled { cursor: default; }
-.nh-send.is-busy svg { animation: nh-spin 0.8s linear infinite; }
-@keyframes nh-spin { to { transform: rotate(360deg); } }
+.nh-send.is-busy { animation: cell-blink 1.2s steps(2, end) infinite; }
 
 /* Bottom sheets */
-.nh-sheet-wrap { position: fixed; inset: 0; z-index: 60; }
+.nh-sheet-wrap { position: fixed; inset: 0; z-index: 70; }
+
 .nh-sheet-dim {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--scrim);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 420ms var(--ease-sheet);
 }
+
 .nh-sheet {
   position: absolute;
   left: 0;
@@ -198,28 +178,25 @@
   max-height: 82dvh;
   padding-bottom: env(safe-area-inset-bottom);
   border-radius: 28px 28px 0 0;
-  background: var(--bg2);
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.3);
-  transform: translateY(105%);
-  transition: transform 0.46s var(--nh-spring);
+  background: var(--bg-raised);
+  border-top: 1px solid var(--line2);
+  box-shadow: var(--shadow-menu);
+  transform: translate3d(0, 100%, 0);
+  transition: transform 420ms var(--ease-sheet);
   touch-action: pan-y;
 }
+
 .nh-sheet.is-drag { transition: none; }
 .nh-sheet-wrap.is-open .nh-sheet-dim { opacity: 1; }
 .nh-sheet-wrap.is-open .nh-sheet { transform: none; }
 .nh-grab { display: flex; justify-content: center; padding: 10px 0 4px; touch-action: none; }
-.nh-grab span { width: 40px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--fg) 22%, transparent); }
-.nh-sheet-head { padding: 4px 20px 6px; touch-action: none; }
-.nh-sheet-head h2 { margin: 0; font: 600 18px/1.3 var(--font); letter-spacing: -0.2px; text-align: center; }
-.nh-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 16px; }
-.nh-cap {
-  margin: 14px 10px 6px;
-  color: var(--fg2);
-  font: 600 12px/1.2 var(--font);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.nh-empty { margin: 14px 10px; color: var(--fg2); font: 400 14px/1.4 var(--font); }
+.nh-grab span { width: 36px; height: 4px; border-radius: 2px; background: var(--cell-off); }
+.nh-sheet-head { padding: 4px 18px 8px; touch-action: none; }
+.nh-sheet-head h2 { margin: 0; font: 600 17px/24px var(--font); text-align: center; color: var(--fg); }
+.nh-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 14px 18px; }
+.nh-cap { margin: 12px 6px 6px; color: var(--fg2); font: 400 12px/16px var(--font); }
+.nh-empty { margin: 14px 6px; color: var(--fg2); font: 400 13px/18px var(--font); }
+
 .nh-row {
   display: flex;
   align-items: center;
@@ -228,15 +205,16 @@
   min-height: 52px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 10px;
   background: none;
   color: var(--fg);
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.18s var(--nh-pop);
 }
-.nh-row:active { background: var(--bg3); transform: scale(0.985); }
-.nh-row.on .nh-row-name { color: var(--acc); }
+
+.nh-row:active { background: var(--bg-active); }
+.nh-row.on { background: var(--bg-active); }
+
 .nh-row-tile {
   flex: 0 0 auto;
   display: inline-flex;
@@ -244,29 +222,33 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--acc) 16%, var(--bg3));
-  color: var(--acc);
+  border-radius: 10px;
+  background: var(--bg-tile);
+  border: 1px solid var(--line);
+  color: var(--fg2);
 }
-.nh-row-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.nh-row-name { font: 500 15px/1.3 var(--font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nh-row-sub { color: var(--fg2); font: 400 12px/1.3 var(--font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.nh-row-check { flex: 0 0 auto; width: 20px; color: var(--acc); }
-.nh-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 8px 4px; }
+
+.nh-row-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.nh-row-name { font: 500 14px/20px var(--font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nh-row-sub { color: var(--fg3); font: 400 12px/16px var(--font); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nh-row-check { flex: 0 0 auto; width: 20px; color: var(--fg); }
+
+.nh-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 6px 4px; }
+
 .nh-chip {
   height: 36px;
-  padding: 0 15px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--bg3);
-  color: var(--fg);
-  font: 500 13.5px/1 var(--font);
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--fg2);
+  font: 500 13px/1 var(--font);
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, transform 0.18s var(--nh-pop);
 }
-.nh-chip:active { transform: scale(0.94); }
-.nh-chip.on { background: var(--acc); color: var(--acc-fg); }
+
+.nh-chip.on { background: var(--solid); border-color: transparent; color: var(--ink-inv); }
 
 @media (prefers-reduced-motion: reduce) {
-  .nh-wrap, .nh-hero, .nh-logo, .nh-greet, .nh-sub, .nh-dock, .nh-sheet, .nh-sheet-dim { transition-duration: 0.01s !important; transition-delay: 0s !important; }
+  .nh-wrap, .nh-sheet, .nh-sheet-dim { transition-duration: 120ms !important; }
+  .nh-send.is-busy { animation: none; }
 }

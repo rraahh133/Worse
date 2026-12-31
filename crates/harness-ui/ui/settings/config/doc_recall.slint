@@ -6,6 +6,8 @@ import { PageHeader, Group, SettingRow, Switch, TextField, TextArea, Select, Sea
 import { Labels } from "../labels.slint";
 import { SkillBrowse } from "../skills.slint";
 import { Icons, IconButton, Segmented, MenuShell, MenuItem } from "../../components/controls.slint";
+import { SetLook } from "../look.slint";
+import { RowFill } from "../rows.slint";
 import { ConfigCopy, AgentDot } from "./types.slint";
 import { Pill, Btn, Dot, Hairline, DCard, CardHead, Th, Muted, AgentChip, ChipBar } from "./parts.slint";
 import { TargetBar } from "./card.slint";
@@ -17,14 +19,20 @@ export component RecallItem inherits Rectangle {
     callback pin(bool);
     callback forget;
     property <color> tint: root.entry.kind == "episode" ? Theme.info : root.entry.kind == "preference" ? Theme.accent-fg : root.entry.kind == "decision" ? Theme.warning : Theme.icon-subtle;
-    border-radius: 8px;
-    background: ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
+    RowFill {
+        width: parent.width + 20px;
+        height: parent.height;
+        hot: ta.has-hover;
+    }
     ta := TouchArea { }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: SetLook.hairline;
+    }
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 10px;
-        padding-top: 9px;
-        padding-bottom: 9px;
+        padding-top: 10px;
+        padding-bottom: 11px;
         spacing: 10px;
         VerticalLayout {
             alignment: start;
@@ -79,7 +87,7 @@ export component RecallItem inherits Rectangle {
 
 // Settings › Memory › Recall: Harness's own local memory, shared by every agent and session.
 export component RecallBody inherits VerticalLayout {
-    spacing: 16px;
+    spacing: 24px;
     Group {
         SettingRow {
             first: true;
@@ -140,16 +148,11 @@ export component RecallBody inherits VerticalLayout {
         }
     }
     // Add by hand.
-    DCard {
+    Group {
+        title: "Remember something";
         VerticalLayout {
-            padding: 14px;
+            padding-top: 4px;
             spacing: 10px;
-            Text {
-                text: "Remember something";
-                font-size: 13.5px + Theme.fs-delta;
-                font-weight: Theme.weight-semibold;
-                color: Theme.foreground;
-            }
             TextField {
                 height: 34px;
                 text <=> RecallUi.draft;
@@ -229,16 +232,11 @@ export component RecallBody inherits VerticalLayout {
             }
         }
     }
-    DCard {
+    Group {
+        title: "Local memory";
+        note: RecallUi.rows.length == RecallUi.total ? RecallUi.total + " stored" : RecallUi.rows.length + " of " + RecallUi.total + " shown";
         VerticalLayout {
-            CardHead {
-                title: "Local memory";
-                sub: RecallUi.rows.length == RecallUi.total ? RecallUi.total + " stored" : RecallUi.rows.length + " of " + RecallUi.total + " shown";
-            }
-            Hairline { }
             VerticalLayout {
-                padding: 6px;
-                spacing: 1px;
                 for item in RecallUi.rows: RecallItem {
                     entry: item;
                     pin(on) => {

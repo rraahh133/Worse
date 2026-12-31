@@ -4,13 +4,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../../theme/tokens.slint";
 import { SetLook } from "../look.slint";
 
-export component DebugCard inherits Rectangle {
-    background: SetLook.surface;
-    border-radius: SetLook.r-md;
-    border-width: 1px;
-    border-color: SetLook.hairline-soft;
-    clip: true;
-}
+export component DebugCard inherits Rectangle { }
 
 // "01:02:14  prompt  Claude Code  Turn 12 · +recall(4) …  18.4 KB"
 export component RecordRow inherits Rectangle {

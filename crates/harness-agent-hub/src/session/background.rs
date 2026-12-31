@@ -15,8 +15,10 @@ use crate::util::{new_id, now_ms};
 
 mod agy;
 mod autonomous;
+mod notice;
 
 pub(super) use agy::AgyTrack;
+pub(super) use notice::stopped_task;
 
 const MAX_TASKS: usize = 50;
 const IDLE_END: Duration = Duration::from_secs(20);

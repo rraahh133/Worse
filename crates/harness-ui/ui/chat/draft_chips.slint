@@ -1,6 +1,6 @@
-// New session draft, modelled on the Antigravity desktop composer: until the first message is sent, the
-// composer shows the project and checkout the session will start in. "No project" sessions run in a scratch
-// folder and are listed under Conversations. Rust (apps/harness-slint/src/bridge/draft.rs) owns the state.
+// Where a new session starts: until the first message is sent, two chips beside the message box show the project and
+// the checkout. "No project" sessions run in a scratch folder and are listed under Conversations. Rust
+// (apps/harness-slint/src/bridge/draft.rs) owns the state.
 import { Icon, Icons, MenuItem, MenuShell } from "../components/controls.slint";
 import { Theme } from "../theme/tokens.slint";
 
@@ -27,39 +27,43 @@ component DraftChip inherits Rectangle {
     in property <string> text;
     in property <string> tip;
     callback clicked();
-    height: 24px;
-    width: chip-row.preferred-width;
-    border-radius: Theme.radius-md;
-    background: ta.has-hover ? Theme.border-hover : Theme.border-hover.with-alpha(0);
-    animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
+    height: 32px;
+    border-radius: Theme.radius-track;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.border-hover : Theme.border;
+    background: ta.has-hover ? Theme.surface-hover : Theme.card;
+    transform-scale: ta.pressed ? 0.97 : 1;
+    animate background, border-color { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    animate transform-scale { duration: Theme.dur-press; easing: Theme.ease-out; }
     accessible-role: button;
     accessible-label: root.tip;
     accessible-action-default => {
         root.clicked();
     }
-    chip-row := HorizontalLayout {
-        padding-left: 6px;
-        padding-right: 6px;
-        spacing: 5px;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 11px;
+        spacing: 7px;
         Icon {
             y: (parent.height - self.height) / 2;
             source: root.icon;
-            size: 13px;
-            tint: ta.has-hover ? Theme.icon : Theme.icon-subtle;
+            size: 14px;
+            tint: Theme.icon-subtle;
         }
         Text {
             text: root.text;
-            font-size: Theme.ui-sm;
-            color: ta.has-hover ? Theme.foreground : Theme.foreground-subtle;
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-medium;
+            color: Theme.foreground;
             vertical-alignment: center;
             overflow: elide;
-            max-width: 220px;
+            max-width: 240px;
             accessible-role: none;
         }
         Icon {
             y: (parent.height - self.height) / 2;
             source: Icons.chevron-down;
-            size: 11px;
+            size: 12px;
             tint: Theme.icon-subtlest;
         }
     }
@@ -71,23 +75,24 @@ component DraftChip inherits Rectangle {
     }
 }
 
-// The chip row above the composer input of a new session.
 export component DraftChips inherits HorizontalLayout {
-    height: 24px;
-    spacing: 2px;
+    // Home has room below the chips; in a chat widget the menus open upwards.
+    in property <bool> drop-down;
+    height: 32px;
+    spacing: 8px;
     alignment: start;
-    padding-left: 2px;
     DraftChip {
         icon: DraftUi.project == "" ? Icons.message-square : Icons.folder;
-        text: DraftUi.project == "" ? "No project" : DraftUi.project;
+        text: DraftUi.project == "" ? @tr("No project") : DraftUi.project;
         tip: DraftUi.project == "" ? "Project: none (scratch folder)" : "Project: " + DraftUi.project-path;
         clicked => {
             project-menu.show();
         }
     }
-    if DraftUi.project != "": DraftChip {
+    checkout := DraftChip {
+        visible: DraftUi.project != "";
         icon: Icons.git-branch;
-        text: DraftUi.worktree ? "New worktree" : "Local checkout";
+        text: DraftUi.worktree ? @tr("New worktree") : @tr("Local checkout");
         tip: "Checkout: " + self.text;
         clicked => {
             checkout-menu.show();
@@ -95,7 +100,7 @@ export component DraftChips inherits HorizontalLayout {
     }
     project-menu := PopupWindow {
         x: 0;
-        y: -self.height - 6px;
+        y: root.drop-down ? 38px : -self.height - 6px;
         width: 300px;
         MenuShell {
             for p in DraftUi.projects: MenuItem {
@@ -110,8 +115,8 @@ export component DraftChips inherits HorizontalLayout {
                 }
             }
             MenuItem {
-                text: "No project";
-                description: "Chat without a folder (scratch)";
+                text: @tr("No project");
+                description: @tr("Chat without a folder (scratch)");
                 has-icon: true;
                 icon: Icons.message-square;
                 checked: DraftUi.project == "";
@@ -121,7 +126,7 @@ export component DraftChips inherits HorizontalLayout {
                 }
             }
             MenuItem {
-                text: "Open folder…";
+                text: @tr("Open folder…");
                 show-check: false;
                 has-icon: true;
                 icon: Icons.folder-open;
@@ -133,13 +138,13 @@ export component DraftChips inherits HorizontalLayout {
         }
     }
     checkout-menu := PopupWindow {
-        x: 0;
-        y: -self.height - 6px;
+        x: checkout.x;
+        y: root.drop-down ? 38px : -self.height - 6px;
         width: 260px;
         MenuShell {
             MenuItem {
-                text: "Local checkout";
-                description: "Work in the project folder";
+                text: @tr("Local checkout");
+                description: @tr("Work in the project folder");
                 checked: !DraftUi.worktree;
                 clicked => {
                     checkout-menu.close();
@@ -147,8 +152,8 @@ export component DraftChips inherits HorizontalLayout {
                 }
             }
             MenuItem {
-                text: "New worktree";
-                description: "Isolated git worktree on its own branch";
+                text: @tr("New worktree");
+                description: @tr("Isolated git worktree on its own branch");
                 checked: DraftUi.worktree;
                 clicked => {
                     checkout-menu.close();

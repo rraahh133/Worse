@@ -184,6 +184,20 @@ impl Prefs {
         }
     }
 
+    /// `self` for a native session that goes on: it keeps its state, except the mode while none is in effect yet.
+    pub(crate) fn over_default_mode(
+        mut self,
+        defaults: Option<&AgentDefaults>,
+        applied: &Prefs,
+    ) -> Prefs {
+        // 修复：Codex 适配器每次 session/load 都回到自带的 Auto review（沙箱 + Guardian 审查），而界面仍显示默认的
+        // Full access。重新加载后会话自己没选过模式时，补发默认模式；代理运行中自己切换的模式（applied）不覆盖。
+        if self.mode.is_none() && applied.mode.is_none() {
+            self.mode = defaults.and_then(|d| d.mode.clone());
+        }
+        self
+    }
+
     /// ACP calls that bring a native session from `applied` to `self` (only the differing values).
     pub(crate) fn calls_from(&self, applied: &Prefs, native: &str) -> Vec<(&'static str, Value)> {
         let mut calls = Vec::new();

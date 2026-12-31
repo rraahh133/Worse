@@ -3,40 +3,26 @@
 // control and minimap on a pannable canvas, and a detail panel for the picked subagent (Message / Stop).
 // Not shown until the hub exposes them: claimed paths, token counts, progress %, the full live log and the queue.
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, IconButton } from "../components/controls.slint";
 import { ChatUi, SubagentRow, FleetGroup } from "../chat/globals.slint";
-import { AgentTint } from "../panels/common.slint";
-import { AgentLogo, AgentMark } from "../components/agent_logo.slint";
 import { SettingsUi } from "../settings/globals.slint";
-import { ArtClock } from "../components/ascii.slint";
-import { LiveStatus, StatusPill, Avatar, Progress, LiveButton, Caps } from "./live_parts.slint";
-export { LiveStatus, StatusPill, Avatar, Progress, LiveButton, Caps }
 import { SubNode, SessionGroup } from "./live_session.slint";
 export { SubNode, SessionGroup }
-import { LiveHeader, LiveDetail } from "./live_panels.slint";
-import { PrdUi } from "./prd_page.slint";
-
-export global OrchLiveUi {
-    in-out property <bool> open;
-}
+import { FleetTimeline } from "./timeline.slint";
+import { LiveDetail } from "./live_panels.slint";
+import { OrchLiveUi } from "../pages.slint";
 
 export component OrchestraLive inherits Rectangle {
-    in property <string> session-title;
-    in property <string> agent-id;
-    in property <string> agent-name;
     in property <string> model-name;
-    in property <bool> session-running;
     callback close();
-    callback delegate();
-    callback open-settings();
 
     property <int> max-conc: max(1, SettingsUi.get-int("orchestra.maxConcurrent", SettingsUi.rev));
     property <int> sel-g: 0;
     property <int> sel-s: 0;
-    property <bool> detail: true;
+    property <bool> detail: root.width >= 650px;
     property <bool> has-sel: root.detail && root.sel-g >= 0 && root.sel-g < ChatUi.fleet.length && root.sel-s >= 0 && root.sel-s < ChatUi.fleet[max(0, root.sel-g)].subagents.length;
     property <SubagentRow> cur: ChatUi.fleet[max(0, root.sel-g)].subagents[max(0, root.sel-s)];
     // Canvas view state.
+    property <bool> graph: OrchLiveUi.graph;
     property <float> zoom: 1.0;
     property <length> pan-x: 0px;
     property <length> pan-y: 0px;
@@ -45,7 +31,7 @@ export component OrchestraLive inherits Rectangle {
     property <length> start-x;
     property <length> start-y;
 
-    background: Theme.canvas;
+    background: Theme.background;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: @tr("Orchestra");
     TouchArea { }
@@ -60,30 +46,20 @@ export component OrchestraLive inherits Rectangle {
     }
 
     VerticalLayout {
-        // Header (design: 56px, "Orchestra" 15 semibold | running pill; Auto-layout + Delegate task right).
-        LiveHeader {
-            max-conc: root.max-conc;
-            zoom <=> root.zoom;
-            pan-x <=> root.pan-x;
-            pan-y <=> root.pan-y;
-            close => {
-                root.close();
-            }
-            delegate => {
-                root.delegate();
-            }
-            open-settings => {
-                root.open-settings();
-            }
-            open-prd => {
-                OrchLiveUi.open = false;
-                PrdUi.open = true;
-            }
-        }
         HorizontalLayout {
             vertical-stretch: 1;
             // ---- Canvas ----
-            canvas := Rectangle {
+            if !root.graph && (!root.has-sel || root.width >= 650px): FleetTimeline {
+                horizontal-stretch: 1;
+                group-index: root.detail ? root.sel-g : -1;
+                agent-index: root.sel-s;
+                picked(g, i) => {
+                    root.sel-g = g;
+                    root.sel-s = i;
+                    root.detail = true;
+                }
+            }
+            if root.graph: canvas := Rectangle {
                 horizontal-stretch: 1;
                 clip: true;
                 // Pan by dragging the background; wheel zooms.
@@ -139,75 +115,13 @@ export component OrchestraLive inherits Rectangle {
                         color: Theme.foreground-subtlest;
                     }
                 }
-                // Legend chip (design: top-left, #121317, 1px #24272D, r8).
-                Rectangle {
-                    x: 16px;
-                    y: 14px;
-                    height: 30px;
-                    width: lg.preferred-width + 24px;
-                    border-radius: 8px;
-                    background: Theme.card;
-                    border-width: 1px;
-                    border-color: Theme.border;
-                    lg := HorizontalLayout {
-                        x: 12px;
-                        width: self.preferred-width;
-                        spacing: 14px;
-                        HorizontalLayout {
-                            spacing: 5px;
-                            VerticalLayout {
-                                alignment: center;
-                                Rectangle {
-                                    width: 5px;
-                                    height: 5px;
-                                    border-radius: 2.5px;
-                                    background: Theme.success;
-                                }
-                            }
-                            Text {
-                                text: @tr("{0} running", ChatUi.fleet-running - ChatUi.fleet-waiting);
-                                font-size: 11px;
-                                color: Theme.muted;
-                                vertical-alignment: center;
-                            }
-                        }
-                        HorizontalLayout {
-                            spacing: 5px;
-                            VerticalLayout {
-                                alignment: center;
-                                Rectangle {
-                                    width: 5px;
-                                    height: 5px;
-                                    border-radius: 2.5px;
-                                    background: Theme.warning;
-                                }
-                            }
-                            Text {
-                                text: @tr("{0} waiting", ChatUi.fleet-waiting);
-                                font-size: 11px;
-                                color: Theme.muted;
-                                vertical-alignment: center;
-                            }
-                        }
-                        HorizontalLayout {
-                            spacing: 5px;
-                            VerticalLayout {
-                                alignment: center;
-                                Rectangle {
-                                    width: 5px;
-                                    height: 5px;
-                                    border-radius: 2.5px;
-                                    background: Theme.foreground-subtlest;
-                                }
-                            }
-                            Text {
-                                text: root.max-conc >= 65535 ? @tr("no concurrency limit") : @tr("max {0} concurrent", root.max-conc);
-                                font-size: 11px;
-                                color: Theme.muted;
-                                vertical-alignment: center;
-                            }
-                        }
-                    }
+                // How many agents run, how many wait for the user, and the limit from the settings.
+                Text {
+                    x: 20px;
+                    y: 16px;
+                    text: @tr("{0} working", ChatUi.fleet-running - ChatUi.fleet-waiting) + (ChatUi.fleet-waiting > 0 ? ", " + @tr("{0} waiting for you", ChatUi.fleet-waiting) : "") + (root.max-conc >= 65535 ? "" : ", " + @tr("{0} at once at most", root.max-conc));
+                    font-size: Theme.ui-sm;
+                    color: Theme.foreground-subtle;
                 }
                 // Zoom (design: bottom-left "− 100% +").
                 Rectangle {
@@ -243,6 +157,18 @@ export component OrchestraLive inherits Rectangle {
                             color: Theme.foreground-subtle;
                             horizontal-alignment: center;
                             vertical-alignment: center;
+                            // Back to the start: full size, top left.
+                            accessible-role: button;
+                            accessible-label: @tr("Reset the view");
+                            accessible-action-default => { reset.clicked(); }
+                            reset := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.zoom = 1.0;
+                                    root.pan-x = 0px;
+                                    root.pan-y = 0px;
+                                }
+                            }
                         }
                         Rectangle {
                             width: 22px;
@@ -286,7 +212,7 @@ export component OrchestraLive inherits Rectangle {
                             width: 24px;
                             height: max(3px, min(parent.height, 196 * parent.k * 1px));
                             border-radius: 2px;
-                            background: g.open ? Theme.accent-fg.with-alpha(0.4) : #2A2D3A;
+                            background: g.open ? Theme.accent-fg.with-alpha(0.4) : Theme.cell-off;
                         }
                         for r[i] in g.subagents: Rectangle {
                             property <length> step: parent.height / max(1, g.active);
@@ -295,7 +221,7 @@ export component OrchestraLive inherits Rectangle {
                             width: 32px;
                             height: max(2px, self.step - 2px);
                             border-radius: 2px;
-                            background: gi == root.sel-g && i == root.sel-s && root.detail ? Theme.accent-fg.with-alpha(0.55) : #2F3446;
+                            background: gi == root.sel-g && i == root.sel-s && root.detail ? Theme.accent-fg.with-alpha(0.55) : Theme.border-hover;
                         }
                     }
                 }
@@ -303,7 +229,6 @@ export component OrchestraLive inherits Rectangle {
             // ---- Detail panel (design: 270 wide, left border) ----
             if root.has-sel: LiveDetail {
                 cur: root.cur;
-                has-sel: root.has-sel;
                 detail <=> root.detail;
                 close => {
                     root.close();

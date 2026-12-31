@@ -119,7 +119,7 @@ export component AgyAccounts inherits SectionCard {
             name: acc.name;
             sub: acc.id;
             dot: acc.exhausted ? Theme.warning : acc.signed-in ? Theme.success : Theme.icon-subtlest;
-            state: (AgentsUi.agy-pending == acc.id ? "Signing in…" : acc.exhausted ? "Limit reached" : acc.signed-in ? "Signed in" : "Not signed in") + (acc.active ? " · active" : "");
+            state: (AgentsUi.agy-pending == acc.id ? "Finish the sign-in in your browser" : acc.exhausted ? "Limit reached" : acc.signed-in ? "Signed in" : "Not signed in") + (acc.active ? " · active" : "");
             if i > 0: VerticalLayout {
                 alignment: center;
                 Glyph {

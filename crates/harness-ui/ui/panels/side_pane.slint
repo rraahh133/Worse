@@ -1,7 +1,7 @@
 import { FileTree } from "./file_tree.slint";
 import { FileRow } from "../models.slint";
 import { ChatUi } from "../chat/globals.slint";
-import { Icon, IconButton, Icons, SectionLabel, Segmented } from "../components/controls.slint";
+import { Icon, IconButton, Icons, SectionLabel, TabChip } from "../components/controls.slint";
 import { LiveUi } from "./live.slint";
 import { OverviewPanel } from "./overview.slint";
 import { PanelHost } from "./panels.slint";
@@ -31,36 +31,17 @@ export component SidePane inherits Rectangle {
             LiveUi.active = root.tab == "live";
         }
     }
-    // Floating glass pane beside the transcript.
-    // Settings › Appearance › Layout: "solid" is an opaque card without frost or inner glow, "clear" drops the
-    // card entirely (no fill, rim or shadow), like the sidebar's Clear.
-    property <bool> glassy: Look.pane-style == "glass" && !root.single;
-    property <bool> bare: root.single || Look.pane-style == "clear";
-    background: root.bare ? transparent : root.glassy ? Theme.panel : Look.pane-tinted ? Theme.glass-strong.mix(Look.pane-tint, 0.82) : Theme.glass-strong;
-    border-radius: Look.card-radius;
-    border-width: root.bare ? 0px : 1px;
-    border-color: root.glassy ? Theme.glass-rim : Theme.border;
-    // 修复：网格组件里阴影只把模糊设为 0，偏移 18px 和 50% 黑色还在；Slint 仍然画出一块硬边的阴影，
-    // 透过透明的面板显示成从标题中间开始的暗色圆角框（Overview / Files / Live 顶部像有一道缝）。单独模式完全不画阴影。
-    drop-shadow-blur: root.bare ? 0px : Theme.glass-shadow-blur;
-    drop-shadow-offset-y: root.bare ? 0px : Theme.glass-shadow-y;
-    drop-shadow-color: root.bare ? transparent : Theme.glass-shadow;
+    in property <bool> cover;
+    property <bool> glassy: !root.cover && Look.frosted && Look.pane-style == "glass" && !root.single;
+    property <bool> bare: root.single || (!root.cover && Look.pane-style == "clear");
+    background: root.bare ? transparent : root.glassy ? Theme.panel : Look.pane-tinted ? Theme.background.mix(Look.pane-tint, 0.1) : Theme.background;
     clip: true;
-    if Look.frosted && root.glassy: Frost {
-        radius: parent.border-radius;
-    }
-    // Colour wash (Layout › Side panel colour): a veil over glass / clear; solid mixes it into the fill.
-    if Look.pane-tinted && !root.single && Look.pane-style != "solid": Rectangle {
-        border-radius: parent.border-radius;
-        background: Look.pane-tint.with-alpha(root.glassy ? 0.12 : 0.08);
-        accessible-role: none;
-    }
-    if root.glassy: Rectangle {
-        border-radius: parent.border-radius;
-        inner-shadow-blur: Theme.glass-inner-blur;
-        inner-shadow-offset-y: 1px;
-        inner-shadow-color: Theme.glass-inner;
-        accessible-role: none;
+    if root.glassy: Frost { radius: 0px; }
+    if !root.single && !root.cover: Rectangle {
+        x: 0px;
+        width: 1px;
+        height: parent.height;
+        background: Theme.border;
     }
     property <bool> shown: false;
     opacity: self.shown ? 1 : 0;
@@ -74,37 +55,43 @@ export component SidePane inherits Rectangle {
     }
     VerticalLayout {
         padding-left: 1px;
-        // Tabs as segmented pills (design 01: Overview / Git / Terminal / Files); Diff and Search keep a title.
+        // Tabs as plain words, the chosen one on a quiet chip; Diff and Search keep a title.
         if !root.single: HorizontalLayout {
-            height: 48px;
-            padding-left: 12px;
+            height: 47px;
+            padding-left: 8px;
             padding-right: 8px;
-            spacing: 4px;
-            // 修复：面板较窄时分段标签比可用宽度更宽，整行溢出面板（展开按钮被挤出边框）；
-            // 标签放进可横向滚动的区域，按宽度收紧内边距，展开按钮始终留在面板内。
+            spacing: 2px;
+            // 修复：面板较窄时标签比可用宽度更宽，整行溢出面板（展开按钮被挤出边框）；
+            // 标签放进可横向滚动的区域，按宽度收紧内边距，按钮始终留在面板内。
             tabs-flick := Flickable {
                 horizontal-stretch: 1;
                 interactive: tabs.preferred-width > self.width;
                 content-width: max(self.width, tabs.preferred-width);
                 content-height: self.height;
-                tabs := Segmented {
+                tabs := Rectangle {
                     x: 0;
                     y: (parent.height - self.height) / 2;
                     width: self.preferred-width;
-                    options: [
-                        { id: "overview", label: "Overview" },
-                        { id: "git", label: "Git" },
-                        { id: "terminal", label: "Terminal" },
-                        { id: "files", label: "Files" },
-                        { id: "live", label: "Live" },
-                        { id: "work", label: "Work" },
-                    ];
-                    chip-pad: root.width < 470px ? 5px : 8px;
-                    // 修复：界面字号调大后六个标签放不下，"Work" 被展开按钮切断；窄面板里标签字号不超过 14px。
-                    font-size: root.width < 470px ? min(Theme.ui-base, 14px) : Theme.ui-base;
-                    current: root.tab;
-                    select(id) => {
-                        root.tab = id;
+                    height: 28px;
+                    HorizontalLayout {
+                        spacing: root.width < 400px ? 0px : 2px;
+                        for t in [
+                            { id: "overview", label: @tr("Overview") },
+                            { id: "git", label: "Git" },
+                            { id: "terminal", label: @tr("Terminal") },
+                            { id: "files", label: @tr("Files") },
+                            { id: "live", label: @tr("Live") },
+                            { id: "work", label: @tr("Work") },
+                        ]: TabChip {
+                            text: t.label;
+                            pad: root.width < 400px ? 12px : 18px;
+                            // 修复：界面字号调大后标签放不下；窄面板里标签字号不超过 13px。
+                            font-size: root.width < 400px ? min(Theme.ui-caption, 13px) : Theme.ui-caption;
+                            selected: root.tab == t.id;
+                            activate => {
+                                root.tab = t.id;
+                            }
+                        }
                     }
                 }
             }
@@ -124,6 +111,19 @@ export component SidePane inherits Rectangle {
                     root.wide = !root.wide;
                 }
             }
+            IconButton {
+                y: (parent.height - self.height) / 2;
+                horizontal-stretch: 0;
+                icon: Icons.x;
+                label: @tr("Close panel");
+                clicked => {
+                    root.close();
+                }
+            }
+        }
+        if !root.single: Rectangle {
+            height: 1px;
+            background: Theme.section-line;
         }
         // 修复：网格里的 Files / Overview 组件没有像其它组件那样的整条顶栏（Overview 直接从内容开始）。
         if root.single && (root.tab == "files" || root.tab == "overview"): PaneHeader {
@@ -139,7 +139,7 @@ export component SidePane inherits Rectangle {
         }
         if root.tab == "files": VerticalLayout {
             vertical-stretch: 1;
-            padding-top: 2px;
+            padding-top: root.single ? 2px : 10px;
             HorizontalLayout {
                 padding-left: 10px;
                 padding-right: 10px;
@@ -167,7 +167,7 @@ export component SidePane inherits Rectangle {
                             tint: fsta.has-hover ? Theme.accent-fg : Theme.icon-subtle;
                         }
                         Text {
-                            text: @tr("Search files…");
+                            text: @tr("Find a file");
                             font-size: Theme.ui-sm;
                             color: Theme.foreground-subtle;
                             vertical-alignment: center;

@@ -1,4 +1,4 @@
-import { bottomNav } from '/assets/settings.js';
+import { drawerButton } from '/assets/drawer.js';
 import { renderCostTab, renderTokensTab, renderLimitsTab } from '/assets/usage_charts.js';
 
 let root = null;
@@ -96,6 +96,7 @@ function build(node) {
   const page = api.el('div', 'us-page');
 
   const head = api.el('header', 'us-head');
+  head.appendChild(drawerButton());
   const headL = api.el('div', 'us-head-l');
   headL.appendChild(api.el('h1', 'us-title', 'Usage'));
   updatedNode = api.el('p', 'us-updated', '');
@@ -124,7 +125,6 @@ function build(node) {
 
   bodyNode = api.el('div', 'us-body');
   page.appendChild(bodyNode);
-  page.appendChild(bottomNav(api, 'usage'));
   node.appendChild(page);
 }
 

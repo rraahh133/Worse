@@ -39,6 +39,27 @@ fn parse_and_validate() {
 }
 
 #[test]
+fn a_loaded_session_gets_the_default_mode_unless_one_is_in_effect() {
+    let defaults = AgentDefaults {
+        mode: Some("agent-full-access".into()),
+        model: Some("m1".into()),
+        ..AgentDefaults::default()
+    };
+    let mode = |own: Option<&str>, applied: Option<&str>| {
+        let prefs = |mode: Option<&str>| Prefs {
+            mode: mode.map(Into::into),
+            ..Prefs::default()
+        };
+        let target = prefs(own).over_default_mode(Some(&defaults), &prefs(applied));
+        assert_eq!(target.model, None);
+        target.mode
+    };
+    assert_eq!(mode(None, None).as_deref(), Some("agent-full-access"));
+    assert_eq!(mode(Some("read-only"), None).as_deref(), Some("read-only"));
+    assert_eq!(mode(None, Some("plan")), None);
+}
+
+#[test]
 fn session_model_beats_default_model_config() {
     // 会话选 Sonnet，默认设置 config "model"=opus：不能再发 opus 覆盖。
     let prefs = Prefs {

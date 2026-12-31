@@ -1,10 +1,13 @@
 import { LimitBar } from "./limit_bar.slint";
+import { CellMeter } from "./cells.slint";
+import { Toggle } from "./toggle.slint";
 import { AgentRow } from "../models.slint";
 import { PlanLimit, PlanSimple } from "../chat/chat_types.slint";
 import { ChatUi } from "../chat/globals.slint";
-import { Divider, Icon, Icons } from "./controls.slint";
+import { Button, Divider, MenuShell } from "./controls.slint";
 import { Theme } from "../theme/tokens.slint";
 
+// How full the context is, ten percent a cell. A click opens the numbers behind it and the limits of the plan.
 export component UsageRing inherits Rectangle {
     in property <[AgentRow]> agents;
     // 修复：额外聊天的用量弹窗显示的是主聊天的上下文和额度；现在由使用者传入（默认仍是主聊天的 ChatUi）。
@@ -15,6 +18,10 @@ export component UsageRing inherits Rectangle {
     in property <string> used-text: ChatUi.usage-text;
     in property <[PlanLimit]> plan-active: ChatUi.plan-active;
     in property <[PlanSimple]> plan-current: ChatUi.plan-current;
+    // A new session: nothing is in the context yet.
+    in property <bool> fresh;
+    // Without the number, for a small box.
+    in property <bool> bare;
     callback pane-compact();
     function compact-now() {
         if root.pane {
@@ -23,42 +30,34 @@ export component UsageRing inherits Rectangle {
             ChatUi.usage-action("compactSession");
         }
     }
-    property <float> ratio: root.known ? clamp(root.used-ratio, 0, 1) : 0;
-    property <angle> sweep: clamp(root.ratio, 0.001, 0.999) * 360deg;
-    property <color> tone: root.ratio > 0.9 ? Theme.destructive : root.ratio > 0.7 ? Theme.warning-surface-foreground : Theme.primary;
-    width: 28px;
+    property <float> ratio: root.known && !root.fresh ? clamp(root.used-ratio, 0, 1) : 0;
     height: 28px;
-    border-radius: Theme.radius-md;
-    background: ta.has-hover ? Theme.hover : transparent;
+    preferred-width: row.preferred-width;
+    min-width: self.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-row;
+    background: ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
     accessible-role: button;
     accessible-label: root.known ? "Usage: context " + round(root.ratio * 100) + "% used" : "Usage";
     accessible-action-default => {
         pop.show();
     }
-    Path {
-        x: 5px;
-        y: 5px;
-        width: 18px;
-        height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        commands: "M 9 2 A 7 7 0 1 1 8.99 2";
-        stroke: Theme.border;
-        stroke-width: 2.5px;
-        accessible-role: none;
-    }
-    if root.ratio > 0: Path {
-        x: 5px;
-        y: 5px;
-        width: 18px;
-        height: 18px;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        commands: "M 9 2 A 7 7 0 \{root.ratio > 0.5 ? 1 : 0} 1 \{9 + 7 * sin(root.sweep)} \{9 - 7 * cos(root.sweep)}";
-        stroke: root.tone;
-        stroke-width: 2.5px;
-        stroke-line-cap: round;
-        accessible-role: none;
+    row := HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 7px;
+        spacing: 8px;
+        CellMeter {
+            y: (parent.height - self.height) / 2;
+            value: root.ratio;
+        }
+        if !root.bare && (root.known || root.fresh): Text {
+            text: round(root.ratio * 100) + "%";
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtlest;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -69,18 +68,11 @@ export component UsageRing inherits Rectangle {
     }
     pop := PopupWindow {
         close-policy: close-on-click-outside;
-        width: 360px;
+        width: 340px;
         height: card.preferred-height;
         x: root.width - self.width;
         y: -self.height - 8px;
-        card := Rectangle {
-            background: Theme.menu;
-            border-radius: 12px;
-            border-width: 1px;
-            border-color: Theme.popover-border;
-            drop-shadow-blur: Theme.shadow-md-blur;
-            drop-shadow-offset-y: Theme.shadow-md-y;
-            drop-shadow-color: Theme.shadow-md-color;
+        card := MenuShell {
             // 修复：弹窗打开期间每 30 秒刷新一次额度，之前只在打开时读取一次，数字不会实时更新。
             Timer {
                 interval: 30s;
@@ -90,36 +82,94 @@ export component UsageRing inherits Rectangle {
                 }
             }
             VerticalLayout {
-                padding: 16px;
-                spacing: 14px;
-                Text {
-                    text: "Plan usage limits";
-                    font-size: Theme.ui-sm;
-                    color: Theme.foreground-subtle;
+                padding: 10px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: @tr("Context");
+                        font-size: Theme.ui-caption;
+                        font-weight: Theme.weight-semibold;
+                        color: Theme.foreground;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: root.known ? root.used-text : @tr("Not reported yet");
+                        font-size: Theme.ui-sm;
+                        color: Theme.foreground-subtle;
+                        vertical-alignment: center;
+                    }
+                    if root.known: Text {
+                        text: round(root.ratio * 100) + "%";
+                        font-size: Theme.ui-sm;
+                        font-weight: Theme.weight-medium;
+                        color: Theme.foreground;
+                        vertical-alignment: center;
+                    }
                 }
+                CellMeter {
+                    total: 100;
+                    columns: 25;
+                    cell: 10px;
+                    gap: 2.4px;
+                    value: root.ratio;
+                    ink: root.ratio > 0.9 ? Theme.destructive : root.ratio > 0.75 ? Theme.turn : Theme.foreground;
+                }
+                HorizontalLayout {
+                    height: Theme.control-sm;
+                    spacing: 9px;
+                    Button {
+                        text: @tr("Compact now");
+                        label: "Compact now";
+                        variant: "secondary";
+                        size: "sm";
+                        enabled: root.known;
+                        clicked => {
+                            root.compact-now();
+                            pop.close();
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: ChatUi.compact-label != "" ? @tr("By itself {0}", ChatUi.compact-label) : @tr("By itself");
+                        font-size: Theme.ui-sm;
+                        color: Theme.foreground-subtle;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Toggle {
+                        y: (parent.height - self.height) / 2;
+                        label: "Auto-compact";
+                        checked: ChatUi.auto-compact;
+                        toggled => {
+                            ChatUi.usage-action("toggleAutoCompact");
+                        }
+                    }
+                }
+                Divider {}
                 if root.plan-current.length == 0: Text {
-                    text: "No plan usage for this agent";
+                    text: @tr("This agent has no plan limits to show");
                     font-size: Theme.ui-sm;
                     color: Theme.foreground-subtle;
                 }
                 for p in root.plan-active: VerticalLayout {
-                    spacing: 8px;
+                    spacing: 12px;
                     HorizontalLayout {
-                        height: 20px;
                         spacing: 8px;
                         Text {
-                            text: p.label + (p.plan != "" ? " · " + p.plan : "");
-                            font-size: Theme.ui-sm;
-                            font-weight: Theme.weight-medium;
+                            text: p.label;
+                            font-size: Theme.ui-caption;
+                            font-weight: Theme.weight-semibold;
                             color: Theme.foreground;
                             vertical-alignment: center;
                             overflow: elide;
                             horizontal-stretch: 1;
                         }
-                        if p.error != "": Text {
-                            text: p.error;
-                            font-size: Theme.ui-xs;
-                            color: Theme.warning-surface-foreground;
+                        Text {
+                            text: p.error != "" ? p.error : p.plan;
+                            font-size: Theme.ui-sm;
+                            color: p.error != "" ? Theme.turn-ink : Theme.foreground-subtle;
                             vertical-alignment: center;
                             overflow: elide;
                             max-width: 200px;
@@ -127,22 +177,22 @@ export component UsageRing inherits Rectangle {
                     }
                     if p.id == "codex" && p.summary != "": Text {
                         text: p.summary;
-                        font-size: Theme.ui-xs;
+                        font-size: Theme.ui-sm;
                         color: Theme.foreground-subtle;
                         wrap: word-wrap;
                     }
                     if p.id != "codex" && p.known: LimitBar {
-                        label: p.five-label != "" ? p.five-label : "5-hour limit";
+                        label: p.five-label != "" ? p.five-label : @tr("5 hours");
                         reset: p.five-reset;
                         value: p.five;
                     }
                     if p.id != "codex" && p.known: LimitBar {
-                        label: p.week-label != "" ? p.week-label : "Weekly · all models";
+                        label: p.week-label != "" ? p.week-label : @tr("Week");
                         reset: p.week-reset;
                         value: p.week;
                     }
                     if p.known && p.has-opus: LimitBar {
-                        label: p.opus-label != "" ? p.opus-label : "Weekly · Opus";
+                        label: p.opus-label != "" ? p.opus-label : @tr("Week, Opus");
                         reset: p.opus-reset;
                         value: p.opus;
                     }
@@ -154,7 +204,7 @@ export component UsageRing inherits Rectangle {
                 }
                 for p in root.plan-current: VerticalLayout {
                     if p.agent: HorizontalLayout {
-                        height: 22px;
+                        height: 20px;
                         spacing: 8px;
                         Text {
                             text: p.label;
@@ -166,139 +216,11 @@ export component UsageRing inherits Rectangle {
                         }
                         Text {
                             text: p.detail;
-                            font-size: Theme.ui-xs;
+                            font-size: Theme.ui-sm;
                             vertical-alignment: center;
                             overflow: elide;
                             max-width: 200px;
-                            color: p.warn ? Theme.warning-surface-foreground : Theme.foreground-subtle;
-                        }
-                    }
-                }
-                Divider { }
-                HorizontalLayout {
-                    Text {
-                        text: "Context window";
-                        font-size: Theme.ui-sm;
-                        color: Theme.foreground-subtle;
-                        horizontal-stretch: 1;
-                        vertical-alignment: center;
-                    }
-                    compact-link := Rectangle {
-                        width: compact-row.preferred-width;
-                        accessible-role: button;
-                        accessible-label: "Compact now";
-                        accessible-action-default => {
-                            if root.known {
-                                root.compact-now();
-                                pop.close();
-                            }
-                        }
-                        compact-ta := TouchArea {
-                            enabled: root.known;
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.compact-now();
-                                pop.close();
-                            }
-                        }
-                        compact-row := HorizontalLayout {
-                            spacing: 4px;
-                            Text {
-                                text: "Compact now";
-                                font-size: Theme.ui-sm;
-                                font-weight: Theme.weight-medium;
-                                color: !root.known ? Theme.foreground-subtlest : compact-ta.has-hover ? Theme.link : Theme.foreground;
-                                vertical-alignment: center;
-                            }
-                            Icon {
-                                y: (parent.height - self.height) / 2;
-                                source: Icons.chevron-right;
-                                size: Theme.icon-xs;
-                                tint: !root.known ? Theme.foreground-subtlest : compact-ta.has-hover ? Theme.link : Theme.foreground;
-                            }
-                        }
-                    }
-                }
-                VerticalLayout {
-                    spacing: 8px;
-                    HorizontalLayout {
-                        spacing: 8px;
-                        Text {
-                            text: "Current session";
-                            font-size: Theme.ui-sm;
-                            color: Theme.foreground;
-                            horizontal-stretch: 1;
-                        }
-                        Text {
-                            text: root.known ? root.used-text : "Not reported yet";
-                            font-size: Theme.ui-sm;
-                            color: Theme.foreground-subtle;
-                        }
-                        if root.known: Text {
-                            text: round(root.ratio * 100) + "%";
-                            font-size: Theme.ui-sm;
-                            color: Theme.foreground;
-                        }
-                    }
-                    Rectangle {
-                        height: 4px;
-                        border-radius: 2px;
-                        background: Theme.secondary;
-                        Rectangle {
-                            x: 0;
-                            width: parent.width * root.ratio;
-                            height: parent.height;
-                            border-radius: 2px;
-                            background: root.ratio > 0.9 ? Theme.destructive : root.ratio > 0.7 ? Theme.warning-surface-foreground : Theme.link;
-                        }
-                    }
-                }
-                Rectangle {
-                    height: 22px;
-                    accessible-role: checkbox;
-                    accessible-label: "Auto-compact";
-                    accessible-checked: ChatUi.auto-compact;
-                    accessible-action-default => {
-                        ChatUi.usage-action("toggleAutoCompact");
-                    }
-                    auto-ta := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            ChatUi.usage-action("toggleAutoCompact");
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 8px;
-                        Text {
-                            text: "Auto-compact";
-                            font-size: Theme.ui-sm;
-                            color: Theme.foreground;
-                            horizontal-stretch: 1;
-                            vertical-alignment: center;
-                        }
-                        Text {
-                            text: ChatUi.compact-label;
-                            font-size: Theme.ui-sm;
-                            color: Theme.foreground-subtle;
-                            vertical-alignment: center;
-                        }
-                        Rectangle {
-                            y: (parent.height - self.height) / 2;
-                            width: 30px;
-                            height: 18px;
-                            border-radius: 9px;
-                            background: ChatUi.auto-compact ? Theme.switch-on : Theme.secondary;
-                            border-width: ChatUi.auto-compact ? 0px : 1px;
-                            border-color: Theme.border-hover;
-                            Rectangle {
-                                x: ChatUi.auto-compact ? parent.width - self.width - 3px : 3px;
-                                y: 3px;
-                                width: 12px;
-                                height: 12px;
-                                border-radius: 6px;
-                                background: ChatUi.auto-compact ? Theme.on-accent : Theme.foreground-subtle;
-                                animate x { duration: 120ms; }
-                            }
+                            color: p.warn ? Theme.turn-ink : Theme.foreground-subtle;
                         }
                     }
                 }

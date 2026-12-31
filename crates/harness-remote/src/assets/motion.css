@@ -1,184 +1,90 @@
-/*
- * Liquid Glass motion. Springs (CSS linear() sampled from a damped spring), a sliding glass lens in
- * the tab capsule, pages that slide sideways, sheets and menus that grow from their origin,
- * press feedback and a shrinking tab bar on scroll. Driven by motion.js; loaded after liquid*.css.
- */
-html[data-scheme] {
-  --lq-spring: linear(0, 0.063, 0.204, 0.371, 0.533, 0.674, 0.787, 0.873, 0.934, 0.975, 0.999, 1.013,
-    1.019, 1.02, 1.018, 1.015, 1.012, 1.009, 1.006, 1.004, 1.002, 1.001, 1);
-  --lq-bounce: linear(0, 0.078, 0.259, 0.479, 0.692, 0.869, 0.998, 1.079, 1.118, 1.126, 1.112, 1.088,
-    1.06, 1.033, 1.012, 0.997, 0.988, 0.985, 0.984, 0.986, 0.99, 0.993, 0.996, 0.999, 1.001, 1.002, 1);
+/* Motion tokens: only transform and opacity.
+   Sheets & drawer: 420ms cubic-bezier(0.32, 0.72, 0, 1)
+   Appear: 220ms cubic-bezier(0.23, 1, 0.32, 1)
+   Press: scale(0.97) in 110ms, leave 140ms
+   List stagger: 30ms apart, capped at 300ms
+   Reduced motion: 120ms fades only. */
+
+@keyframes ui-appear {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-/* ---- tab capsule: one glass lens slides between items, lifts while it moves ---- */
-html[data-scheme] .app-dock .app-nav.has-lens { position: relative; isolation: isolate; touch-action: none; }
-html[data-scheme] .app-dock .app-nav.has-lens .app-nav-item.on { background: transparent; }
-html[data-scheme] .app-nav-lens {
-  --w: calc((100% - 10px - (var(--n) - 1) * 2px) / var(--n));
-  position: absolute;
-  z-index: -1;
-  top: 5px;
-  bottom: 5px;
-  left: calc(5px + var(--i) * (var(--w) + 2px));
-  width: var(--w);
-  border-radius: 999px;
-  background: var(--lq-lens);
-  pointer-events: none;
-  transition: left 0.62s var(--lq-spring), transform 0.42s var(--lq-bounce), background-color 0.3s,
-    box-shadow 0.3s;
-}
-html[data-scheme] .app-nav-lens.is-instant { transition: none; }
-html[data-scheme] .app-nav-lens.is-lift {
-  transform: scale(1.16, 1.24);
-  background: color-mix(in srgb, var(--lq-glass) 70%, #fff 14%);
-  box-shadow: inset 0 1px 0 var(--lq-rim-top), 0 0 0 1px var(--lq-rim), 0 10px 28px rgba(0, 0, 0, 0.28);
-}
-html[data-scheme] .app-nav.is-dragging .app-nav-lens { transition: transform 0.3s var(--lq-bounce), background-color 0.3s; }
-html[data-scheme] .app-dock .app-nav-item { transition: color 0.3s, transform 0.5s var(--lq-bounce); }
-html[data-scheme] .app-dock .app-nav-item:active { transform: scale(0.9); }
-
-/* Tab bar shrinks while the page scrolls down and grows back on the way up. */
-html[data-scheme] .app-dock .app-nav {
-  transition: max-width 0.6s var(--lq-spring), padding 0.6s var(--lq-spring), transform 0.6s var(--lq-spring);
-}
-html[data-scheme] .app-dock .app-nav-label {
-  transition: opacity 0.25s, max-height 0.5s var(--lq-spring);
-  max-height: 14px;
-  overflow: hidden;
-}
-html[data-scheme] .app-dock.is-min .app-nav { max-width: 236px; transform: translateY(4px) scale(0.96); }
-html[data-scheme] .app-dock.is-min .app-nav-item { min-height: 42px; }
-html[data-scheme] .app-dock.is-min .app-nav-label { opacity: 0; max-height: 0; }
-html[data-scheme] .app-dock .app-nav-item { transition: min-height 0.6s var(--lq-spring), color 0.3s, transform 0.5s var(--lq-bounce); }
-
-/* ---- pages ----
- * Pages slide sideways: the incoming page moves in while the outgoing one (kept visible as a "ghost"
- * by motion.js) moves out. A transform on a view that holds the fixed tab capsule would drag the
- * capsule along, so those views move their children except the dock. No overshoot here: a spring
- * would open a gap at the screen edge. */
-html[data-scheme] { --lq-page: cubic-bezier(0.32, 0.72, 0, 1); --lq-page-t: 0.46s; }
-@keyframes lq-from-r { from { transform: translate3d(100%, 0, 0); } }
-@keyframes lq-from-l { from { transform: translate3d(-100%, 0, 0); } }
-@keyframes lq-to-l { to { transform: translate3d(-100%, 0, 0); } }
-@keyframes lq-to-r { to { transform: translate3d(100%, 0, 0); } }
-@keyframes lq-from-back { from { transform: translate3d(-30%, 0, 0); filter: brightness(0.6); } }
-@keyframes lq-to-back { to { transform: translate3d(-30%, 0, 0); filter: brightness(0.6); } }
-@keyframes lq-dim { from { opacity: 0; } }
-
-html[data-scheme] .view.lq-ghost {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-html[data-scheme] .view.lq-ghost .app-dock { visibility: hidden; }
-/* The incoming page sits above a ghost that slides back under it. */
-html[data-scheme] .view:is(.lq-in-r, .lq-in-l):not(.lq-ghost) { position: relative; z-index: 2; }
-html[data-scheme] .view:is(.lq-in-r, .lq-in-l, .lq-in-back, .lq-out-l, .lq-out-r, .lq-out-back) {
-  overflow: hidden;
-}
-/* The moving parts: every child of the view (or of the wrapper holding the dock) except the dock. */
-html[data-scheme] .view:is(.lq-in-r, .lq-in-l, .lq-in-back, .lq-out-l, .lq-out-r, .lq-out-back):has(> .app-dock) > :not(.app-dock),
-html[data-scheme] .view:is(.lq-in-r, .lq-in-l, .lq-in-back, .lq-out-l, .lq-out-r, .lq-out-back) :has(> .app-dock) > :not(.app-dock) {
-  will-change: transform;
-  animation-duration: var(--lq-page-t);
-  animation-timing-function: var(--lq-page);
-  animation-fill-mode: both;
-}
-html[data-scheme] .view.lq-in-r:has(> .app-dock) > :not(.app-dock),
-html[data-scheme] .view.lq-in-r :has(> .app-dock) > :not(.app-dock) { animation-name: lq-from-r; }
-html[data-scheme] .view.lq-in-l:has(> .app-dock) > :not(.app-dock),
-html[data-scheme] .view.lq-in-l :has(> .app-dock) > :not(.app-dock) { animation-name: lq-from-l; }
-html[data-scheme] .view.lq-in-back:has(> .app-dock) > :not(.app-dock),
-html[data-scheme] .view.lq-in-back :has(> .app-dock) > :not(.app-dock) { animation-name: lq-from-back; }
-html[data-scheme] .view.lq-out-l:has(> .app-dock) > :not(.app-dock),
-html[data-scheme] .view.lq-out-l :has(> .app-dock) > :not(.app-dock) { animation-name: lq-to-l; }
-html[data-scheme] .view.lq-out-r:has(> .app-dock) > :not(.app-dock),
-html[data-scheme] .view.lq-out-r :has(> .app-dock) > :not(.app-dock) { animation-name: lq-to-r; }
-html[data-scheme] .view.lq-out-back:has(> .app-dock) > :not(.app-dock),
-html[data-scheme] .view.lq-out-back :has(> .app-dock) > :not(.app-dock) { animation-name: lq-to-back; }
-html[data-scheme] .view.lq-in-r:not(:has(.app-dock)) { animation: lq-from-r var(--lq-page-t) var(--lq-page) both; }
-html[data-scheme] .view.lq-out-r:not(:has(.app-dock)) { animation: lq-to-r var(--lq-page-t) var(--lq-page) both; }
-/* Chat pages slide over the list with a shadow on their leading edge. */
-html[data-scheme] #view-session:is(.lq-in-r, .lq-out-r) {
-  position: fixed;
-  inset: 0;
-  z-index: 3;
-  will-change: transform;
-  box-shadow: -14px 0 40px rgba(0, 0, 0, 0.4);
-}
-html[data-scheme] #view-pair.lq-fade { animation: lq-dim 0.32s ease-out; }
-
-/* 修复：底部标签之间切换时整页左右滑 100%，中间会出现只剩 + 按钮的黑屏，旧页还会露出半截。
-   标签切换改为原生应用那样：旧页立即隐藏，新页内容快速淡入并轻微上移；标签栏和 + 按钮不动。 */
-@keyframes lq-tab-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
-html[data-scheme] .view.lq-tab:has(> .app-dock) > :not(.app-dock),
-html[data-scheme] .view.lq-tab :has(> .app-dock) > :not(.app-dock) {
-  animation: lq-tab-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+@keyframes ui-sheet-in {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
 }
 
-@keyframes lq-rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
-
-/* ---- chat ---- */
-html[data-scheme] #view-session .turn.lq-new { animation: lq-rise 0.55s var(--lq-spring) both; }
-html[data-scheme] #view-session .turn.lq-new .user .bubble { animation: lq-bubble 0.6s var(--lq-bounce) both; transform-origin: bottom right; }
-@keyframes lq-bubble { from { transform: scale(0.6); opacity: 0; } }
-html[data-scheme] #view-session #perms > * { animation: lq-grow 0.55s var(--lq-bounce) both; transform-origin: bottom center; }
-
-/* ---- sheets, menus, toast ---- */
-@keyframes lq-sheet { from { transform: translateY(100%); } }
-@keyframes lq-grow { from { opacity: 0; transform: scale(0.55); filter: blur(6px); } }
-@keyframes lq-toast { from { opacity: 0; transform: translateY(-14px) scale(0.85); } }
-html[data-scheme] #view-session .sheet-wrap:not([hidden]) .sheet { animation: lq-sheet 0.58s var(--lq-spring); }
-html[data-scheme] #view-session .sheet-wrap:not([hidden]) .sheet-backdrop,
-html[data-scheme] :is(.oc-ov, .nc-opt-ov) { animation: lq-dim 0.3s ease-out; }
-html[data-scheme] .oc-ov .oc-sheet { animation: lq-sheet 0.58s var(--lq-spring); }
-html[data-scheme] .att-menu-wrap:not([hidden]) .att-menu { animation: lq-grow 0.5s var(--lq-bounce); transform-origin: bottom left; }
-html[data-scheme] .nc-opt-pop { animation: lq-grow 0.5s var(--lq-bounce); transform-origin: top center; }
-html[data-scheme] :is(.nc-sheet, .se-sheet) { transition-duration: 0.58s !important; transition-timing-function: var(--lq-spring) !important; }
-html[data-scheme] .toast:not([hidden]) { animation: lq-toast 0.55s var(--lq-bounce); }
-
-/* ---- press feedback: rows sink, pills and circles squish with a bounce ---- */
-html[data-scheme] :is(.sx-row, .set-row, .set-line.is-editable, .oc-helper-row, .oc-pick-row, .oc-expand-row, .pk-row) {
-  transition: transform 0.5s var(--lq-bounce), background-color 0.2s;
+@keyframes ui-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-html[data-scheme] :is(.sx-row, .set-row, .set-line.is-editable, .oc-helper-row, .oc-pick-row, .oc-expand-row, .pk-row):active {
-  transform: scale(0.975);
-  background-color: var(--lq-fill);
-}
-html[data-scheme] :is(.app-fab, #view-session #back, #view-session #subs-btn, #model-chip, #send, #stop, #attach,
-  .oc-diag-btn, .sx-pulls-btn, .pk-done, .steer-chip, .att-menu-item, .sx-tab, .us-seg-btn) {
-  transition: transform 0.5s var(--lq-bounce), background-color 0.25s, color 0.25s;
-}
-html[data-scheme] :is(.app-fab, #view-session #back, #view-session #subs-btn, #model-chip, #send, #stop, #attach,
-  .oc-diag-btn, .sx-pulls-btn, .pk-done, .steer-chip, .att-menu-item):active {
-  transform: scale(0.88);
-}
-html[data-scheme] #send:not([hidden]) { animation: lq-grow 0.45s var(--lq-bounce); }
 
-/* Switch knobs swell into a lens while pressed. */
-html[data-scheme] :is(.set-knob, .oc-knob) { transition: transform 0.5s var(--lq-bounce), width 0.4s var(--lq-spring); }
-html[data-scheme] :is(.set-line:active .set-knob, .oc-switch:active .oc-knob) { transform: scale(1.35, 1.2); }
-
-/* Segmented controls: the selected pill glides from the old segment (FLIP from motion.js). */
-html[data-scheme] .lq-glide { position: relative; isolation: isolate; background: transparent !important; box-shadow: none !important; }
-html[data-scheme] .lq-glide::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--lq-cell-2);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
-  transform-origin: left center;
-  animation: lq-glide 0.55s var(--lq-spring);
+html[data-scheme] .view.ui-enter {
+  animation: ui-appear 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
-html[data-scheme="light"] .lq-glide::before { background: #fff; }
-@keyframes lq-glide { from { transform: translateX(var(--gx, 0)) scaleX(var(--gs, 1)); } }
+
+html[data-scheme] #view-list .hm-row {
+  animation: ui-appear 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: var(--stagger, 0ms);
+}
+
+html[data-scheme] #view-session .turn.ui-new {
+  animation: ui-appear 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+html[data-scheme] .oc-ov {
+  animation: ui-fade-in 220ms ease-out both;
+}
+
+html[data-scheme] .oc-ov .oc-sheet {
+  animation: ui-sheet-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+html[data-scheme] .toast:not([hidden]) {
+  animation: ui-appear 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+html[data-scheme] :is(
+  .btn, .icon-btn, .hm-row, .set-row, .dr-nav-row, .dr-sess, .dr-new,
+  .oc-helper-row, .oc-pick-row, .pr-item, .sb-card, .pk-row-main
+) {
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), opacity 140ms ease;
+}
+
+html[data-scheme] :is(
+  .btn, .icon-btn, .hm-row, .set-row, .dr-nav-row, .dr-sess, .dr-new,
+  .oc-helper-row, .oc-pick-row, .pr-item, .sb-card, .pk-row-main
+):active {
+  transition-duration: 110ms;
+  transform: scale(0.97);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-scheme] :is(.turn.lq-new, .sheet, .oc-sheet, .att-menu, .nc-opt-pop, .toast, #send, .lq-glide::before, #perms > *) {
-    animation: none !important;
+  html[data-scheme] .view.ui-enter,
+  html[data-scheme] #view-list .hm-row,
+  html[data-scheme] #view-session .turn.ui-new,
+  html[data-scheme] .oc-ov,
+  html[data-scheme] .oc-ov .oc-sheet,
+  html[data-scheme] .toast:not([hidden]) {
+    animation: ui-fade-in 120ms ease both !important;
+    animation-delay: 0ms !important;
   }
-  html[data-scheme] .app-nav-lens { transition: none; }
+  html[data-scheme] :is(
+    .btn, .icon-btn, .hm-row, .set-row, .dr-nav-row, .dr-sess, .dr-new,
+    .oc-helper-row, .oc-pick-row, .pr-item, .sb-card, .pk-row-main
+  ):active {
+    transform: none;
+    opacity: 0.78;
+  }
 }

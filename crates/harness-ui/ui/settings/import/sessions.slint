@@ -10,6 +10,7 @@ import { EmptyBody } from "../data_parts.slint";
 
 export component ImportSessionsCard inherits DtCard {
     in property <bool> stacked;
+    boxed: true;
     TableHead {
         title: @tr("Detected sessions");
         sub: ImportUi.query != "" ? @tr("{0} matching · {1} selected", ImportUi.rows.length, ImportUi.selected) : @tr("{0} sessions · {1} selected", ImportUi.rows.length, ImportUi.selected);

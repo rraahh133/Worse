@@ -58,6 +58,8 @@ pub(super) fn unused<T>(method: &'static str) -> BoxFuture<'static, ApiResult<T>
     Box::pin(async move { Err(ApiError::Internal(format!("{method} not supported"))) })
 }
 
+impl harness_core_api::MemberBook for StubCore {}
+
 impl HarnessCore for StubCore {
     fn list_agents(&self) -> BoxFuture<'_, ApiResult<Vec<harness_core_api::AgentInfo>>> {
         Box::pin(async { Ok(Vec::new()) })

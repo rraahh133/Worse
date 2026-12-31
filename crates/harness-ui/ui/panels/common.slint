@@ -26,15 +26,15 @@ export global AgentTint {
 export component Pill inherits Rectangle {
     in property <string> text;
     in property <color> tint: Theme.foreground-subtle;
-    height: 18px;
+    height: 20px;
     width: pill-text.preferred-width + 14px;
-    border-radius: self.height / 2;
+    border-radius: Theme.radius-sm;
     background: root.tint.with-alpha(0.12);
     accessible-role: none;
     pill-text := Text {
         text: root.text;
-        font-size: 11px;
-        font-weight: Theme.weight-semibold;
+        font-size: Theme.ui-sm;
+        font-weight: Theme.weight-medium;
         color: root.tint;
         vertical-alignment: center;
         horizontal-alignment: center;
@@ -66,30 +66,6 @@ export component ProgressTrack inherits Rectangle {
         border-radius: 2px;
         background: root.tint;
     }
-}
-
-// Caps section label (10 semibold, caps-label colour) with an optional count.
-export component CapsHeader inherits HorizontalLayout {
-    in property <string> text;
-    in property <string> count;
-    in property <color> tint: Theme.caps-label;
-    spacing: 6px;
-    Text {
-        text: root.text.to-uppercase();
-        font-size: 10px;
-        font-weight: Theme.weight-semibold;
-        letter-spacing: 0.8px;
-        color: root.tint;
-        vertical-alignment: center;
-    }
-    if root.count != "": Text {
-        text: root.count;
-        font-size: 10px;
-        font-weight: Theme.weight-semibold;
-        color: Theme.caps-label;
-        vertical-alignment: center;
-    }
-    Rectangle { horizontal-stretch: 1; }
 }
 
 // Centered placeholder text (empty / error / not-a-repo states).

@@ -144,13 +144,20 @@ impl From<harness_config::Dialect> for ErrorDialect {
 /// Agent id of the built-in Command Code agent (the one that uses the CLI's own login).
 pub const COMMAND_CODE: &str = "command-code";
 
-/// Finds an executable: absolute/relative paths as-is, bare names on PATH (with PATHEXT on Windows).
+/// Finds an executable: absolute/relative paths as-is; bare names are the copy Harness keeps up to date
+/// ([`crate::managed`]), else the one on PATH (with PATHEXT on Windows).
 #[must_use]
 pub fn resolve_program(program: &str) -> Option<PathBuf> {
     let candidate = Path::new(program);
     if candidate.components().count() > 1 || candidate.is_absolute() {
         return candidate.is_file().then(|| candidate.to_path_buf());
     }
+    // 修复：PATH 上的旧适配器/旧 agy 总是排在 Harness 自己更新的副本前面，更新了也不会被用到。
+    crate::managed::program(program).or_else(|| find_on_path(program))
+}
+
+/// [`resolve_program`] for a bare name, without the copies Harness keeps up to date.
+pub(crate) fn find_on_path(program: &str) -> Option<PathBuf> {
     // §9.10：PATH 之后再查安装适配器后发现的 npm 全局 bin 目录，免重启即可用。
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())

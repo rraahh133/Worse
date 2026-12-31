@@ -76,6 +76,8 @@ pub(crate) struct HubCtx {
     pub(crate) machine: crate::machine::Machine,
     pub(crate) routers: crate::inbox::Routers,
     pub(crate) agy: crate::agy_ops::AgyState,
+    /// Versions and updates of the installed agents.
+    pub(crate) managed: crate::managed::Managed,
     /// Next member of each key pool (`config.key_pools`) for the round robin over API keys.
     rotation: Mutex<HashMap<usize, usize>>,
 }

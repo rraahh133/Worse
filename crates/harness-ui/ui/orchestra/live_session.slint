@@ -5,7 +5,7 @@ import { AgentTint } from "../panels/common.slint";
 import { AgentLogo, AgentMark } from "../components/agent_logo.slint";
 import { SettingsUi } from "../settings/globals.slint";
 import { ArtClock } from "../components/ascii.slint";
-import { Avatar, LiveStatus, Caps, Progress, StatusPill } from "./live_parts.slint";
+import { Avatar, LiveStatus, Progress, StatusPill } from "./live_parts.slint";
 
 // Subagent node (design: 286 wide, #121317, 1px #24272D, r10; selected = accent ring).
 export component SubNode inherits Rectangle {
@@ -216,9 +216,12 @@ export component SessionGroup inherits Rectangle {
                 VerticalLayout {
                     padding: 8px;
                     spacing: 4px;
-                    Caps {
-                        text: root.g.running ? @tr("PROCESSING") : @tr("LAST PROMPT");
-                        color: root.g.running ? Theme.success : Theme.caps-label;
+                    Text {
+                        text: root.g.running ? @tr("Working on") : @tr("Last prompt");
+                        font-size: Theme.ui-sm;
+                        font-weight: Theme.weight-medium;
+                        color: root.g.running ? Theme.run-ink : Theme.foreground-subtle;
+                        overflow: elide;
                     }
                     prompt-flick := Flickable {
                         vertical-stretch: 1;

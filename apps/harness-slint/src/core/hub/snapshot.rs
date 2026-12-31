@@ -236,12 +236,17 @@ pub(super) fn snapshot_segments(
         match segment {
             api::TurnSegment::Text { text } => pending.push_str(text),
             api::TurnSegment::Tool { tool_call_id } => {
-                flush(view, items, &mut pending, &mut last_text);
-                if let Some(tool) = turn
+                let tool = turn
                     .tool_calls
                     .iter()
-                    .find(|t| &t.tool_call_id == tool_call_id)
-                {
+                    .find(|t| &t.tool_call_id == tool_call_id);
+                // 修复：Codex 的自动审批（Guardian Review）几乎给每条命令都加一行；通过或进行中的不显示，也不切断当前段落。
+                if let Some(review) = tool.filter(|t| t.is_quiet_review()) {
+                    view.merged.insert(tool_call_id.clone(), review.clone());
+                    continue;
+                }
+                flush(view, items, &mut pending, &mut last_text);
+                if let Some(tool) = tool {
                     if placed.insert(tool.tool_call_id.as_str()) {
                         push_tool(view, items, tool);
                     }
@@ -263,7 +268,7 @@ pub(super) fn snapshot_segments(
     }
     let trailing_text = !pending.trim().is_empty();
     for tool in &turn.tool_calls {
-        if !placed.contains(tool.tool_call_id.as_str()) {
+        if !placed.contains(tool.tool_call_id.as_str()) && !tool.is_quiet_review() {
             flush(view, items, &mut pending, &mut last_text);
             push_tool(view, items, tool);
         }

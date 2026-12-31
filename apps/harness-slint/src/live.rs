@@ -13,9 +13,11 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use crate::ui::{AppWindow, LiveFile, LiveLine, LiveUi};
 
 mod edit;
+mod others;
 mod rows;
 mod view;
 
+pub(crate) use others::{touch_session, touch_subagent};
 pub(crate) use rows::row_file;
 use {rows::read_span, view::render};
 
@@ -179,38 +181,22 @@ pub(crate) fn touch(
     content: &[ToolContent],
     locations: &[ToolLocation],
 ) {
-    touch_as(window, "", kind, content, locations);
+    touch_as(window, "", None, kind, content, locations);
 }
 
-/// A subagent under the open session read or edited a file: moves the view there only while the Live tab
-/// follows subagents too.
-pub(crate) fn touch_subagent(
-    window: &AppWindow,
-    who: &str,
-    kind: Option<&str>,
-    content: &[ToolContent],
-    locations: &[ToolLocation],
-) {
-    if window.global::<LiveUi>().get_follow_subagents() {
-        let who = if who.trim().is_empty() {
-            "Subagent"
-        } else {
-            who.trim()
-        };
-        touch_as(window, who, kind, content, locations);
-    }
-}
-
+/// `place`: the folder relative paths of another session resolve against (`None` = the open session's).
 fn touch_as(
     window: &AppWindow,
     who: &str,
+    place: Option<&Path>,
     kind: Option<&str>,
     content: &[ToolContent],
     locations: &[ToolLocation],
 ) {
-    let Some(target) =
-        STATE.with(|cell| target_of(&cell.borrow().workspace, kind, content, locations))
-    else {
+    let Some(target) = STATE.with(|cell| {
+        let workspace = &cell.borrow().workspace;
+        target_of(place.unwrap_or(workspace), kind, content, locations)
+    }) else {
         return;
     };
     let follow = window.global::<LiveUi>().get_follow();

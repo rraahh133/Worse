@@ -181,6 +181,90 @@ pub(super) fn open_new(cells: &mut Vec<Cell>, session: &str, active: Option<&str
     }
 }
 
+/// Top bar `1 | 2 | 3 | 4`: tiles `count` chats evenly across the grid (keeping the Sessions widget if
+/// shown), preserving existing pins and filling new slots with the most recent sessions.
+pub(super) fn set_chats(
+    cells: &mut Vec<Cell>,
+    count: i32,
+    active: Option<&str>,
+    recent: &[String],
+) {
+    let count = count.clamp(1, 4);
+    let sessions = cells.iter().find(|c| c.id == "sessions").cloned();
+    let left = sessions.as_ref().map_or(0, |s| s.w.clamp(1, 4));
+    let avail = COLS - left;
+
+    let mut pins: Vec<String> = cells
+        .iter()
+        .filter(|c| number(c.id) > 1 && !c.pin.is_empty() && active != Some(c.pin.as_str()))
+        .map(|c| c.pin.clone())
+        .collect();
+    pins.dedup();
+    for id in recent {
+        if pins.len() + 1 >= usize::try_from(count).unwrap_or(1) {
+            break;
+        }
+        if active != Some(id.as_str()) && !pins.contains(id) {
+            pins.push(id.clone());
+        }
+    }
+
+    let mut next = Vec::new();
+    if let Some(mut s) = sessions {
+        s.col = 0;
+        s.row = 0;
+        s.w = left;
+        s.h = ROWS;
+        next.push(s);
+    }
+    let slots: Vec<(i32, i32, i32, i32)> = match count {
+        1 => vec![(left, 0, avail, ROWS)],
+        2 => {
+            let w1 = avail / 2;
+            vec![(left, 0, w1, ROWS), (left + w1, 0, avail - w1, ROWS)]
+        }
+        3 => {
+            let w1 = (avail + 2) / 3;
+            let w2 = (avail + 1) / 3;
+            let w3 = avail - w1 - w2;
+            vec![
+                (left, 0, w1, ROWS),
+                (left + w1, 0, w2, ROWS),
+                (left + w1 + w2, 0, w3, ROWS),
+            ]
+        }
+        _ => {
+            let w1 = avail / 2;
+            let w2 = avail - w1;
+            let h1 = ROWS / 2;
+            let h2 = ROWS - h1;
+            vec![
+                (left, 0, w1, h1),
+                (left + w1, 0, w2, h1),
+                (left, h1, w1, h2),
+                (left + w1, h1, w2, h2),
+            ]
+        }
+    };
+    let ids = ["chat", "chat2", "chat3", "chat4"];
+    for (idx, (col, row, w, h)) in slots.into_iter().enumerate() {
+        let pin = if idx == 0 {
+            String::new()
+        } else {
+            pins.get(idx - 1).cloned().unwrap_or_default()
+        };
+        next.push(Cell {
+            id: ids[idx],
+            col,
+            row,
+            w,
+            h,
+            pin,
+        });
+    }
+    *cells = next;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,5 +332,24 @@ mod tests {
         assert_eq!(cells.len(), 7);
         assert!(cells.iter().any(|c| c.id == "chat7" && c.pin == "s5"));
         assert_eq!(layout::parse(&layout::serialize(&cells)), cells);
+    }
+
+    #[test]
+    fn set_chats_tiles_one_to_four_and_fills_recent_pins() {
+        let mut cells = grid();
+        let recent = vec!["a".into(), "b".into(), "c".into(), "d".into(), "e".into()];
+        set_chats(&mut cells, 4, Some("a"), &recent);
+        assert_eq!(cells.iter().filter(|c| number(c.id) > 0).count(), 4);
+        assert!(cells.iter().any(|c| c.id == "sessions" && c.w == 2));
+        assert!(cells.iter().any(|c| c.id == "chat2" && c.pin == "b"));
+        assert!(cells.iter().any(|c| c.id == "chat3" && c.pin == "c"));
+        assert!(cells.iter().any(|c| c.id == "chat4" && c.pin == "d"));
+        assert_eq!(layout::parse(&layout::serialize(&cells)), cells);
+
+        set_chats(&mut cells, 1, Some("a"), &recent);
+        assert_eq!(cells.iter().filter(|c| number(c.id) > 0).count(), 1);
+        assert!(cells
+            .iter()
+            .any(|c| c.id == "chat" && c.col == 2 && c.w == 10 && c.h == 12));
     }
 }

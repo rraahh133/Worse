@@ -2,6 +2,7 @@
 //! spawned on demand, stopped after the idle timeout. Single owner of agent process lifecycle.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,6 +19,8 @@ type SlotKey = (AgentId, bool);
 
 struct Slot {
     connection: Arc<AcpConnection>,
+    /// What it runs, so an update can find the processes of the earlier version.
+    program: PathBuf,
     busy: u32,
     idle_epoch: u64,
 }
@@ -133,7 +136,7 @@ impl AgentPool {
                 tokio::spawn(async move { pool.on_process_exit(&key, generation).await });
             })
         };
-        let env = crate::tools::with_path(&plan.env);
+        let env = crate::codex_shell::with_git_bash(&plan.spec, crate::tools::with_path(&plan.env));
         let connection = AcpConnection::spawn(&program, &plan.args, &env, generation, on_exit)
             .map_err(|e| format!("failed to start {}: {e}", plan.spec.display_name))?;
         let env_names: Vec<String> = env.iter().map(|(k, _)| k.clone()).collect();
@@ -156,6 +159,7 @@ impl AgentPool {
             plan.key.clone(),
             Slot {
                 connection: Arc::clone(&connection),
+                program,
                 busy: 1,
                 idle_epoch: 0,
             },
@@ -377,6 +381,8 @@ fn plan(spec: &AgentSpec, code_mode: bool) -> Plan {
         env,
     }
 }
+
+mod retire;
 
 #[cfg(test)]
 mod tests;

@@ -19,13 +19,13 @@ export component PlTile inherits Rectangle {
     in property <image> icon;
     in property <bool> has-icon;
     in property <string> title;
-    in property <length> size: 36px;
+    in property <length> size: 32px;
     width: root.size;
     height: root.size;
-    border-radius: 10px;
-    background: root.has-icon ? AgLook.surface-hi : PluginArt.tile-tint(root.title).with-alpha(0.16);
+    border-radius: Theme.radius-track;
+    background: Theme.tile;
     border-width: 1px;
-    border-color: root.has-icon ? AgLook.border : PluginArt.tile-tint(root.title).with-alpha(0.35);
+    border-color: SetLook.hairline;
     accessible-role: none;
     if root.has-icon: Image {
         x: (parent.width - self.width) / 2;
@@ -39,8 +39,8 @@ export component PlTile inherits Rectangle {
         text: PluginArt.initial(root.title);
         font-family: SetLook.font;
         font-size: root.size * 0.42;
-        font-weight: 700;
-        color: PluginArt.tile-tint(root.title);
+        font-weight: 600;
+        color: SetLook.fg-nav;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -51,28 +51,28 @@ export component PlPill inherits Rectangle {
     in property <string> text;
     in property <color> tint: AgLook.muted;
     in property <bool> dot: true;
-    height: 24px;
+    height: 22px;
     horizontal-stretch: 0;
-    border-radius: 6px;
+    border-radius: Theme.radius-sm;
     background: root.tint.with-alpha(0.13);
     HorizontalLayout {
-        padding-left: 9px;
-        padding-right: 9px;
-        spacing: 7px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
         if root.dot: VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 6px;
-                height: 6px;
-                border-radius: 3px;
+                width: 5px;
+                height: 5px;
+                border-radius: 1px;
                 background: root.tint;
             }
         }
         Text {
             text: root.text;
             font-family: SetLook.font;
-            font-size: 13px + Theme.fs-delta;
-            font-weight: 600;
+            font-size: Theme.ui-sm;
+            font-weight: Theme.weight-medium;
             color: root.tint;
             vertical-alignment: center;
         }

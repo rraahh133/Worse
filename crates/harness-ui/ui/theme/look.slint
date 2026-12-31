@@ -3,8 +3,9 @@
 import { AsciiArt } from "../brand/ascii_art.slint";
 
 export global Look {
-    // "Thinking" animation: an id of AsciiArt.think-ids, or "shuffle" (a different one every turn).
-    in-out property <string> thinking: "scan";
+    // "Thinking" animation: "cells" (the nine cells), an id of AsciiArt.think-ids, or "shuffle" (another every turn).
+    in-out property <string> thinking: "cells";
+    out property <bool> think-cells: self.thinking == "cells";
     // Words beside it: "plain" ("Thinking…") or "playful" (a rotating set).
     in-out property <string> words: "plain";
     // Counts turns (AppWindow bumps it when an agent starts working); drives "shuffle".
@@ -13,7 +14,7 @@ export global Look {
 
     // ---- backdrop ----
     // Unicode field at the window edges: "dither" | "rain" | "stars" | "circuit" | "none".
-    in-out property <string> field: "dither";
+    in-out property <string> field: "none";
     // When the field moves: "home" (empty chat only) | "always" | "off".
     in-out property <string> field-motion: "home";
     // Wallpaper behind everything (a still image, or the current frame of an animated one), already blurred
@@ -41,32 +42,40 @@ export global Look {
     callback clear-wallpaper();
 
     // ---- layout (Settings › Appearance › Layout) ----
-    // Sidebar card: "glass" (frosted, translucent) | "solid" (opaque) | "clear" (no card, flat on the backdrop).
+    // The shell round the work pane (sidebar and window edge), when a wallpaper is set: "glass" (a frosted copy) |
+    // "solid" (the plain colour) | "clear" (the picture as it is). Without a wallpaper it is always the plain colour.
     in-out property <string> sidebar-style: "glass";
-    // Optional colour wash over the sidebar card; `sidebar-tinted` is false for the theme default.
+    // Optional colour wash over the shell; `sidebar-tinted` is false for the theme default.
     in-out property <color> sidebar-tint: transparent;
     in-out property <bool> sidebar-tinted: false;
-    // Prompt box: "glass" | "solid". Side pane and grid widgets: "glass" | "solid" | "clear".
+    // Prompt box: "glass" | "solid". Work pane and grid widgets over a wallpaper: "solid" | "glass" | "clear".
     in-out property <string> composer-style: "solid";
-    in-out property <string> pane-style: "glass";
+    in-out property <string> pane-style: "solid";
     // Optional colour wash over the side pane; `pane-tinted` is false for the theme default.
     in-out property <color> pane-tint: transparent;
     in-out property <bool> pane-tinted: false;
     // Top bar above the chat: "clear" (floats on the backdrop) | "glass" | "solid".
     in-out property <string> topbar-style: "clear";
     // Second line of a sidebar session row: "full" (agent · time) | "time" | "none" (title only, shorter rows).
-    in-out property <string> session-meta: "full";
+    in-out property <string> session-meta: "none";
     in-out property <bool> agent-dot: true;
     in-out property <bool> account-card: true;
+    // The sessions as small characters that live in the window: size "small" | "medium" | "large", the most at
+    // once, whether they leave the sidebar, and whether they say what they do.
+    in-out property <bool> crew: true;
+    in-out property <string> crew-size: "medium";
+    in-out property <int> crew-count: 3;
+    in-out property <bool> crew-roam: true;
+    in-out property <bool> crew-talk: true;
     // "On work" card at the bottom of the sidebar (sessions with a running turn).
     in-out property <bool> on-work: true;
     // Top of the sidebar: "button" (large New session button + Board / Memory / PRD / Orchestra rows)
     // | "list" (plain rows, like a menu) | "icons" (small icons in the title row only).
     in-out property <string> sidebar-actions: "button";
     // Title row of the sidebar: "full" (mascot + name) | "logo" (mascot only) | "none".
-    in-out property <string> brand: "none";
-    in-out property <bool> nav-arrows: true;
-    // The "Sessions" header with its New group button.
+    in-out property <string> brand: "full";
+    in-out property <bool> nav-arrows: false;
+    // The "Projects" header with its plus.
     in-out property <bool> section-labels: true;
     // Window arrangement (snap layouts, `ui/layout/snap_grid.slint`):
     // "classic"  sessions | chat | panel        "mirror" chat | panel | sessions
@@ -84,6 +93,6 @@ export global Look {
     out property <bool> compact: self.density == "compact";
     // Card corners: "square" | "soft" | "round".
     in-out property <string> corners: "soft";
-    out property <length> card-radius: self.corners == "square" ? 6px : self.corners == "round" ? 28px : 20px;
-    out property <length> box-radius: self.corners == "square" ? 6px : self.corners == "round" ? 22px : 12px;
+    out property <length> card-radius: self.corners == "square" ? 6px : self.corners == "round" ? 18px : 12px;
+    out property <length> box-radius: self.corners == "square" ? 8px : self.corners == "round" ? 22px : 16px;
 }

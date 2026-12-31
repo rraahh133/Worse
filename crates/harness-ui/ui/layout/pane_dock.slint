@@ -35,11 +35,9 @@ component PaneQueueList inherits Rectangle {
         Text {
             height: 26px;
             x: 10px;
-            text: @tr("Queued messages ({0})", root.items.length).to-uppercase();
-            font-size: 10px;
-            font-weight: Theme.weight-semibold;
-            letter-spacing: 0.8px;
-            color: Theme.caps-label;
+            text: @tr("Queued messages ({0})", root.items.length);
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtle;
             vertical-alignment: center;
         }
         for q[qi] in root.items: Rectangle {
@@ -205,6 +203,12 @@ export component PaneChatDock inherits VerticalLayout {
     // The prompt box's draft and the queued message being edited in it.
     property <string> draft;
     property <string> editing-id;
+    // One menu at a time, like the main dock (see chat/chat_dock.slint).
+    changed picker-open => {
+        if root.picker-open != "" {
+            root.agent-open = false;
+        }
+    }
     spacing: 8px;
     if root.view.paused: Rectangle {
         vertical-stretch: 0;
@@ -258,12 +262,13 @@ export component PaneChatDock inherits VerticalLayout {
             }
         }
     }
-    // Menus open above the composer without pushing it (0-height host, like the main dock).
+    // 修复：与主聊天一致，菜单占用自己的高度并把消息上移，不再浮在消息上面（见 chat/chat_dock.slint）。
     if root.picker-open != "": Rectangle {
-        height: 0px;
-        PanePickerMenu {
+        vertical-stretch: 0;
+        height: min(pm.preferred-height, root.room);
+        pm := PanePickerMenu {
             x: 0;
-            y: -self.preferred-height - 4px;
+            y: parent.height - self.height;
             width: parent.width;
             height: self.preferred-height;
             dock: root.view.dock;
@@ -274,10 +279,11 @@ export component PaneChatDock inherits VerticalLayout {
             open <=> root.picker-open;
         }
     }
-    if root.agent-open: AgentPicker {
+    if root.agent-open && root.picker-open == "": AgentPicker {
         agents: GridUi.agents;
         sticky: root.view.sticky;
         paused: root.view.paused;
+        room: root.room;
         choose(id) => {
             GridUi.pane-agent(root.view.session, id);
             root.agent-open = false;

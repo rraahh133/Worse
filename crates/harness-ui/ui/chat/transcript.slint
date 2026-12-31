@@ -48,6 +48,7 @@ export component ChatTranscript inherits Rectangle {
             width: parent.width;
             height: parent.height;
             vertical-scrollbar-policy: always-off;
+            horizontal-scrollbar-policy: always-off;
         property <length> bottom-y: min(0px, self.visible-height - self.content-height);
         function follow() {
             if root.stick-bottom {

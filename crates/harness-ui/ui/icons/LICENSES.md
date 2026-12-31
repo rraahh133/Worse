@@ -18,9 +18,16 @@
   (`/favicon/2024/android-chrome-192x192.png`). It is the mark of Command Code, not covered by this repository's license,
   and is used only to identify the Command Code agent.
 
+- `apps/harness-slint/src/crew/art/` and `../brand/crew/`: the agents as characters in the window. `clawd.png` is Clawd, the mascot of Claude Code (Anthropic),
+  its clips drawn from Clawd Pets (https://github.com/abderrahimghazali/clawd-pet, MIT License, Copyright (c) 2026
+  Abderrahim GHAZALI);
+  `codex*` are frames of the "Codex" pet of the Codex app (OpenAI); `antigravity*` and `pixelbot-*` are PixelBots of Google Antigravity,
+  poses other than `rest` adapted. They belong to their owners, are not covered by this repository's license, and are used
+  only to identify each agent. `other*` is original artwork of this project.
+
 SOURCES.txt lists the upstream icon name behind every generated file.
 
-## MIT License (Hugeicons, Phosphor, Material Icon Theme)
+## MIT License (Hugeicons, Phosphor, Material Icon Theme, Clawd Pets)
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated

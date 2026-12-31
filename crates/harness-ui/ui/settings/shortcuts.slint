@@ -8,21 +8,22 @@ import { ShortcutsUi } from "globals.slint";
 import { PageHeader, SearchField, Kbd } from "parts.slint";
 import { Labels } from "labels.slint";
 import { SetLook } from "look.slint";
+import { RowFill } from "./rows.slint";
 import { KitCard, KitRule, KitButton, KitIconButton, KitEmpty } from "./inbox/kit.slint";
 
 // Group heading row: "Global" / "Composer".
 component GroupHead inherits HorizontalLayout {
     in property <string> text;
     height: 40px;
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: SetLook.row-x;
+    padding-right: SetLook.row-x;
     padding-top: 6px;
     Text {
         text: root.text;
         font-family: SetLook.font;
-        font-size: SetLook.t-sm;
-        font-weight: 500;
-        color: SetLook.fg-nav;
+        font-size: SetLook.t-lg;
+        font-weight: 600;
+        color: SetLook.fg;
         vertical-alignment: center;
     }
 }
@@ -46,9 +47,13 @@ component BindingRow inherits VerticalLayout {
     property <bool> rec: ShortcutsUi.recording == root.id;
     property <bool> clash: root.rec && ShortcutsUi.error != "";
     Rectangle {
-        height: 45px;
-        background: root.rec ? SetLook.accent.with-alpha(0.07) : (ta.has-hover ? SetLook.hover-subtle : transparent);
-        animate background { duration: SetLook.dur; }
+        height: 38px;
+        RowFill {
+            width: parent.width + 20px;
+            height: parent.height;
+            hot: ta.has-hover;
+            on: root.rec;
+        }
         accessible-role: button;
         accessible-label: @tr("Rebind {0}", Labels.command-label(root.id));
         accessible-action-default => {
@@ -63,8 +68,8 @@ component BindingRow inherits VerticalLayout {
             }
         }
         HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
+            padding-left: SetLook.row-x;
+            padding-right: SetLook.row-x;
             spacing: 8px;
             Text {
                 text: Labels.command-label(root.id);
@@ -158,9 +163,10 @@ component BindingRow inherits VerticalLayout {
     // Error / conflict strip while recording.
     if root.clash: Rectangle {
         background: SetLook.danger-bg;
+        border-radius: SetLook.r-sm;
         HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
+            padding-left: 12px;
+            padding-right: 12px;
             padding-top: 10px;
             padding-bottom: 10px;
             spacing: 12px;
@@ -198,8 +204,14 @@ export component ShortcutsPage inherits VerticalLayout {
     PageHeader {
         title: @tr("Shortcuts");
         description: @tr("Keyboard shortcuts for every action. Click any row to record a new combination.");
+        KitButton {
+            text: @tr("Reset to defaults");
+            clicked => {
+                root.request-reset();
+            }
+        }
     }
-    // Toolbar: search fills the row, key-combination search toggle, "Reset to defaults".
+    // Toolbar: search fills the row, then the key-combination search toggle.
     HorizontalLayout {
         spacing: 12px;
         height: 36px;
@@ -223,18 +235,11 @@ export component ShortcutsPage inherits VerticalLayout {
                 }
             }
         }
-        KitButton {
-            height: 36px;
-            text: @tr("Reset to defaults");
-            clicked => {
-                root.request-reset();
-            }
-        }
     }
     KitCard {
         // Rows arrive grouped (global first, composer last): a heading above each group's first row.
         for r[i] in ShortcutsUi.rows: VerticalLayout {
-            if i > 0: KitRule { }
+            if i > 0 && ShortcutsUi.rows[i - 1].scope == r.scope: KitRule { }
             if i == 0 || ShortcutsUi.rows[i - 1].scope != r.scope: GroupHead {
                 text: r.scope == "composer" ? @tr("Composer") : @tr("Global");
             }

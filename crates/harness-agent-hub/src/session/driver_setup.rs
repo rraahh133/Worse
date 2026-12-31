@@ -181,7 +181,7 @@ pub(super) async fn drive_setup(
     let brief = if live {
         None
     } else {
-        Some(brief::text(ctx, session, cwd).await)
+        Some(brief::text(ctx, agent, session, cwd).await)
     };
     let system = brief
         .as_deref()
@@ -240,11 +240,11 @@ pub(super) async fn drive_setup(
             }
         },
     };
-    // Defaults only for a fresh native session; a loaded one keeps its state except the session's own choices.
+    // Defaults only for a fresh native session; a loaded one keeps its state except its mode and own choices.
     let target = if fresh {
         plan.own.over_defaults(plan.defaults.as_ref())
     } else {
-        plan.own
+        plan.own.over_default_mode(plan.defaults.as_ref(), &applied)
     };
     let strict_mode = crate::codex_delegate::is_codex(ctx, agent);
     let applied = match apply_prefs(&connection, &native, &target, applied, strict_mode).await {

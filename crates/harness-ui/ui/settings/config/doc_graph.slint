@@ -12,7 +12,7 @@ import { TargetBar } from "./card.slint";
 
 
 export component GraphBody inherits VerticalLayout {
-    spacing: 16px;
+    spacing: 24px;
     Group {
         SettingRow {
             first: true;
@@ -38,15 +38,12 @@ export component GraphBody inherits VerticalLayout {
             }
         }
     }
-    DCard {
+    Group {
+        title: "Graphify";
+        note: GraphUi.installed ? "" : "Not installed";
         VerticalLayout {
-            CardHead {
-                title: "Graphify";
-                sub: GraphUi.installed ? GraphUi.cli-path : "not installed";
-            }
-            Hairline { }
             VerticalLayout {
-                padding: 16px;
+                padding-top: 4px;
                 spacing: 12px;
                 if !GraphUi.installed: VerticalLayout {
                     spacing: 8px;
@@ -76,7 +73,7 @@ export component GraphBody inherits VerticalLayout {
                     wrap: word-wrap;
                 }
                 Text {
-                    text: GraphUi.project;
+                    text: GraphUi.installed ? GraphUi.project + "  ·  " + GraphUi.cli-path : GraphUi.project;
                     font-family: Theme.mono-font;
                     font-size: 11.5px + Theme.fs-delta;
                     color: Theme.icon-subtlest;

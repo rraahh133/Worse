@@ -1,5 +1,13 @@
-// Harness main window (spec docs/specs/harness/phase-8-ui.md, visuals phase-10-midnight-glass-ui.md). All state comes
-// from the core via Rust; this file only holds view state (overlays, draft, scroll stickiness, side-pane tab).
+import { WindowLayers } from "window_layers.slint";
+// Harness main window (spec docs/specs/harness/phase-8-ui.md). One flat shell from edge to edge with the sidebar lying
+// straight on it, and one raised work pane beside it: chat, Home, or a page (`pages.slint`). All state comes from the
+// core via Rust; this file only holds view state (overlays, draft, scroll stickiness, side-pane tab).
+import "fonts/Geist-Regular.ttf";
+import "fonts/Geist-Medium.ttf";
+import "fonts/Geist-SemiBold.ttf";
+import "fonts/GeistMono-Regular.ttf";
+import "fonts/GeistMono-Medium.ttf";
+import "fonts/GeistPixel-Square.ttf";
 import "fonts/PlusJakartaSans-Regular.ttf";
 import "fonts/PlusJakartaSans-Medium.ttf";
 import "fonts/PlusJakartaSans-SemiBold.ttf";
@@ -12,92 +20,82 @@ import "fonts/NunitoSans-Regular.ttf";
 import "fonts/NunitoSans-Medium.ttf";
 import "fonts/NunitoSans-SemiBold.ttf";
 import "fonts/NunitoSans-Bold.ttf";
-import { Sidebar } from "./chat/sidebar.slint";
-import { AgentRow, ChatItem, FileRow, PermOption, QueueRow, SessionRow } from "./models.slint";
-// Brand faces: wide display headings, italic serif taglines, and the mono the glyph art is set in.
-import "fonts/Syne-Bold.ttf";
-import "fonts/InstrumentSerif-Italic.ttf";
+// The mono the glyph art is set in.
 import "fonts/JetBrainsMono-Regular.ttf";
+import { AgentRow, ChatItem, FileRow, PermOption, QueueRow, SessionRow } from "./models.slint";
 import { Theme } from "./theme/tokens.slint";
-import { MidnightBackdrop, DitherField } from "./theme/backdrop.slint";
-import { ArtClock } from "./components/ascii.slint";
-export { ArtClock }
 import { Look } from "./theme/look.slint";
-export { Look }
-import { Icon, Glass, Spinner, Card } from "./components/controls.slint";
-export { Theme }
-import { LiveUi, LiveLine, LiveFile } from "./panels/live.slint";
-export { LiveUi, LiveLine, LiveFile }
-import { ScreenUi, ScreenAct } from "./panels/screen.slint";
-export { MachineOverlay } from "./machine_overlay.slint";
-export { ScreenUi, ScreenAct }
-import { BrowserUi } from "./panels/browser.slint";
-export { BrowserUi }
-export { NetUi, NetRow } from "./panels/browser_net.slint";
-// Agent A's panel globals are reachable from Rust through this re-export.
-export * from "panels/globals.slint";
-import { SettingsShell, FallbackRow } from "./settings/shell.slint";
-import { SettingsUi, DiffUi, ConfigUi, SkillsUi, DocUi, ShortcutsUi, AgentsUi, AccountRow, AgyAccountRow, ProviderRow, ProjectsUi, ArchiveUi, NavEntry, DiffLine, ResRow, SkillRow, FormField, ShortcutRow, AgentCard, ProjectRow, ArchiveRow, RecallUi, RecallRow, GraphUi, DecisionUi } from "./settings/globals.slint";
-import { ConfirmDialog, SelectOption } from "./settings/parts.slint";
-import { Labels } from "./settings/labels.slint";
-import { ChatUi, FleetGroup, PaletteRow, ChipRow, ToolPart, OutputRow, UsagePart, PlanLimit, PlanSimple, PlanBar, ChangeRow, PlanRow, GroupRow, ScheduleRow } from "./chat/globals.slint";
-import { TextDialog, SchedulesDialog } from "./chat/turns.slint";
+import { MidnightBackdrop, DitherField, Frost } from "./theme/backdrop.slint";
+import { ArtClock } from "./components/ascii.slint";
+import { SidebarResizer, SidePaneResizer } from "./components/sidebar_resizer.slint";
+import { LiveUi } from "./panels/live.slint";
+import { GitUi } from "./panels/gitops.slint";
+import { SidePane } from "./panels/side_pane.slint";
+import { FallbackRow } from "./settings/shell.slint";
+import { SettingsUi, DiffUi, ShortcutsUi, AgentsUi } from "./settings/globals.slint";
+import { OrchestraUi } from "./settings/orchestra.slint";
+import { SetupUi } from "./setup.slint";
+import { BoardUi } from "./board/board.slint";
+import { WorkUi } from "./work/work_panel.slint";
+import { Pages } from "./pages.slint";
+import { PageHost } from "./page_host.slint";
+import { ChatUi } from "./chat/globals.slint";
+import { ShellUi } from "./chat/shell_ui.slint";
+import { DraftUi } from "./chat/draft_chips.slint";
+import { DockUi } from "./chat/dock.slint";
 import { CommandCenter } from "./chat/palette.slint";
-import { WhiteboardUi, WhiteboardDialog, WbStroke } from "./chat/whiteboard.slint";
-import { MediaUi, MediaViewer } from "./chat/media_viewer.slint";
-export { MediaUi }
-import { DockUi, OptionRow } from "./chat/dock.slint";
-import { GitUi, BranchRow, GraphRow, GitDialogs } from "./panels/gitops.slint";
-import { PanelGit } from "./panels/globals.slint";
-// §9.10 first-run setup dialog (src/setup.rs).
-import { SetupUi, SetupRow, SetupDialog } from "./setup.slint";
-import { ProviderDialog } from "./settings/agents.slint";
-import { GraphCanvas } from "./settings/graph_canvas.slint";
-import { OrchestraUi, OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn, OrchTeamNode, OrchDiagramNode, OrchDiagramEdge } from "./settings/orchestra.slint";
-import { InboxUi, InboxSourceRow, InboxTicketRow, InboxTriggerRow, InboxNotice } from "./settings/inbox.slint";
-import { ImportUi, ImportRow } from "./settings/import.slint";
-import { RemoteUi, RemoteDevice, GeminiApproval, GeminiCallRow } from "./settings/remote.slint";
-export { RemoteUi, RemoteDevice, GeminiApproval, GeminiCallRow }
-export { ImportUi, ImportRow }
-import { PerformanceUi } from "./settings/performance.slint";
-import { DebugUi } from "./settings/debug.slint";
-import { BoardUi, BoardPage, BoardCard, BoardColumn } from "./board/board.slint";
-import { OrchLiveUi, OrchestraLive } from "./orchestra/live.slint";
-import { PrdUi, PrdPage, PrdSpec, PrdPhase, PrdNode } from "./orchestra/prd_page.slint";
-export { PrdUi, PrdSpec, PrdPhase, PrdNode }
-import { WorkUi, SlideThumb, SheetTab, SheetCellView, SheetRowView } from "./work/work_panel.slint";
-import { WorkLibraryUi, WorkItemCard } from "./work/work_page.slint";
-import { WorkPresent } from "./work/work_present.slint";
-export { WorkUi, SlideThumb, SheetTab, SheetCellView, SheetRowView, WorkLibraryUi, WorkItemCard }
-export { PerformanceUi }
-export { DebugUi }
-export { BoardUi, BoardCard, BoardColumn }
-export { OrchestraUi, OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn, OrchTeamNode, OrchDiagramNode, OrchDiagramEdge }
-export { InboxUi, InboxSourceRow, InboxTicketRow, InboxTriggerRow, InboxNotice, SetupUi, SetupRow }
-export { ChatUi, FleetGroup, PaletteRow, ChipRow, ToolPart, OutputRow, UsagePart, PlanLimit, PlanSimple, PlanBar, ChangeRow, PlanRow, GroupRow, ScheduleRow, WhiteboardUi, WbStroke, DockUi, OptionRow, GitUi, BranchRow, GraphRow }
-export { SettingsUi, DiffUi, ConfigUi, DocUi, ShortcutsUi, AgentsUi, AccountRow, AgyAccountRow, ProviderRow, ProjectsUi, ArchiveUi, NavEntry, DiffLine, ResRow, FormField, ShortcutRow, AgentCard, ProjectRow, ArchiveRow, SelectOption, FallbackRow, Labels, RecallUi, RecallRow, GraphUi, DecisionUi, SkillsUi, SkillRow }
+import { WhiteboardUi } from "./chat/whiteboard.slint";
+import { MediaUi } from "./chat/media_viewer.slint";
+import { NarrowDrawer } from "./chat/narrow_drawer.slint";
+import { SidebarCard } from "./chat/sidebar_card.slint";
+import { SidebarRail } from "./chat/sidebar_rail.slint";
+import { TopBar } from "./chat/top_bar.slint";
+import { HomeView } from "./chat/home.slint";
+import { ChatDock } from "./chat/chat_dock.slint";
+import { ChatTranscript } from "./chat/transcript.slint";
+import { MenuLayer } from "./chat/menu_layer.slint";
+import { DropHint } from "./chat/overlays.slint";
+import { GridUi } from "./layout/grid_ui.slint";
+import { GridFrames, GridOverlay, GridPanes } from "./layout/grid_frames.slint";
+// Everything Rust reads or writes.
+export { ArtClock, Look, Theme }
+export { Glass as GlassUi } from "./theme/glass.slint";
+export { Pages, OrchLiveUi, InboxPageUi } from "./pages.slint";
+export { ShellUi, RecentRow } from "./chat/shell_ui.slint"; export { MembersUi, MemberRow } from "./chat/members_ui.slint"; export { CrewUi, CrewActor } from "./chat/crew_ui.slint"; import { CrewLayer } from "./chat/crew_layer.slint";
+export { LiveUi, LiveLine, LiveFile } from "./panels/live.slint";
+export { MachineOverlay } from "./machine_overlay.slint";
+export { ScreenUi, ScreenAct } from "./panels/screen.slint";
+export { BrowserUi } from "./panels/browser.slint";
+export { NetUi, NetRow } from "./panels/browser_net.slint";
+export * from "panels/globals.slint";
+export { MediaUi } from "./chat/media_viewer.slint";
+export { RemoteUi, RemoteDevice, GeminiApproval, GeminiCallRow } from "./settings/remote.slint";
+export { ImportUi, ImportRow } from "./settings/import.slint";
+export { PrdUi, PrdSpec, PrdPhase, PrdNode } from "./orchestra/prd_page.slint";
+export { WorkUi, SlideThumb, SheetTab, SheetCellView, SheetRowView } from "./work/work_panel.slint";
+export { WorkLibraryUi, WorkItemCard } from "./work/work_page.slint";
+export { PerformanceUi } from "./settings/performance.slint";
+export { DebugUi } from "./settings/debug.slint";
+export { BoardUi, BoardCard, BoardColumn } from "./board/board.slint";
+export { OrchestraUi, OrchNode, OrchEdge, OrchLink, OrchAgent, OrchConn, OrchTeamNode, OrchDiagramNode, OrchDiagramEdge } from "./settings/orchestra.slint";
+export { InboxUi, InboxSourceRow, InboxTicketRow, InboxTriggerRow, InboxNotice } from "./settings/inbox.slint";
+export { SetupUi, SetupRow } from "./setup.slint";
+export { ChatUi, FleetGroup, PaletteRow, ChipRow, ToolPart, OutputRow, UsagePart, PlanLimit, PlanSimple, PlanBar, ChangeRow, PlanRow, GroupRow, ScheduleRow } from "./chat/globals.slint";
+export { WhiteboardUi, WbStroke } from "./chat/whiteboard.slint";
+export { DockUi, OptionRow } from "./chat/dock.slint";
+export { GitUi, BranchRow, GraphRow } from "./panels/gitops.slint";
+export { SettingsUi, DiffUi, ConfigUi, DocUi, ShortcutsUi, AgentsUi, AccountRow, AgyAccountRow, ProviderRow, ProjectsUi, ArchiveUi, NavEntry, DiffLine, ResRow, FormField, ShortcutRow, AgentCard, ProjectRow, ArchiveRow, RecallUi, RecallRow, GraphUi, DecisionUi, SkillsUi, SkillRow } from "./settings/globals.slint";
+export { SelectOption } from "./settings/parts.slint";
+export { FallbackRow } from "./settings/shell.slint";
+export { Labels } from "./settings/labels.slint";
 export { QueueRow } from "models.slint";
 export { PluginsUi, PluginRow, PluginPart, MarketRow, ConnectorRow, PluginCard, PluginCardPair } from "settings/plugins_ui.slint";
+export { PetsUi, PetCard } from "settings/pets_ui.slint"; export { AgentUpdatesUi, AgentUpdateRow, OldCopyRow } from "settings/agent_updates_ui.slint";
 export { UsageUi, UsageGroup, UsageAccount, UsageBar } from "settings/usage/ui.slint";
 export { InstallUi } from "components/install_ui.slint";
 export { StoreUi, StoreRow, SignInMethod } from "settings/agents/store_ui.slint";
 export { DraftUi, DraftProject } from "chat/draft_chips.slint";
-import { QueueRow } from "./models.slint";
-import { Composer } from "./chat/composer.slint";
-import { SidePane } from "./panels/side_pane.slint";
-import { ResizeFrame } from "./components/resize_frame.slint";
-import { NarrowDrawer } from "./chat/narrow_drawer.slint";
-import { DropHint, Toast, PickerScrim, SettingsOverlay, GraphEmpty } from "./chat/overlays.slint";
-import { SidebarCard } from "./chat/sidebar_card.slint";
-import { TopBar } from "./chat/top_bar.slint";
-import { ChatDock } from "./chat/chat_dock.slint";
-import { ChatTranscript } from "./chat/transcript.slint";
-import { MenuLayer } from "./chat/menu_layer.slint";
-import { SidebarResizer, SidePaneResizer } from "./components/sidebar_resizer.slint";
-import { GridUi } from "./layout/grid_ui.slint";
-import { GridFrames, GridOverlay, GridPanes } from "./layout/grid_frames.slint";
 export { GridUi, GridCell, PeekLine, PeekOption, PeekView } from "./layout/grid_ui.slint";
-
 export component AppWindow inherits Window {
     title: "Harness";
     preferred-width: 1100px;
@@ -126,6 +124,8 @@ export component AppWindow inherits Window {
     in property <string> workspace-initial;
     in-out property <bool> sidebar-hidden;
     property <bool> show-sidebar: !root.narrow && !root.sidebar-hidden && !Look.no-sidebar;
+    // Hidden, or in the grid, the sidebar leaves a rail of icons; "focus" and narrow windows open it as a drawer.
+    property <bool> show-rail: !root.narrow && !root.show-sidebar && (Look.grid || !Look.no-sidebar);
     // Widget grid (Look.grid, `ui/layout/grid_ui.slint`); phones keep the single-column layout.
     property <bool> grid: Look.grid && !root.narrow;
     // 修复：Windows 上默认字体回退会为汉字选到日文字体，简体专用字（会话、设置、语言…）显示为方框；
@@ -133,13 +133,12 @@ export component AppWindow inherits Window {
     in property <string> ui-font-family;
     default-font-family: root.ui-font-family;
     icon: @image-url("brand/app-icon.png");
-    // Syne / Instrument Serif are Latin only: when the UI font is a system CJK face, headings use it too.
-    property <bool> latin-ui: root.ui-font-family == "Plus Jakarta Sans" || root.ui-font-family == "Inter" || root.ui-font-family == "Nunito Sans" || root.ui-font-family == "Segoe UI" || root.ui-font-family == "";
+    // Geist is Latin only: when the UI font is a system CJK face, headings use it too.
+    property <bool> latin-ui: root.ui-font-family == "Geist" || root.ui-font-family == "Plus Jakarta Sans" || root.ui-font-family == "Inter" || root.ui-font-family == "Nunito Sans" || root.ui-font-family == "Segoe UI" || root.ui-font-family == "";
     changed latin-ui => {
-        Theme.display-font = self.latin-ui ? "Syne" : root.ui-font-family;
-        Theme.serif-font = self.latin-ui ? "Instrument Serif" : root.ui-font-family;
+        Theme.display-font = self.latin-ui ? "Geist" : root.ui-font-family;
+        Theme.serif-font = self.latin-ui ? "Geist" : root.ui-font-family;
     }
-
     in property <[SessionRow]> sessions;
     in property <[AgentRow]> agents;
     in property <[FallbackRow]> fallback;
@@ -161,6 +160,11 @@ export component AppWindow inherits Window {
     in property <string> error-text;
     in-out property <string> draft;
     in-out property <bool> settings-open;
+    property <int> settings-request: ShellUi.settings-request;
+    changed settings-request => {
+        root.settings-open = true;
+        SettingsUi.open-page(ShellUi.settings-page);
+    }
     // 修复：通过按钮（或无障碍动作）开始录制快捷键时，焦点可能落在已被销毁的元素上（页面切换后），
     // 此时按键不会进入任何 FocusScope，录制永远收不到组合键。录制/按键搜索开始时把焦点交回根 FocusScope。
     property <bool> capturing-keys: ShortcutsUi.recording != "" || ShortcutsUi.key-search;
@@ -171,15 +175,64 @@ export component AppWindow inherits Window {
     }
     in-out property <bool> picker-open;
     in-out property <bool> drawer-open;
-    in-out property <bool> files-open: true;
+    // ---- what the work pane shows ----
+    // Last path component of the workspace, set by Rust.
+    in property <string> workspace-name;
+    // Home: no session is open and nothing covers the message box.
+    property <bool> home: DraftUi.active && root.chat.length == 0 && Pages.current == "" && !root.grid;
+    // Home and narrow windows start without the side panel; it comes back with the next chat.
+    in-out property <bool> files-open: false;
+    property <bool> panel-kept: true;
+    property <bool> panel-fits: !root.home && !root.narrow;
+    changed panel-fits => {
+        if root.panel-fits {
+            root.files-open = root.panel-kept || root.files-open;
+        } else {
+            root.panel-kept = root.files-open;
+            root.files-open = false;
+        }
+    }
+    // Glass instead of a bar, as long as no panel is open beside it.
+    property <bool> bare-home: root.home && (root.narrow || !root.files-open);
+    // Leaving or entering Home the message box glides to its new place; at any other time it follows at once.
+    property <bool> dock-glides;
+    changed home => {
+        root.dock-glides = true;
+        glide-end.restart();
+    }
+    glide-end := Timer {
+        interval: 460ms;
+        running: false;
+        triggered => {
+            root.dock-glides = false;
+            self.stop();
+        }
+    }
+    property <string> page: Pages.current;
+    changed page => {
+        // Keys must not reach the message box behind a page.
+        if root.page != "" {
+            key-scope.focus();
+        }
+    }
+    property <bool> drafting: DraftUi.active;
+    changed drafting => {
+        if root.drafting {
+            Pages.close();
+        }
+    }
+    // ---- geometry ----
     in-out property <length> sidebar-w: Theme.sidebar-width;
     // 0px = automatic width per tab; set when the user drags the SidePaneResizer handle.
     in-out property <length> side-pane-w: 0px;
     in-out property <bool> side-pane-wide: false;
-    property <length> main-area-w: root.win-w - (root.show-sidebar ? root.sidebar-w : 0px) - Theme.frame-gap * 2;
-    property <length> side-pane-max-w: max(360px, root.main-area-w - 280px);
-    property <length> side-pane-actual-w: root.side-pane-wide ? max(Theme.side-pane-width, root.main-area-w * 0.7) : root.side-pane-w > 0px ? clamp(root.side-pane-w, 320px, root.side-pane-max-w) : root.side-tab == "diff" ? max(Theme.side-pane-width, root.main-area-w * 0.5) : root.side-tab == "work" ? max(460px, root.main-area-w * 0.48) : root.side-tab == "live" ? max(Theme.side-pane-width, root.main-area-w * 0.4) : Theme.side-pane-width;
-
+    // The sidebar column with its margins (6 px on both sides).
+    property <length> column-w: root.show-sidebar ? root.sidebar-w + 12px : root.show-rail ? 60px : 0px;
+    property <length> pane-gap: root.narrow ? 0px : 8px;
+    property <length> pane-x: root.column-w > 0px && !Look.sidebar-right ? root.column-w : root.pane-gap;
+    property <length> main-area-w: root.win-w - root.pane-x - (root.column-w > 0px && Look.sidebar-right ? root.column-w : root.pane-gap);
+    property <length> side-pane-max-w: max(360px, root.main-area-w - 340px);
+    property <length> side-pane-actual-w: root.side-pane-wide ? max(Theme.side-pane-width, root.main-area-w * 0.7) : root.side-pane-w > 0px ? clamp(root.side-pane-w, 320px, root.side-pane-max-w) : root.side-tab == "diff" ? max(Theme.side-pane-width, root.main-area-w * 0.5) : root.side-tab == "work" ? max(460px, root.main-area-w * 0.48) : root.side-tab == "live" || root.side-tab == "browser" ? max(Theme.side-pane-width, root.main-area-w * 0.4) : Theme.side-pane-width;
     callback new-session();
     callback new-worktree-session();
     callback open-folder();
@@ -193,23 +246,13 @@ export component AppWindow inherits Window {
     callback choose-permission(int, string);
     // "1".."9" → 0..8, anything else → -1 (permission option keys).
     pure function digit(text: string) -> int {
-        if text == "1" { return 0; }
-        if text == "2" { return 1; }
-        if text == "3" { return 2; }
-        if text == "4" { return 3; }
-        if text == "5" { return 4; }
-        if text == "6" { return 5; }
-        if text == "7" { return 6; }
-        if text == "8" { return 7; }
-        if text == "9" { return 8; }
-        -1
+        text == "1" ? 0 : text == "2" ? 1 : text == "3" ? 2 : text == "4" ? 3 : text == "5" ? 4 : text == "6" ? 5 : text == "7" ? 6 : text == "8" ? 7 : text == "9" ? 8 : -1
     }
     callback move-fallback(int, int);
     // Global shortcut command (ShortcutsUi.match) that Rust runs (zoom, theme, …).
     callback run-command(string);
     callback toggle-file(int);
     callback open-link(string);
-
     // 用 changed 回调而非绑定：narrow 影响布局的最小宽度，直接绑定 width 会形成布局绑定环。
     property <bool> narrow: false;
     property <length> win-w: 1100px;
@@ -227,9 +270,9 @@ export component AppWindow inherits Window {
         Look.win-w = self.width;
         Look.win-h = self.height;
     }
-    // The one timer behind the hero glyph art (empty chat wordmark, bunny and dither field, the napping bunny
-    // in an empty session list): runs only while one of them is on screen and the window is visible.
-    property <bool> art-on-screen: !Theme.reduce-motion && ArtClock.visible && ArtClock.focused && (root.chat.length == 0 || root.sessions.length == 0 || (Look.field-motion == "always" && Look.field != "none"));
+    // The one timer behind the glyph art (the unicode field at the edges, when one is picked, and the napping bunny
+    // of an empty session list): runs only while one of them is on screen and the window is visible.
+    property <bool> art-on-screen: !Theme.reduce-motion && ArtClock.visible && ArtClock.focused && (root.sessions.length == 0 || (Look.field != "none" && (root.chat.length == 0 || Look.field-motion == "always")));
     art-clock := Timer {
         interval: ArtClock.period;
         running: root.art-on-screen;
@@ -237,9 +280,9 @@ export component AppWindow inherits Window {
             ArtClock.tick = mod(ArtClock.tick + 1, 1000000);
         }
     }
-    // Busy clock: while a turn runs or Orchestra has live subagents / tasks (the tool spinner, the
-    // "Thinking" line and the level bars all step on it, so they redraw together).
-    property <bool> busy-on-screen: !Theme.reduce-motion && ArtClock.visible && (root.running || ChatUi.subagents-running + ChatUi.background-tasks-running + ChatUi.fleet-running > 0);
+    // Busy clock: while any session works (the working line, the marks and the step cells all step on it, so they
+    // redraw together).
+    property <bool> busy-on-screen: !Theme.reduce-motion && ArtClock.visible && (root.running || ShellUi.working > 0 || ChatUi.subagents-running + ChatUi.background-tasks-running + ChatUi.fleet-running > 0);
     busy-clock := Timer {
         interval: ArtClock.busy-period;
         running: root.busy-on-screen;
@@ -254,22 +297,23 @@ export component AppWindow inherits Window {
             Look.turn = mod(Look.turn + 1, 1000000);
         }
     }
+    // Side pane tab shared by the wide and the narrow (overlay) side pane. bridge.rs wires PanelNav.open-tab to it
+    // (a git row opens Diff).
+    in-out property <string> side-tab: "overview";
+    function open-panel(id: string) {
+        root.side-tab = id;
+        root.files-open = true;
+        root.drawer-open = false;
+    }
     // A file chip / change peek in the chat asks for the Live view (Rust bumps LiveUi.open-tick).
     property <int> live-open: LiveUi.open-tick;
     changed live-open => {
-        root.files-open = true;
-        root.side-tab = "live";
-        if root.narrow {
-            root.drawer-open = false;
-        }
+        root.open-panel("live");
     }
     property <bool> stick-bottom: true;
     property <length> chat-pad: 16px;
-    // Last path component of the workspace (sidebar footer), set by Rust.
-    in property <string> workspace-name;
-    // User bubble max width (80% of the chat column), written from the panel's changed-width callback.
-    property <length> bubble-max: 600px;
-
+    // User bubble max width, written from the panel's changed-width callback.
+    property <length> bubble-max: 480px;
     function do-send() {
         if root.draft != "" || ChatUi.chips.length > 0 {
             root.send-draft(root.draft);
@@ -277,7 +321,22 @@ export component AppWindow inherits Window {
             root.picker-open = false;
         }
     }
-
+    function start-session() {
+        Pages.close();
+        root.new-session();
+        ShellUi.focus-request += 1;
+    }
+    function go-home() {
+        Pages.close();
+        if !DraftUi.active {
+            root.new-session();
+        }
+        ShellUi.focus-request += 1;
+    }
+    function show-session(id: string) {
+        Pages.close();
+        root.open-session(id);
+    }
     // Composer text goes to src/chat on every change (@ / popups, long-paste chips, history browsing).
     changed draft => {
         ChatUi.draft-edited(self.draft);
@@ -297,13 +356,9 @@ export component AppWindow inherits Window {
             key-scope.focus();
         }
     }
-
     // 修复：窗口启动时没有焦点项，键盘事件不会进入 FocusScope，未点过输入框时 Esc 无法关闭设置页；
     // 把初始焦点交给根 FocusScope。
     forward-focus: key-scope;
-    // Side pane tab shared by the wide and the narrow (overlay) side pane. bridge.rs wires PanelNav.open-tab to it
-    // (a git row opens Diff).
-    in-out property <string> side-tab: "overview";
     // 修复：权限提示出现时输入框（持有焦点）被移除，焦点随之丢失，Esc 等快捷键不再到达 key-scope；
     // 此时把焦点交回根 FocusScope。
     changed perm-visible => {
@@ -311,7 +366,6 @@ export component AppWindow inherits Window {
             key-scope.focus();
         }
     }
-
     key-scope := FocusScope {
         capture-key-pressed(event) => {
             ChatUi.ctrl-held = event.modifiers.control || event.modifiers.meta;
@@ -324,7 +378,7 @@ export component AppWindow inherits Window {
             }
             // Permission options (ZCode PermissionDialog): number keys pick the option, Esc denies once. Checked before
             // the generic Esc handling, which would otherwise stop the run that waits for this answer.
-            if root.perm-visible && !root.settings-open && !ChatUi.palette-open && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta && root.perm-options.length > 0 {
+            if root.perm-visible && !root.settings-open && Pages.current == "" && !ChatUi.palette-open && !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta && root.perm-options.length > 0 {
                 let index = root.digit(event.text);
                 if index >= 0 && index < root.perm-options.length {
                     root.choose-permission(root.perm-request, root.perm-options[index].id);
@@ -357,22 +411,12 @@ export component AppWindow inherits Window {
                     BoardUi.dialog-open = false;
                     return accept;
                 }
-                if BoardUi.open && !root.settings-open {
-                    BoardUi.open = false;
-                    return accept;
-                }
-                if PrdUi.open && !root.settings-open {
-                    PrdUi.open = false;
-                    return accept;
-                }
                 if WhiteboardUi.open {
                     WhiteboardUi.open = false;
                     return accept;
                 }
-                if menus.ctx-open || menus.header-menu-open || menus.gctx-open {
-                    menus.ctx-open = false;
-                    menus.header-menu-open = false;
-                    menus.gctx-open = false;
+                if menus.any-open {
+                    menus.close-all();
                     return accept;
                 }
                 if ChatUi.find-open {
@@ -398,14 +442,16 @@ export component AppWindow inherits Window {
                     root.settings-open = false;
                     return accept;
                 }
-                if root.running {
-                    root.stop();
+                if Pages.current != "" {
+                    Pages.close();
                     return accept;
                 }
+                if root.running { root.stop(); return accept; }
             }
             // Global shortcuts (user keymap in settings.json, defaults from ZCode's shortcutCommands).
             if event.modifiers.control || event.modifiers.alt || event.modifiers.meta {
                 let command = ShortcutsUi.match(event.text, event.modifiers.control, event.modifiers.alt, event.modifiers.shift, event.modifiers.meta);
+                if root.settings-open && command == "findInTask" { SettingsUi.focus-search += 1; return accept; }
                 if command != "" {
                     root.run-command(command);
                     return accept;
@@ -417,118 +463,134 @@ export component AppWindow inherits Window {
             ChatUi.ctrl-held = event.modifiers.control || event.modifiers.meta;
             reject
         }
-
+        // The shell: one surface from edge to edge, or the wallpaper when one is set.
         MidnightBackdrop {
-            visible: !GraphUi.view-wide;
             width: parent.width;
             height: parent.height;
+            if Look.frosted && Look.sidebar-style == "glass": Frost {
+                width: 100%;
+                height: 100%;
+            }
+            if Look.frosted && Look.sidebar-style == "solid": Rectangle {
+                background: Theme.side;
+            }
+            if Look.sidebar-tinted: Rectangle {
+                background: Look.sidebar-tint.with-alpha(0.12);
+            }
         }
-        // Liquid-glass redesign: sidebar, chat and side pane float as rounded glass cards over the backdrop.
-        // Placed by hand so the sidebar can sit on either side; outside the grid it is docked to the window edge.
+        if root.show-sidebar: SidebarCard {
+            x: Look.sidebar-right ? parent.width - root.sidebar-w - 6px : 6px;
+            width: root.sidebar-w;
+            height: parent.height;
+            visible: !root.settings-open;
+            native-frame: root.native-frame;
+            window-width: root.width;
+            win-maximized: root.win-maximized;
+            sessions: root.sessions;
+            window-action(a) => { root.window-action(a); }
+            hide-sidebar => { root.sidebar-hidden = true; }
+            show-settings => { root.settings-open = true; }
+            home => { root.go-home(); }
+            new-session => { root.start-session(); }
+            open-session(id) => { root.show-session(id); }
+            archive-session(id) => { root.archive-session(id); }
+            open-new-menu(x, y) => { menus.open-new-menu(x, y); }
+            open-menu(id, x, y) => { menus.open-menu(id, x, y); }
+            open-group-menu(id, x, y) => { menus.open-group-menu(id, x, y); }
+        }
+        // The work pane.
         Rectangle {
-            visible: !GraphUi.view-wide;
-            // In the grid the sidebar card is the sessions widget, over its frame's body.
-            if root.show-sidebar || (root.grid && GridUi.sessions.shown): VerticalLayout {
-                x: root.grid ? desk.absolute-position.x + GridUi.x(GridUi.sessions) : Look.sidebar-right ? parent.width - root.sidebar-w : 0px;
-                // 修复：网格里 Sessions 的框不填充，卡片只从标题条下面开始，标题条（拖动把手）那一条是空的缝；
-                // 现在卡片盖住整个框，内容按标题条高度下移。
-                y: root.grid ? desk.absolute-position.y + GridUi.y(GridUi.sessions) : 0px;
-                width: root.grid ? GridUi.w(GridUi.sessions) : root.sidebar-w;
-                height: root.grid ? GridUi.h(GridUi.sessions) : parent.height;
-                SidebarCard {
-                    in-grid: root.grid;
-                    top-pad: root.grid ? GridUi.header : Theme.frame-gap;
-                    native-frame: root.native-frame;
-                    window-width: root.width;
-                    win-maximized: root.win-maximized;
-                    sessions: root.sessions;
-                    workspace-initial: root.workspace-initial;
-                    workspace-name: root.workspace-name;
-                    window-action(a) => { root.window-action(a); }
-                    hide-sidebar => { root.sidebar-hidden = true; }
-                    show-settings => { root.settings-open = true; }
-                    new-session => { root.new-session(); }
-                    new-worktree-session => { root.new-worktree-session(); }
-                    open-session(id) => { root.open-session(id); }
-                    archive-session(id) => { root.archive-session(id); }
-                    open-new-menu(x, y) => { menus.open-new-menu(x, y); }
-                    open-menu(id, x, y) => { menus.open-menu(id, x, y); }
-                    open-group-menu(id, x, y) => { menus.open-group-menu(id, x, y); }
-                }
-            }
-            VerticalLayout {
-            x: root.show-sidebar && !Look.sidebar-right ? root.sidebar-w + Theme.frame-gap : Theme.frame-gap;
-            y: Theme.frame-gap;
+            x: root.pane-x;
+            y: root.pane-gap;
             width: root.main-area-w;
-            height: parent.height - Theme.frame-gap * 2;
-            // Topbar: floats directly on the backdrop (no fill, no rule) above the chat card.
-            TopBar {
-                narrow: root.narrow;
-                win-w: root.win-w;
-                window-width: root.width;
-                native-frame: root.native-frame;
-                win-maximized: root.win-maximized;
-                active-title: root.active-title;
-                workspace-name: root.workspace-name;
-                drawer-open <=> root.drawer-open;
-                sidebar-hidden <=> root.sidebar-hidden;
-                title-editing <=> root.title-editing;
-                ctx-open <=> menus.ctx-open;
-                header-menu-open <=> menus.header-menu-open;
-                files-open <=> root.files-open;
-                side-tab <=> root.side-tab;
-                window-action(a) => { root.window-action(a); }
+            height: parent.height - root.pane-gap * 2;
+            visible: !root.settings-open;
+            border-radius: root.narrow ? 0px : Look.card-radius;
+            background: Look.frosted && Look.pane-style != "solid" ? transparent : Theme.main;
+            if Look.frosted && Look.pane-style == "glass": Frost {
+                width: 100%;
+                height: 100%;
+                radius: parent.border-radius;
+                veil: 0.3;
             }
-            // Everything below the top bar, placed by hand: classic columns (chat, side pane) or the widget
-            // grid, whose cards, headers and grips come from GridFrames/GridOverlay.
-            desk := Rectangle {
-                vertical-stretch: 1;
+            Rectangle {
+                // Only the glass of Home reaches into the corners.
+                border-radius: root.home ? parent.border-radius : 0px;
+                clip: true;
                 // 修复：desk 没有显式尺寸约束时，Slint 会把子元素（聊天列、权限卡片）的宽度当作 desk 的 max-width，
-                // 弹出权限/提问卡片后 desk 只占左半边，右边空白；显式放开约束，宽度永远跟随外层布局。
-                min-width: 0px;
-                max-width: 100000px;
-                min-height: 0px;
-                max-height: 100000px;
-                horizontal-stretch: 1;
-                // 修复：IDE 布局用 HorizontalLayout 按 stretch 分配，编辑器被挤窄、Live 面板占满；改为手动定位，网格模式由 GridUi 决定。
-                property <length> gap: Theme.frame-gap;
-                property <length> pane-w: !root.grid && root.files-open && !root.narrow ? root.side-pane-actual-w : 0px;
-                property <length> rest: self.width - (self.pane-w > 0px ? self.pane-w + self.gap : 0px);
-                property <length> chat-w: self.rest;
-                init => {
-                    GridUi.desk-w = self.width;
-                    GridUi.desk-h = self.height;
-                    GridUi.desk-x = self.absolute-position.x;
-                    GridUi.desk-y = self.absolute-position.y;
-                }
-                // The origin moves with the size (sidebar, top bar), so it is refreshed together with it.
-                changed width => { GridUi.desk-w = self.width; GridUi.desk-x = self.absolute-position.x; }
-                changed height => { GridUi.desk-h = self.height; GridUi.desk-y = self.absolute-position.y; }
-                if root.grid: GridFrames {
-                    width: parent.width;
-                    height: parent.height;
-                }
-                // Main column: flat on the backdrop (no card). The dither field hugs its edges and stays clear of
-                // the transcript column; on the empty chat it comes further in and shimmers.
-                main-panel := Rectangle {
-                    visible: !root.grid || GridUi.chat.shown;
-                    x: root.grid ? GridUi.x(GridUi.chat) : 0px;
-                    y: root.grid ? GridUi.body-y(GridUi.chat) : 0px;
-                    width: root.grid ? GridUi.w(GridUi.chat) : desk.chat-w;
-                    height: root.grid ? GridUi.body-h(GridUi.chat) : parent.height;
-                    clip: true;
-                    DitherField {
-                        lively: Look.field-motion != "off" && (root.chat.length == 0 || Look.field-motion == "always") && !root.settings-open;
-                        reach: root.chat.length == 0 ? clamp((parent.width - 600px) / 2, 0px, 420px) : clamp((parent.width - Theme.chat-max-width) / 2 - 12px, 0px, 300px);
+                // 弹出权限/提问卡片后 desk 只占左半边，右边空白；位置和尺寸全部手动给出，网格模式由 GridUi 决定。
+                desk := Rectangle {
+                    x: root.grid ? 8px : 0px;
+                    y: root.bare-home ? 0px : root.grid ? Theme.topbar-height + 8px : Theme.topbar-height;
+                    width: parent.width - self.x * 2;
+                    height: parent.height - self.y - (root.grid ? 8px : 0px);
+                    visible: Pages.current == "";
+                    property <length> pane-w: !root.grid && root.files-open && !root.narrow ? root.side-pane-actual-w : 0px;
+                    init => {
+                        GridUi.desk-w = self.width;
+                        GridUi.desk-h = self.height;
+                        GridUi.desk-x = self.absolute-position.x;
+                        GridUi.desk-y = self.absolute-position.y;
                     }
-                    // 与 narrow 相同：内容列宽度用 changed 回调写入普通属性，避免宽度→内边距→布局的绑定环。
-                    changed width => {
-                        root.chat-pad = max(16px, (self.width - Theme.chat-max-width) / 2);
-                        root.bubble-max = (self.width - 2 * root.chat-pad) * 0.8;
+                    // The origin moves with the size (sidebar, top bar), so it is refreshed together with it.
+                    changed width => { GridUi.desk-w = self.width; GridUi.desk-x = self.absolute-position.x; }
+                    changed height => { GridUi.desk-h = self.height; GridUi.desk-y = self.absolute-position.y; }
+                    // In the grid the sidebar is the sessions widget, over its frame's body.
+                    // 修复：网格里 Sessions 的框不填充，卡片只从标题条下面开始，标题条（拖动把手）那一条是空的缝；
+                    // 现在卡片盖住整个框，内容按标题条高度下移。
+                    if root.grid && GridUi.sessions.shown: SidebarCard {
+                        x: GridUi.x(GridUi.sessions);
+                        y: GridUi.y(GridUi.sessions);
+                        width: GridUi.w(GridUi.sessions);
+                        height: GridUi.h(GridUi.sessions);
+                        in-grid: true;
+                        top-pad: GridUi.header;
+                        native-frame: true;
+                        window-width: root.width;
+                        sessions: root.sessions;
+                        show-settings => { root.settings-open = true; }
+                        home => { root.go-home(); }
+                        new-session => { root.start-session(); }
+                        open-session(id) => { root.show-session(id); }
+                        archive-session(id) => { root.archive-session(id); }
+                        open-new-menu(x, y) => { menus.open-new-menu(x, y); }
+                        open-menu(id, x, y) => { menus.open-menu(id, x, y); }
+                        open-group-menu(id, x, y) => { menus.open-group-menu(id, x, y); }
                     }
-                    VerticalLayout {
+                    if root.grid: GridFrames {
+                        agent: root.sticky-agent;
+                        running: root.running;
+                        waiting: root.perm-visible;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                    main-panel := Rectangle {
+                        visible: !root.grid || GridUi.chat.shown;
+                        x: root.grid ? GridUi.x(GridUi.chat) : 0px;
+                        y: root.grid ? GridUi.body-y(GridUi.chat) : 0px;
+                        width: root.grid ? GridUi.w(GridUi.chat) : desk.width - desk.pane-w;
+                        height: root.grid ? GridUi.body-h(GridUi.chat) : parent.height;
+                        // Home: a band of glass, the question, the message box under it (chat/home.slint).
+                        property <length> band: clamp(self.height * 0.327, 84px, 320px);
+                        clip: true;
+                        if !root.home && Look.field != "none": DitherField {
+                            width: 100%;
+                            height: 100%;
+                            fade: Theme.main;
+                            lively: Look.field-motion != "off" && (root.chat.length == 0 || Look.field-motion == "always") && !root.settings-open;
+                            reach: clamp((parent.width - Theme.chat-max-width) / 2 - 12px, 0px, 300px);
+                        }
+                        // 与 narrow 相同：内容列宽度用 changed 回调写入普通属性，避免宽度→内边距→布局的绑定环。
+                        changed width => {
+                            root.chat-pad = max(root.grid || root.narrow ? 14px : 36px, (self.width - Theme.chat-max-width) / 2);
+                            root.bubble-max = min(560px, (self.width - 2 * root.chat-pad) * 0.72);
+                        }
                         ChatTranscript {
-                            vertical-stretch: 1;
+                            // 修复：没有写 y 时 Slint 把列表垂直居中，最后几条消息落到底部输入区（和打开的菜单）后面；固定在顶部。
+                            y: 0px;
+                            width: parent.width;
+                            height: max(0px, dock.y);
+                            visible: !root.home;
                             chat: root.chat;
                             chat-pad: root.chat-pad;
                             bubble-max: root.bubble-max;
@@ -538,12 +600,30 @@ export component AppWindow inherits Window {
                             draft <=> root.draft;
                             open-link(url) => { root.open-link(url); }
                         }
+                        if root.home && !(root.drawer-open && (root.narrow || Look.no-sidebar)): HomeView {
+                            width: 100%;
+                            height: 100%;
+                            pad: root.chat-pad;
+                            band: main-panel.band;
+                            below: dock.y + dock.height;
+                            small: root.narrow;
+                            pick(text) => { root.draft = text; ShellUi.focus-request += 1; }
+                            open-session(id) => { root.show-session(id); }
+                        }
                         // 修复：底部区域（横幅、选择器、输入框）与聊天列表平分多余高度，暂停横幅被拉伸占满聊天区；
-                        // 底部区域不参与纵向拉伸，多余高度全部给聊天列表。
-                        ChatDock {
+                        // 底部区域按自身高度放置，多余高度全部给聊天列表。
+                        dock := ChatDock {
+                            y: root.home ? main-panel.band + 71px : parent.height - self.height;
+                            width: parent.width;
+                            height: min(self.preferred-height, parent.height);
+                            animate y { duration: root.dock-glides ? Theme.dur-view : 0ms; easing: Theme.ease-sheet; }
                             chat-pad: root.chat-pad;
-                            // Room above the composer for its menus (a small chat widget scrolls them).
-                            room: max(96px, main-panel.height - self.height - 24px);
+                            home: root.home;
+                            project: root.workspace-name;
+                            // Room for the menus of the message box; a taller one scrolls. In a chat they push the
+                            // messages up, so part of the chat stays in view. Not from `self.y`: that depends on
+                            // the height of the open menu.
+                            room: root.home ? main-panel.band + 59px : max(96px, main-panel.height * 0.55);
                             paused: root.paused;
                             error-text: root.error-text;
                             perm-visible: root.perm-visible;
@@ -570,127 +650,143 @@ export component AppWindow inherits Window {
                             stop => { root.stop(); }
                         }
                     }
-                }
-                if root.grid: GridPanes {
-                    width: parent.width;
-                    height: parent.height;
-                    files: root.files;
-                    workspace: root.workspace;
-                    toggle(i) => { root.toggle-file(i); }
-                }
-                if desk.pane-w > 0px: SidePane {
-                    x: desk.width - desk.pane-w;
-                    width: desk.pane-w;
-                    height: parent.height;
-                    wide <=> root.side-pane-wide;
-                    tab <=> root.side-tab;
-                    files: root.files;
-                    workspace: root.workspace;
-                    toggle(i) => {
-                        root.toggle-file(i);
+                    if root.grid: GridPanes {
+                        width: parent.width;
+                        height: parent.height;
+                        files: root.files;
+                        workspace: root.workspace;
+                        toggle(i) => { root.toggle-file(i); }
                     }
-                    close => {
-                        root.files-open = false;
+                    // Beside the chat; in a narrow window it covers it.
+                    if desk.pane-w > 0px || (root.narrow && root.files-open): SidePane {
+                        x: root.narrow ? 0px : desk.width - desk.pane-w;
+                        y: root.bare-home ? Theme.topbar-height : 0px;
+                        width: root.narrow ? desk.width : desk.pane-w;
+                        height: parent.height - self.y;
+                        cover: root.narrow;
+                        wide <=> root.side-pane-wide;
+                        tab <=> root.side-tab;
+                        files: root.files;
+                        workspace: root.workspace;
+                        toggle(i) => { root.toggle-file(i); }
+                        close => { root.files-open = false; }
+                    }
+                    if root.grid: GridOverlay {
+                        width: parent.width;
+                        height: parent.height;
                     }
                 }
-                if root.grid: GridOverlay {
+                if Pages.current == "": TopBar {
+                    y: 0px;
                     width: parent.width;
-                    height: parent.height;
+                    narrow: root.narrow;
+                    home: root.bare-home;
+                    window-width: root.width;
+                    native-frame: root.native-frame;
+                    win-maximized: root.win-maximized;
+                    project: root.workspace-name;
+                    active-title: root.active-title;
+                    has-chat: root.chat.length > 0;
+                    menu-open: menus.header-menu-open;
+                    title-editing <=> root.title-editing;
+                    files-open <=> root.files-open;
+                    window-action(a) => { root.window-action(a); }
+                    show-sidebar => { root.drawer-open = true; }
+                    close-menus => { menus.close-all(); }
+                    toggle-menu(x, y) => { menus.toggle-header-menu(x, y); }
+                }
+                if Pages.current != "": PageHost {
+                    width: 100%;
+                    height: 100%;
+                    project: root.workspace-name;
+                    narrow: root.narrow;
+                    native-frame: root.native-frame;
+                    window-width: root.width;
+                    win-maximized: root.win-maximized;
+                    model-name: DockUi.model-name;
+                    window-action(a) => { root.window-action(a); }
+                    show-sidebar => { root.drawer-open = true; }
+                    open-settings(page) => { root.settings-open = true; SettingsUi.open-page(page); }
+                    open-session(id) => { root.show-session(id); }
+                    ask(text) => { Pages.close(); root.draft = text; ShellUi.focus-request += 1; }
                 }
             }
+            // The edge, over everything in the pane.
+            if !root.narrow: Rectangle {
+                border-radius: parent.border-radius;
+                border-width: 1px;
+                border-color: Theme.border;
             }
         }
-
-        // Sidebar resize handle (ZCode: drag the sidebar edge; 200–420px). Width is UI-local.
-        if root.show-sidebar: SidebarResizer {
-            x: (Look.sidebar-right ? parent.width - root.sidebar-w : root.sidebar-w) - 3px;
-            y: Theme.topbar-height;
-            height: parent.height - Theme.topbar-height * 2;
+        // After the pane: the names of its icons reach over it.
+        if root.show-rail: SidebarRail {
+            x: Look.sidebar-right ? parent.width - self.width - 6px : 6px;
+            height: parent.height;
+            visible: !root.settings-open;
+            native-frame: root.native-frame;
+            window-width: root.width;
+            win-maximized: root.win-maximized;
+            window-action(a) => { root.window-action(a); }
+            show-sidebar => { if Look.no-sidebar { root.drawer-open = true; } else { root.sidebar-hidden = false; } }
+            show-settings => { root.settings-open = true; }
+            home => { root.go-home(); }
+            new-session => { root.start-session(); }
+            open-new-menu(x, y) => { menus.open-new-menu(x, y); }
+        }
+        // Sidebar resize handle (200–420px), in the gap beside the pane. The width is UI-local.
+        if root.show-sidebar && !root.settings-open: SidebarResizer {
+            x: Look.sidebar-right ? parent.width - root.column-w : root.column-w - 6px;
+            y: 24px;
+            height: parent.height - 48px;
             sidebar-w <=> root.sidebar-w;
             mirrored: Look.sidebar-right;
         }
-        // Right side-pane resize handle: sits in the gap so dragging never hits the chat scrollbar.
-        if root.files-open && !root.narrow && !root.grid: SidePaneResizer {
-            x: parent.width - Theme.frame-gap - root.side-pane-actual-w - Theme.frame-gap / 2 - 5px - (root.show-sidebar && Look.sidebar-right ? root.sidebar-w : 0px);
-            y: Theme.topbar-height;
-            height: parent.height - Theme.topbar-height - Theme.frame-gap;
+        // Side panel resize handle, on the line between the chat and the panel.
+        if desk.pane-w > 0px && Pages.current == "" && !root.settings-open: SidePaneResizer {
+            x: root.pane-x + root.main-area-w - desk.pane-w - 5px;
+            y: Theme.topbar-height + root.pane-gap;
+            height: parent.height - self.y - root.pane-gap;
             pane-w <=> root.side-pane-w;
             wide <=> root.side-pane-wide;
             current-w: root.side-pane-actual-w;
             max-w: root.side-pane-max-w;
         }
-
-        if !root.win-maximized && !root.native-frame: ResizeFrame {
+        // The sidebar of narrow windows and of layouts without a sidebar column (Look.no-sidebar).
+        if (root.narrow || Look.no-sidebar) && root.drawer-open && !root.settings-open: NarrowDrawer {
             width: parent.width;
             height: parent.height;
-            action(a) => { root.window-action(a); }
-        }
-
-        // Narrow (phone-size) layout: sessions drawer and files sheet as overlays.
-        // Also the session list of layouts without a sidebar column (Look.no-sidebar).
-        if (root.narrow || Look.no-sidebar) && root.drawer-open: NarrowDrawer {
             sessions: root.sessions;
-            workspace-initial: root.workspace-initial;
-            workspace-name: root.workspace-name;
             close => { root.drawer-open = false; }
             show-settings => { root.settings-open = true; }
-            new-session => { root.new-session(); }
-            new-worktree-session => { root.new-worktree-session(); }
-            open-session(id) => { root.open-session(id); }
+            home => { root.go-home(); }
+            new-session => { root.start-session(); }
+            open-session(id) => { root.show-session(id); }
             archive-session(id) => { root.archive-session(id); }
             open-new-menu(x, y) => { menus.open-new-menu(x, y); }
             open-menu(id, x, y) => { menus.open-menu(id, x, y); }
             open-group-menu(id, x, y) => { menus.open-group-menu(id, x, y); }
         }
-        if root.narrow && root.files-open && !root.drawer-open && root.chat.length == 0: Rectangle {
-            // On phones the file tree is a sheet that only shows on an empty chat; the header toggle hides it.
-            x: 12px;
-            y: 52px;
-            width: parent.width - 24px;
-            height: min(260px, parent.height / 3);
-            SidePane {
-                tab <=> root.side-tab;
-                files: root.files;
-                workspace: root.workspace;
-                toggle(i) => {
-                    root.toggle-file(i);
-                }
-            }
-        }
-
+        if Look.crew: CrewLayer { floor-x: root.pane-x; floor-w: root.main-area-w; sidebar: root.show-sidebar; dock: Pages.current == "" && (!root.grid || GridUi.chat.shown); open-session(id) => { root.show-session(id); } }
         // Session menu (sidebar row), group menu, new session menu and header menu: click outside closes them.
         menus := MenuLayer {
             width: parent.width;
             height: parent.height;
             running: root.running;
             has-chat: root.chat.length > 0;
-            show-sidebar: root.show-sidebar;
-            sidebar-w: root.sidebar-w;
-            session-pinned(id) => {
-                return root.session-pinned(id);
-            }
-            new-session => { root.new-session(); }
-            new-worktree-session => { root.new-worktree-session(); }
+            session-pinned(id) => { return root.session-pinned(id); }
+            new-session => { root.start-session(); }
+            new-worktree-session => { Pages.close(); root.new-worktree-session(); }
             open-folder => { root.open-folder(); }
-            open-session(id) => { root.open-session(id); }
+            open-session(id) => { root.show-session(id); }
             archive-session(id) => { root.archive-session(id); }
+            open-panel(id) => { root.open-panel(id); }
         }
-
         if ChatUi.palette-open: CommandCenter {
-            close => {
-                ChatUi.palette-open = false;
-            }
+            close => { ChatUi.palette-open = false; }
         }
-
         // OS file drag over the window: drop target hint (files become composer chips).
         // 修复：网格布局里提示盖满整个窗口，看不出文件会附加到哪个聊天组件；网格里改由 GridOverlay 只高亮目标组件。
         if ChatUi.drop-hover && !(Look.grid && GridUi.drop-id != ""): DropHint { }
-
-        if ChatUi.toast != "": Toast {
-            x: (parent.width - self.width) / 2;
-            y: parent.height - self.height - 96px;
-        }
-
         // Hidden clipboard helper (copy-text).
         Rectangle {
             width: 0px;
@@ -703,103 +799,21 @@ export component AppWindow inherits Window {
                 accessible-role: none;
             }
         }
-
-        if ChatUi.schedules-open: SchedulesDialog { }
-        if WhiteboardUi.open: WhiteboardDialog { }
-        if MediaUi.open: MediaViewer {
-            x: 0;
-            y: 0;
-            width: root.width;
-            height: root.height;
-        }
-        if DockUi.picker-open != "" || root.picker-open: PickerScrim {
-            x: 0;
-            y: 0;
-            width: root.width;
-            height: root.height;
-            close => { root.picker-open = false; }
-        }
-        if ChatUi.dialog-open && !(root.title-editing && ChatUi.dialog-kind == "rename"): TextDialog { }
-        if GitUi.dialog != "": GitDialogs {
-            message <=> PanelGit.message;
-        }
-
-        if BoardUi.open: BoardPage {
-            close => {
-                BoardUi.open = false;
-            }
-            window-action(action) => {
-                root.window-action(action);
-            }
-        }
-        if OrchLiveUi.open: OrchestraLive {
-            session-title: root.active-title;
-            agent-id: root.sticky-agent;
-            agent-name: root.sticky-name;
-            model-name: DockUi.model-name;
-            session-running: root.running;
-            close => {
-                OrchLiveUi.open = false;
-            }
-            open-settings => {
-                OrchLiveUi.open = false;
-                root.settings-open = true;
-                SettingsUi.open-page("orchestra");
-            }
-            delegate => {
-                OrchLiveUi.open = false;
-                root.draft = @tr("Delegate to subagents: ");
-            }
-        }
-        if PrdUi.open: PrdPage {
-            close => {
-                PrdUi.open = false;
-            }
-            open-orchestra => {
-                PrdUi.open = false;
-                OrchLiveUi.open = true;
-            }
-        }
-        if WorkUi.presenting: WorkPresent {
+        WindowLayers {
             width: 100%;
             height: 100%;
-        }
-        // Settings is a centred modal over a dimmed backdrop (click outside or Esc closes); full window only when
-        // the window is too small for a dialog.
-        if root.settings-open: SettingsOverlay {
+            picker-open <=> root.picker-open;
+            settings-open <=> root.settings-open;
+            title-editing: root.title-editing;
             narrow: root.narrow;
             fallback: root.fallback;
             update-ready: root.update-ready;
-            close => { root.settings-open = false; }
+            native-frame: root.native-frame;
+            win-maximized: root.win-maximized;
+            window-action(a) => { root.window-action(a); }
             restart-for-update => { root.restart-for-update(); }
             open-folder => { root.open-folder(); }
-            move-fallback(index, delta) => { root.move-fallback(index, delta); }
-        }
-        // 设置页里也能打开（Settings › Agents › Set up agents…），所以放在 SettingsShell 之后，叠在其上。
-        if SetupUi.open: SetupDialog { }
-        // The picture of the project graph over the whole window (Settings › Memory › Graph, "Fill the window").
-        if GraphUi.view-wide: GraphCanvas {
-            wide: true;
-            width: 100%;
-            height: 100%;
-        }
-        if GraphUi.view-wide && !GraphUi.has-graph: GraphEmpty {
-            open-settings => { root.settings-open = true; }
-        }
-        if AgentsUi.provider-open: ProviderDialog { }
-        if ChatUi.codex-reset-confirm-open: ConfirmDialog {
-            title: "Use one saved Codex reset?";
-            message: "This immediately uses one saved reset and restores eligible Codex limits. It may change your next reset time.";
-            confirm-text: "Use saved reset";
-            destructive: true;
-            close => {
-                ChatUi.codex-reset-confirm-open = false;
-            }
-            confirm => {
-                ChatUi.codex-reset-confirm-open = false;
-                ChatUi.usage-action("redeemCodexReset");
-            }
+            move-fallback(i, d) => { root.move-fallback(i, d); }
         }
     }
 }
-

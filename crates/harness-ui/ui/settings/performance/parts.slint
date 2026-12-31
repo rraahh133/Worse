@@ -4,22 +4,23 @@ import { Theme } from "../../theme/tokens.slint";
 import { SetLook } from "../look.slint";
 import { CardHeader, RowDivider } from "../parts.slint";
 
-// Tonal card with a 44px header strip (title left, muted note right) and a hairline under it.
+// Title and note over rows straight on the page; `boxed` draws the card for the recorder.
 export component PerfCard inherits Rectangle {
     in property <string> title;
     in property <string> note;
-    background: SetLook.surface;
+    in property <bool> boxed;
+    background: root.boxed ? SetLook.surface : transparent;
     border-radius: SetLook.r-md;
-    border-width: 1px;
+    border-width: root.boxed ? 1px : 0px;
     border-color: SetLook.hairline-soft;
-    clip: true;
     VerticalLayout {
-        padding: 1px;
+        padding: root.boxed ? 1px : 0px;
         CardHeader {
             title: root.title;
             note: root.note;
+            unboxed: !root.boxed;
         }
-        RowDivider { }
+        if root.boxed: RowDivider { }
         @children
     }
 }
@@ -55,8 +56,8 @@ export component TrackRow inherits VerticalLayout {
     if !root.first: RowDivider { }
     HorizontalLayout {
         min-height: 48px;
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: SetLook.row-x;
+        padding-right: SetLook.row-x;
         padding-top: 6px;
         padding-bottom: 6px;
         spacing: 12px;
@@ -169,9 +170,9 @@ export component RecordingPill inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 7px;
-                height: 7px;
-                border-radius: 3.5px;
+                width: 6px;
+                height: 6px;
+                border-radius: 1px;
                 background: SetLook.danger;
             }
         }

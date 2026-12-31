@@ -40,6 +40,7 @@ line/git-branch.svg <- hugeicons:git-branch
 line/panel-left.svg <- hugeicons:sidebar-left-01
 line/panel-right.svg <- hugeicons:sidebar-right-01
 line/message-square.svg <- hugeicons:bubble-chat
+line/messages.svg <- hugeicons:message-multiple-01
 line/copy.svg <- hugeicons:copy-01
 line/loader-circle.svg <- hugeicons:loading-03
 line/circle-check.svg <- hugeicons:checkmark-circle-02

@@ -19,7 +19,11 @@ impl Adapter {
             kind @ EventKind::TurnStarted { .. } => turn_started(view, &ev, session, kind),
             kind @ EventKind::MessageDelta { .. } => message_delta(view, &ev, session, kind),
             kind @ EventKind::ToolCall { .. } => tool_call(view, &ev, session, kind),
-            EventKind::ToolCallUpdated { tool, .. } => {
+            EventKind::ToolCallUpdated {
+                turn_id,
+                agent,
+                tool,
+            } => {
                 let tool = view.merge_tool(&tool);
                 if let Some(&item) = view.tools.get(&tool.tool_call_id) {
                     let status = if view.denied.contains(&tool.tool_call_id) {
@@ -37,6 +41,14 @@ impl Adapter {
                     );
                     tool_title(&ev, &session, item, &tool.title);
                     tool_detail(&ev, &session, item, &tool);
+                } else if tool.is_review() && !tool.is_quiet_review() {
+                    // 之前隐藏的自动审批被拒绝：现在才显示这一行。
+                    let kind = EventKind::ToolCall {
+                        turn_id,
+                        agent,
+                        tool,
+                    };
+                    tool_call(view, &ev, session, kind);
                 }
             }
             EventKind::ThoughtDelta { agent, text, .. } => emit(

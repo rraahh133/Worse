@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::AgentId;
 
+mod updates;
+
+pub use updates::{AgentUpdate, AgentUpdateState, AgentUpdates, OldAgentCopy};
+
 /// How a registry agent is distributed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -118,6 +122,9 @@ pub struct AgentStore {
     /// Answer of the `SignIn` op that produced this listing.
     #[serde(default)]
     pub sign_in: Option<SignInState>,
+    /// Answer of the update operations (API 0.41.0).
+    #[serde(default)]
+    pub updates: Option<AgentUpdates>,
 }
 
 /// Agent store operation; every op answers with the fresh [`AgentStore`].
@@ -161,4 +168,16 @@ pub enum AgentStoreOp {
         #[serde(default)]
         method: Option<String>,
     },
+    /// Agent versions as known now (API 0.41.0). This and the next three answer with `updates` only and go on
+    /// in the background; every change arrives as `EventKind::AgentUpdates`.
+    Updates,
+    /// Asks every source for its newest version.
+    CheckUpdates,
+    /// Installs the newest version of one agent, or of every outdated one.
+    Update {
+        #[serde(default)]
+        id: Option<AgentId>,
+    },
+    /// Removes the installs outside the Harness folder that Harness copies replace, now and after later updates.
+    RemoveOldCopies,
 }

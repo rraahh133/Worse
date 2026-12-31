@@ -86,7 +86,9 @@ pub(super) fn apply_event(
     match kind {
         "tool_call" => {
             let mark = ToolMark::from_payload(&value);
-            if let Ok(tool) = serde_json::from_value::<ToolCallView>(value) {
+            if let Ok(mut tool) = serde_json::from_value::<ToolCallView>(value) {
+                // Rows stored before commands were unwrapped.
+                crate::shell_command::unwrap_shell(&mut tool);
                 if !marks.iter().any(|m| m.tool_call_id == tool.tool_call_id) {
                     marks.push(ToolMark {
                         tool_call_id: tool.tool_call_id.clone(),

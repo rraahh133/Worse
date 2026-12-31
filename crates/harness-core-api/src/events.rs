@@ -237,6 +237,10 @@ pub enum EventKind {
     /// The agent list changed while Harness runs (an account, provider or store install was added, edited or
     /// removed; API 0.35.0): list the agents and the fallback order again.
     AgentsChanged,
+    /// Versions of the installed agents and their updates (global, API 0.41.0).
+    AgentUpdates {
+        updates: Box<crate::agent_store::AgentUpdates>,
+    },
 }
 
 /// Status of an [`EventKind::AdapterInstall`] event.

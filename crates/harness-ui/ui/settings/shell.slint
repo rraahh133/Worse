@@ -1,5 +1,5 @@
-// Settings shell (redesign v2): compact 232px sidebar + 56px collapsed rail, unboxed canvas,
-// floating snackbar, Config Extended FAB and confirmation dialogs.
+// Settings: the list of pages lies straight on the window where the sidebar was (256px, a 56px rail in small windows),
+// the page is the raised work pane beside it with one centred column. Phones show the list or the page, edge to edge.
 import { ScrollView } from "std-widgets.slint";
 import { ThinScrollbar } from "../components/thin_scrollbar.slint";
 import { Icon, Icons } from "../components/controls.slint";
@@ -11,11 +11,15 @@ import { AgentsPage, FallbackRow } from "agents.slint";
 import { ConfigPage, DocPage } from "config.slint";
 import { SkillsPage, SkillsSheet } from "skills.slint";
 import { PluginsPage, PluginsDialogs, PluginsSheet } from "plugins.slint";
+import { PetsPage } from "pets.slint";
+import { AgentUpdatesPage, RemoveOldDialog } from "agent_updates.slint";
+import { AgentUpdatesUi } from "agent_updates_ui.slint";
 import { PluginsUi } from "plugins_ui.slint";
 import { Labels } from "labels.slint";
+import { Look } from "../theme/look.slint";
 import { SetLook } from "look.slint";
 import { ProjectsPage, ArchivePage } from "data.slint";
-import { OrchestraPage, OrchestraFab, OrchestraHelperSheet, OrchestraUi } from "orchestra.slint";
+import { OrchestraPage, OrchestraHelperSheet, OrchestraUi } from "orchestra.slint";
 import { UsagePage } from "usage.slint";
 import { InboxPage, SourceDialog, InboxUi } from "inbox.slint";
 import { ImportPage } from "import.slint";
@@ -24,7 +28,7 @@ import { PerformancePage, PerformanceUi } from "performance.slint";
 import { DebugPage } from "debug.slint";
 import { DiffDialog } from "./diff_dialog.slint";
 export { DiffDialog }
-import { NavIcons, NavButton, NavCaption, Nav, ConfigFab } from "./shell_nav.slint";
+import { NavIcons, NavButton, NavCaption, Nav } from "./shell_nav.slint";
 import { SettingsSidebar } from "./shell_sidebar.slint";
 export { NavIcons, NavButton, NavCaption, Nav }
 export { PerformanceUi }
@@ -35,6 +39,8 @@ export component SettingsShell inherits Rectangle {
     in property <bool> narrow;
     in property <string> version;
     in property <bool> update-ready: false;
+    // Without a system title bar the page leaves room for the window buttons.
+    in property <bool> native-frame: true;
     callback close();
     callback move-fallback(int, int);
     callback restart-for-update();
@@ -44,20 +50,24 @@ export component SettingsShell inherits Rectangle {
     property <int> confirm-remove: 0;
     property <string> confirm-delete: "";
     property <length> side-pad: 44px;
-    property <length> right-pad: 44px;
+    property <length> strip: root.narrow ? 48px : root.native-frame ? 0px : 40px;
     property <bool> stacked: false;
     property <bool> rail-expanded: false;
-    property <bool> bleed: SettingsUi.page == "agents" || SettingsUi.page == "orchestra";
+    // The team diagram takes the whole pane; every other page keeps to the column.
+    property <bool> full: SettingsUi.page == "orchestra" && OrchestraUi.view == "diagram";
     property <bool> is-config-list: SettingsUi.page == "mcp" || SettingsUi.page == "command" || SettingsUi.page == "subagent";
     property <bool> show-full-list: root.narrow && SettingsUi.narrow-nav;
     property <bool> rail-mode: (root.width < 860px && !root.rail-expanded) && !root.show-full-list;
-    background: SetLook.canvas;
+    background: root.narrow ? SetLook.canvas : transparent;
     accessible-role: AccessibleRole.text;
     accessible-label: @tr("Settings");
     TouchArea { }
     HorizontalLayout {
+        padding: root.narrow ? 0px : 8px;
+        padding-left: root.narrow ? 0px : 6px;
+        spacing: root.narrow ? 0px : 6px;
         SettingsSidebar {
-            width: root.show-full-list ? root.width : root.rail-mode ? 56px : 232px;
+            width: root.show-full-list ? root.width : root.rail-mode ? 56px : 256px;
             rail-mode: root.rail-mode;
             show-full-list: root.show-full-list;
             compact-window: root.width < 860px;
@@ -73,21 +83,18 @@ export component SettingsShell inherits Rectangle {
                 }
             }
         }
-        if !root.show-full-list: Rectangle {
-            width: 1px;
-            background: SetLook.hairline;
-        }
         if !root.show-full-list: frame := Rectangle {
             horizontal-stretch: 1;
             background: SetLook.canvas;
+            border-radius: root.narrow ? 0px : Look.card-radius;
+            border-width: root.narrow ? 0px : 1px;
+            border-color: SetLook.hairline;
             init => {
-                root.side-pad = self.width >= 760px ? 44px : self.width >= 520px ? 28px : 20px;
-                root.right-pad = self.width >= 760px ? max(44px, self.width - 44px - 820px) : root.side-pad;
+                root.side-pad = max(self.width >= 760px ? 44px : self.width >= 520px ? 28px : 20px, (self.width - 760px) / 2);
                 root.stacked = self.width < 580px;
             }
             changed width => {
-                root.side-pad = self.width >= 760px ? 44px : self.width >= 520px ? 28px : 20px;
-                root.right-pad = self.width >= 760px ? max(44px, self.width - 44px - 820px) : root.side-pad;
+                root.side-pad = max(self.width >= 760px ? 44px : self.width >= 520px ? 28px : 20px, (self.width - 760px) / 2);
                 root.stacked = self.width < 580px;
             }
             if root.narrow: HorizontalLayout {
@@ -157,9 +164,9 @@ export component SettingsShell inherits Rectangle {
             // 修复：内容区用细的悬浮滚动条，避免出现带轨道的默认滚动条。
             content-area := TouchArea {
                 x: 0px;
-                y: root.narrow ? 48px : 0px;
+                y: root.strip;
                 width: parent.width;
-                height: parent.height - (root.narrow ? 48px : 0px);
+                height: parent.height - self.y - (root.narrow ? 0px : 1px);
                 content-scroll := ScrollView {
                     width: parent.width;
                     height: parent.height;
@@ -173,10 +180,10 @@ export component SettingsShell inherits Rectangle {
                     VerticalLayout {
                         width: content-scroll.visible-width;
                         alignment: start;
-                        padding-left: root.bleed ? 0px : root.side-pad;
-                        padding-right: root.bleed ? 0px : root.right-pad;
-                        padding-top: root.bleed ? 0px : (root.narrow ? 12px : 32px);
-                        padding-bottom: root.bleed ? 0px : (root.is-config-list ? 88px : 40px);
+                        padding-left: root.full ? 24px : root.side-pad;
+                        padding-right: self.padding-left;
+                        padding-top: root.narrow ? 12px : root.native-frame ? 40px : 8px;
+                        padding-bottom: 40px;
                         if SettingsUi.page == "general": GeneralPage {
                             stacked: root.stacked;
                             update-ready: root.update-ready;
@@ -204,6 +211,8 @@ export component SettingsShell inherits Rectangle {
                         if root.is-config-list || SettingsUi.page == "hook": ConfigPage { stacked: root.stacked; }
                         if SettingsUi.page == "skill": SkillsPage { stacked: root.stacked; }
                         if SettingsUi.page == "plugins": PluginsPage { stacked: root.stacked; }
+                        if SettingsUi.page == "pets": PetsPage { stacked: root.stacked; }
+                        if SettingsUi.page == "agent-updates": AgentUpdatesPage { stacked: root.stacked; }
                         if SettingsUi.page == "projects": ProjectsPage {
                             stacked: root.stacked;
                             add-folder => { root.add-folder(); }
@@ -221,8 +230,8 @@ export component SettingsShell inherits Rectangle {
                 }
                 ThinScrollbar {
                     x: parent.width - self.width - 2px;
-                    y: 44px;
-                    height: parent.height - 54px;
+                    y: 8px;
+                    height: parent.height - 18px;
                     content-y <=> content-scroll.content-y;
                     content-height: content-scroll.content-height;
                     visible-height: content-scroll.visible-height;
@@ -233,42 +242,6 @@ export component SettingsShell inherits Rectangle {
                         }
                     }
                     active: content-area.has-hover;
-                }
-            }
-            if SettingsUi.page == "orchestra" && OrchestraUi.view == "" && OrchestraUi.has-helpers && !OrchestraUi.sheet-open: OrchestraFab {
-                x: parent.width - self.width - 32px;
-                y: parent.height - self.height - 24px;
-            }
-            // 修复：Subagents/Commands 页头已有 New 按钮，浮动按钮只留给 MCP，避免重复。
-            if SettingsUi.page == "mcp" && ConfigUi.supported && ConfigUi.scope-supported && !ConfigUi.editing: ConfigFab {
-                x: parent.width - self.width - 32px;
-                y: parent.height - self.height - 24px;
-                text: Labels.new-label(ConfigUi.concept);
-                clicked => { ConfigUi.create(); }
-            }
-            if !root.narrow: Rectangle {
-                // 修复：关闭按钮压住页头右侧按钮；它现在完全位于 44px 页边距内。
-                x: parent.width - self.width - 10px;
-                y: 10px;
-                width: 28px;
-                height: 28px;
-                border-radius: SetLook.r-sm;
-                background: close-ta.has-hover ? SetLook.hover : SetLook.input-search;
-                border-width: 1px;
-                border-color: SetLook.hairline;
-                accessible-role: button;
-                accessible-label: @tr("Close settings");
-                accessible-action-default => { root.close(); }
-                Icon {
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    source: Icons.x;
-                    size: 14px;
-                    tint: close-ta.has-hover ? SetLook.fg : SetLook.muted;
-                }
-                close-ta := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.close(); }
                 }
             }
             if SettingsUi.status != "": SettingsSnackbar {
@@ -287,6 +260,7 @@ export component SettingsShell inherits Rectangle {
     if SettingsUi.page == "skill" && ConfigUi.editing: SkillsSheet { }
     if PluginsUi.add-open || PluginsUi.client-open: PluginsDialogs { }
     if DiffUi.open: DiffDialog { close => { DiffUi.cancel(); } }
+    if AgentUpdatesUi.confirm-remove: RemoveOldDialog { }
     if root.confirm-reset: ConfirmDialog {
         title: @tr("Reset all shortcuts to defaults?");
         message: @tr("This clears all custom keybinding overrides and restores every command to its default binding.");

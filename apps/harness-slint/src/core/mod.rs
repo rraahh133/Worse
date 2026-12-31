@@ -10,14 +10,18 @@ mod events;
 pub mod fake;
 mod fleet;
 pub mod hub;
+mod members;
 mod prefs;
 mod types;
 
 pub use commands::{
     AccountsCall, ChatCall, Command, FindMatch, ProvidersCall, Reply, SettingsCall, SetupCall,
 };
-pub use events::{Event, PermissionChoice, StoreEvent, STORE_CUSTOM};
+pub use events::{Elsewhere, Event, PermissionChoice, StoreEvent, STORE_CUSTOM};
 pub use fleet::FleetSession;
+#[cfg(test)]
+pub(crate) use members::demo as demo_roster;
+pub use members::{MembersCall, Roster};
 pub use types::{
     AgentId, AgentState, AgentStatus, Item, ItemId, Notice, QueuedMessage, SessionId,
     SessionSummary, Settings, ThemePref, ToolStatus, TurnStatus,

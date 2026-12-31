@@ -1,70 +1,16 @@
-// Settings › Usage (FigCraft Usage frames 7138 / 7473): per-subscription account groups with plan limit bars,
-// loading skeleton, problem rows and an empty state. Data: `UsageUi` (written by `src/plan_usage/groups.rs`).
-import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons } from "../components/controls.slint";
+// Settings › Usage: the plan limits of every signed-in subscription, a loading skeleton, problem rows and an empty
+// state. Data: `UsageUi` (written by `src/plan_usage/groups.rs`).
 import { ChatUi } from "../chat/globals.slint";
-import { SetLook } from "look.slint";
-import { AgLook } from "agents/ui_parts.slint";
+import { PageHeader } from "parts.slint";
+import { RowNote } from "rows.slint";
+import { AgButton } from "agents/ui_parts.slint";
 import { UsageUi } from "usage/ui.slint";
 import { UsageGroupView } from "usage/group.slint";
-import { UsageSkeletonCard, UsageEmptyState, UsageRefreshingPill } from "usage/states.slint";
-
-component RefreshButton inherits Rectangle {
-    callback clicked;
-    height: 36px;
-    horizontal-stretch: 0;
-    border-radius: 10px;
-    background: ta.pressed || ta.has-hover ? AgLook.surface-hover : AgLook.surface-hi;
-    border-width: fs.has-focus ? 2px : 1px;
-    border-color: fs.has-focus ? AgLook.accent : ta.has-hover ? AgLook.border-ctl-hover : AgLook.border-ctl;
-    animate background { duration: SetLook.dur; }
-    accessible-role: button;
-    accessible-label: @tr("Refresh usage");
-    accessible-action-default => {
-        root.clicked();
-    }
-    fs := FocusScope {
-        key-pressed(event) => {
-            if event.text == Key.Return || event.text == " " {
-                root.clicked();
-                return accept;
-            }
-            return reject;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
-        }
-    }
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 14px;
-        spacing: 8px;
-        VerticalLayout {
-            alignment: center;
-            Icon {
-                source: Icons.refresh-cw;
-                size: 16px;
-                tint: AgLook.fg;
-            }
-        }
-        Text {
-            text: @tr("Refresh");
-            font-family: SetLook.font;
-            font-size: SetLook.t-sm;
-            font-weight: 600;
-            color: AgLook.fg;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-    }
-}
+import { UsageSkeletonRows, UsageEmptyState, UsageRefreshingPill } from "usage/states.slint";
 
 export component UsagePage inherits VerticalLayout {
     in property <bool> stacked;
-    spacing: 22px;
+    spacing: 24px;
     init => {
         ChatUi.usage-action("refreshPlan");
         UsageUi.tick();
@@ -76,53 +22,30 @@ export component UsagePage inherits VerticalLayout {
             UsageUi.tick();
         }
     }
-    HorizontalLayout {
-        spacing: 12px;
-        VerticalLayout {
-            spacing: 6px;
-            horizontal-stretch: 1;
-            Text {
-                text: @tr("Usage");
-                font-family: SetLook.font;
-                font-size: SetLook.t-title;
-                font-weight: 600;
-                color: AgLook.fg;
-            }
-            Text {
-                text: @tr("Plan limits of every subscription signed in to Harness. API providers are not listed.");
-                font-family: SetLook.font;
-                font-size: SetLook.t-sm;
-                color: AgLook.muted;
-                wrap: word-wrap;
-            }
+    PageHeader {
+        title: @tr("Usage");
+        description: @tr("What is left on each plan, read from the agents themselves.");
+        if UsageUi.loading && UsageUi.groups.length > 0: VerticalLayout {
+            alignment: center;
+            UsageRefreshingPill { }
         }
-        VerticalLayout {
-            alignment: start;
-            HorizontalLayout {
-                spacing: 12px;
-                if UsageUi.loading && UsageUi.groups.length > 0: VerticalLayout {
-                    alignment: center;
-                    UsageRefreshingPill { }
-                }
-                if !UsageUi.loading && UsageUi.updated != "" && !root.stacked: Text {
-                    text: UsageUi.updated;
-                    font-family: SetLook.mono;
-                    font-size: SetLook.t-xs;
-                    color: AgLook.muted;
-                    vertical-alignment: center;
-                }
-                RefreshButton {
-                    clicked => {
-                        ChatUi.usage-action("refreshPlanNow");
-                    }
-                }
+        if !UsageUi.loading && UsageUi.updated != "" && !root.stacked: RowNote {
+            text: UsageUi.updated;
+        }
+        AgButton {
+            text: @tr("Refresh");
+            accessible-name: @tr("Refresh usage");
+            clicked => {
+                ChatUi.usage-action("refreshPlanNow");
             }
         }
     }
-    if UsageUi.groups.length == 0 && (UsageUi.loading || !UsageUi.fetched): UsageSkeletonCard { }
+    if UsageUi.groups.length == 0 && (UsageUi.loading || !UsageUi.fetched): UsageSkeletonRows { }
     if UsageUi.groups.length == 0 && !UsageUi.loading && UsageUi.fetched: UsageEmptyState { }
-    for g in UsageUi.groups: UsageGroupView {
-        group: g;
-        stacked: root.stacked;
+    if UsageUi.groups.length > 0: VerticalLayout {
+        for g in UsageUi.groups: UsageGroupView {
+            group: g;
+            stacked: root.stacked;
+        }
     }
 }

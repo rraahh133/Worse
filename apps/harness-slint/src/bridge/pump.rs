@@ -3,11 +3,16 @@ use super::{mpsc, with_state, Duration, Event};
 /// Applies a batch of core events on the UI thread.
 fn apply(events: Vec<Event>) {
     with_state(|state| {
+        let mut changed = false;
         for event in events {
+            changed |= state.live.observe(&event);
             // Events of a session shown in an extra chat widget go to that widget (`bridge/panes.rs`).
             if let Some(event) = state.route_pane(event) {
                 state.apply(event);
             }
+        }
+        if changed {
+            state.publish_live();
         }
     });
 }

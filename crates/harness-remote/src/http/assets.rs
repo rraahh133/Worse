@@ -15,6 +15,16 @@ const ASSETS: &[Asset] = &[
         body: include_bytes!("../assets/index.html"),
     },
     Asset {
+        name: "drawer.js",
+        content_type: "text/javascript; charset=utf-8",
+        body: include_bytes!("../assets/drawer.js"),
+    },
+    Asset {
+        name: "drawer.css",
+        content_type: "text/css; charset=utf-8",
+        body: include_bytes!("../assets/drawer.css"),
+    },
+    Asset {
         name: "app.js",
         content_type: "text/javascript; charset=utf-8",
         body: include_bytes!("../assets/app.js"),
@@ -263,6 +273,81 @@ const ASSETS: &[Asset] = &[
         name: "sw.js",
         content_type: "text/javascript; charset=utf-8",
         body: include_bytes!("../assets/sw.js"),
+    },
+    Asset {
+        name: "geist-400.woff2",
+        content_type: "font/woff2",
+        body: include_bytes!("../assets/geist-400.woff2"),
+    },
+    Asset {
+        name: "geist-500.woff2",
+        content_type: "font/woff2",
+        body: include_bytes!("../assets/geist-500.woff2"),
+    },
+    Asset {
+        name: "geist-600.woff2",
+        content_type: "font/woff2",
+        body: include_bytes!("../assets/geist-600.woff2"),
+    },
+    Asset {
+        name: "geist-mono-400.woff2",
+        content_type: "font/woff2",
+        body: include_bytes!("../assets/geist-mono-400.woff2"),
+    },
+    Asset {
+        name: "glass_reeded.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_reeded.jpg"),
+    },
+    Asset {
+        name: "glass_frosted.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_frosted.jpg"),
+    },
+    Asset {
+        name: "glass_hammered.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_hammered.jpg"),
+    },
+    Asset {
+        name: "glass_block.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_block.jpg"),
+    },
+    Asset {
+        name: "glass_prism.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_prism.jpg"),
+    },
+    Asset {
+        name: "glass_fishscale.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_fishscale.jpg"),
+    },
+    Asset {
+        name: "glass_bullseye.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_bullseye.jpg"),
+    },
+    Asset {
+        name: "glass_wave.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_wave.jpg"),
+    },
+    Asset {
+        name: "glass_rain.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_rain.jpg"),
+    },
+    Asset {
+        name: "glass_crackle.jpg",
+        content_type: "image/jpeg",
+        body: include_bytes!("../assets/glass_crackle.jpg"),
+    },
+    Asset {
+        name: "glass_fade.png",
+        content_type: "image/png",
+        body: include_bytes!("../assets/glass_fade.png"),
     },
     Asset {
         name: "icon.svg",

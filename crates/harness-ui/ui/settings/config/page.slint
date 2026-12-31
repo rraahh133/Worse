@@ -16,48 +16,32 @@ export component ConfigPage inherits VerticalLayout {
     in property <bool> stacked;
     property <string> concept: ConfigUi.concept;
     property <bool> usable: ConfigUi.supported && ConfigUi.scope-supported;
-    // Subagents / Commands / Hooks carry the primary action in the header (MCP keeps the floating button).
-    property <bool> header-new: root.concept == "subagent" || root.concept == "command" || root.concept == "hook";
     spacing: 16px;
-    HorizontalLayout {
-        spacing: 16px;
-        PageHeader {
-            horizontal-stretch: 1;
-            title: ConfigCopy.title(root.concept);
-            description: ConfigCopy.subtitle(root.concept);
-        }
-        if root.header-new: VerticalLayout {
-            alignment: start;
-            SkIconButton {
-                text: Labels.new-label(root.concept);
-                has-icon: true;
-                icon: Icons.plus;
-                primary: true;
-                enabled: root.usable;
-                clicked => {
-                    ConfigUi.create();
-                }
+    PageHeader {
+        title: ConfigCopy.title(root.concept);
+        description: ConfigCopy.subtitle(root.concept);
+        if ConfigUi.agent == "harness" && root.concept == "mcp": ImportButton { }
+        SkIconButton {
+            text: Labels.new-label(root.concept);
+            has-icon: true;
+            icon: Icons.plus;
+            primary: true;
+            enabled: root.usable;
+            clicked => {
+                ConfigUi.create();
             }
         }
     }
-    HorizontalLayout {
-        spacing: 10px;
-        TargetBar {
-            horizontal-stretch: 1;
-            agent: ConfigUi.agent;
-            scope: ConfigUi.scope;
-            with-harness: root.concept == "mcp" || root.concept == "skill";
-            with-scope: ConfigUi.agent != "harness";
-            select-agent(id) => {
-                ConfigUi.select-agent(id);
-            }
-            select-scope(id) => {
-                ConfigUi.select-scope(id);
-            }
+    TargetBar {
+        agent: ConfigUi.agent;
+        scope: ConfigUi.scope;
+        with-harness: root.concept == "mcp" || root.concept == "skill";
+        with-scope: ConfigUi.agent != "harness";
+        select-agent(id) => {
+            ConfigUi.select-agent(id);
         }
-        if ConfigUi.agent == "harness" && root.concept == "mcp": VerticalLayout {
-            alignment: center;
-            ImportButton { }
+        select-scope(id) => {
+            ConfigUi.select-scope(id);
         }
     }
     if !root.usable: UnsupportedNotice {

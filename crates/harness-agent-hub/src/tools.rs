@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 mod cli;
 pub(crate) mod fetch;
 
-pub(crate) use cli::{download_cli, download_node, downloadable, musl};
+pub(crate) use cli::{agy_into, agy_release, download_cli, download_node, downloadable, musl};
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 

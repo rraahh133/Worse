@@ -1,10 +1,7 @@
-import { Theme } from "../../theme/tokens.slint";
-import { SideScroll } from "../../components/side_scroll.slint";
 import { DocUi, RecallUi, GraphUi } from "../globals.slint";
-import { PageHeader } from "../parts.slint";
+import { PageHeader, SegmentedControl, Switch } from "../parts.slint";
 import { Icons } from "../../components/controls.slint";
 import { SkIconButton } from "../skills/parts.slint";
-import { AgentChip, ChipBar } from "./parts.slint";
 import { TargetBar } from "./card.slint";
 
 import { InstructionsBody } from "./doc_instructions.slint";
@@ -20,10 +17,31 @@ export component DocPage inherits VerticalLayout {
     // Memory page: a tab that is not a MEMORY.md document: "recall" (Harness's own local memory) or "graph"
     // (the project's Graphify graph); "" = the document of the picked scope.
     property <string> extra: "";
-    spacing: 16px;
+    property <bool> note-open;
+    spacing: 24px;
     PageHeader {
         title: DocUi.kind == "memory" ? "Memory" : "Instructions";
-        description: DocUi.kind == "memory" ? "Durable facts Harness remembers across sessions. Scoped to a project or shared globally." : "Project instructions steer every session in this workspace. Global instructions apply to all projects.";
+        description: DocUi.kind == "memory" ? "What agents keep between sessions. All agents read the same notes." : "Project instructions steer every session in this workspace. Global instructions apply to all projects.";
+        if DocUi.kind == "memory" && root.extra == "": SkIconButton {
+            text: @tr("New memory");
+            has-icon: true;
+            icon: Icons.plus;
+            enabled: DocUi.supported;
+            clicked => {
+                DocUi.new-entry();
+                root.note-open = true;
+            }
+        }
+        if DocUi.kind == "memory": VerticalLayout {
+            alignment: center;
+            Switch {
+                label: @tr("Use memory");
+                checked: root.memory-enabled;
+                toggled(on) => {
+                    root.set-memory-enabled(on);
+                }
+            }
+        }
     }
     // Instructions: agent chips + Global / Project scope (design settings-instructions-a).
     if DocUi.kind == "instructions": TargetBar {
@@ -38,63 +56,24 @@ export component DocPage inherits VerticalLayout {
             DocUi.select-scope(id);
         }
     }
-    if DocUi.kind == "memory": SideScroll {
-        spacing: 10px;
-        ChipBar {
-            AgentChip {
-                agent-id: "harness";
-                dot: Theme.info;
-                text: "Global";
-                active: root.extra == "" && DocUi.scope == "user";
-                picked => {
+    if DocUi.kind == "memory": HorizontalLayout {
+        alignment: start;
+        SegmentedControl {
+            label: @tr("Which notes");
+            options: [
+                { id: "workspace", label: @tr("This project") },
+                { id: "user", label: @tr("Everywhere") },
+                { id: "recall", label: @tr("Recall") },
+                { id: "graph", label: @tr("Graph") },
+            ];
+            current: root.extra != "" ? root.extra : DocUi.scope;
+            select(id) => {
+                if id == "recall" || id == "graph" {
+                    root.extra = id;
+                    if id == "recall" { RecallUi.refresh(); } else { GraphUi.refresh(); }
+                } else {
                     root.extra = "";
-                    DocUi.select-scope("user");
-                }
-            }
-            AgentChip {
-                agent-id: "harness";
-                dot: Theme.accent-fg;
-                text: "Project";
-                active: root.extra == "" && DocUi.scope == "workspace";
-                picked => {
-                    root.extra = "";
-                    DocUi.select-scope("workspace");
-                }
-            }
-            AgentChip {
-                agent-id: "harness";
-                dot: Theme.warning;
-                text: "Recall";
-                active: root.extra == "recall";
-                picked => {
-                    root.extra = "recall";
-                    RecallUi.refresh();
-                }
-            }
-            AgentChip {
-                agent-id: "harness";
-                dot: Theme.agent-agy;
-                text: "Graph";
-                active: root.extra == "graph";
-                picked => {
-                    root.extra = "graph";
-                    GraphUi.refresh();
-                }
-            }
-        }
-        Rectangle {
-            horizontal-stretch: 1;
-        }
-        if root.extra == "": VerticalLayout {
-            alignment: center;
-            SkIconButton {
-                text: @tr("New memory");
-                has-icon: true;
-                icon: Icons.plus;
-                primary: true;
-                enabled: DocUi.supported;
-                clicked => {
-                    DocUi.new-entry();
+                    DocUi.select-scope(id);
                 }
             }
         }
@@ -103,9 +82,6 @@ export component DocPage inherits VerticalLayout {
     if DocUi.kind == "memory" && root.extra == "recall": RecallBody { }
     if DocUi.kind == "memory" && root.extra == "graph": GraphBody { }
     if DocUi.kind == "memory" && root.extra == "": MemoryBody {
-        memory-enabled: root.memory-enabled;
-        set-memory-enabled(on) => {
-            root.set-memory-enabled(on);
-        }
+        open <=> root.note-open;
     }
 }

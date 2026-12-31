@@ -1,0 +1,271 @@
+// Inbox: what waits for you, then what finished. The list on the left, the picked question on the right; where
+// there is no room for both, a click opens the session.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme/tokens.slint";
+import { ChatUi } from "chat/globals.slint";
+import { ShellUi, RecentRow } from "chat/shell_ui.slint";
+import { InboxUi, InboxNotice } from "settings/inbox_ui.slint";
+import { SegmentedControl } from "settings/parts.slint";
+import { EmptyPlace } from "settings/rows.slint";
+import { Button, Icon, Icons } from "components/controls.slint";
+import { AgentMark } from "components/agent_logo.slint";
+import { SideScroll } from "components/side_scroll.slint";
+import { StateMark, StatusChip } from "components/cells.slint";
+import { InboxPageUi } from "pages.slint";
+
+// Title over one line, a tile on the left (children), the time on the right.
+component DeskRow inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+    in property <string> time;
+    in property <bool> on;
+    in property <bool> strong: true;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 60px;
+    border-radius: Theme.radius-control;
+    background: root.on ? Theme.selected : tap.has-hover && root.enabled ? Theme.hover : Theme.hover.with-alpha(0);
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-description: root.note;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    tap := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 1px;
+            Text {
+                text: root.title;
+                font-size: Theme.ui-caption;
+                font-weight: root.strong ? Theme.weight-semibold : Theme.weight-normal;
+                color: root.strong ? Theme.foreground : Theme.foreground-subtle;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Text {
+                text: root.note;
+                font-size: Theme.ui-sm;
+                color: Theme.foreground-subtlest;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        if root.time != "": Text {
+            text: root.time;
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtlest;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+}
+
+// The state of a build, a pull request or a subagent's work on it.
+component NoticeTile inherits Rectangle {
+    in property <string> pill;
+    property <string> tone: root.pill == "done" ? "ok" : root.pill == "failed" ? "bad" : root.pill == "working" ? "run" : root.pill == "waiting" ? "turn" : "quiet";
+    width: 28px;
+    height: 28px;
+    border-radius: Theme.radius-track;
+    background: root.tone == "ok" ? Theme.success-surface : root.tone == "bad" ? Theme.destructive-surface : root.tone == "run" ? Theme.run-soft : root.tone == "turn" ? Theme.turn-soft : Theme.selected;
+    accessible-role: none;
+    if root.tone != "quiet": StateMark {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: 10px;
+        tone: root.tone;
+    }
+    if root.tone == "quiet": Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        height: 14px;
+        source: Icons.git-fork;
+        size: 14px;
+        tint: Theme.icon-subtle;
+    }
+}
+
+component Question inherits VerticalLayout {
+    in property <RecentRow> entry;
+    callback open();
+    alignment: start;
+    padding-top: 36px;
+    padding-left: 24px;
+    padding-right: 24px;
+    spacing: 6px;
+    Text {
+        text: root.entry.title;
+        font-size: Theme.ui-settings-title;
+        font-weight: Theme.weight-semibold;
+        color: Theme.foreground;
+        wrap: word-wrap;
+        min-height: self.preferred-height;
+    }
+    Text {
+        text: root.entry.ago-unit == "now" ? @tr("Asked just now in {0}", root.entry.project) : @tr("Asked {0} ago in {1}", ChatUi.ago(root.entry.ago-unit, root.entry.ago-n), root.entry.project);
+        font-size: Theme.ui-caption;
+        color: Theme.foreground-subtle;
+        overflow: elide;
+    }
+    Rectangle { height: 14px; }
+    Rectangle {
+        background: Theme.turn-soft;
+        border-color: Theme.turn-line;
+        border-width: 1px;
+        border-radius: Theme.radius-xl;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 16px;
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: start;
+                    AgentMark { name: root.entry.agent; size: 28px; }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.entry.note != "" ? root.entry.note : @tr("It needs an answer before it goes on.");
+                    font-size: Theme.ui-caption;
+                    color: Theme.foreground;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    min-height: self.preferred-height;
+                }
+                VerticalLayout {
+                    alignment: start;
+                    StatusChip { tone: "turn"; text: @tr("Your turn"); }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                Button {
+                    text: @tr("Review in chat");
+                    variant: "accent";
+                    clicked => { root.open(); }
+                }
+            }
+        }
+    }
+}
+
+export component InboxDesk inherits Rectangle {
+    callback open-session(string);
+    property <bool> waiting: ShellUi.requests.length > 0;
+    property <bool> asks: InboxPageUi.filter == "turn" || InboxPageUi.filter == "all";
+    property <bool> split: root.width >= 760px && root.waiting && root.asks;
+    property <int> choice;
+    property <int> selected: min(max(0, root.choice), max(0, ShellUi.requests.length - 1));
+    property <length> lane: root.split ? clamp(root.width * 0.34, 330px, 392px) : min(root.width, 720px);
+    background: Theme.background;
+    function pick-filter(id: string) {
+        InboxPageUi.filter = id;
+        InboxUi.action("filter", id == "turn" ? "all" : id);
+    }
+    init => { root.pick-filter(root.waiting ? "turn" : "all"); }
+    VerticalLayout {
+        x: root.split ? 0px : (parent.width - self.width) / 2;
+        width: root.lane;
+        height: parent.height;
+        padding-top: 12px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        SideScroll {
+            SegmentedControl {
+                label: @tr("Filter");
+                options: [
+                    { id: "turn", label: root.waiting ? @tr("Your turn") + "  " + ShellUi.requests.length : @tr("Your turn") },
+                    { id: "all", label: InboxUi.count-all + ShellUi.requests.length > 0 ? @tr("All") + "  " + (InboxUi.count-all + ShellUi.requests.length) : @tr("All") },
+                    { id: "builds", label: @tr("Builds") },
+                    { id: "subagents", label: @tr("Subagents") },
+                ];
+                current: InboxPageUi.filter;
+                select(id) => { root.pick-filter(id); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
+            VerticalLayout {
+                alignment: start;
+                spacing: 2px;
+                padding-bottom: 16px;
+                for request[i] in root.asks ? ShellUi.requests : []: DeskRow {
+                    title: request.title;
+                    note: request.note != "" ? request.note : request.project;
+                    time: ChatUi.ago(request.ago-unit, request.ago-n);
+                    on: root.split && root.selected == i;
+                    clicked => {
+                        if root.split {
+                            root.choice = i;
+                        } else {
+                            root.open-session(request.id);
+                        }
+                    }
+                    AgentMark { name: request.agent; size: 28px; }
+                }
+                if InboxPageUi.filter == "all" && root.waiting && InboxUi.notices.length > 0: Text {
+                    x: 12px;
+                    height: 36px;
+                    text: "   " + @tr("Earlier");
+                    font-size: Theme.ui-sm;
+                    color: Theme.foreground-subtle;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                for n in InboxPageUi.filter != "turn" ? InboxUi.notices : []: DeskRow {
+                    title: n.title;
+                    note: n.meta;
+                    time: n.trailing;
+                    strong: n.unread;
+                    enabled: n.can-open;
+                    clicked => { InboxUi.action("open-notice", n.id); }
+                    NoticeTile { pill: n.pill; }
+                }
+                if InboxPageUi.filter == "turn" && !root.waiting: EmptyPlace {
+                    icon: Icons.inbox;
+                    title: @tr("Nothing waits for you");
+                    why: @tr("When an agent asks a question or needs a permission, it shows up here.");
+                }
+                if InboxPageUi.filter != "turn" && InboxUi.notices.length == 0 && !(InboxPageUi.filter == "all" && root.waiting): EmptyPlace {
+                    icon: Icons.inbox;
+                    title: @tr("No notifications");
+                    why: @tr("Subagent work, builds and pull requests show up here as they finish.");
+                }
+            }
+        }
+    }
+    if root.split: Rectangle {
+        x: root.lane;
+        width: parent.width - self.x;
+        height: parent.height;
+        Rectangle { x: 0px; width: 1px; background: Theme.border; }
+        ScrollView {
+            horizontal-scrollbar-policy: always-off;
+            HorizontalLayout {
+                alignment: center;
+                Question {
+                    width: min(648px, root.width - root.lane);
+                    entry: ShellUi.requests[root.selected];
+                    open => { root.open-session(ShellUi.requests[root.selected].id); }
+                }
+            }
+        }
+    }
+}

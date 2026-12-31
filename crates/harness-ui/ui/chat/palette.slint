@@ -8,10 +8,53 @@ import { ChatUi, PaletteRow } from "globals.slint";
 import { RowIcon, ResultList, HintKey } from "./palette_list.slint";
 export { RowIcon, ResultList, HintKey }
 
+// What the search looks through, as one segmented control: beside the field, or under it in a narrow window.
+component Scopes inherits Rectangle {
+    callback pick(string);
+    height: 30px;
+    preferred-width: row.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-track;
+    background: Theme.inset;
+    border-width: 1px;
+    border-color: Theme.border;
+    row := HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+        for s in ["all", "sessions", "files", "actions"]: Rectangle {
+            width: st.preferred-width + 20px;
+            border-radius: Theme.radius-row;
+            background: ChatUi.palette-scope == s ? Theme.raised : (sta.has-hover ? Theme.hover : transparent);
+            border-width: ChatUi.palette-scope == s ? 1px : 0px;
+            border-color: Theme.border;
+            accessible-role: tab;
+            accessible-label: ChatUi.scope-label(s);
+            accessible-item-selected: ChatUi.palette-scope == s;
+            accessible-action-default => {
+                root.pick(s);
+            }
+            st := Text {
+                text: ChatUi.scope-label(s);
+                font-size: Theme.ui-sm;
+                font-weight: ChatUi.palette-scope == s ? Theme.weight-medium : Theme.weight-normal;
+                color: ChatUi.palette-scope == s ? Theme.foreground : Theme.foreground-subtle;
+                accessible-role: none;
+            }
+            sta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.pick(s);
+                }
+            }
+        }
+    }
+}
+
 export component CommandCenter inherits Rectangle {
     callback close();
     background: Theme.scrim;
     property <string> query;
+    property <bool> tight: root.width < 620px;
     init => {
         input.focus();
         ChatUi.palette-query("", ChatUi.palette-scope);
@@ -29,10 +72,10 @@ export component CommandCenter inherits Rectangle {
         }
     }
     panel := Rectangle {
-        width: min(672px, root.width - 32px);
+        width: min(640px, root.width - 32px);
         height: body.preferred-height;
         x: (root.width - self.width) / 2;
-        y: min(86px, root.height / 8);
+        y: min(140px, root.height / 8);
         background: Theme.card;
         border-radius: Theme.radius-xl;
         border-width: 1px;
@@ -81,7 +124,7 @@ export component CommandCenter inherits Rectangle {
                                     return accept;
                                 }
                                 if event.text == Key.Tab {
-                                    root.set-scope(ChatUi.palette-scope == "all" ? "actions" : ChatUi.palette-scope == "actions" ? "sessions" : ChatUi.palette-scope == "sessions" ? "files" : "all");
+                                    root.set-scope(ChatUi.palette-scope == "all" ? "sessions" : ChatUi.palette-scope == "sessions" ? "files" : ChatUi.palette-scope == "files" ? "actions" : "all");
                                     return accept;
                                 }
                                 reject
@@ -90,7 +133,7 @@ export component CommandCenter inherits Rectangle {
                                 text <=> root.query;
                                 single-line: true;
                                 vertical-alignment: center;
-                                font-size: 14px;
+                                font-size: Theme.ui-base + 2px;
                                 color: Theme.foreground;
                                 selection-background-color: Theme.selected;
                                 accessible-label: @tr("Search");
@@ -105,67 +148,27 @@ export component CommandCenter inherits Rectangle {
                             height: parent.height;
                             vertical-alignment: center;
                             text: @tr("Type a command or search…");
-                            font-size: 14px;
+                            font-size: Theme.ui-base + 2px;
                             color: Theme.foreground-subtlest;
                             accessible-role: none;
                         }
                     }
-                    Rectangle {
+                    if !root.tight: Scopes {
                         y: (parent.height - self.height) / 2;
-                        width: esc.preferred-width + 14px;
-                        height: 20px;
-                        border-radius: Theme.radius-sm;
-                        background: xta.has-hover ? Theme.surface-hover : Theme.raised;
-                        border-width: 1px;
-                        border-color: Theme.border-hover;
-                        accessible-role: button;
-                        accessible-label: @tr("Close");
-                        accessible-action-default => {
-                            root.close();
-                        }
-                        esc := Text {
-                            text: "esc";
-                            font-size: 10px;
-                            color: Theme.muted;
-                            accessible-role: none;
-                        }
-                        xta := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.close();
-                            }
+                        pick(s) => {
+                            root.set-scope(s);
+                            input.focus();
                         }
                     }
                 }
-                HorizontalLayout {
+                if root.tight: HorizontalLayout {
                     alignment: start;
-                    spacing: 2px;
-                    height: 28px;
-                    for s in ["all", "actions", "sessions", "files"]: Rectangle {
-                        width: st.preferred-width + 20px;
-                        border-radius: Theme.radius-md;
-                        background: ChatUi.palette-scope == s ? Theme.raised : (sta.has-hover ? Theme.hover : transparent);
-                        border-width: ChatUi.palette-scope == s ? 1px : 0px;
-                        border-color: Theme.border-hover;
-                        accessible-role: tab;
-                        accessible-label: ChatUi.scope-label(s);
-                        accessible-item-selected: ChatUi.palette-scope == s;
-                        accessible-action-default => {
+                    height: 32px;
+                    Scopes {
+                        y: (parent.height - self.height) / 2;
+                        pick(s) => {
                             root.set-scope(s);
-                        }
-                        st := Text {
-                            text: ChatUi.scope-label(s);
-                            font-size: 12px;
-                            font-weight: Theme.weight-medium;
-                            color: ChatUi.palette-scope == s ? Theme.foreground : Theme.muted;
-                            accessible-role: none;
-                        }
-                        sta := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.set-scope(s);
-                                input.focus();
-                            }
+                            input.focus();
                         }
                     }
                 }
@@ -199,14 +202,10 @@ export component CommandCenter inherits Rectangle {
                 background: Theme.border;
             }
             HorizontalLayout {
-                height: 34px;
+                height: 40px;
                 padding-left: 14px;
                 padding-right: 14px;
                 spacing: 16px;
-                HintKey {
-                    label: @tr("Close");
-                    key: "Esc";
-                }
                 HintKey {
                     label: @tr("Navigate");
                     key: "↑↓";
@@ -219,8 +218,12 @@ export component CommandCenter inherits Rectangle {
                     horizontal-stretch: 1;
                 }
                 HintKey {
-                    label: @tr("Change type");
+                    label: @tr("Next group");
                     key: "Tab";
+                }
+                HintKey {
+                    label: @tr("Close");
+                    key: "Esc";
                 }
             }
         }

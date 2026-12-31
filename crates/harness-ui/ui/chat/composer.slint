@@ -1,303 +1,227 @@
-import { RoundButton } from "../components/round_button.slint";
-import { UsageRing } from "../components/usage_ring.slint";
-import { AgentRow, AgentTint } from "../models.slint";
-import { DockUi, PickerBar } from "./dock.slint";
+import { AgentRow } from "../models.slint";
+import { DockUi } from "./dock.slint";
 import { ChatUi } from "./globals.slint";
-import { AgentLogo, AgentMark } from "../components/agent_logo.slint";
-import { Button, Icon, IconButton, Icons, IconsFill, MenuItem, MenuShell, Tag } from "../components/controls.slint";
+import { ShellUi } from "./shell_ui.slint";
+import { MenuShell } from "../components/controls.slint";
+import { BorderBeam } from "../components/cells.slint";
 import { SettingsUi } from "../settings/globals.slint";
 import { Theme } from "../theme/tokens.slint";
 import { Look } from "../theme/look.slint";
 import { Frost } from "../theme/backdrop.slint";
-import { ChipStrip, ComposerToolbar } from "./composer_parts.slint";
+import { ChipStrip, ComposerToolbar, PlusMenuItems } from "./composer_parts.slint";
 import { WorkLibraryUi } from "../work/work_page.slint";
 import { DraftChips, DraftUi } from "./draft_chips.slint";
 
-export component Composer inherits VerticalLayout {
+// The one place to talk to an agent: files, text, then the row with who does it, the model, the mode and send. It is
+// the same block on Home and in a chat, so it can travel between them.
+export component Composer inherits Rectangle {
     in property <[AgentRow]> agents;
     in-out property <string> draft;
     in property <bool> running;
-    in property <int> queued;
     in property <string> sticky-name;
+    in property <bool> home;
+    in property <string> project;
+    // An agent waits for an answer: what is written goes to it as one.
+    in property <bool> asking;
+    in property <bool> agent-open;
+    out property <bool> writing: input.has-focus;
     callback send();
     callback stop();
     callback toggle-picker();
     callback stick-bottom-request();
-    spacing: 6px;
     public function focus-input() {
         input.focus();
     }
-    // Composer box, modelled on the Antigravity desktop composer: a flat card with a quiet border that
-    // brightens on focus, the new-session chips (project, checkout) on top, the input, then the toolbar.
-    // Settings › Appearance › Layout: "glass" makes the box translucent (frosted over a wallpaper) with a glass rim.
+    // New session and Home ask for the keyboard.
+    property <int> focus-request: ShellUi.focus-request;
+    changed focus-request => {
+        input.focus();
+    }
+    // Settings › Appearance › Layout: "glass" makes the box translucent (frosted over a wallpaper).
     property <bool> glassy: Look.composer-style == "glass";
-    pill := Rectangle {
-        border-radius: Look.box-radius;
-        background: root.glassy ? (Theme.dark ? #ffffff10 : #ffffffa6) : Theme.composer;
-        border-width: 1px;
-        border-color: root.glassy ? Theme.glass-rim : Theme.composer-border;
-        drop-shadow-blur: 18px;
-        drop-shadow-offset-y: 6px;
-        drop-shadow-color: Theme.shadow-composer-color.with-alpha(0.25);
-        if root.glassy && Look.frosted: Frost {
-            radius: pill.border-radius;
-            veil: 0.24;
-        }
+    preferred-height: col.preferred-height;
+    vertical-stretch: 0;
+    border-radius: Look.box-radius;
+    background: root.glassy ? Theme.composer.with-alpha(Theme.dark ? 0.55 : 0.7) : Theme.composer;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.input-border-focused : Theme.composer-border;
+    drop-shadow-blur: Theme.shadow-composer-blur;
+    drop-shadow-offset-y: Theme.shadow-composer-y;
+    drop-shadow-color: Theme.shadow-composer-color;
+    animate border-color { duration: Theme.dur-move; easing: Theme.ease-out; }
+    if root.glassy && Look.frosted: Frost {
+        radius: root.border-radius;
+        veil: 0.24;
+    }
+    col := VerticalLayout {
+        padding-left: 16px;
+        padding-right: 10px;
+        padding-top: 14px;
+        padding-bottom: 10px;
+        spacing: 12px;
+        if DraftUi.active && !root.home: DraftChips { }
+        if ChatUi.chips.length > 0: ChipStrip { }
         Rectangle {
-            border-radius: parent.border-radius;
-            inner-shadow-blur: Theme.glass-inner-blur;
-            inner-shadow-offset-y: 1px;
-            inner-shadow-color: Theme.glass-inner.with-alpha(input.has-focus ? 0.16 : 0.08);
-            border-width: 1px;
-            border-color: input.has-focus ? Theme.input-border-focused : transparent;
-            animate border-color, inner-shadow-color { duration: Theme.dur-move; easing: ease-out-quint; }
-            accessible-role: none;
-        }
-        VerticalLayout {
-            padding: 10px;
-            padding-left: 10px;
-            padding-top: 10px;
-            spacing: 6px;
-            if DraftUi.active: DraftChips { }
-            if ChatUi.chips.length > 0: ChipStrip { }
-            HorizontalLayout {
-                padding-left: 4px;
-                padding-right: 4px;
-                Rectangle {
-                    horizontal-stretch: 1;
-                    height: clamp(input.preferred-height, 22px, 180px) + 12px;
-                    clip: true;
-                    FocusScope {
-                        y: 6px;
-                        height: parent.height - 12px;
-                        capture-key-pressed(event) => {
-                            if event.modifiers.control && !event.modifiers.alt && (event.text == "u" || event.text == "U") {
-                                ChatUi.attach-files();
-                                return accept;
-                            }
-                            // @ / 弹出列表打开时，方向键、Enter/Tab 与 Esc 由弹出列表处理。
-                            if ChatUi.mention-open && ChatUi.mention-pane == "" {
-                                if event.text == Key.DownArrow {
-                                    ChatUi.mention-index = Math.mod(ChatUi.mention-index + 1, max(1, ChatUi.mention-rows.length));
-                                    return accept;
-                                }
-                                if event.text == Key.UpArrow {
-                                    ChatUi.mention-index = Math.mod(ChatUi.mention-index - 1 + max(1, ChatUi.mention-rows.length), max(1, ChatUi.mention-rows.length));
-                                    return accept;
-                                }
-                                if (event.text == Key.Return || event.text == Key.Tab) && ChatUi.mention-rows.length > 0 {
-                                    ChatUi.mention-pick(ChatUi.mention-index);
-                                    return accept;
-                                }
-                                if event.text == Key.Escape {
-                                    ChatUi.mention-open = false;
-                                    return accept;
-                                }
-                            }
-                            // 粘贴：剪贴板里是图片时由 Rust 存成 PNG 并作为图片附件；否则交给 TextInput 粘贴文本。
-                            if (event.text == "v" || event.text == "V") && (event.modifiers.control || event.modifiers.meta) && !event.modifiers.alt {
-                                if ChatUi.paste-image() {
-                                    return accept;
-                                }
-                            }
-                            // 提示词历史：输入框为空（或正在浏览历史）时 ↑/↓ 切换已发送的提示词。
-                            if event.text == Key.UpArrow && !event.modifiers.shift {
-                                if ChatUi.history(-1) {
-                                    return accept;
-                                }
-                            }
-                            if event.text == Key.DownArrow && !event.modifiers.shift {
-                                if ChatUi.history(1) {
-                                    return accept;
-                                }
-                            }
-                            // Enter 发送，Shift+Enter 交给 TextInput 换行。
-                            // KEY-024：发送键由设置决定（Enter 或 Ctrl/Cmd+Enter）；后者时普通 Enter 交给 TextInput 换行。
-                            if event.text == Key.Return && !event.modifiers.shift {
-                                if SettingsUi.get-string("general.composerSend", SettingsUi.rev) == "modEnter" && !event.modifiers.control && !event.modifiers.meta {
-                                    return reject;
-                                }
-                                root.send();
-                                return accept;
-                            }
-                            reject
+            height: clamp(input.preferred-height, 18px, 182px) + 6px;
+            clip: true;
+            FocusScope {
+                y: 3px;
+                height: parent.height - 6px;
+                capture-key-pressed(event) => {
+                    if event.modifiers.control && !event.modifiers.alt && (event.text == "u" || event.text == "U") {
+                        ChatUi.attach-files();
+                        return accept;
+                    }
+                    // @ / 弹出列表打开时，方向键、Enter/Tab 与 Esc 由弹出列表处理。
+                    if ChatUi.mention-open && ChatUi.mention-pane == "" {
+                        if event.text == Key.DownArrow {
+                            ChatUi.mention-index = Math.mod(ChatUi.mention-index + 1, max(1, ChatUi.mention-rows.length));
+                            return accept;
                         }
-                        input-flick := Flickable {
-                            interactive: false;
-                            content-width: self.width;
-                            content-height: max(self.height, input.preferred-height);
-                            input := TextInput {
-                                width: input-flick.width;
-                                height: max(input-flick.height, self.preferred-height);
-                                text <=> root.draft;
-                                single-line: false;
-                                wrap: word-wrap;
-                                font-size: Theme.ui-caption;
-                                color: Theme.foreground;
-                                selection-background-color: Theme.selected;
-                                accessible-label: @tr("Message");
-                                cursor-position-changed(p) => {
-                                    if p.y + input-flick.content-y < 0 {
-                                        input-flick.content-y = -p.y;
-                                    } else if p.y + self.font-size * 1.5 + input-flick.content-y > input-flick.height {
-                                        input-flick.content-y = min(0px, input-flick.height - p.y - self.font-size * 1.5);
-                                    }
-                                }
-                            }
+                        if event.text == Key.UpArrow {
+                            ChatUi.mention-index = Math.mod(ChatUi.mention-index - 1 + max(1, ChatUi.mention-rows.length), max(1, ChatUi.mention-rows.length));
+                            return accept;
+                        }
+                        if (event.text == Key.Return || event.text == Key.Tab) && ChatUi.mention-rows.length > 0 {
+                            ChatUi.mention-pick(ChatUi.mention-index);
+                            return accept;
+                        }
+                        if event.text == Key.Escape {
+                            ChatUi.mention-open = false;
+                            return accept;
                         }
                     }
-                    if root.draft == "": Text {
-                        x: 0;
-                        y: 6px;
-                        text: root.running ? @tr("Queue a follow-up, or Steer to run it next") : @tr("Ask anything, @ to mention, / for actions");
-                        color: Theme.icon-subtlest;
-                        font-size: Theme.ui-caption;
-                        accessible-role: none;
+                    // 粘贴：剪贴板里是图片时由 Rust 存成 PNG 并作为图片附件；否则交给 TextInput 粘贴文本。
+                    if (event.text == "v" || event.text == "V") && (event.modifiers.control || event.modifiers.meta) && !event.modifiers.alt {
+                        if ChatUi.paste-image() {
+                            return accept;
+                        }
+                    }
+                    // 提示词历史：输入框为空（或正在浏览历史）时 ↑/↓ 切换已发送的提示词。
+                    if event.text == Key.UpArrow && !event.modifiers.shift {
+                        if ChatUi.history(-1) {
+                            return accept;
+                        }
+                    }
+                    if event.text == Key.DownArrow && !event.modifiers.shift {
+                        if ChatUi.history(1) {
+                            return accept;
+                        }
+                    }
+                    // Enter 发送，Shift+Enter 交给 TextInput 换行。
+                    // KEY-024：发送键由设置决定（Enter 或 Ctrl/Cmd+Enter）；后者时普通 Enter 交给 TextInput 换行。
+                    if event.text == Key.Return && !event.modifiers.shift {
+                        if SettingsUi.get-string("general.composerSend", SettingsUi.rev) == "modEnter" && !event.modifiers.control && !event.modifiers.meta {
+                            return reject;
+                        }
+                        root.send();
+                        return accept;
+                    }
+                    reject
+                }
+                input-flick := Flickable {
+                    interactive: false;
+                    content-width: self.width;
+                    content-height: max(self.height, input.preferred-height);
+                    input := TextInput {
+                        width: input-flick.width;
+                        height: max(input-flick.height, self.preferred-height);
+                        text <=> root.draft;
+                        single-line: false;
+                        wrap: word-wrap;
+                        font-size: Theme.ui-base;
+                        color: Theme.foreground;
+                        selection-background-color: Theme.selected;
+                        accessible-label: @tr("Message");
+                        cursor-position-changed(p) => {
+                            if p.y + input-flick.content-y < 0 {
+                                input-flick.content-y = -p.y;
+                            } else if p.y + self.font-size * 1.5 + input-flick.content-y > input-flick.height {
+                                input-flick.content-y = min(0px, input-flick.height - p.y - self.font-size * 1.5);
+                            }
+                        }
                     }
                 }
             }
-            ComposerToolbar {
-                agents: root.agents;
-                running: root.running;
-                queued: root.queued;
-                sticky-name: root.sticky-name;
-                draft <=> root.draft;
-                send => {
-                    root.send();
-                }
-                stop => {
-                    root.stop();
-                }
-                toggle-picker => {
-                    root.toggle-picker();
-                }
-                stick-bottom-request => {
-                    root.stick-bottom-request();
-                }
-                open-plus => {
-                    plus-menu.show();
-                }
+            if root.draft == "": Text {
+                x: 0;
+                y: 3px;
+                width: parent.width;
+                text: root.asking ? @tr("Answer, or tell {0} something else", root.sticky-name)
+                    : root.running ? @tr("Write the next message, it waits in the queue")
+                    : root.home && root.project != "" ? @tr("Describe a change, a bug or a question about {0}", root.project)
+                    : @tr("Ask for a change, @ to add a file, / for commands");
+                color: Theme.foreground-subtlest;
+                font-size: Theme.ui-base;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        ComposerToolbar {
+            agents: root.agents;
+            running: root.running && !root.asking;
+            sticky-name: root.sticky-name;
+            ready: root.draft != "" || ChatUi.chips.length > 0;
+            agent-open: root.agent-open;
+            fresh: DraftUi.active;
+            send => {
+                root.send();
+            }
+            stop => {
+                root.stop();
+            }
+            toggle-picker => {
+                root.toggle-picker();
+            }
+            stick-bottom-request => {
+                root.stick-bottom-request();
+            }
+            open-plus => {
+                plus-menu.show();
             }
         }
     }
+    // The light that runs round the edge while the agent works.
+    if root.running && !root.asking: BorderBeam {
+        radius: root.border-radius;
+    }
+    function insert(sign: string) {
+        root.draft = root.draft == "" ? sign : root.draft + " " + sign;
+        input.focus();
+    }
+    function start(text: string) {
+        root.draft = text;
+        input.focus();
+    }
     plus-menu := PopupWindow {
         x: 0;
-        y: -self.height - 6px;
+        y: root.home ? root.height + 5px : -self.height - 5px;
         width: 300px;
         MenuShell {
-            MenuItem {
-                text: @tr("Add files or photos");
-                detail: "Ctrl+U";
-                show-check: false;
-                has-icon: true;
-                icon: Icons.paperclip;
-                clicked => {
+            PlusMenuItems {
+                pick(id) => {
                     plus-menu.close();
-                    ChatUi.attach-files();
-                }
-            }
-            MenuItem {
-                text: @tr("Slash commands");
-                show-check: false;
-                has-icon: true;
-                icon: Icons.square-terminal;
-                clicked => {
-                    plus-menu.close();
-                    root.draft = root.draft == "" ? "/" : root.draft + " /";
-                    root.focus-input();
-                }
-            }
-            MenuItem {
-                text: @tr("Mention a file, session or agent");
-                show-check: false;
-                has-icon: true;
-                icon: Icons.at-sign;
-                clicked => {
-                    plus-menu.close();
-                    root.draft = root.draft == "" ? "@" : root.draft + " @";
-                    root.focus-input();
-                }
-            }
-            MenuItem {
-                text: @tr("Whiteboard");
-                show-check: false;
-                has-icon: true;
-                icon: Icons.brush;
-                clicked => {
-                    plus-menu.close();
-                    ChatUi.annotate-chip(-1);
-                }
-            }
-            MenuItem {
-                text: "Deep research";
-                description: "Search the web and write a sourced report";
-                has-icon: true;
-                icon: Icons.globe;
-                checked: DockUi.research;
-                clicked => {
-                    plus-menu.close();
-                    DockUi.pick-option("mode", "harness:research");
-                }
-            }
-            MenuItem {
-                text: "PRD mode";
-                description: "Interview, write a reviewed PRD and a task plan before coding";
-                has-icon: true;
-                icon: Icons.list-todo;
-                checked: DockUi.prd;
-                clicked => {
-                    plus-menu.close();
-                    DockUi.pick-option("mode", "harness:prd");
-                }
-            }
-            MenuItem {
-                text: @tr("Create slides");
-                description: @tr("Start a new slide deck with the agent");
-                show-check: false;
-                has-icon: true;
-                icon: Icons.monitor;
-                clicked => {
-                    plus-menu.close();
-                    root.draft = "Create a slide deck using the harness-work tools about: ";
-                    root.focus-input();
-                }
-            }
-            MenuItem {
-                text: @tr("Create spreadsheet");
-                description: @tr("Start a formula-backed sheet with the agent");
-                show-check: false;
-                has-icon: true;
-                icon: Icons.folders;
-                clicked => {
-                    plus-menu.close();
-                    root.draft = "Create a spreadsheet using the harness-work tools for: ";
-                    root.focus-input();
-                }
-            }
-            MenuItem {
-                text: @tr("Create document");
-                description: @tr("Draft a formatted report or proposal");
-                show-check: false;
-                has-icon: true;
-                icon: Icons.file-text;
-                clicked => {
-                    plus-menu.close();
-                    root.draft = "Create a formatted document using the harness-work tools for: ";
-                    root.focus-input();
-                }
-            }
-            MenuItem {
-                text: @tr("Work library & templates");
-                show-check: false;
-                has-icon: true;
-                icon: Icons.scan;
-                clicked => {
-                    plus-menu.close();
-                    WorkLibraryUi.show();
+                    if id == "files" {
+                        ChatUi.attach-files();
+                    } else if id == "command" {
+                        root.insert("/");
+                    } else if id == "mention" {
+                        root.insert("@");
+                    } else if id == "board" {
+                        ChatUi.annotate-chip(-1);
+                    } else if id == "research" || id == "prd" {
+                        DockUi.pick-option("mode", "harness:" + id);
+                    } else if id == "slides" {
+                        root.start("Create a slide deck using the harness-work tools about: ");
+                    } else if id == "sheet" {
+                        root.start("Create a spreadsheet using the harness-work tools for: ");
+                    } else if id == "document" {
+                        root.start("Create a formatted document using the harness-work tools for: ");
+                    } else {
+                        WorkLibraryUi.show();
+                    }
                 }
             }
         }
     }
 }
-// Queued messages above the composer (ZCode ConversationQueuePanel): grip (drag to reorder), text, Steer, Edit,
-// Remove. The drag only previews locally; the order shown is always the hub's next Event::Queue.

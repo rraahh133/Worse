@@ -1,24 +1,16 @@
-// Settings › Orchestra page (Material Design 3 v3 redesign):
-// "" -> Overview (frame 01) / Empty state (frame 03), "diagram" -> Team diagram (frame 04).
-// Extended FAB and Modal Side Sheet (frame 02) are anchored at SettingsShell overlay level.
+// Settings › Orchestra: "" shows roles, limits and routing; "diagram" the team as a picture.
+// The side sheet of a helper lies over the whole settings window.
 import { Theme } from "../../theme/tokens.slint";
-import { Icons } from "../../components/controls.slint";
 import { DecisionUi } from "../globals.slint";
 import { OrchestraUi } from "./ui.slint";
-import { OrLook, OrButton, OrFab } from "./look.slint";
-import { OrchestraHeroTree } from "./hero_tree.slint";
+import { PageHeader } from "../parts.slint";
+import { OrLook, OrButton } from "./look.slint";
+import { OrchestraRoles } from "./hero_tree.slint";
 import { OrchestraLimitsRouting } from "./limits_routing.slint";
 import { OrchestraDiagramView } from "./diagram.slint";
 
-export component OrchestraFab inherits OrFab {
-    text: @tr("Add helper");
-    icon: Icons.plus;
-    clicked => { OrchestraUi.open-add-helper(OrchestraUi.primary-leader-id); }
-}
-
 export component OrchestraPage inherits Rectangle {
     in property <bool> stacked;
-    background: OrLook.surface;
     // 修复：外层按不含内边距的宽度估算换行，页面比实际矮，最后几十像素滚不到。
     height: body.preferred-height;
 
@@ -27,12 +19,6 @@ export component OrchestraPage inherits Rectangle {
     }
 
     body := VerticalLayout {
-        max-width: 880px;
-        padding-left: root.stacked ? 20px : 40px;
-        padding-right: root.stacked ? 20px : 40px;
-        padding-top: 24px;
-        // Generous bottom clearance so the floating Extended FAB never overlaps the last settings row.
-        padding-bottom: 96px;
         spacing: 24px;
 
         if OrchestraUi.error != "": Rectangle {
@@ -50,46 +36,27 @@ export component OrchestraPage inherits Rectangle {
             }
         }
 
-        // Frame 01 / Frame 03: Overview & Empty state.
         if OrchestraUi.view == "": VerticalLayout {
             spacing: 24px;
-            HorizontalLayout {
-                spacing: 16px;
-                // Room for the round Close button of the settings window.
-                padding-right: root.stacked ? 0px : 32px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    spacing: 4px;
-                    Text {
-                        text: @tr("Orchestra");
-                        font-family: OrLook.font;
-                        font-size: 24px + Theme.fs-delta;
-                        font-weight: 600;
-                        color: OrLook.on-surface;
-                    }
-                    Text {
-                        text: @tr("Your main agent hands specialized tasks to helper agents in parallel.");
-                        font-family: OrLook.font;
-                        font-size: 15px + Theme.fs-delta;
-                        color: OrLook.on-surface-variant;
-                        wrap: word-wrap;
-                    }
+            PageHeader {
+                title: @tr("Orchestra");
+                description: @tr("One agent leads, others help. Decide who may do what.");
+                if OrchestraUi.has-helpers: OrButton {
+                    text: @tr("Show as diagram");
+                    variant: "outlined";
+                    clicked => { OrchestraUi.open-diagram(); }
                 }
-                if OrchestraUi.has-helpers: VerticalLayout {
-                    alignment: center;
-                    OrButton {
-                        text: @tr("Show as diagram");
-                        variant: "outlined";
-                        clicked => { OrchestraUi.open-diagram(); }
-                    }
+                OrButton {
+                    text: @tr("Add helper");
+                    variant: "filled";
+                    clicked => { OrchestraUi.open-add-helper(OrchestraUi.primary-leader-id); }
                 }
             }
 
-            OrchestraHeroTree { }
-            OrchestraLimitsRouting { }
+            OrchestraRoles { stacked: root.stacked; }
+            OrchestraLimitsRouting { stacked: root.stacked; }
         }
 
-        // Frame 04: Advanced Team Diagram.
         if OrchestraUi.view == "diagram": OrchestraDiagramView { }
     }
 }

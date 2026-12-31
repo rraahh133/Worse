@@ -24,6 +24,8 @@ export global LiveUi {
     // Follow the agent: every tool that reads or edits a file moves the view there.
     in-out property <bool> follow: true;
     in-out property <bool> follow-subagents: false;
+    // Follow the other sessions too: a file one of them edits moves the view there (`who` names the session).
+    in-out property <bool> follow-sessions: false;
     in property <string> who;
     in property <string> path;
     in property <string> name;

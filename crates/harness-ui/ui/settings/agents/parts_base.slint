@@ -7,10 +7,10 @@ import { AgentLogo, AgentMark } from "../../components/agent_logo.slint";
 
 
 export global AgentsLook {
-    out property <color> rule: #1E2025;
-    out property <color> seg-bg: #0E1013;
+    out property <color> rule: Theme.border;
+    out property <color> seg-bg: Theme.inset;
     out property <color> seg-on-text: Theme.accent-fg;
-    out property <color> drag: #4A4F58;
+    out property <color> drag: Theme.foreground-subtlest;
     pure public function color-of(id: string) -> color {
         if id == "claude-code" { return Theme.agent-claude; }
         if id == "codex" { return Theme.agent-codex; }

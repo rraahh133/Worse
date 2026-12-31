@@ -3,7 +3,7 @@ import { ConfigUi, ResRow } from "../globals.slint";
 import { Switch } from "../parts.slint";
 import { ConfigCopy } from "./types.slint";
 import { Pill, Dot, DCard } from "./parts.slint";
-import { EmptyBody } from "./list_row.slint";
+import { EmptyList } from "./list_row.slint";
 
 export component SkillCard inherits Rectangle {
     in property <ResRow> item;
@@ -90,7 +90,7 @@ export component SkillGrid inherits Rectangle {
     if ConfigUi.rows.length == 0: DCard {
         width: root.width;
         height: 120px;
-        EmptyBody { }
+        EmptyList { }
     }
     for r[i] in ConfigUi.rows: SkillCard {
         x: mod(i, 3) * (root.cell-w + 12px);

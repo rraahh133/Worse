@@ -1,176 +1,130 @@
-// Section headers above a session row: a project folder, a user group (colour dot, collapse, menu) or a
+// Section headers above a session row: a project folder, a user group (colour cell, collapse, menu) or a
 // timeline label (Today / Yesterday / Previous 7 days …).
 import { SessionRow } from "../models.slint";
 import { ChatUi } from "./globals.slint";
 import { Icon, IconButton, Icons } from "../components/controls.slint";
 import { Theme } from "../theme/tokens.slint";
 
+// A folder or a group: click folds it, right click opens its menu, the buttons come with the pointer.
+component FoldRow inherits Rectangle {
+    in property <SessionRow> s;
+    in property <bool> project;
+    callback group-menu(string, length, length);
+    property <bool> open: !root.s.collapsed;
+    property <bool> lit: ta.has-hover || add.hovered || more.hovered;
+    height: 30px;
+    border-radius: Theme.radius-md;
+    background: root.lit ? Theme.hover : Theme.hover.with-alpha(0);
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    accessible-role: AccessibleRole.button;
+    accessible-label: (root.project ? "project " : "group ") + root.s.header-label;
+    accessible-description: (root.s.collapsed ? "collapsed " : "expanded ") + (root.project ? root.s.header-color : "");
+    accessible-action-default => {
+        ChatUi.group-action("toggle", root.s.header-id);
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            ChatUi.group-action("toggle", root.s.header-id);
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                root.group-menu(root.s.header-id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 58px;
+        spacing: 9px;
+        if root.project: Icon {
+            source: root.open ? Icons.folder-open : Icons.folder;
+            size: 15px;
+            tint: root.open || root.lit ? Theme.icon : Theme.icon-subtlest;
+        }
+        if !root.project: Rectangle {
+            width: 15px;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 2px;
+                background: ChatUi.group-color(root.s.header-color);
+            }
+        }
+        Text {
+            text: root.s.header-label;
+            font-size: Theme.ui-caption;
+            font-weight: root.open ? Theme.weight-medium : Theme.weight-normal;
+            color: root.open || root.lit ? Theme.foreground : Theme.foreground-subtle;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    if root.s.header-count > 0: Text {
+        x: parent.width - self.width - 8px;
+        height: parent.height;
+        text: root.s.header-count;
+        font-size: Theme.ui-sm;
+        color: Theme.foreground-subtlest;
+        vertical-alignment: center;
+        opacity: root.lit ? 0 : 1;
+        animate opacity { duration: Theme.dur-hover; }
+        accessible-role: none;
+    }
+    // Always in the tree, so the keyboard and screen readers reach them; drawn under the pointer only.
+    add := IconButton {
+        x: parent.width - 54px;
+        y: (parent.height - self.height) / 2;
+        visible: root.project;
+        icon: Icons.plus;
+        label: "New session in " + root.s.header-label;
+        size: Theme.control-sm;
+        icon-size: Theme.icon-xs;
+        opacity: root.lit ? 1 : 0;
+        clicked => {
+            ChatUi.group-action("new-session", root.s.header-color);
+        }
+    }
+    more := IconButton {
+        x: parent.width - 28px;
+        y: (parent.height - self.height) / 2;
+        icon: Icons.ellipsis;
+        label: root.project ? "Workspace actions for " + root.s.header-label : @tr("Group actions for {0}", root.s.header-label);
+        size: Theme.control-sm;
+        icon-size: Theme.icon-xs;
+        opacity: root.lit ? 1 : 0;
+        clicked => {
+            root.group-menu(root.s.header-id, self.absolute-position.x, self.absolute-position.y + self.height);
+        }
+    }
+}
+
 export component SessionHeader inherits VerticalLayout {
     in property <SessionRow> s;
     callback group-menu(string, length, length);
-    // Gap around a project card / above a group label, so they do not touch the rows (height: SessionItem head-h).
-    padding-top: root.s.header == "project" ? 8px : root.s.header == "group" ? 6px : 0px;
-    padding-bottom: root.s.header == "project" ? 4px : 0px;
-    if root.s.header == "project": Rectangle {
-        height: 40px;
-        border-radius: Theme.radius-md;
-        background: pha.has-hover ? Theme.hover : Theme.raised;
-        accessible-role: AccessibleRole.button;
-        accessible-label: "project " + root.s.header-label;
-        accessible-description: (root.s.collapsed ? "collapsed " : "expanded ") + root.s.header-color;
-        accessible-action-default => {
-            ChatUi.group-action("toggle", root.s.header-id);
-        }
-        pha := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                ChatUi.group-action("toggle", root.s.header-id);
-            }
-            pointer-event(event) => {
-                if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
-                    root.group-menu(root.s.header-id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                }
-            }
-        }
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 10px;
-            spacing: 10px;
-            Icon {
-                source: root.s.collapsed ? Icons.folder : Icons.folder-open;
-                size: Theme.icon-sm;
-                tint: Theme.icon;
-            }
-            // Caps folder header (design 01: "ZCODE / WORSE   5").
-            Text {
-                text: root.s.header-label.to-uppercase();
-                font-family: Theme.ui-font;
-                font-size: Theme.ui-sm;
-                font-weight: Theme.weight-semibold;
-                color: Theme.foreground;
-                vertical-alignment: center;
-                overflow: elide;
-                accessible-role: none;
-            }
-            Icon {
-                y: (parent.height - self.height) / 2;
-                source: root.s.collapsed ? Icons.chevron-right : Icons.chevron-down;
-                size: Theme.icon-xs;
-                tint: Theme.icon-subtle;
-            }
-            Rectangle {
-                horizontal-stretch: 1;
-            }
-            Text {
-                text: root.s.collapsed ? "" : root.s.header-count;
-                font-size: Theme.ui-xs;
-                color: Theme.muted;
-                vertical-alignment: center;
-                accessible-role: none;
-            }
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.plus;
-                label: "New session in " + root.s.header-label;
-                size: Theme.control-sm;
-                icon-size: Theme.icon-xs;
-                opacity: pha.has-hover ? 1 : 0.55;
-                clicked => {
-                    ChatUi.group-action("new-session", root.s.header-color);
-                }
-            }
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.ellipsis;
-                label: "Workspace actions for " + root.s.header-label;
-                size: Theme.control-sm;
-                icon-size: Theme.icon-xs;
-                opacity: pha.has-hover ? 1 : 0.55;
-                clicked => {
-                    root.group-menu(root.s.header-id, self.absolute-position.x, self.absolute-position.y + self.height);
-                }
-            }
+    // The heights are repeated in SessionItem `head-h`: a folder or group 4 + 30 + 2, a timeline label 28.
+    property <bool> fold: root.s.header == "project" || root.s.header == "group";
+    padding-top: root.fold ? 4px : 0px;
+    padding-bottom: root.fold ? 2px : 0px;
+    if root.fold: FoldRow {
+        s: root.s;
+        project: root.s.header == "project";
+        group-menu(id, x, y) => {
+            root.group-menu(id, x, y);
         }
     }
-    if root.s.header != "" && root.s.header != "group" && root.s.header != "project": HorizontalLayout {
-        height: 30px;
-        padding-top: 8px;
-        padding-left: 10px;
-        // Timeline label (Today, Yesterday …) in mono caps, like the reference's section labels.
+    if root.s.header != "" && !root.fold: HorizontalLayout {
+        height: 28px;
+        padding-left: 8px;
         Text {
-            text: ChatUi.group-label(root.s.header).to-uppercase();
-            font-family: Theme.mono-font;
-            font-size: 10.5px;
-            letter-spacing: 1px;
-            color: Theme.muted;
+            text: ChatUi.group-label(root.s.header);
+            font-size: Theme.ui-sm;
+            font-weight: Theme.weight-medium;
+            color: Theme.foreground-subtlest;
             vertical-alignment: center;
             accessible-role: AccessibleRole.text;
-        }
-    }
-    if root.s.header == "group": Rectangle {
-        height: 30px;
-        border-radius: Theme.radius-md;
-        background: gha.has-hover ? Theme.hover : transparent;
-        accessible-role: AccessibleRole.button;
-        accessible-label: "group " + root.s.header-label;
-        accessible-description: root.s.collapsed ? "collapsed" : "expanded";
-        accessible-action-default => {
-            ChatUi.group-action("toggle", root.s.header-id);
-        }
-        gha := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                ChatUi.group-action("toggle", root.s.header-id);
-            }
-            pointer-event(event) => {
-                if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
-                    root.group-menu(root.s.header-id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                }
-            }
-        }
-        HorizontalLayout {
-            // The dot sits on the tree guide (x 20px), like the project folder icon.
-            padding-left: 16px;
-            padding-right: 10px;
-            spacing: 6px;
-            Rectangle {
-                y: (parent.height - self.height) / 2;
-                width: 8px;
-                height: 8px;
-                border-radius: 4px;
-                background: ChatUi.group-color(root.s.header-color);
-            }
-            Text {
-                text: root.s.header-label.to-uppercase();
-                font-family: Theme.mono-font;
-                font-size: 10.5px;
-                font-weight: Theme.weight-semibold;
-                letter-spacing: 0.8px;
-                color: Theme.caps-label;
-                vertical-alignment: center;
-                overflow: elide;
-                accessible-role: none;
-            }
-            Icon {
-                y: (parent.height - self.height) / 2;
-                source: root.s.collapsed ? Icons.chevron-right : Icons.chevron-down;
-                size: Theme.icon-xs;
-                tint: Theme.icon-subtle;
-            }
-            Rectangle {
-                horizontal-stretch: 1;
-            }
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: Icons.ellipsis;
-                label: @tr("Group actions for {0}", root.s.header-label);
-                size: Theme.control-sm;
-                icon-size: Theme.icon-xs;
-                opacity: gha.has-hover ? 1 : 0;
-                clicked => {
-                    root.group-menu(root.s.header-id, self.absolute-position.x, self.absolute-position.y + self.height);
-                }
-            }
         }
     }
 }

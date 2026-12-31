@@ -219,7 +219,7 @@ fn advance(mut view: SubagentView, kind: &EventKind) -> Option<SubagentView> {
         }
         EventKind::ToolCall { tool, .. } | EventKind::ToolCallUpdated { tool, .. } => {
             let title = tool.title.trim();
-            if title.is_empty() || title == view.activity {
+            if tool.is_quiet_review() || title.is_empty() || title == view.activity {
                 return None;
             }
             view.activity = title.chars().take(160).collect();

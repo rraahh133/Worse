@@ -10,16 +10,13 @@ export component MenuShell inherits Rectangle {
     background: Theme.menu;
     border-radius: Theme.radius-xl;
     border-width: 1px;
-    border-color: Theme.glass-rim;
-    inner-shadow-blur: Theme.glass-inner-blur;
-    inner-shadow-offset-y: 1px;
-    inner-shadow-color: Theme.glass-inner.with-alpha(0.06);
+    border-color: Theme.border-hover;
     drop-shadow-blur: Theme.shadow-md-blur;
     drop-shadow-offset-y: Theme.shadow-md-y;
     drop-shadow-color: Theme.shadow-md-color;
     opacity: root.shown ? 1 : 0;
     transform-scale: root.shown ? 1 : 0.96;
-    animate opacity, transform-scale { duration: Theme.dur-menu; easing: ease-out-quint; }
+    animate opacity, transform-scale { duration: Theme.dur-menu; easing: Theme.ease-out; }
     Timer {
         interval: 16ms;
         running: !root.shown;
@@ -27,17 +24,9 @@ export component MenuShell inherits Rectangle {
             root.shown = true;
         }
     }
-    Rectangle {
-        x: root.border-radius;
-        y: 0px;
-        width: max(0px, root.width - root.border-radius * 2);
-        height: 1px;
-        background: @linear-gradient(90deg, Theme.glass-highlight.with-alpha(0) 0%, Theme.glass-highlight 50%, Theme.glass-highlight.with-alpha(0) 100%);
-        accessible-role: none;
-    }
     VerticalLayout {
-        padding: 6px;
-        spacing: 2px;
+        padding: 5px;
+        spacing: 1px;
         @children
     }
 }
@@ -54,7 +43,7 @@ export component MenuItem inherits Rectangle {
     in property <image> icon;
     in property <bool> has-icon: false;
     callback clicked;
-    height: 34px;
+    height: 32px;
     border-radius: Theme.radius-md;
     background: ta.has-hover && root.enabled ? Theme.menu-hover : Theme.menu-hover.with-alpha(0);
     accessible-role: button;
@@ -69,8 +58,8 @@ export component MenuItem inherits Rectangle {
     }
     animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
+        padding-left: 9px;
+        padding-right: 9px;
         spacing: 10px;
         if root.has-icon: Icon {
             source: root.icon;
@@ -79,7 +68,7 @@ export component MenuItem inherits Rectangle {
         }
         Text {
             text: root.text;
-            font-size: Theme.ui-base;
+            font-size: Theme.ui-caption;
             color: root.enabled ? Theme.foreground : Theme.foreground-subtlest;
             vertical-alignment: center;
             overflow: elide;
@@ -132,6 +121,7 @@ export component Dialog inherits Rectangle {
     Glass {
         level: "strong";
         radius: Theme.radius-2xl;
+        shadow: false;
         width: min(root.dialog-width, root.width - 32px);
         height: min(root.natural, root.height - 32px);
         x: (root.width - self.width) / 2;
@@ -142,7 +132,7 @@ export component Dialog inherits Rectangle {
         opacity: root.shown ? 1 : 0;
         transform-scale: root.shown ? 1 : 0.96;
         clip: true;
-        animate opacity, transform-scale, y { duration: Theme.dur-dialog; easing: ease-out-quint; }
+        animate opacity, transform-scale, y { duration: Theme.dur-dialog; easing: Theme.ease-out; }
         VerticalLayout {
             padding: 22px;
             head := VerticalLayout {

@@ -19,7 +19,8 @@ component Tool inherits Rectangle {
     height: 24px;
     width: row.preferred-width;
     border-radius: Theme.radius-sm - 2px;
-    background: root.selected ? Theme.raised : ta.has-hover ? Theme.hover : transparent;
+    // 修复：选中底色和工具条底色相同，只有图标的开关看不出开还是关。
+    background: root.selected ? Theme.selected : ta.has-hover ? Theme.hover : transparent;
     animate background { duration: 120ms; }
     accessible-role: button;
     accessible-label: root.hint;
@@ -74,9 +75,8 @@ export component LiveHeader inherits VerticalLayout {
     property <color> tone: root.screen ? (ScreenUi.busy ? Theme.destructive : Theme.icon-subtlest) : LiveUi.editing ? Theme.warning : LiveUi.action == "edit" ? Theme.success : LiveUi.action == "pending" ? Theme.warning : LiveUi.action == "read" ? Theme.accent-fg : Theme.icon-subtlest;
     // 修复：标题被裁掉一截；标题和说明行用固定行高（把手的空间由网格的 GridUi.header 统一留出）。
     HorizontalLayout {
-        height: 46px;
-        padding-top: 2px;
-        padding-bottom: 4px;
+        height: 48px;
+        vertical-stretch: 0;
         padding-left: 12px;
         padding-right: 8px;
         spacing: 10px;
@@ -100,7 +100,7 @@ export component LiveHeader inherits VerticalLayout {
             Text {
                 height: 18px;
                 vertical-alignment: center;
-                text: root.screen ? (ScreenUi.has-shot ? (ScreenUi.agent-name != "" ? ScreenUi.agent-name : @tr("Agent")) : @tr("Computer use")) : LiveUi.path == "" ? @tr("Waiting for the agent to open a file") : LiveUi.name;
+                text: root.screen ? (ScreenUi.has-shot ? (ScreenUi.agent-name != "" ? ScreenUi.agent-name : @tr("Agent")) : @tr("Computer use")) : LiveUi.path == "" ? (LiveUi.follow-sessions ? @tr("Waiting for an edit in any session") : @tr("Waiting for the agent to open a file")) : LiveUi.name;
                 font-family: !root.screen && LiveUi.path != "" ? Theme.mono-font : Theme.ui-font;
                 font-size: Theme.ui-caption;
                 font-weight: Theme.weight-semibold;
@@ -198,6 +198,15 @@ export component LiveHeader inherits VerticalLayout {
                     selected: LiveUi.follow-subagents;
                     clicked => {
                         LiveUi.follow-subagents = !LiveUi.follow-subagents;
+                    }
+                }
+                if !root.screen: Tool {
+                    hint: @tr("Follow edits of other sessions");
+                    has-icon: true;
+                    icon: Icons.messages;
+                    selected: LiveUi.follow-sessions;
+                    clicked => {
+                        LiveUi.follow-sessions = !LiveUi.follow-sessions;
                     }
                 }
                 // The pill above every window while an agent controls the computer.

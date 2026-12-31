@@ -14,7 +14,7 @@ import { ImportSessionsCard } from "./import/sessions.slint";
 
 export component ImportPage inherits VerticalLayout {
     in property <bool> stacked;
-    spacing: 16px;
+    spacing: 24px;
     VerticalLayout {
         padding-bottom: 4px;
         PageHeader {
@@ -31,7 +31,6 @@ export component ImportPage inherits VerticalLayout {
     // Import bar (design: card, pad 16, "N sessions selected · M turns" 14 + sub 12 muted, Cancel + primary).
     DtCard {
         HorizontalLayout {
-            padding: 16px;
             spacing: 10px;
             VerticalLayout {
                 alignment: center;
@@ -46,7 +45,7 @@ export component ImportPage inherits VerticalLayout {
                     overflow: elide;
                 }
                 Text {
-                    text: @tr("Copied into ~/.harness — the agents' original history files are not modified.");
+                    text: @tr("Copied into ~/.harness. The agents' own history files are not changed.");
                     font-family: SetLook.font;
                     font-size: 12px + Theme.fs-delta;
                     color: AgLook.muted;

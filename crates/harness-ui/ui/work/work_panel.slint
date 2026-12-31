@@ -191,17 +191,21 @@ export component WorkPanel inherits Rectangle {
             spacing: 8px;
 
             if WorkUi.slides.length > 1: Flickable {
-                width: 92px;
-                content-height: WorkUi.slides.length * 64px;
+                width: root.width >= 650px ? 144px : 92px;
+                content-height: WorkUi.slides.length * (root.width >= 650px ? 96px : 64px);
 
                 VerticalLayout {
                     spacing: 6px;
                     for slide in WorkUi.slides: Rectangle {
-                        height: 58px;
+                        height: root.width >= 650px ? 90px : 58px;
+                        accessible-role: button;
+                        accessible-label: (slide.index + 1) + ". " + slide.title;
+                        accessible-action-default => { WorkUi.select-index(slide.index); }
                         border-radius: Theme.radius-sm;
                         background: slide.index == WorkUi.active-index ? Theme.raised : Theme.surface;
                         border-width: slide.index == WorkUi.active-index ? 2px : 1px;
-                        border-color: slide.index == WorkUi.active-index ? Theme.accent-line : Theme.border;
+                        border-color: slide.index == WorkUi.active-index ? Theme.foreground : thumb.has-hover ? Theme.border-hover : Theme.border;
+                        animate border-color { duration: Theme.dur-hover; }
                         clip: true;
 
                         if slide.has-image: Image {
@@ -220,7 +224,7 @@ export component WorkPanel inherits Rectangle {
                             vertical-alignment: center;
                         }
 
-                        TouchArea {
+                        thumb := TouchArea {
                             mouse-cursor: pointer;
                             clicked => { WorkUi.select-index(slide.index); }
                         }

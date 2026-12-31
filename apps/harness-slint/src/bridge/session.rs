@@ -226,6 +226,7 @@ impl UiState {
                 .collect(),
         );
         self.agent_list = list;
+        super::members::refresh();
         if self.sticky.is_empty() {
             self.sticky = self
                 .settings

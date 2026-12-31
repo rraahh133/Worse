@@ -318,7 +318,9 @@ impl UiState {
         let rest: Vec<&crate::core::SessionSummary> = self
             .summaries
             .iter()
-            .filter(|s| !s.pinned && self.group_of(s).is_empty())
+            .filter(|s| {
+                !s.pinned && self.group_of(s).is_empty() && !crate::bridge::members::owns(&s.id)
+            })
             .collect();
         if self.ui().get_by_project() {
             // 修复：用户 group 里的会话又在项目卡片下出现一次（同一会话两行、两行都高亮）；每个会话只列一次。

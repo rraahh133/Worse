@@ -113,9 +113,8 @@ export component Glass inherits Rectangle {
     @children
 }
 
-// Buttons: rounded rectangles with 13px semibold labels. primary = white on black (ink on paper),
-// secondary = raised + strong border, outline = surface, ghost = transparent, accent = flat accent fill,
-// destructive / warning = tinted fill + coloured border.
+// Buttons: 32 / 26 px, one medium label. primary = solid ink, secondary and outline = raised with a line,
+// ghost = text only, accent = the orange "your turn" fill, destructive / warning = a tinted fill without a line.
 export component Button inherits Rectangle {
     in property <string> text;
     in property <string> label: self.text;
@@ -126,25 +125,22 @@ export component Button inherits Rectangle {
     in property <bool> trailing-chevron: false;
     in property <bool> enabled: true;
     in property <bool> active: false;
-    in property <color> text-color: root.variant == "primary" ? Theme.primary-foreground : root.variant == "accent" ? Theme.on-accent : root.variant == "destructive" ? Theme.destructive : root.variant == "warning" ? Theme.warning : root.variant == "ghost" ? Theme.foreground-subtle : Theme.foreground;
+    in property <color> text-color: root.variant == "primary" ? Theme.primary-foreground : root.variant == "accent" ? Theme.turn-on : root.variant == "destructive" ? Theme.destructive-surface-foreground : root.variant == "warning" ? Theme.turn-ink : root.variant == "ghost" ? Theme.foreground-subtle : Theme.foreground;
     callback clicked;
     out property <bool> hovered: ta.has-hover;
     property <bool> hot: ta.has-hover && root.enabled;
     property <length> h: root.size == "xs" ? Theme.control-xs : root.size == "sm" ? Theme.control-sm : root.size == "lg" ? Theme.control-lg : Theme.control;
-    property <length> pad: root.size == "lg" ? 14px : root.size == "xs" ? 8px : 12px;
-    property <length> icon-px: root.size == "xs" ? 12px : root.size == "sm" ? 14px : root.size == "lg" ? 18px : 15px;
+    property <length> pad: root.size == "lg" ? 14px : root.size == "xs" ? 7px : root.size == "sm" ? 9px : 12px;
+    property <length> icon-px: root.size == "xs" ? 12px : root.size == "sm" ? 13px : root.size == "lg" ? 16px : 15px;
     height: self.h;
     min-width: self.h;
     preferred-width: row.preferred-width;
     horizontal-stretch: 0;
     border-radius: root.size == "xs" || root.size == "sm" ? Theme.radius-sm : Theme.radius-md;
-    property <bool> glassy: root.variant == "outline" || root.variant == "secondary" || root.variant == "destructive" || root.variant == "warning" || root.variant == "ghost";
-    border-width: root.glassy ? 1px : 0px;
-    border-color: root.variant == "destructive" ? Theme.destructive.with-alpha(root.hot ? 0.7 : 0.35) : root.variant == "warning" ? Theme.warning.with-alpha(root.hot ? 0.7 : 0.35) : root.variant == "ghost" ? transparent : root.variant == "secondary" ? Theme.border-hover : root.hot ? Theme.border-hover : Theme.glass-border;
-    background: root.variant == "primary" ? (root.hot ? Theme.primary-hover : Theme.primary) : root.variant == "accent" ? Theme.brand-gradient : root.variant == "secondary" ? (root.active || root.hot ? Theme.surface-hover : Theme.raised) : root.variant == "destructive" ? (root.hot ? Theme.destructive.with-alpha(0.16) : Theme.destructive.with-alpha(0.08)) : root.variant == "warning" ? (root.hot ? Theme.warning.with-alpha(0.16) : Theme.warning.with-alpha(0.08)) : root.variant == "outline" ? (root.active ? Theme.raised : root.hot ? Theme.raised : Theme.surface) : (root.active ? Theme.raised : root.hot ? Theme.hover : transparent);
-    drop-shadow-blur: root.variant == "primary" || root.variant == "accent" ? 8px : 0px;
-    drop-shadow-offset-y: root.variant == "primary" || root.variant == "accent" ? 2px : 0px;
-    drop-shadow-color: (root.variant == "primary" || root.variant == "accent") && root.enabled ? Theme.primary-shadow : transparent;
+    property <bool> lined: root.variant == "outline" || root.variant == "secondary";
+    border-width: root.lined ? 1px : 0px;
+    border-color: Theme.border-hover;
+    background: root.variant == "primary" ? (root.hot ? Theme.primary-hover : Theme.primary) : root.variant == "accent" ? (root.hot ? Theme.turn.brighter(0.08) : Theme.turn) : root.lined ? (root.active || root.hot ? Theme.surface-hover : Theme.raised) : root.variant == "destructive" ? Theme.destructive.with-alpha(root.hot ? 0.2 : 0.12) : root.variant == "warning" ? Theme.turn.with-alpha(root.hot ? 0.22 : 0.14) : (root.active ? Theme.selected : root.hot ? Theme.hover : transparent);
     opacity: root.enabled ? 1 : 0.45;
     transform-scale: ta.pressed && root.enabled ? 0.97 : 1;
     accessible-role: button;
@@ -155,16 +151,8 @@ export component Button inherits Rectangle {
             root.clicked();
         }
     }
-    animate background, border-color, drop-shadow-blur { duration: Theme.dur-hover; easing: ease-out-quint; }
-    animate transform-scale { duration: Theme.dur-press; easing: ease-out-quint; }
-    if root.glassy && Theme.dark && root.variant == "outline": Rectangle {
-        x: root.border-radius;
-        y: 1px;
-        width: max(0px, root.width - root.border-radius * 2);
-        height: 1px;
-        background: @linear-gradient(90deg, Theme.glass-highlight.with-alpha(0) 0%, Theme.glass-highlight 50%, Theme.glass-highlight.with-alpha(0) 100%);
-        accessible-role: none;
-    }
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    animate transform-scale { duration: Theme.dur-press; easing: Theme.ease-out; }
     row := HorizontalLayout {
         padding-left: root.has-icon && root.text == "" ? 0px : root.pad;
         padding-right: root.has-icon && root.text == "" ? 0px : (root.trailing-chevron ? root.pad - 2px : root.pad);
@@ -178,16 +166,15 @@ export component Button inherits Rectangle {
         if root.text != "": Text {
             text: root.text;
             color: root.text-color;
-            font-size: Theme.ui-base;
-            // 13 semibold — the design's single button label weight.
-            font-weight: Theme.weight-semibold;
+            font-size: root.size == "xs" || root.size == "sm" ? Theme.ui-sm : Theme.ui-caption;
+            font-weight: Theme.weight-medium;
             vertical-alignment: center;
             accessible-role: none;
         }
         if root.trailing-chevron: Icon {
             source: Icons.chevron-down;
-            size: 14px;
-            tint: Theme.icon-subtle;
+            size: 13px;
+            tint: Theme.icon-subtlest;
         }
     }
     ta := TouchArea {
@@ -212,7 +199,7 @@ export component IconButton inherits Rectangle {
     width: root.size;
     height: root.size;
     border-radius: root.size >= Theme.control-lg ? Theme.radius-md : Theme.radius-sm;
-    background: root.active ? Theme.raised : (ta.has-hover && root.enabled ? Theme.hover : Theme.hover.with-alpha(0));
+    background: root.active ? Theme.selected : (ta.has-hover && root.enabled ? Theme.hover : Theme.hover.with-alpha(0));
     opacity: root.enabled ? 1 : 0.45;
     transform-scale: ta.pressed && root.enabled ? 0.92 : 1;
     accessible-role: button;
@@ -239,7 +226,7 @@ export component IconButton inherits Rectangle {
     }
 }
 
-// Pill / chip (design: text in the colour, bg = colour + 1F, radius 999, 11 semibold).
+// A small label. A tone gives it a tinted fill; states of a session or a run use StatusChip instead.
 export component Tag inherits Rectangle {
     in property <string> text;
     in property <string> tone: "neutral";
@@ -247,16 +234,16 @@ export component Tag inherits Rectangle {
     in property <bool> has-icon: false;
     in property <length> font-size: Theme.ui-xs;
     property <color> fg: root.tone == "confirm" ? Theme.confirm-foreground : root.tone == "warning" ? Theme.warning-surface-foreground : root.tone == "destructive" ? Theme.destructive-surface-foreground : root.tone == "success" ? Theme.success-surface-foreground : root.tone == "progress" ? Theme.progress-surface-foreground : root.tone == "info" ? Theme.info : root.tone == "idle" ? Theme.idle-task : root.tone == "accent" ? Theme.accent-fg : Theme.foreground-subtle;
-    height: root.font-size <= Theme.ui-xs ? 20px : 22px;
+    height: root.font-size <= Theme.ui-xs ? 18px : 22px;
     preferred-width: row.preferred-width;
     horizontal-stretch: 0;
-    border-radius: Theme.radius-sm;
+    border-radius: root.font-size <= Theme.ui-xs ? 5px : Theme.radius-sm;
     background: root.tone == "neutral" ? Theme.tag : root.fg.with-alpha(0.12);
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     row := HorizontalLayout {
-        padding-left: root.has-icon ? 7px : 9px;
-        padding-right: 9px;
+        padding-left: 6px;
+        padding-right: root.font-size <= Theme.ui-xs ? 6px : 8px;
         spacing: 4px;
         alignment: center;
         if root.has-icon: Icon {
@@ -267,7 +254,7 @@ export component Tag inherits Rectangle {
         Text {
             text: root.text;
             font-size: root.font-size;
-            font-weight: Theme.weight-semibold;
+            font-weight: Theme.weight-medium;
             color: root.fg;
             vertical-alignment: center;
             accessible-role: none;

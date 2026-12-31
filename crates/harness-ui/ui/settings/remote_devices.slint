@@ -13,8 +13,6 @@ export component PairCard inherits RCard {
     HorizontalLayout {
         padding-top: 4px;
         padding-bottom: 16px;
-        padding-left: 16px;
-        padding-right: 16px;
         spacing: 20px;
         Rectangle {
             width: 182px;
@@ -126,7 +124,7 @@ export component PairCard inherits RCard {
 }
 
 export component DevicesCard inherits VerticalLayout {
-    spacing: 10px;
+    spacing: 4px;
     KitSection {
         title: @tr("Paired devices");
         count: RemoteUi.devices.length;
@@ -147,8 +145,6 @@ export component DevicesCard inherits VerticalLayout {
                 min-height: 64px;
                 padding-top: 12px;
                 padding-bottom: 12px;
-                padding-left: 16px;
-                padding-right: 16px;
                 spacing: 12px;
                 VerticalLayout {
                     alignment: center;
@@ -214,7 +210,8 @@ export component DevicesCard inherits VerticalLayout {
             }
         }
         if RemoteUi.devices.length == 0: HorizontalLayout {
-            padding: 16px;
+            padding-top: 12px;
+            padding-bottom: 12px;
             Text {
                 text: RemoteUi.server-state == 2 ? @tr("No paired devices") : @tr("Start the server to see paired devices");
                 font-family: SetLook.font;

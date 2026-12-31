@@ -12,13 +12,12 @@ export struct TabItem {
 export component TabChip inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
+    in property <length> pad: 20px;
+    in property <length> font-size: Theme.ui-caption;
     callback activate;
-    width: tl.preferred-width + 20px;
+    width: tl.preferred-width + root.pad;
     border-radius: Theme.radius-md;
     background: root.selected ? Theme.tab-active : (ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0));
-    drop-shadow-blur: root.selected ? 8px : 0px;
-    drop-shadow-offset-y: root.selected ? 2px : 0px;
-    drop-shadow-color: root.selected ? Theme.shadow-md-color : transparent;
     transform-scale: ta.pressed ? 0.96 : 1;
     accessible-role: tab;
     accessible-label: root.text;
@@ -26,12 +25,12 @@ export component TabChip inherits Rectangle {
     accessible-action-default => {
         root.activate();
     }
-    animate background, drop-shadow-blur { duration: Theme.dur-move; easing: ease-out-quint; }
+    animate background { duration: Theme.dur-enter; easing: ease-out-quint; }
     animate transform-scale { duration: Theme.dur-press; easing: ease-out-quint; }
     tl := Text {
         text: root.text;
-        font-size: Theme.ui-base;
-        font-weight: root.selected ? Theme.weight-semibold : Theme.weight-medium;
+        font-size: root.font-size;
+        font-weight: root.selected ? Theme.weight-medium : Theme.weight-normal;
         color: root.selected ? Theme.foreground : Theme.foreground-subtle;
         vertical-alignment: center;
         horizontal-alignment: center;
@@ -58,11 +57,8 @@ export component TabBar inherits Rectangle {
         width: min(root.width - 12px, strip.preferred-width);
         height: root.height - 8px;
         border-radius: Theme.radius-lg;
-        background: Theme.surface;
-        border-width: 1px;
-        border-color: Theme.border;
         strip := HorizontalLayout {
-            padding: 3px;
+            padding: 1px;
             spacing: 2px;
             alignment: start;
             for t in root.leading: TabChip {
@@ -83,12 +79,11 @@ export component TabBar inherits Rectangle {
     }
 }
 
-// Caps section label (design: 10 semibold, caps-label colour, letterSpacing 8%).
+// Quiet heading of a section or a list.
 export component SectionLabel inherits Text {
-    font-size: Theme.ui-xs;
-    font-weight: Theme.weight-semibold;
+    font-size: Theme.ui-sm;
+    font-weight: Theme.weight-medium;
     color: Theme.caps-label;
-    letter-spacing: 1.2px;
     vertical-alignment: center;
     overflow: elide;
 }
@@ -98,7 +93,7 @@ export component StatusDot inherits Rectangle {
     in property <length> size: 7px;
     width: root.size;
     height: root.size;
-    border-radius: root.size / 2;
+    border-radius: 2px;
     background: root.tint;
     accessible-role: none;
 }
@@ -112,14 +107,13 @@ export component SegmentChip inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
     in property <length> pad: 20px;
-    in property <length> font-size: Theme.ui-base;
+    in property <length> font-size: Theme.ui-caption;
     callback activate;
     width: ot.preferred-width + root.pad;
-    border-radius: Theme.radius-sm;
+    border-radius: Theme.radius-row;
     background: root.selected ? Theme.raised : (ta.has-hover ? Theme.hover : transparent);
-    drop-shadow-blur: 0px;
-    drop-shadow-offset-y: 0px;
-    drop-shadow-color: transparent;
+    border-width: root.selected ? 1px : 0px;
+    border-color: Theme.border;
     transform-scale: ta.pressed ? 0.97 : 1;
     accessible-role: button;
     accessible-label: root.text;
@@ -132,8 +126,8 @@ export component SegmentChip inherits Rectangle {
     ot := Text {
         text: root.text;
         font-size: root.font-size;
-        font-weight: Theme.weight-medium;
-        color: root.selected ? Theme.foreground : Theme.foreground-subtlest;
+        font-weight: root.selected ? Theme.weight-medium : Theme.weight-normal;
+        color: root.selected ? Theme.foreground : Theme.foreground-subtle;
         horizontal-alignment: center;
         vertical-alignment: center;
         accessible-role: none;
@@ -147,23 +141,23 @@ export component SegmentChip inherits Rectangle {
     }
 }
 
-// Segmented control (design S1: surface track, 1px border, radius 8, 3px padding, active chip = raised).
+// Segmented control: an inset track, the chosen part raised.
 export component Segmented inherits Rectangle {
     in property <[SegmentOption]> options;
     in property <string> current;
     // Horizontal padding inside each chip (narrow hosts such as the Side Pane use less).
     in property <length> chip-pad: 20px;
-    in property <length> font-size: Theme.ui-base;
+    in property <length> font-size: Theme.ui-caption;
     callback select(string);
-    height: 31px;
+    height: 32px;
     preferred-width: seg.preferred-width;
     horizontal-stretch: 0;
-    border-radius: Theme.radius-md;
-    background: Theme.surface;
+    border-radius: Theme.radius-track;
+    background: Theme.inset;
     border-width: 1px;
     border-color: Theme.border;
     seg := HorizontalLayout {
-        padding: 3px;
+        padding: 2px;
         spacing: 2px;
         for o in root.options: SegmentChip {
             pad: root.chip-pad;

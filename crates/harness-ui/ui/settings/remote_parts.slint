@@ -11,28 +11,21 @@ export global RemoteLook {
     out property <color> online: SetLook.success;
 }
 
-// Card (settings v2: surface, 1px hairline, radius 12); optional in-card header (title + muted note).
+// Group of rows straight on the page, with an optional title and note.
 export component RCard inherits Rectangle {
     in property <string> title;
     in property <string> note;
-    background: SetLook.surface;
-    border-radius: SetLook.r-md;
-    border-width: 1px;
-    border-color: SetLook.hairline;
-    clip: true;
     VerticalLayout {
-        padding: 1px;
         if root.title != "": HorizontalLayout {
-            padding-top: 14px;
-            padding-bottom: 10px;
-            padding-left: 16px;
-            padding-right: 16px;
+            padding-bottom: 6px;
+            padding-left: SetLook.row-x;
+            padding-right: SetLook.row-x;
             spacing: 12px;
             Text {
                 text: root.title;
                 font-family: SetLook.font;
-                font-size: SetLook.t-md;
-                font-weight: 500;
+                font-size: SetLook.t-lg;
+                font-weight: 600;
                 color: SetLook.fg;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
@@ -53,6 +46,7 @@ export component RCard inherits Rectangle {
 export component Sep inherits Rectangle {
     height: 1px;
     background: SetLook.hairline-soft;
+    accessible-role: none;
 }
 
 // Card button; `danger` = red tint (Revoke, Reset link).
@@ -66,8 +60,8 @@ export component ToggleRow inherits HorizontalLayout {
     in property <string> description;
     padding-top: 14px;
     padding-bottom: 14px;
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: SetLook.row-x;
+    padding-right: SetLook.row-x;
     spacing: 16px;
     VerticalLayout {
         spacing: 2px;

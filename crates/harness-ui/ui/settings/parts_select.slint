@@ -24,7 +24,7 @@ export component Dot inherits Rectangle {
     accessible-role: none;
 }
 
-// Outlined Select trigger + floating M3 menu (Settings v2: 32px, 8px radius, Icons.chevron-down, 2px lime focus).
+// Select: a raised 32px trigger and a floating list.
 export component Select inherits Rectangle {
     in property <[SelectOption]> options;
     in property <string> current;
@@ -44,9 +44,9 @@ export component Select inherits Rectangle {
     max-width: root.fit ? self.preferred-width : 100000px;
     horizontal-stretch: root.fit ? 0 : 1;
     border-radius: SetLook.r-sm;
-    background: SetLook.input;
-    border-width: fs.has-focus ? 2px : 1px;
-    border-color: fs.has-focus ? SetLook.accent : (ta.has-hover && root.enabled ? SetLook.hairline-strong : SetLook.hairline);
+    background: Theme.raised;
+    border-width: fs.has-focus ? 1.5px : 1px;
+    border-color: fs.has-focus ? Theme.input-border-focused : (ta.has-hover && root.enabled ? SetLook.hairline-strong : SetLook.hairline);
     opacity: root.enabled ? 1 : 0.55;
     animate border-color { duration: SetLook.dur; }
     accessible-role: combobox;
@@ -82,7 +82,7 @@ export component Select inherits Rectangle {
             Rectangle {
                 width: 8px;
                 height: 8px;
-                border-radius: 4px;
+                border-radius: Theme.radius-xs;
                 background: root.dot;
             }
         }
@@ -102,7 +102,7 @@ export component Select inherits Rectangle {
             Icon {
                 source: Icons.chevron-down;
                 size: 13px;
-                tint: fs.has-focus ? SetLook.accent : (ta.has-hover && root.enabled ? SetLook.fg : SetLook.muted);
+                tint: fs.has-focus ? Theme.input-border-focused : (ta.has-hover && root.enabled ? SetLook.fg : SetLook.muted);
             }
         }
     }
@@ -129,7 +129,7 @@ export component Select inherits Rectangle {
         MenuShell {
             if root.searchable: Rectangle {
                 height: 30px;
-                border-radius: 8px;
+                border-radius: Theme.radius-md;
                 background: SetLook.input;
                 border-width: 1px;
                 border-color: q-in.has-focus ? SetLook.hairline-strong : SetLook.hairline;
@@ -189,7 +189,7 @@ export component Select inherits Rectangle {
                     width: parent.width;
                     for o in root.options: MenuItem {
                         property <bool> hit: root.ql == "" || o.label.to-lowercase().replace-all(root.ql, "") != o.label.to-lowercase();
-                        height: self.hit ? 34px : 0px;
+                        height: self.hit ? 32px : 0px;
                         visible: self.hit;
                         text: o.label;
                         label: o.label;
@@ -215,9 +215,7 @@ export component Select inherits Rectangle {
     }
 }
 
-// GitHub Primer-style SegmentedControl (Settings v2 picked choice control: 32px inset tray #0F1114,
-// 8px radius, 4px padding, raised bordered neutral tile #23272F with concentric 4px radius, no checkmark,
-// 2px lime keyboard focus ring). Same API as before so every page updates automatically.
+// Segmented control: an inset track, the chosen part raised.
 export component SegmentedControl inherits Rectangle {
     in property <[SegmentOption]> options;
     in property <string> current;
@@ -228,22 +226,22 @@ export component SegmentedControl inherits Rectangle {
     min-width: self.preferred-width;
     max-width: self.preferred-width;
     horizontal-stretch: 0;
-    border-radius: SetLook.r-sm;
+    border-radius: Theme.radius-track;
     background: SetLook.surface-low;
     border-width: 1px;
     border-color: SetLook.hairline;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: root.label;
     sg := HorizontalLayout {
-        padding: 4px;
+        padding: 2px;
         spacing: 2px;
         for o in root.options: Rectangle {
             property <bool> sel: o.id == root.current;
             width: st.preferred-width + 24px;
-            border-radius: SetLook.r-xs;
+            border-radius: Theme.radius-row;
             background: self.sel ? SetLook.seg-active : (sta.has-hover ? SetLook.hover-subtle : transparent);
-            border-width: sfs.has-focus ? 2px : (self.sel ? 1px : 0px);
-            border-color: sfs.has-focus ? SetLook.accent : SetLook.hairline-strong;
+            border-width: sfs.has-focus ? 1.5px : (self.sel ? 1px : 0px);
+            border-color: sfs.has-focus ? Theme.input-border-focused : SetLook.hairline-strong;
             animate background, border-color { duration: SetLook.dur; }
             accessible-role: button;
             accessible-label: o.label;
@@ -264,8 +262,8 @@ export component SegmentedControl inherits Rectangle {
                 text: o.label;
                 font-family: SetLook.font;
                 font-size: SetLook.t-sm;
-                font-weight: parent.sel ? 600 : 400;
-                color: parent.sel ? SetLook.fg : (sta.has-hover ? SetLook.fg-nav : SetLook.muted);
+                font-weight: parent.sel ? 500 : 400;
+                color: parent.sel ? SetLook.fg : (sta.has-hover ? SetLook.fg : SetLook.fg-nav);
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 accessible-role: none;
@@ -280,7 +278,7 @@ export component SegmentedControl inherits Rectangle {
     }
 }
 
-// Atlassian-style radio-row list (Settings v2 choice option (e): use when options need explanations).
+// Choices that need an explanation, one per row.
 export component RadioRowGroup inherits VerticalLayout {
     in property <[RadioOption]> options;
     in property <string> current;
@@ -293,8 +291,8 @@ export component RadioRowGroup inherits VerticalLayout {
         property <bool> sel: o.id == root.current;
         border-radius: SetLook.r-sm;
         background: self.sel ? SetLook.surface-high : (rta.has-hover ? SetLook.hover-subtle : transparent);
-        border-width: rfs.has-focus ? 2px : 1px;
-        border-color: rfs.has-focus ? SetLook.accent : (self.sel ? SetLook.hairline-strong : SetLook.hairline-soft);
+        border-width: rfs.has-focus ? 1.5px : 1px;
+        border-color: rfs.has-focus ? Theme.input-border-focused : (self.sel ? SetLook.hairline-strong : SetLook.hairline-soft);
         animate background, border-color { duration: SetLook.dur; }
         accessible-role: radio-button;
         accessible-label: o.title;
@@ -327,7 +325,7 @@ export component RadioRowGroup inherits VerticalLayout {
                 Rectangle {
                     width: 16px;
                     height: 16px;
-                    border-radius: 8px;
+                    border-radius: Theme.radius-md;
                     background: SetLook.canvas;
                     border-width: o.id == root.current ? 2px : 1.5px;
                     border-color: o.id == root.current ? SetLook.accent : SetLook.hairline-strong;

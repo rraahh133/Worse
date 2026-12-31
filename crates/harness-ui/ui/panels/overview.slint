@@ -1,6 +1,6 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Divider } from "../components/controls.slint";
+import { Icons, Button } from "../components/controls.slint";
 import { ChatUi, OutputRow } from "../chat/globals.slint";
 import { SubagentList, BackgroundTaskList } from "../chat/turns.slint";
 import { PanelGit, PanelNav } from "globals.slint";
@@ -24,39 +24,47 @@ export component OverviewPanel inherits Rectangle {
     ScrollView {
         VerticalLayout {
             padding: 16px;
-            padding-top: 12px;
-            spacing: 14px;
+            padding-top: 10px;
+            spacing: 22px;
             alignment: start;
-            VerticalLayout {
-                spacing: 2px;
-                SectionHeader {
-                    text: "Environment";
-                    collapsible: false;
+            if root.subagents-total > 0: VerticalLayout {
+                spacing: 0px;
+                sub := SectionHeader {
+                    text: "Subagents";
+                    open: true;
+                    detail: root.subagents-active == 0
+                        ? @tr("{0} finished", root.subagents-total)
+                        : ChatUi.subagents-waiting > 0
+                            ? @tr("{0} working, {1} needs you", max(0, root.subagents-active - ChatUi.subagents-waiting), ChatUi.subagents-waiting)
+                            : @tr("{0} working", root.subagents-active);
                 }
-                InfoRow {
-                    icon: Icons.monitor;
-                    text: "Local";
+                // Running only by default; a small button toggles the finished subagents in and out.
+                if sub.open && root.subagents-total > root.subagents-active: HorizontalLayout {
+                    height: 28px;
+                    spacing: 8px;
+                    Text {
+                        text: ChatUi.subagents-show-all
+                            ? @tr("All {0} subagents", root.subagents-total)
+                            : root.subagents-active > 0
+                                ? @tr("{n} finished one is hidden" | "{n} finished ones are hidden" % (root.subagents-total - root.subagents-active))
+                                : @tr("Nobody is working now");
+                        font-size: Theme.ui-sm;
+                        color: Theme.muted;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        y: (parent.height - self.height) / 2;
+                        text: ChatUi.subagents-show-all ? @tr("Working only") : @tr("Show all");
+                        size: "sm";
+                        variant: "ghost";
+                        clicked => {
+                            ChatUi.subagents-show-all = !ChatUi.subagents-show-all;
+                        }
+                    }
                 }
-                if root.workspace != "": InfoRow {
-                    icon: Icons.folder;
-                    text: root.workspace;
-                }
-                if root.workspace != "" && PanelGit.is-repo && PanelGit.branch != "": InfoRow {
-                    icon: Icons.git-branch;
-                    text: PanelGit.branch + (PanelGit.sync != "" ? "  " + PanelGit.sync : "");
-                }
-                if ChatUi.worktree-branch != "": InfoRow {
-                    icon: Icons.git-fork;
-                    text: "Worktree  " + ChatUi.worktree-branch;
-                }
-                if ChatUi.worktree-path != "": InfoRow {
-                    icon: Icons.folder;
-                    text: ChatUi.worktree-path;
-                }
-            }
-            Rectangle {
-                height: 1px;
-                background: Theme.section-line;
+                if sub.open: SubagentList { }
             }
             VerticalLayout {
                 spacing: 4px;
@@ -80,16 +88,33 @@ export component OverviewPanel inherits Rectangle {
                 }
                 if ctx.open && ChatUi.usage-known: VerticalLayout {
                     spacing: 10px;
-                    bar := Rectangle {
-                        height: 6px;
-                        border-radius: 3px;
-                        clip: true;
-                        background: ChatUi.usage-tone(7);
+                    // One cell is one percent of the window, in the ink of what fills it.
+                    cells := Rectangle {
+                        property <length> pitch: (self.width + 3px) / 25;
+                        height: self.pitch * 4 - 3px;
+                        for i in 100: Rectangle {
+                            x: mod(i, 25) * cells.pitch;
+                            y: floor(i / 25) * cells.pitch;
+                            width: cells.pitch - 3px;
+                            height: self.width;
+                            border-radius: 2px;
+                            background: ChatUi.usage-parts.length == 0 && i < round(root.used * 100) ? Theme.foreground : Theme.cell-off;
+                        }
                         for part in ChatUi.usage-parts: Rectangle {
-                            x: bar.width * part.start;
-                            width: max(part.share > 0 ? 1px : 0px, bar.width * part.share - (part.tone == 7 ? 0px : 1px));
-                            height: bar.height;
-                            background: ChatUi.usage-tone(part.tone);
+                            property <int> from: round(part.start * 100);
+                            width: 0px;
+                            height: 0px;
+                            x: 0px;
+                            y: 0px;
+                            for k in max(0, min(100, round((part.start + part.share) * 100)) - self.from): Rectangle {
+                                property <int> at: parent.from + k;
+                                x: mod(self.at, 25) * cells.pitch;
+                                y: floor(self.at / 25) * cells.pitch;
+                                width: cells.pitch - 3px;
+                                height: self.width;
+                                border-radius: 2px;
+                                background: ChatUi.usage-tone(part.tone);
+                            }
                         }
                     }
                     VerticalLayout {
@@ -104,14 +129,60 @@ export component OverviewPanel inherits Rectangle {
 
                 }
             }
-            Rectangle {
-                height: 1px;
-                background: Theme.section-line;
-            }
-            NotesSection { }
-            Rectangle {
-                height: 1px;
-                background: Theme.section-line;
+            VerticalLayout {
+                spacing: 0px;
+                SectionHeader {
+                    text: @tr("Working in");
+                    collapsible: false;
+                }
+                InfoRow {
+                    icon: ChatUi.worktree-branch != "" ? Icons.git-fork : Icons.monitor;
+                    label: @tr("Checkout");
+                    value: ChatUi.worktree-branch != "" ? @tr("Worktree") : @tr("Local");
+                }
+                if ChatUi.worktree-path != "" || root.workspace != "": InfoRow {
+                    icon: Icons.folder;
+                    label: @tr("Folder");
+                    value: ChatUi.worktree-path != "" ? ChatUi.worktree-path : root.workspace;
+                }
+                if ChatUi.worktree-branch != "" || (PanelGit.is-repo && PanelGit.branch != ""): InfoRow {
+                    icon: Icons.git-branch;
+                    label: @tr("Branch");
+                    value: ChatUi.worktree-branch != "" ? ChatUi.worktree-branch : PanelGit.branch + (PanelGit.sync != "" ? "  " + PanelGit.sync : "");
+                    mono: true;
+                }
+                if PanelGit.is-repo: InfoRow {
+                    property <bool> dirty: PanelGit.staged.length + PanelGit.unstaged.length > 0;
+                    icon: Icons.file-diff;
+                    label: @tr("Changes");
+                    value: self.dirty ? "" : @tr("None");
+                    if self.dirty: Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    if self.dirty: Text {
+                        text: "+" + PanelGit.total-added;
+                        font-family: Theme.mono-font;
+                        font-size: Theme.ui-sm;
+                        color: Theme.success-surface-foreground;
+                        vertical-alignment: center;
+                    }
+                    if self.dirty: Text {
+                        text: "−" + PanelGit.total-removed;
+                        font-family: Theme.mono-font;
+                        font-size: Theme.ui-sm;
+                        color: Theme.destructive-surface-foreground;
+                        vertical-alignment: center;
+                    }
+                    if self.dirty: Button {
+                        y: (parent.height - self.height) / 2;
+                        text: @tr("Review");
+                        label: @tr("Review changes");
+                        size: "sm";
+                        clicked => {
+                            PanelNav.open-tab("diff");
+                        }
+                    }
+                }
             }
             VerticalLayout {
                 spacing: 2px;
@@ -133,146 +204,8 @@ export component OverviewPanel inherits Rectangle {
                     }
                 }
             }
-            if PanelGit.is-repo: Rectangle {
-                height: 1px;
-                background: Theme.section-line;
-            }
-            if PanelGit.is-repo: VerticalLayout {
-                spacing: 4px;
-                SectionHeader {
-                    text: "Changes";
-                    collapsible: false;
-                }
-                HorizontalLayout {
-                    height: 30px;
-                    spacing: 8px;
-                    Icon {
-                        y: (parent.height - self.height) / 2;
-                        source: Icons.file-diff;
-                        size: Theme.icon-sm;
-                        tint: Theme.icon-subtle;
-                    }
-                    if PanelGit.staged.length + PanelGit.unstaged.length == 0: Text {
-                        text: "No changes";
-                        font-size: Theme.ui-sm;
-                        color: Theme.foreground-subtle;
-                        vertical-alignment: center;
-                    }
-                    if PanelGit.staged.length + PanelGit.unstaged.length > 0: Text {
-                        text: "+" + PanelGit.total-added;
-                        font-size: 12px;
-                        font-weight: Theme.weight-medium;
-                        color: Theme.success-surface-foreground;
-                        vertical-alignment: center;
-                    }
-                    if PanelGit.staged.length + PanelGit.unstaged.length > 0: Text {
-                        text: "−" + PanelGit.total-removed;
-                        font-size: 12px;
-                        font-weight: Theme.weight-medium;
-                        color: Theme.destructive-surface-foreground;
-                        vertical-alignment: center;
-                    }
-                    Rectangle {
-                        horizontal-stretch: 1;
-                    }
-                    Rectangle {
-                        y: (parent.height - self.height) / 2;
-                        width: rv.preferred-width + 20px;
-                        height: 26px;
-                        border-radius: Theme.radius-md;
-                        background: rta.has-hover ? Theme.surface-hover : Theme.raised;
-                        border-width: 1px;
-                        border-color: Theme.border-hover;
-                        accessible-role: button;
-                        accessible-label: "Review changes";
-                        accessible-action-default => {
-                            PanelNav.open-tab("diff");
-                        }
-                        rv := Text {
-                            text: "Review";
-                            font-size: 12px;
-                            font-weight: Theme.weight-medium;
-                            color: Theme.foreground;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        rta := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                PanelNav.open-tab("diff");
-                            }
-                        }
-                    }
-                }
-            }
-            if GridUi.peeks.length > 0: Rectangle {
-                height: 1px;
-                background: Theme.section-line;
-            }
+            NotesSection { }
             if GridUi.peeks.length > 0: OverviewChats { }
-            if root.subagents-total > 0 || root.tasks-total > 0: Rectangle {
-                height: 1px;
-                background: Theme.section-line;
-            }
-            if root.subagents-total > 0: VerticalLayout {
-                spacing: 6px;
-                sub := SectionHeader {
-                    text: "Subagents";
-                    open: true;
-                    detail: (ChatUi.subagents-running + GridUi.other-subagents-running) + " / " + root.subagents-total;
-                }
-                // Running only by default; a small pill toggles the finished subagents in and out.
-                if sub.open && root.subagents-total > root.subagents-active: HorizontalLayout {
-                    height: 24px;
-                    spacing: 8px;
-                    Text {
-                        text: ChatUi.subagents-show-all
-                            ? @tr("All {0} subagents", root.subagents-total)
-                            : root.subagents-active > 0
-                                ? @tr("{0} running · {1} finished hidden", root.subagents-active, root.subagents-total - root.subagents-active)
-                                : @tr("Nothing running · {0} finished", root.subagents-total);
-                        font-size: 11px;
-                        color: Theme.muted;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                    }
-                    Rectangle {
-                        y: (parent.height - self.height) / 2;
-                        width: sal.preferred-width + 18px;
-                        height: 22px;
-                        border-radius: 11px;
-                        background: sat.has-hover ? Theme.surface-hover : Theme.raised;
-                        border-width: 1px;
-                        border-color: ChatUi.subagents-show-all ? Theme.border-hover : Theme.border;
-                        animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
-                        accessible-role: button;
-                        accessible-label: ChatUi.subagents-show-all ? "Show running subagents only" : "Show all subagents";
-                        accessible-action-default => {
-                            ChatUi.subagents-show-all = !ChatUi.subagents-show-all;
-                        }
-                        sal := Text {
-                            text: ChatUi.subagents-show-all ? @tr("Running only") : @tr("Show all");
-                            font-size: 11px;
-                            font-weight: Theme.weight-medium;
-                            color: sat.has-hover ? Theme.foreground : Theme.muted;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        sat := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                ChatUi.subagents-show-all = !ChatUi.subagents-show-all;
-                            }
-                        }
-                    }
-                }
-                if sub.open: SubagentList { }
-            }
-            if root.subagents-total > 0 && root.tasks-total > 0: Rectangle {
-                height: 1px;
-                background: Theme.section-line;
-            }
             if root.tasks-total > 0: VerticalLayout {
                 spacing: 4px;
                 bg := SectionHeader {

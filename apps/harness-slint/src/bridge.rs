@@ -26,6 +26,7 @@ use harness_core_api::{ContextItem, PermissionOptionKind};
 
 mod api;
 mod board;
+mod crew;
 mod dock;
 mod draft;
 mod events;
@@ -35,7 +36,9 @@ mod groups;
 mod history;
 mod install;
 mod items;
+mod live;
 mod media_refs;
+pub(crate) mod members;
 mod panes;
 mod prd;
 mod pump;
@@ -62,6 +65,7 @@ pub use pump::pump;
 pub(crate) use thumbs::{gallery_of, image_thumb};
 
 struct UiState {
+    live: live::Live,
     window: AppWindow,
     cmd: mpsc::UnboundedSender<Command>,
     files_tx: mpsc::UnboundedSender<FileReq>,
@@ -140,6 +144,11 @@ fn with_state(f: impl FnOnce(&mut UiState)) {
             }
         }
     });
+}
+
+/// Another pet was put on or removed: who stands on the stage is decided anew.
+pub(crate) fn refresh_crew() {
+    with_state(|s| s.publish_live());
 }
 
 pub fn set_disabled_agents(ids: Vec<AgentId>) {
@@ -274,9 +283,14 @@ impl UiState {
     }
 
     fn refresh_sessions(&mut self) {
+        self.publish_live();
         // 侧栏分区（置顶、分组、时间线）由 turns::session_rows 生成；上一个/下一个会话按显示顺序。
         let (rows, order): (Vec<SessionRow>, _) = self.session_rows();
         self.sessions.set_vec(rows);
+        let current = self.active.clone().unwrap_or_default();
+        self.window
+            .global::<crate::ui::MembersUi>()
+            .set_current(current.into());
         crate::grid_layout::sessions_changed(&order, self.active.as_deref());
         crate::chat::sessions_changed(order, self.active.as_deref());
         let title = self
@@ -358,8 +372,10 @@ pub(crate) fn ui_font_family(zh: bool, choice: &str) -> &'static str {
         "Inter"
     } else if !zh && choice == "nunito" {
         "Nunito Sans"
-    } else if !zh && choice != "system" {
+    } else if !zh && choice == "jakarta" {
         "Plus Jakarta Sans"
+    } else if !zh && choice != "system" {
+        "Geist"
     } else if cfg!(windows) {
         if zh {
             "Microsoft YaHei UI"

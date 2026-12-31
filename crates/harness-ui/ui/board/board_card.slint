@@ -1,49 +1,46 @@
+import { StateMark, StatusChip } from "../components/cells.slint";
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Spinner, Button, IconButton, Tag, Dialog, MenuShell, MenuItem } from "../components/controls.slint";
+import { Button, Dialog } from "../components/controls.slint";
 import { TextField, TextArea } from "../settings/parts.slint";
-import { AgentTint, Pill } from "../panels/common.slint";
+import { AgentGlyph } from "../components/agent_logo.slint";
 import { BoardCard, BoardUi } from "./board_ui.slint";
 
+// One task: what it is, who works on it, and its state. The board lays a touch area over it (click, drag, menu).
 export component CardItem inherits Rectangle {
     in property <BoardCard> card;
     in property <bool> dragging;
-    border-radius: Theme.radius-lg;
-    background: root.dragging ? Theme.raised : Theme.surface;
+    border-radius: Theme.radius-xl;
+    background: Theme.surface;
     border-width: 1px;
-    border-color: root.card.state == "needsApproval" ? Theme.warning-surface-foreground.with-alpha(0.6) : root.card.state == "failed" ? Theme.destructive-surface-foreground.with-alpha(0.6) : root.dragging ? Theme.border-hover : Theme.border;
+    border-color: root.card.state == "needsApproval" ? Theme.turn-line : root.dragging ? Theme.border-hover : Theme.border;
     drop-shadow-blur: root.dragging ? 18px : 0px;
     drop-shadow-offset-y: root.dragging ? 6px : 0px;
     drop-shadow-color: Theme.shadow-md-color;
+    transform-rotation: root.dragging && !Theme.reduce-motion ? 2deg : 0deg;
     accessible-role: button;
     accessible-label: root.card.title;
-    property <color> agent-tint: AgentTint.of(root.card.agent);
+    accessible-description: root.card.agent;
+    accessible-action-default => { BoardUi.action("click", root.card.id); }
     VerticalLayout {
-        padding: 10px;
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 6px;
-        HorizontalLayout {
-            spacing: 6px;
-            Text {
-                text: root.card.title;
-                font-size: 13px;
-                font-weight: Theme.weight-medium;
-                color: Theme.foreground;
-                wrap: word-wrap;
-                overflow: elide;
-                max-height: 36px;
-                horizontal-stretch: 1;
-                accessible-role: none;
-            }
-            if root.card.agent != "": Pill {
-                text: root.card.agent;
-                tint: root.agent-tint;
-            }
+        padding: 12px;
+        padding-bottom: 10px;
+        spacing: 4px;
+        Text {
+            text: root.card.title;
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-medium;
+            color: Theme.foreground;
+            wrap: word-wrap;
+            overflow: elide;
+            // 修复：max-height 挡不住三行标题，会把底部一行挤出卡片；这里用固定高度。
+            height: root.card.preview == "" ? 36px : 18px;
+            vertical-alignment: top;
+            accessible-role: none;
         }
         if root.card.preview != "": Text {
             text: root.card.preview;
-            font-size: 12px;
-            color: Theme.muted;
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtle;
             overflow: elide;
             accessible-role: none;
         }
@@ -51,88 +48,49 @@ export component CardItem inherits Rectangle {
             vertical-stretch: 1;
         }
         HorizontalLayout {
-            spacing: 6px;
-            height: 18px;
-            if root.card.state == "running": working := HorizontalLayout {
-                property <int> beat;
-                spacing: 6px;
-                Timer {
-                    interval: 100ms;
-                    running: !Theme.reduce-motion;
-                    triggered => {
-                        working.beat = mod(working.beat + 1, 20);
-                    }
-                }
-                Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    width: 6px;
-                    height: 6px;
-                    border-radius: 3px;
-                    background: root.agent-tint;
-                    opacity: Theme.reduce-motion ? 1 : 0.55 + 0.45 * abs(sin(working.beat * 18deg));
-                }
-                Text {
-                    text: "Agent working…";
-                    font-size: 11px;
-                    color: root.agent-tint;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
+            spacing: 8px;
+            height: 26px;
+            if root.card.agent != "": AgentGlyph {
+                y: (parent.height - self.height) / 2;
+                name: root.card.agent;
+                size: 15px;
             }
-            if root.card.state == "needsApproval": Pill {
-                y: 0;
-                text: "Needs approval";
-                tint: Theme.warning-surface-foreground;
-            }
-            if root.card.state == "failed": Pill {
-                y: 0;
-                text: "Failed";
-                tint: Theme.destructive-surface-foreground;
-            }
-            if root.card.branch != "": Rectangle {
-                y: 0;
-                height: 18px;
-                width: min(br.preferred-width + 26px, 180px);
-                border-radius: 5px;
-                background: Theme.success-surface.with-alpha(0.08);
-                border-width: 1px;
-                border-color: Theme.success-surface-foreground.with-alpha(0.35);
-                HorizontalLayout {
-                    padding-left: 6px;
-                    padding-right: 6px;
-                    spacing: 4px;
-                    Icon {
-                        y: (parent.height - self.height) / 2;
-                        source: Icons.git-fork;
-                        size: 11px;
-                        tint: Theme.success-surface-foreground;
-                    }
-                    br := Text {
-                        text: root.card.branch;
-                        font-size: 10px;
-                        color: Theme.success-surface-foreground;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        accessible-role: none;
-                    }
-                }
-            }
-            Rectangle {
+            Text {
                 horizontal-stretch: 1;
+                text: root.card.branch != "" ? root.card.branch : root.card.agent != "" ? root.card.agent : @tr("No agent yet");
+                font-size: Theme.ui-sm;
+                font-family: root.card.branch != "" ? Theme.mono-font : Theme.ui-font;
+                color: Theme.foreground-subtlest;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
             }
-            if root.card.cost != "": Text {
+            if root.card.cost != "" && (root.card.state == "" || root.card.state == "idle"): Text {
                 text: root.card.cost;
-                font-size: 11px;
+                font-size: Theme.ui-sm;
                 color: Theme.foreground-subtlest;
                 vertical-alignment: center;
                 accessible-role: none;
+            }
+            if root.card.state == "needsApproval": Button {
+                text: @tr("Answer");
+                variant: "accent";
+                size: "sm";
+                clicked => { BoardUi.action("click", root.card.id); }
+            }
+            if root.card.state == "running": StatusChip { y: 2px; tone: "run"; text: @tr("Working"); }
+            if root.card.state == "failed": StatusChip { y: 2px; tone: "bad"; text: @tr("Failed"); }
+            if root.card.state == "idle": StateMark {
+                y: (parent.height - self.height) / 2;
+                size: 10px;
+                tone: "ok";
             }
         }
     }
 }
 
 export component CardDialog inherits Dialog {
-    title: BoardUi.dialog-id == "" ? "New card" : "Edit card";
+    title: BoardUi.dialog-id == "" ? @tr("New task") : @tr("Edit task");
     close-label: "Close";
     dialog-width: 520px;
     close => {

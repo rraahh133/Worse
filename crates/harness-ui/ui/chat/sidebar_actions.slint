@@ -1,182 +1,101 @@
-// The top of the sidebar in its three looks (Settings › Appearance › Layout › Sidebar actions):
-// "button" = the large New session button (SidebarNav rows follow it), "list" = plain menu rows,
-// "icons" = nothing here (new and search always sit in the top row, SidebarTop).
+// New session, at the top of the sidebar. Settings › Appearance › Layout › Sidebar actions: "button" = the raised
+// button, "list" = a plain row like the pages under it, "icons" = nothing here (the brand row has the icon).
 import { Theme } from "../theme/tokens.slint";
 import { Look } from "../theme/look.slint";
 import { Icon, Icons } from "../components/controls.slint";
-import { ChatUi } from "./globals.slint";
-
-// One plain row: icon, label, an optional shortcut hint.
-component ActionRow inherits Rectangle {
-    in property <image> icon;
-    in property <string> text;
-    in property <string> hint;
-    callback clicked();
-    callback right-clicked();
-    height: Look.compact ? 28px : 32px;
-    border-radius: Theme.radius-md;
-    background: ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
-    animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
-    accessible-role: button;
-    accessible-label: root.text;
-    accessible-action-default => {
-        root.clicked();
-    }
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 8px;
-        spacing: 10px;
-        Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.icon;
-            size: Theme.icon-sm;
-            tint: ta.has-hover ? Theme.foreground : Theme.icon-subtle;
-        }
-        Text {
-            text: root.text;
-            font-size: Theme.ui-caption;
-            color: ta.has-hover ? Theme.foreground : Theme.foreground-subtle;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
-            overflow: elide;
-            accessible-role: none;
-        }
-        if root.hint != "" && ta.has-hover: Text {
-            text: root.hint;
-            font-size: Theme.ui-xs + 1px;
-            color: Theme.foreground-subtlest;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
-        }
-        pointer-event(event) => {
-            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
-                root.right-clicked();
-            }
-        }
-    }
-}
+import { KeyCap } from "../components/cells.slint";
 
 export component SidebarActions inherits VerticalLayout {
     callback new-session();
     // x, y in window coordinates
     callback open-new-menu(length, length);
-    padding-left: Look.sidebar-actions == "list" ? 6px : 12px;
-    padding-right: Look.sidebar-actions == "list" ? 6px : 12px;
-    padding-bottom: Look.sidebar-actions == "icons" ? 0px : 4px;
-    spacing: 1px;
-    // New session (sidebar redesign): one full-width 40px inverted-primary button; the chevron for the
-    // options menu is a split segment inside it. Hover lifts the shadow, press shrinks, the plus turns.
-    if Look.sidebar-actions == "button" || Look.sidebar-actions == "icons": new-btn := Rectangle {
-        height: Look.compact ? 34px : 40px;
-        border-radius: Theme.radius-md;
-        background: nbta.has-hover ? Theme.primary-hover : Theme.primary;
-        drop-shadow-blur: nbta.has-hover || nmta.has-hover ? 12px : 6px;
-        drop-shadow-offset-y: nbta.has-hover || nmta.has-hover ? 4px : 2px;
-        drop-shadow-color: Theme.primary-shadow;
-        transform-scale: nbta.pressed || nmta.pressed ? 0.97 : 1;
-        animate background, drop-shadow-blur, drop-shadow-offset-y { duration: Theme.dur-hover; easing: ease-out-quint; }
-        animate transform-scale { duration: Theme.dur-press; easing: ease-out-quint; }
+    property <bool> raised: Look.sidebar-actions != "list";
+    padding-bottom: 8px;
+    if Look.sidebar-actions != "icons": btn := Rectangle {
+        // The options (a worktree, another folder) take the place of the key cap under the pointer.
+        property <bool> lit: ta.has-hover || opts-ta.has-hover;
+        function options() {
+            root.open-new-menu(btn.absolute-position.x, btn.absolute-position.y + btn.height + 4px);
+        }
+        height: root.raised ? 34px : 32px;
+        border-radius: root.raised ? Theme.radius-track : Theme.radius-md;
+        background: root.raised ? (self.lit ? Theme.surface-hover : Theme.raised) : (self.lit ? Theme.hover : Theme.hover.with-alpha(0));
+        border-width: root.raised ? 1px : 0px;
+        border-color: Theme.border-hover;
+        transform-scale: ta.pressed ? 0.98 : 1;
+        animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+        animate transform-scale { duration: Theme.dur-press; easing: Theme.ease-out; }
         accessible-role: button;
         accessible-label: @tr("New session");
         accessible-action-default => {
             root.new-session();
         }
-        nbta := TouchArea {
-            x: 0;
-            width: parent.width - 34px;
+        ta := TouchArea {
             mouse-cursor: pointer;
             clicked => {
                 root.new-session();
             }
             pointer-event(event) => {
                 if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
-                    root.open-new-menu(new-btn.absolute-position.x, new-btn.absolute-position.y + new-btn.height + 4px);
+                    btn.options();
                 }
             }
         }
         HorizontalLayout {
-            padding-left: 14px;
-            spacing: 8px;
+            padding-left: root.raised ? 10px : 8px;
+            padding-right: 7px;
+            spacing: root.raised ? 9px : 10px;
             Icon {
-                y: (parent.height - self.height) / 2;
-                source: Icons.plus;
-                size: Theme.icon-sm;
-                tint: Theme.primary-foreground;
-                transform-rotation: nbta.has-hover ? 90deg : 0deg;
-                animate transform-rotation { duration: Theme.dur-move; easing: ease-out-quint; }
+                source: Icons.square-pen;
+                size: root.raised ? 15px : 16px;
+                tint: root.raised || btn.lit ? Theme.icon : Theme.icon-subtle;
             }
             Text {
                 text: @tr("New session");
                 font-size: Theme.ui-caption;
-                font-weight: Theme.weight-semibold;
-                color: Theme.primary-foreground;
+                font-weight: root.raised ? Theme.weight-medium : Theme.weight-normal;
+                color: root.raised || btn.lit ? Theme.foreground : Theme.foreground-subtle;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
+                overflow: elide;
                 accessible-role: none;
             }
-            Text {
-                text: "Ctrl N";
-                font-family: Theme.mono-font;
-                font-size: Theme.ui-xs + 1px;
-                color: Theme.primary-foreground.with-alpha(0.55);
-                vertical-alignment: center;
-                accessible-role: none;
-            }
-            // Split segment: a thin divider, then the chevron that opens the New session menu.
             Rectangle {
-                width: 1px;
-                Rectangle {
-                    height: 16px;
-                    background: Theme.primary-foreground.with-alpha(0.18);
-                }
-            }
-            Rectangle {
-                width: 33px;
-                border-radius: Theme.radius-md;
-                background: nmta.has-hover ? Theme.primary-foreground.with-alpha(0.08) : transparent;
-                animate background { duration: Theme.dur-hover; }
+                y: (parent.height - self.height) / 2;
+                width: max(22px, cap.preferred-width);
+                height: 20px;
+                border-radius: Theme.radius-xs;
+                background: opts-ta.has-hover ? Theme.selected : Theme.selected.with-alpha(0);
                 accessible-role: button;
-                accessible-label: "New session options";
+                accessible-label: @tr("New session options");
                 accessible-action-default => {
-                    root.open-new-menu(new-btn.absolute-position.x, new-btn.absolute-position.y + new-btn.height + 4px);
+                    btn.options();
+                }
+                cap := KeyCap {
+                    x: parent.width - self.width;
+                    y: 1px;
+                    width: self.preferred-width;
+                    text: "Ctrl N";
+                    opacity: btn.lit ? 0 : 1;
+                    animate opacity { duration: Theme.dur-hover; }
                 }
                 Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    height: self.size;
                     source: Icons.chevron-down;
-                    size: Theme.icon-xs;
-                    tint: Theme.primary-foreground.with-alpha(0.75);
+                    size: 13px;
+                    tint: opts-ta.has-hover ? Theme.icon : Theme.icon-subtlest;
+                    opacity: btn.lit ? 1 : 0;
+                    animate opacity { duration: Theme.dur-hover; }
                 }
-                nmta := TouchArea {
+                opts-ta := TouchArea {
                     mouse-cursor: pointer;
                     clicked => {
-                        root.open-new-menu(new-btn.absolute-position.x, new-btn.absolute-position.y + new-btn.height + 4px);
+                        btn.options();
                     }
                 }
             }
-        }
-    }
-    // 修复：列表样式里新建会话的菜单（新会话 / worktree / 打开文件夹）只能右键打开，用户找不到；现在左键就弹出菜单。
-    if Look.sidebar-actions == "list": ActionRow {
-        icon: Icons.plus;
-        text: @tr("New session");
-        clicked => {
-            root.open-new-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px);
-        }
-        right-clicked => {
-            root.open-new-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px);
-        }
-    }
-    if Look.sidebar-actions == "list": ActionRow {
-        icon: Icons.search;
-        text: @tr("Search");
-        hint: "Ctrl K";
-        clicked => {
-            ChatUi.palette-open = true;
         }
     }
 }

@@ -1,106 +1,363 @@
 import { PermOption } from "../models.slint";
-import { Icon, Icons, MenuItem } from "../components/controls.slint";
+import { Button, Icon, IconButton, Icons } from "../components/controls.slint";
+import { AgentLogo, AgentMark } from "../components/agent_logo.slint";
+import { KeyCap, StatusChip } from "../components/cells.slint";
+import { ChatUi } from "./globals.slint";
 import { Theme } from "../theme/tokens.slint";
 
-export component PermissionCard inherits Rectangle {
-    in property <string> title;
-    in property <string> detail;
-    in property <[PermOption]> options;
-    callback answer(bool);
-    callback choose(string);
-    callback feedback();
-    // Design 01 card grammar: surface, radius 12, strong border; tinted icon tile.
-    background: Theme.surface;
-    border-radius: 12px;
-    border-width: 1px;
-    border-color: Theme.border-hover;
-    drop-shadow-blur: 16px;
-    drop-shadow-offset-y: 4px;
-    drop-shadow-color: Theme.glass-shadow;
-    VerticalLayout {
-        padding: 14px;
-        spacing: 10px;
-        HorizontalLayout {
-            spacing: 10px;
-            Rectangle {
-                width: 24px;
-                height: 24px;
-                border-radius: 6px;
-                background: Theme.ask-foreground.with-alpha(0.12);
-                Icon {
-                    source: Icons.shield-check;
-                    size: Theme.icon-xs;
-                    tint: Theme.ask-foreground;
-                }
-            }
-            Text {
-                text: @tr("Permission required");
-                font-size: Theme.ui-caption;
-                font-weight: Theme.weight-semibold;
-                color: Theme.foreground;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
+// The button that says yes. Held for 1.2 s when something would be gone for good.
+component YesButton inherits Rectangle {
+    in property <string> text;
+    in property <string> key;
+    in property <bool> hold;
+    callback picked();
+    property <float> held;
+    height: Theme.control;
+    preferred-width: row.preferred-width;
+    min-width: 60px;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-md;
+    background: ta.has-hover ? Theme.turn.mix(Theme.turn-on, 0.94) : Theme.turn;
+    clip: root.hold;
+    transform-scale: ta.pressed && !root.hold ? 0.97 : 1;
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    animate transform-scale { duration: Theme.dur-press; easing: Theme.ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.picked();
+    }
+    if root.hold: Rectangle {
+        x: 0px;
+        width: parent.width * min(1, root.held);
+        background: Theme.turn-on.with-alpha(0.22);
+    }
+    Timer {
+        interval: 30ms;
+        running: root.hold && ta.pressed && root.held < 1;
+        triggered => {
+            root.held += 0.025;
+            if root.held >= 1 {
+                root.picked();
             }
         }
-        Rectangle {
-            background: Theme.background;
-            border-radius: Theme.radius-md;
-            border-width: 1px;
-            border-color: Theme.border;
-            HorizontalLayout {
-                padding: 8px;
-                padding-left: 10px;
-                Text {
-                    text: root.title;
-                    font-family: Theme.mono-font;
-                    font-size: Theme.code-size;
-                    color: Theme.foreground;
-                    overflow: elide;
-                }
+    }
+    row := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: root.key != "" && !root.hold ? 7px : 12px;
+        spacing: 8px;
+        Text {
+            text: root.text;
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-semibold;
+            color: Theme.turn-on;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.key != "" && !root.hold: KeyCap {
+            y: (parent.height - self.height) / 2;
+            text: root.key;
+            ink: Theme.turn-on;
+            on-fill: true;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                root.held = 0;
             }
         }
-        if root.detail != "": Text {
-            text: root.detail;
-            font-size: Theme.ui-sm;
-            color: Theme.foreground-subtle;
-            wrap: word-wrap;
-        }
-        // Every option the agent offered, numbered like ZCode (1, 2, 3 … choose by key).
-        for o[i] in root.options: MenuItem {
-            text: o.label;
-            detail: i < 9 ? "" + (i + 1) : "";
-            show-check: false;
-            has-icon: true;
-            icon: o.kind < 2 ? Icons.check : Icons.x;
-            clicked => {
-                root.choose(o.id);
+        clicked => {
+            if !root.hold {
+                root.picked();
             }
-        }
-        // R9: deny once and tell the agent why (ChoosePermission reject + a follow-up message).
-        if root.options.length > 0: MenuItem {
-            text: @tr("Deny with feedback…");
-            show-check: false;
-            has-icon: true;
-            icon: Icons.message-square;
-            clicked => {
-                root.feedback();
-            }
-        }
-        if root.options.length > 0: Text {
-            text: @tr("Press a number to choose, Esc to deny once");
-            font-size: Theme.ui-xs;
-            color: Theme.foreground-subtlest;
-            horizontal-alignment: right;
-        }
-        // 选项随 PermissionChoices 紧随请求到达；到达前不提供按钮（旧的 RespondPermission 回退已移除）。
-        if root.options.length == 0: Text {
-            text: @tr("Loading options…");
-            font-size: Theme.ui-xs;
-            color: Theme.foreground-subtlest;
-            horizontal-alignment: right;
         }
     }
 }
 
-// ---- side pane -------------------------------------------------------------------------------------------
+// One of several answers, with the key that picks it.
+component AnswerRow inherits Rectangle {
+    in property <string> text;
+    in property <string> key;
+    in property <bool> first;
+    callback picked();
+    height: Math.max(34px, label.preferred-height + 16px);
+    border-radius: Theme.radius-md;
+    background: root.first ? (ta.has-hover ? Theme.turn.mix(Theme.turn-on, 0.94) : Theme.turn) : ta.has-hover ? Theme.selected : Theme.raised;
+    border-width: root.first ? 0px : 1px;
+    border-color: Theme.border-hover;
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.picked();
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 9px;
+        spacing: 10px;
+        label := Text {
+            text: root.text;
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-medium;
+            color: root.first ? Theme.turn-on : Theme.foreground;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        if root.key != "": KeyCap {
+            y: (parent.height - self.height) / 2;
+            width: 20px;
+            text: root.key;
+            ink: root.first ? Theme.turn-on : Theme.foreground-subtle;
+            on-fill: root.first;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.picked();
+        }
+    }
+}
 
+// The only orange block: an agent waits. What it wants to do, why, and the answers; it stays until one is given.
+export component PermissionCard inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <[PermOption]> options;
+    // Who asks.
+    in property <string> agent;
+    // What it wants to do, and whether that cannot be undone (`AskUi`).
+    in property <string> kind;
+    in property <bool> careful;
+    callback answer(bool);
+    callback feedback();
+    callback choose(string);
+    pure function kind-at(i: int) -> int {
+        i < root.options.length ? root.options[i].kind : -1
+    }
+    pure function count(kind: int) -> int {
+        (root.kind-at(0) == kind ? 1 : 0) + (root.kind-at(1) == kind ? 1 : 0) + (root.kind-at(2) == kind ? 1 : 0) + (root.kind-at(3) == kind ? 1 : 0)
+    }
+    // Agents call the usual answers by many names; anything else keeps the words of the agent.
+    pure function words(label: string, kind: int) -> string {
+        let l = label.to-lowercase();
+        if kind == 0 && (l == "allow" || l == "yes" || l == "allow once" || l == "approve" || l == "proceed" || l == "proceed once" || l == "yes, proceed" || l == "accept") {
+            return root.careful ? @tr("Hold to go on") : root.kind == "run" ? @tr("Run once") : @tr("Allow once");
+        }
+        if kind == 1 && (l == "always allow" || l == "allow always" || l == "always" || l == "yes, always" || l == "always proceed" || l == "allow for this session") {
+            return @tr("Always here");
+        }
+        if kind == 2 && (l == "reject" || l == "no" || l == "deny" || l == "cancel" || l == "reject once" || l == "decline") {
+            return @tr("Say no");
+        }
+        if kind == 3 && (l == "always reject" || l == "reject always" || l == "never" || l == "always deny") {
+            return @tr("Never here");
+        }
+        label
+    }
+    pure function length-at(i: int) -> int {
+        i < root.options.length ? root.words(root.options[i].label, root.options[i].kind).character-count : 0
+    }
+    property <bool> question: root.kind == "question";
+    // One yes, at most one "always" and a no in few words fit in a row of buttons; other choices are a numbered list.
+    property <bool> short: root.options.length > 0 && root.options.length <= 4 && !root.question && root.count(0) == 1 && root.count(1) <= 1 && root.count(2) >= 1
+        && root.length-at(0) + root.length-at(1) + root.length-at(2) + root.length-at(3) <= Math.floor((root.width - 150px) / 7px);
+    vertical-stretch: 0;
+    min-width: 0px;
+    preferred-width: 0px;
+    preferred-height: col.preferred-height;
+    border-radius: Theme.radius-lg;
+    background: Theme.turn-soft;
+    border-width: 1px;
+    border-color: Theme.turn-line;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "permission " + root.title;
+    col := VerticalLayout {
+        padding: 14px;
+        padding-bottom: 12px;
+        spacing: 11px;
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                alignment: start;
+                if AgentLogo.key(root.agent) != "": AgentMark {
+                    name: root.agent;
+                    size: 28px;
+                }
+                if AgentLogo.key(root.agent) == "": Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: Theme.radius-md;
+                    background: Theme.tile;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    Icon {
+                        source: root.question ? Icons.message-square : Icons.shield-check;
+                        size: Theme.icon-xs;
+                        tint: Theme.turn-ink;
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Text {
+                    text: root.question ? root.title
+                        : root.careful ? @tr("Delete this for good?")
+                        : root.kind == "run" ? @tr("Run this command?")
+                        : root.kind == "edit" ? @tr("Change this file?")
+                        : root.kind == "delete" ? @tr("Delete this?")
+                        : root.kind == "fetch" ? @tr("Open this page?")
+                        : root.kind == "read" ? @tr("Read this?")
+                        : @tr("Go on with this step?");
+                    font-size: Theme.ui-base;
+                    font-weight: Theme.weight-semibold;
+                    color: Theme.foreground;
+                    wrap: word-wrap;
+                }
+                if root.detail != "": Flickable {
+                    height: min(why.preferred-height, 108px);
+                    content-height: why.preferred-height;
+                    mouse-drag-pan-enabled: false;
+                    why := Text {
+                        width: parent.width;
+                        text: root.detail;
+                        font-size: Theme.ui-caption;
+                        color: Theme.foreground-subtle;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                if root.width > 420px: StatusChip {
+                    text: @tr("Your turn");
+                    tone: "turn";
+                }
+            }
+        }
+        if !root.question && root.title != "": Rectangle {
+            height: command-row.preferred-height;
+            border-radius: Theme.radius-md;
+            background: Theme.main;
+            command-row := HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 6px;
+                spacing: 8px;
+                if root.kind == "run": VerticalLayout {
+                    padding-top: 11px;
+                    alignment: start;
+                    Text {
+                        text: "$";
+                        font-family: Theme.mono-font;
+                        font-size: Theme.code-size;
+                        color: Theme.foreground-subtlest;
+                        accessible-role: none;
+                    }
+                }
+                Flickable {
+                    height: min(command.preferred-height + 22px, 140px);
+                    content-height: command.preferred-height + 22px;
+                    mouse-drag-pan-enabled: false;
+                    command := Text {
+                        y: 11px;
+                        width: parent.width;
+                        text: root.title;
+                        font-family: Theme.mono-font;
+                        font-size: Theme.code-size;
+                        color: Theme.foreground;
+                        wrap: word-wrap;
+                    }
+                }
+                VerticalLayout {
+                    padding-top: 6px;
+                    alignment: start;
+                    IconButton {
+                        icon: Icons.copy;
+                        label: @tr("Copy command");
+                        size: Theme.control-sm;
+                        icon-size: Theme.icon-xs;
+                        clicked => {
+                            ChatUi.copy(root.title);
+                        }
+                    }
+                }
+            }
+        }
+        if root.options.length > 0: HorizontalLayout {
+            alignment: start;
+            Button {
+                text: @tr("Deny with feedback");
+                variant: "ghost";
+                size: "sm";
+                clicked => { root.feedback(); }
+            }
+        }
+        if root.short: HorizontalLayout {
+            height: Theme.control;
+            spacing: 8px;
+            for o[i] in root.options: HorizontalLayout {
+                if o.kind == 0: YesButton {
+                    text: root.words(o.label, o.kind);
+                    key: root.width > 460px ? "Ctrl Enter" : "";
+                    hold: root.careful;
+                    picked => {
+                        root.choose(o.id);
+                    }
+                }
+            }
+            for o[i] in root.options: HorizontalLayout {
+                if o.kind == 1: Button {
+                    text: root.words(o.label, o.kind);
+                    label: root.words(o.label, o.kind);
+                    variant: "secondary";
+                    clicked => {
+                        root.choose(o.id);
+                    }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            for o[i] in root.options: HorizontalLayout {
+                if o.kind >= 2: Button {
+                    text: root.words(o.label, o.kind);
+                    label: root.words(o.label, o.kind);
+                    variant: "ghost";
+                    clicked => {
+                        root.choose(o.id);
+                    }
+                }
+            }
+            if root.width > 460px: KeyCap {
+                y: (parent.height - self.height) / 2;
+                text: "Esc";
+            }
+        }
+        if !root.short && root.options.length > 0: VerticalLayout {
+            spacing: 6px;
+            for o[i] in root.options: AnswerRow {
+                text: root.words(o.label, o.kind);
+                key: i < 9 ? "" + (i + 1) : "";
+                first: i == 0 && o.kind < 2;
+                picked => {
+                    root.choose(o.id);
+                }
+            }
+        }
+        // 选项随 PermissionChoices 紧随请求到达；到达前不提供按钮（旧的 RespondPermission 回退已移除）。
+        if root.options.length == 0: Text {
+            height: Theme.control;
+            text: @tr("Loading options…");
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtle;
+            vertical-alignment: center;
+        }
+    }
+}

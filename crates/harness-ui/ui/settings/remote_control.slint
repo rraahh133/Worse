@@ -39,7 +39,7 @@ export component ControlCard inherits VerticalLayout {
     in property <bool> running;
     property <string> stored-name: SettingsUi.get-string("remote.deviceName", SettingsUi.rev);
     property <color> tone: RemoteUi.relay-state == 2 ? SetLook.success : RemoteUi.relay-state == 1 ? Theme.warning : RemoteUi.relay-state == 3 ? RemoteLook.danger : SetLook.muted;
-    spacing: 10px;
+    spacing: 4px;
     KitSection {
         title: "Remote Control";
         if RemoteUi.relay-state != 0 && RemoteUi.relay-text != "": VerticalLayout {
@@ -65,7 +65,8 @@ export component ControlCard inherits VerticalLayout {
         }
         Sep { }
         HorizontalLayout {
-            padding: 16px;
+            padding-top: 14px;
+            padding-bottom: 14px;
             spacing: 24px;
             VerticalLayout {
                 horizontal-stretch: 1;

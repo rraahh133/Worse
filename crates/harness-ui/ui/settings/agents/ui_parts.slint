@@ -1,5 +1,4 @@
-// Redesigned Agents UI primitives (FigCraft frames 01-04): Nunito Sans, dark tonal surfaces,
-// unified status indicator, keyboard-focusable buttons/switch with 2px lime focus ring, minimal motion (<=100ms).
+// Building blocks of the Agents pages: buttons and switch that take the keyboard, the status mark, logo tiles.
 import { Theme } from "../../theme/tokens.slint";
 import { AgentLogo, AgentMark } from "../../components/agent_logo.slint";
 import { SetLook } from "../look.slint";
@@ -11,49 +10,49 @@ export global AgLook {
     out property <duration> dur: SetLook.dur;
 
     out property <color> canvas: SetLook.canvas;
-    out property <color> surface: Theme.dark ? #131518 : #ffffff;
-    out property <color> surface-hi: Theme.dark ? #1b1e23 : #f2f1ed;
-    out property <color> surface-hover: Theme.dark ? #262b33 : #e8e7e2;
-    out property <color> surface-sel: Theme.dark ? #192014 : #edf5d5;
-    out property <color> row-active: Theme.dark ? #171d14 : #eff6da;
+    out property <color> surface: Theme.card;
+    out property <color> surface-hi: Theme.raised;
+    out property <color> surface-hover: Theme.surface-hover;
+    out property <color> surface-sel: Theme.selected;
+    out property <color> row-active: Theme.selected;
     out property <color> surface-disabled: SetLook.surface-low;
-    out property <color> cmd-bg: Theme.dark ? #0c0e11 : #f2f1ed;
-    out property <color> border: Theme.dark ? #232730 : #1a1b1d1c;
-    out property <color> border-ctl: Theme.dark ? #585d68 : #6e727c;
-    out property <color> border-ctl-hover: Theme.dark ? #787e8c : #464952;
-    out property <color> rule: Theme.dark ? #1f232b : #1a1b1d14;
+    out property <color> cmd-bg: Theme.inset;
+    out property <color> border: Theme.border;
+    out property <color> border-ctl: Theme.border-hover;
+    out property <color> border-ctl-hover: Theme.foreground-subtlest;
+    out property <color> rule: Theme.border;
     out property <color> fg: SetLook.fg;
-    out property <color> fg-sub: Theme.dark ? #c8cad0 : #3a3c42;
+    out property <color> fg-sub: Theme.foreground-subtle;
     out property <color> muted: SetLook.muted;
     out property <color> accent: SetLook.accent;
     out property <color> on-accent: SetLook.on-accent;
     out property <color> accent-hover: SetLook.accent-hover;
     out property <color> accent-pressed: SetLook.accent-pressed;
-    out property <color> accent-line: Theme.dark ? #c8f04a66 : Theme.accent-line;
-    out property <color> tag-bg: Theme.dark ? #242f18 : #e3f0be;
+    out property <color> accent-line: Theme.border-hover;
+    out property <color> tag-bg: Theme.tag;
 }
 
 export component AgButton inherits Rectangle {
     in property <string> text;
     // "primary" | "secondary" | "ghost" | "danger"
     in property <string> variant: "secondary";
-    in property <length> h: 36px;
-    in property <length> pad-h: 16px;
+    in property <length> h: 32px;
+    in property <length> pad-h: 12px;
     in property <length> size: 13px;
     in property <bool> enabled: true;
     in property <string> accessible-name;
     callback clicked;
     height: root.h;
     horizontal-stretch: 0;
-    border-radius: root.h >= 36px ? 10px : 10px;
-    background: !root.enabled ? (root.variant == "primary" ? #1c1f24 : AgLook.surface-disabled)
+    border-radius: root.h >= 30px ? 8px : 6px;
+    background: !root.enabled ? AgLook.surface-disabled
         : root.variant == "primary" ? (ta.pressed ? AgLook.accent-pressed : ta.has-hover ? AgLook.accent-hover : AgLook.accent)
         : root.variant == "secondary" ? (ta.pressed ? AgLook.surface-hover : ta.has-hover ? AgLook.surface-hover : AgLook.surface-hi)
         : (ta.has-hover ? AgLook.surface-hi : transparent);
-    border-width: fs.has-focus ? 2px : (root.variant == "secondary" || (!root.enabled && root.variant == "primary") ? 1px : 0px);
+    border-width: fs.has-focus ? 1.5px : (root.variant == "secondary" || (!root.enabled && root.variant == "primary") ? 1px : 0px);
     border-color: fs.has-focus ? AgLook.accent
-        : !root.enabled ? #323742
-        : ta.has-hover ? AgLook.border-ctl-hover : AgLook.border-ctl;
+        : !root.enabled ? Theme.border
+        : AgLook.border-ctl;
     animate background { duration: AgLook.dur; }
     animate border-color { duration: AgLook.dur; }
     accessible-role: button;
@@ -108,9 +107,9 @@ export component AgSwitch inherits Rectangle {
     callback toggled(bool);
     width: 44px;
     height: 24px;
-    border-radius: 12px;
+    border-radius: Theme.radius-xl;
     background: root.checked ? AgLook.accent : AgLook.surface-hi;
-    border-width: fs.has-focus ? 2px : (root.checked ? 0px : 1px);
+    border-width: fs.has-focus ? 1.5px : (root.checked ? 0px : 1px);
     border-color: fs.has-focus ? AgLook.accent : AgLook.border-ctl;
     opacity: root.enabled ? 1 : 0.5;
     animate background { duration: AgLook.dur; }
@@ -139,7 +138,7 @@ export component AgSwitch inherits Rectangle {
         height: 18px;
         y: 3px;
         x: root.checked ? root.width - self.width - 3px : 3px;
-        border-radius: 9px;
+        border-radius: Theme.radius-track;
         background: root.checked ? AgLook.on-accent : AgLook.fg-sub;
         animate x { duration: AgLook.dur; }
     }
@@ -166,7 +165,7 @@ export component AgStatus inherits HorizontalLayout {
         if root.kind == 0: Rectangle {
             width: 8px;
             height: 8px;
-            border-radius: 4px;
+            border-radius: Theme.radius-xs;
             background: Theme.success;
         }
         if root.kind == 1 || root.kind == 4: Text {
@@ -179,7 +178,7 @@ export component AgStatus inherits HorizontalLayout {
         if root.kind == 2: Rectangle {
             width: 8px;
             height: 8px;
-            border-radius: 4px;
+            border-radius: Theme.radius-xs;
             background: transparent;
             border-width: 1.5px;
             border-color: AgLook.muted;
@@ -187,7 +186,7 @@ export component AgStatus inherits HorizontalLayout {
         if root.kind == 3: Rectangle {
             width: 8px;
             height: 8px;
-            border-radius: 4px;
+            border-radius: Theme.radius-xs;
             background: transparent;
             border-width: 1.5px;
             border-color: AgLook.border-ctl;
@@ -204,7 +203,7 @@ export component AgStatus inherits HorizontalLayout {
         if root.kind == 6: Rectangle {
             width: 8px;
             height: 8px;
-            border-radius: 4px;
+            border-radius: Theme.radius-xs;
             background: transparent;
             border-width: 1.5px;
             border-color: AgLook.fg-sub;
@@ -244,7 +243,7 @@ export component AgLogoTile inherits Rectangle {
     border-radius: root.size >= 44px ? 12px : 10px;
     background: root.key != "" ? transparent : (root.dim ? AgLook.surface-hi : root.tone.with-alpha(0.16));
     border-width: root.key != "" ? 0px : 1px;
-    border-color: root.dim ? #353a45 : root.tone.with-alpha(0.35);
+    border-color: Theme.border;
     accessible-role: none;
     if root.key != "": AgentMark {
         name: root.key;
@@ -268,9 +267,9 @@ export component AgBackLink inherits Rectangle {
     callback clicked;
     height: 30px;
     horizontal-stretch: 0;
-    border-radius: 8px;
+    border-radius: Theme.radius-md;
     background: ta.has-hover ? AgLook.surface-hi : transparent;
-    border-width: fs.has-focus ? 2px : 0px;
+    border-width: fs.has-focus ? 1.5px : 0px;
     border-color: AgLook.accent;
     animate background { duration: AgLook.dur; }
     accessible-role: button;

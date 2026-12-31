@@ -73,6 +73,20 @@ pub struct ToolCallView {
     pub raw_output: Option<String>,
 }
 
+impl ToolCallView {
+    /// A report of Codex's automatic approval reviewer, which sends one for every command it checks.
+    #[must_use]
+    pub fn is_review(&self) -> bool {
+        self.tool_call_id.starts_with("guardian_assessment:")
+    }
+
+    /// A review that blocked nothing (so far); clients leave it out of the chat.
+    #[must_use]
+    pub fn is_quiet_review(&self) -> bool {
+        self.is_review() && self.status != Some(ToolCallStatus::Failed)
+    }
+}
+
 /// Kind of a permission option (ACP `PermissionOptionKind`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

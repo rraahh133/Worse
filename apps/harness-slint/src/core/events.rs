@@ -129,6 +129,12 @@ pub enum Event {
         content: Vec<api::ToolContent>,
         locations: Vec<api::ToolLocation>,
     },
+    /// What a session does whose chat is not the main one. Steps and turns come only for sessions without any chat
+    /// on screen (the others send their own events); edits come for extra chats too.
+    Elsewhere {
+        session: SessionId,
+        doing: Elsewhere,
+    },
     /// Thinking delta of the running turn (live only, not persisted).
     Thought {
         session: SessionId,
@@ -230,6 +236,29 @@ pub enum Event {
     Error(String),
 }
 
+/// See [`Event::Elsewhere`].
+#[derive(Clone, Debug)]
+pub enum Elsewhere {
+    Started,
+    /// `None`: the turn was paused.
+    Ended(Option<TurnStatus>),
+    /// It waits for the user; the title of what it asks for.
+    Asks(String),
+    Answered,
+    /// A tool call; `new` is false when a known one only got a new title.
+    Step {
+        title: String,
+        new: bool,
+    },
+    /// The session, or a subagent under it, edits a file.
+    Edit {
+        subagent: bool,
+        kind: Option<String>,
+        content: Vec<api::ToolContent>,
+        locations: Vec<api::ToolLocation>,
+    },
+}
+
 /// One answer a permission request offers.
 #[allow(dead_code)] // read by the 9.2 UI (agent B)
 #[derive(Clone, Debug)]
@@ -254,4 +283,6 @@ pub enum StoreEvent {
         id: String,
         line: String,
     },
+    /// Versions of the installed agents (Settings > Agent updates).
+    Updates(Result<Box<api::agent_store::AgentUpdates>, String>),
 }

@@ -158,11 +158,14 @@ impl FakeCore {
                     },
                 },
             ),
-            Command::AgentStore(_) => emit(
+            Command::AgentStore(op) => emit(
                 &self.ev,
-                Event::AgentStore(crate::core::StoreEvent::Listing {
-                    result: Err("the agent store needs the agent hub".into()),
-                    failed: None,
+                Event::AgentStore(match super::updates::answer(&op) {
+                    Some(updates) => crate::core::StoreEvent::Updates(Ok(Box::new(updates))),
+                    None => crate::core::StoreEvent::Listing {
+                        result: Err("the agent store needs the agent hub".into()),
+                        failed: None,
+                    },
                 }),
             ),
             Command::Providers(call) => emit(

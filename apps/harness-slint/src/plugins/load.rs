@@ -22,7 +22,7 @@ pub(super) fn run<T: Send + 'static>(
     });
 }
 
-pub(super) fn block_on<F: std::future::Future>(future: F) -> Option<F::Output> {
+pub(crate) fn block_on<F: std::future::Future>(future: F) -> Option<F::Output> {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

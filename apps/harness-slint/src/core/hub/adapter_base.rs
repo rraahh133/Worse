@@ -246,37 +246,7 @@ impl Adapter {
                     },
                 );
             })),
-            Command::AgentStore(op) => drop(tokio::spawn(async move {
-                let target = match &op {
-                    api::AgentStoreOp::List { .. } => None,
-                    api::AgentStoreOp::AddCustom { .. } => {
-                        Some(crate::core::STORE_CUSTOM.to_owned())
-                    }
-                    api::AgentStoreOp::Install { id }
-                    | api::AgentStoreOp::Uninstall { id }
-                    | api::AgentStoreOp::SetFailover { id, .. }
-                    | api::AgentStoreOp::SetEnv { id, .. }
-                    | api::AgentStoreOp::SignIn { id, .. } => Some(id.clone()),
-                };
-                let (result, failed) = match core.agent_store(op).await {
-                    Ok(store) => (Ok(store), None),
-                    // 操作失败时仍刷新列表，并把错误挂到对应卡片上。
-                    Err(error) => match target {
-                        Some(id) => (
-                            core.agent_store(api::AgentStoreOp::List { refresh: false })
-                                .await
-                                .map_err(|e| e.to_string()),
-                            Some((id, error.to_string())),
-                        ),
-                        None => (Err(error.to_string()), None),
-                    },
-                };
-                let result = result.map(Box::new);
-                emit(
-                    &ev,
-                    Event::AgentStore(crate::core::StoreEvent::Listing { result, failed }),
-                );
-            })),
+            Command::AgentStore(op) => drop(tokio::spawn(super::store_call::run(core, ev, op))),
             Command::Setup(crate::core::SetupCall::Status) => drop(tokio::spawn(async move {
                 emit_setup_status(&*core, &ev).await;
             })),

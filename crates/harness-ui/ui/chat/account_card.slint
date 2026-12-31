@@ -1,274 +1,195 @@
-import { BoardUi } from "../board/board.slint";
-import { Icon, Icons, MenuItem, MenuShell } from "../components/controls.slint";
+// The foot of the sidebar: how much of the plan is used, and this computer with its phone connection.
+import { Icon, IconButton, Icons } from "../components/controls.slint";
+import { AgentGlyph } from "../components/agent_logo.slint";
+import { KeyCap, TickMeter } from "../components/cells.slint";
 import { Theme } from "../theme/tokens.slint";
+import { RemoteUi } from "../settings/remote_ui.slint";
 import { ChatUi } from "./globals.slint";
 
 export component SessionSearch inherits Rectangle {
-        height: 34px;
-        border-radius: Theme.radius-md;
-        background: srch-ta.has-hover ? Theme.surface-hover : Theme.surface;
-        border-width: 1px;
-        border-color: srch-ta.has-hover ? Theme.border-hover : Theme.border;
-        animate background, border-color { duration: Theme.dur-hover; easing: ease-out-quint; }
-        accessible-role: button;
-        accessible-label: @tr("Search");
-        accessible-action-default => {
+    height: 32px;
+    border-radius: Theme.radius-md;
+    background: Theme.inset;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.border-hover : Theme.border;
+    animate border-color { duration: Theme.dur-hover; }
+    accessible-role: button;
+    accessible-label: @tr("Search sessions");
+    accessible-action-default => {
+        ChatUi.palette-open = true;
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 7px;
+        spacing: 8px;
+        Icon {
+            source: Icons.search;
+            size: 15px;
+            tint: Theme.icon-subtlest;
+        }
+        Text {
+            text: @tr("Search sessions");
+            font-size: Theme.ui-caption;
+            color: Theme.foreground-subtlest;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            accessible-role: none;
+        }
+        KeyCap {
+            y: (parent.height - self.height) / 2;
+            text: "Ctrl K";
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
             ChatUi.palette-open = true;
         }
+    }
+}
+
+// The tightest limit of the plan of the agent in use, as a row of ticks. Click opens Settings › Usage.
+export component PlanCard inherits Rectangle {
+    callback open-usage();
+    property <bool> known: ChatUi.plan-active.length > 0 && ChatUi.plan-active[0].known;
+    height: 80px;
+    border-radius: 11px;
+    background: ta.has-hover ? Theme.surface-hover : Theme.card;
+    border-width: 1px;
+    border-color: Theme.border;
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    accessible-role: button;
+    accessible-label: @tr("Plan usage");
+    accessible-description: root.known ? round(ChatUi.plan-active[0].five * 100) + "%" : "";
+    accessible-action-default => {
+        root.open-usage();
+    }
+    if root.known: VerticalLayout {
+        padding: 12px;
+        padding-top: 11px;
+        spacing: 9px;
         HorizontalLayout {
-            padding-left: 11px;
-            padding-right: 6px;
             spacing: 8px;
-            Icon {
+            AgentGlyph {
                 y: (parent.height - self.height) / 2;
-                source: Icons.search;
-                size: Theme.icon-xs;
-                tint: Theme.icon-subtlest;
+                name: ChatUi.plan-active[0].label;
+                size: 14px;
             }
             Text {
-                text: @tr("Search sessions");
-                font-size: Theme.ui-caption;
-                color: Theme.foreground-subtlest;
+                text: ChatUi.plan-active[0].label + (ChatUi.plan-active[0].plan != "" ? " " + ChatUi.plan-active[0].plan : "");
+                font-size: Theme.ui-sm;
+                font-weight: Theme.weight-medium;
+                color: Theme.foreground;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
                 overflow: elide;
                 accessible-role: none;
             }
-            Rectangle {
-                y: (parent.height - self.height) / 2;
-                height: 20px;
-                width: kbd-t.preferred-width + 12px;
-                border-radius: Theme.radius-sm;
-                background: Theme.raised;
-                border-width: 1px;
-                border-color: Theme.border-hover;
-                kbd-t := Text {
-                    text: "Ctrl K";
-                    font-size: Theme.ui-xs + 1px;
-                    color: Theme.muted;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
+            Text {
+                text: round(ChatUi.plan-active[0].five * 100) + "%";
+                font-size: Theme.ui-sm;
+                font-weight: Theme.weight-medium;
+                color: Theme.foreground;
+                vertical-alignment: center;
+                accessible-role: none;
             }
         }
-        srch-ta := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                ChatUi.palette-open = true;
-            }
+        TickMeter {
+            value: ChatUi.plan-active[0].five;
         }
+        Text {
+            text: (ChatUi.plan-active[0].five-label != "" ? ChatUi.plan-active[0].five-label : @tr("5-hour window")) + (ChatUi.plan-active[0].five-reset != "" ? ", " + ChatUi.plan-active[0].five-reset.to-lowercase() : "");
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtlest;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.open-usage();
+        }
+    }
 }
 
-export component AccountCard inherits Rectangle {
-    in property <string> initial;
-    in property <string> workspace;
+// This computer, whether a phone is connected to it, and the way into the settings.
+export component DeviceRow inherits Rectangle {
     callback open-settings();
-    callback open-page(string);
-    height: 52px;
-    border-radius: Theme.radius-lg;
-    background: Theme.surface;
-    border-width: 1px;
-    border-color: Theme.border;
+    callback open-remote();
+    property <string> phone: root.online() ? @tr("Phone connected") : RemoteUi.devices.length > 0 ? @tr("Phone not connected") : @tr("No phone paired");
+    pure function online() -> bool {
+        // Slint has no loop in functions: the first six devices are enough to say "connected".
+        return root.is-online(0) || root.is-online(1) || root.is-online(2) || root.is-online(3) || root.is-online(4) || root.is-online(5);
+    }
+    pure function is-online(i: int) -> bool {
+        return i < RemoteUi.devices.length && RemoteUi.devices[i].online;
+    }
+    height: 44px;
     HorizontalLayout {
-        padding: 4px;
-        padding-right: 6px;
-        spacing: 4px;
-        acct := Rectangle {
+        padding-right: 4px;
+        spacing: 2px;
+        Rectangle {
             horizontal-stretch: 1;
             border-radius: Theme.radius-md;
-            background: acct-ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
-            transform-scale: acct-ta.pressed ? 0.97 : 1;
-            animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
-            animate transform-scale { duration: Theme.dur-press; easing: ease-out-quint; }
+            background: ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
+            animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
             accessible-role: button;
-            accessible-label: @tr("Account menu");
+            accessible-label: @tr("This computer");
+            accessible-description: root.phone;
             accessible-action-default => {
-                acct-menu.show();
+                root.open-remote();
             }
-            acct-row := HorizontalLayout {
-                x: 8px;
-                width: parent.width - 16px;
-                spacing: 8px;
+            HorizontalLayout {
+                padding-left: 6px;
+                spacing: 9px;
                 Rectangle {
                     y: (parent.height - self.height) / 2;
-                    width: 26px;
-                    height: 26px;
-                    border-radius: 13px;
-                    background: Theme.surface-hover;
-                    border-width: 1px;
-                    border-color: Theme.glass-border;
-                    Text {
-                        text: root.initial;
-                        font-size: Theme.ui-sm;
-                        font-weight: Theme.weight-semibold;
-                        color: Theme.foreground;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        accessible-role: none;
+                    width: 28px;
+                    height: 28px;
+                    border-radius: Theme.radius-md;
+                    background: Theme.selected;
+                    Icon {
+                        source: Icons.monitor;
+                        size: 15px;
+                        tint: Theme.icon;
                     }
                 }
                 VerticalLayout {
-                    horizontal-stretch: 1;
                     alignment: center;
-                    spacing: 6px;
-                    HorizontalLayout {
-                        spacing: 4px;
-                        Text {
-                            // 没有打开文件夹时只显示产品名。
-                            text: root.workspace != "" ? root.workspace : "Worse Harness";
-                            font-size: Theme.ui-sm;
-                            font-weight: Theme.weight-medium;
-                            color: Theme.foreground;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        Text {
-                            text: root.workspace != "" ? "· Harness" : "";
-                            font-size: Theme.ui-sm;
-                            color: Theme.foreground-subtle;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                        }
+                    horizontal-stretch: 1;
+                    Text {
+                        text: @tr("This computer");
+                        font-size: Theme.ui-sm;
+                        font-weight: Theme.weight-medium;
+                        color: Theme.foreground;
+                        overflow: elide;
+                        accessible-role: none;
                     }
-                    // Plan usage track (only when the agent reports usage).
-                    if ChatUi.usage-known: Rectangle {
-                        height: 3px;
-                        border-radius: 1.5px;
-                        background: Theme.border-hover;
-                        Rectangle {
-                            x: 0;
-                            width: parent.width * clamp(ChatUi.usage-ratio, 0, 1);
-                            height: parent.height;
-                            border-radius: 1.5px;
-                            background: ChatUi.usage-ratio > 0.9 ? Theme.destructive : ChatUi.usage-ratio > 0.7 ? Theme.warning-surface-foreground : Theme.accent-fg;
-                        }
+                    Text {
+                        text: root.phone;
+                        font-size: Theme.ui-sm;
+                        color: Theme.foreground-subtlest;
+                        overflow: elide;
+                        accessible-role: none;
                     }
                 }
             }
-            acct-ta := TouchArea {
+            ta := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
-                    acct-menu.show();
+                    root.open-remote();
                 }
             }
-            acct-menu := PopupWindow {
-                x: 0;
-                y: -self.height - 8px;
-                width: 260px;
-                MenuShell {
-                    HorizontalLayout {
-                        height: 26px;
-                        padding-left: 10px;
-                        Text {
-                            text: root.workspace != "" ? root.workspace + " · " + @tr("Local") : @tr("Local");
-                            font-size: Theme.ui-sm;
-                            font-weight: Theme.weight-medium;
-                            color: Theme.foreground-subtle;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                    }
-                    MenuItem {
-                        text: @tr("Settings");
-                        detail: "Ctrl+,";
-                        show-check: false;
-                        has-icon: true;
-                        icon: Icons.settings;
-                        clicked => {
-                            acct-menu.close();
-                            root.open-settings();
-                        }
-                    }
-                    MenuItem {
-                        text: @tr("Agents");
-                        show-check: false;
-                        has-icon: true;
-                        icon: Icons.bot;
-                        clicked => {
-                            acct-menu.close();
-                            root.open-page("agents");
-                        }
-                    }
-                    MenuItem {
-                        text: @tr("Usage");
-                        show-check: false;
-                        has-icon: true;
-                        icon: Icons.clock;
-                        clicked => {
-                            acct-menu.close();
-                            root.open-page("usage");
-                        }
-                    }
-                    MenuItem {
-                        text: @tr("Appearance");
-                        show-check: false;
-                        has-icon: true;
-                        icon: Icons.palette;
-                        clicked => {
-                            acct-menu.close();
-                            root.open-page("appearance");
-                        }
-                    }
-                    MenuItem {
-                        text: @tr("Keyboard shortcuts");
-                        show-check: false;
-                        has-icon: true;
-                        icon: Icons.keyboard;
-                        clicked => {
-                            acct-menu.close();
-                            root.open-page("shortcuts");
-                        }
-                    }
-                    Rectangle {
-                        height: 9px;
-                        Rectangle {
-                            y: 4px;
-                            height: 1px;
-                            background: Theme.popover-border;
-                        }
-                    }
-                    MenuItem {
-                        text: @tr("Scheduled prompts");
-                        show-check: false;
-                        has-icon: true;
-                        icon: Icons.calendar-clock;
-                        clicked => {
-                            acct-menu.close();
-                            ChatUi.schedule-action("open", "");
-                        }
-                    }
-                    MenuItem {
-                        text: @tr("Board");
-                        show-check: false;
-                        has-icon: true;
-                        icon: Icons.square-kanban;
-                        clicked => {
-                            acct-menu.close();
-                            BoardUi.action("open", "");
-                        }
-                    }
-                    MenuItem {
-                        text: @tr("Projects");
-                        show-check: false;
-                        has-icon: true;
-                        icon: Icons.folders;
-                        clicked => {
-                            acct-menu.close();
-                            root.open-page("projects");
-                        }
-                    }
-                    MenuItem {
-                        text: @tr("Archived sessions");
-                        show-check: false;
-                        has-icon: true;
-                        icon: Icons.archive;
-                        clicked => {
-                            acct-menu.close();
-                            root.open-page("archive");
-                        }
-                    }
-                }
+        }
+        IconButton {
+            y: (parent.height - self.height) / 2;
+            size: 28px;
+            icon: Icons.settings;
+            label: @tr("Settings");
+            clicked => {
+                root.open-settings();
             }
         }
     }

@@ -1,20 +1,22 @@
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Button, IconButton, MenuShell, MenuItem, SectionLabel } from "../components/controls.slint";
-import { ProgressTrack } from "../panels/common.slint";
-import { DockUi } from "./dock_ui.slint";
+import { Icon, Icons } from "../components/controls.slint";
+import { DockUi, OptionRow } from "./dock_ui.slint";
 
+// One choice of a menu: the check in front, its name, what it means under it, a key or a value at the right.
 export component OptionItem inherits Rectangle {
     in property <string> text;
     in property <string> description;
     in property <string> hint;
     in property <bool> checked;
     in property <bool> submenu;
+    // On or off by itself instead of one of a list: an empty box shows that it can be ticked.
     in property <bool> checkbox;
     in property <string> label: self.text;
     callback clicked;
     height: root.description != "" ? 46px : 32px;
     border-radius: Theme.radius-md;
-    background: ta.has-hover ? Theme.raised : transparent;
+    background: root.checked && !root.checkbox ? Theme.selected : ta.has-hover ? Theme.menu-hover : Theme.menu-hover.with-alpha(0);
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
     accessible-role: button;
     accessible-label: root.label;
     accessible-description: root.description;
@@ -25,61 +27,53 @@ export component OptionItem inherits Rectangle {
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 10px;
-        spacing: 8px;
+        spacing: 11px;
+        Rectangle {
+            width: 14px;
+            if root.checkbox: Rectangle {
+                width: 14px;
+                height: 14px;
+                border-radius: 4px;
+                background: root.checked ? Theme.primary : Theme.cell-off;
+            }
+            if root.checked: Icon {
+                source: Icons.check;
+                size: root.checkbox ? 10px : 14px;
+                tint: root.checkbox ? Theme.primary-foreground : Theme.foreground;
+            }
+        }
         VerticalLayout {
             alignment: center;
-            spacing: 2px;
+            spacing: 1px;
             horizontal-stretch: 1;
             Text {
                 text: root.text;
-                font-size: 13px;
-                font-weight: root.description != "" ? Theme.weight-medium : 400;
+                font-size: Theme.ui-caption;
+                font-weight: Theme.weight-medium;
                 color: Theme.foreground;
                 overflow: elide;
                 accessible-role: none;
             }
             if root.description != "": Text {
                 text: root.description;
-                font-size: 11px;
-                color: Theme.muted;
+                font-size: Theme.ui-sm;
+                color: Theme.foreground-subtle;
                 overflow: elide;
                 accessible-role: none;
             }
         }
-        if root.checkbox: Rectangle {
-            y: (parent.height - self.height) / 2;
-            width: 16px;
-            height: 16px;
-            border-radius: 4px;
-            border-width: 1px;
-            border-color: root.checked ? Theme.accent-line : (ta.has-hover ? Theme.input-border-focused : Theme.input-border-hover);
-            background: root.checked ? Theme.accent-soft : transparent;
-            if root.checked: Icon {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                source: Icons.check;
-                size: 12px;
-                tint: Theme.accent-fg;
-            }
-        }
-        if root.checked && !root.checkbox: Icon {
-            y: (parent.height - self.height) / 2;
-            source: Icons.check;
-            size: 14px;
-            tint: Theme.accent-fg;
-        }
-        if !root.checked && root.hint != "": Text {
+        if root.hint != "": Text { overflow: elide;
             text: root.hint;
             font-size: Theme.ui-sm;
-            color: Theme.foreground-subtle;
+            color: Theme.foreground-subtlest;
             vertical-alignment: center;
             accessible-role: none;
         }
         if root.submenu: Icon {
             y: (parent.height - self.height) / 2;
             source: Icons.chevron-right;
-            size: Theme.icon-sm;
-            tint: Theme.icon-subtle;
+            size: Theme.icon-xs;
+            tint: Theme.icon-subtlest;
         }
     }
     ta := TouchArea {
@@ -93,72 +87,253 @@ export component OptionItem inherits Rectangle {
 export component MenuRule inherits Rectangle {
     height: 9px;
     Rectangle {
-        x: 6px;
+        x: 5px;
         y: 4px;
-        width: parent.width - 12px;
+        width: parent.width - 10px;
         height: 1px;
-        background: Theme.popover-border;
+        background: Theme.border;
     }
 }
 
-// One section of the options popup: header + the choices of one picker.
-export component OptionSection inherits VerticalLayout {
-    in property <string> which;
-    spacing: 2px;
-    HorizontalLayout {
-        padding-left: 8px;
-        SectionLabel {
-            height: 24px;
-            text: DockUi.picker-label(root.which);
-            accessible-role: AccessibleRole.text;
-            accessible-label: "section " + self.text;
-        }
-    }
-    for o in (root.which == "mode" ? DockUi.modes : root.which == "model" ? DockUi.models : DockUi.efforts): MenuItem {
-        text: o.name;
-        label: root.which + "-option " + o.name;
-        checked: o.id == (root.which == "mode" ? DockUi.mode : root.which == "model" ? DockUi.model : DockUi.effort);
-        clicked => {
-            DockUi.pick-option(root.which, o.id);
-            DockUi.picker-open = "";
-        }
-    }
-    if root.which == "mode": OptionItem {
-        text: "Deep research";
-        description: "Search the web and write a sourced report";
-        label: "mode-option Deep research";
-        checked: DockUi.research;
-        clicked => {
-            DockUi.pick-option("mode", "harness:research");
-            DockUi.picker-open = "";
-        }
-    }
-    if root.which == "mode" && DockUi.code-mode-supported: MenuRule { }
-    if root.which == "mode" && DockUi.code-mode-supported: OptionItem {
-        text: "Code mode";
-        checkbox: true;
-        description: "Write one script that calls many tools";
-        label: "mode-option Code mode";
-        checked: DockUi.code-mode;
-        clicked => {
-            DockUi.pick-option("mode", "harness:codemode");
-            DockUi.picker-open = "";
-        }
-    }
-}
-
+// The quiet title of a menu or of one of its parts.
 export component MenuHeading inherits HorizontalLayout {
     in property <string> text;
-    height: 26px;
+    height: 30px;
     padding-left: 10px;
-    Text {
-        text: root.text.to-uppercase();
-        font-size: 10px;
-        font-weight: Theme.weight-semibold;
-        letter-spacing: 0.8px;
-        color: Theme.caps-label;
+    padding-right: 10px;
+    Text { overflow: elide;
+        text: root.text;
+        font-size: Theme.ui-sm;
+        color: Theme.foreground-subtlest;
         vertical-alignment: center;
         accessible-role: AccessibleRole.text;
         accessible-label: "section " + self.text;
     }
 }
+
+// How hard the model thinks: one block a level, filled up to the one in use. A click picks a level.
+export component EffortBar inherits VerticalLayout {
+    in property <[OptionRow]> options;
+    in property <string> current;
+    in property <string> current-name;
+    callback pick(string);
+    property <int> at: -1;
+    property <int> over: -1;
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 7px;
+    padding-bottom: 9px;
+    spacing: 4px;
+    HorizontalLayout {
+        Text {
+            text: @tr("Effort");
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-medium;
+            color: Theme.foreground;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        Text { overflow: elide;
+            text: root.over >= 0 && root.over < root.options.length ? root.options[root.over].name : root.current-name;
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-medium;
+            color: root.over >= 0 && root.over != root.at ? Theme.foreground-subtle : Theme.foreground;
+            accessible-role: none;
+        }
+    }
+    HorizontalLayout {
+        height: 24px;
+        spacing: 4px;
+        for o[i] in root.options: Rectangle {
+            property <bool> me: o.id == root.current;
+            horizontal-stretch: 1;
+            accessible-role: button;
+            accessible-label: "effort-option " + o.name;
+            accessible-checked: self.me;
+            accessible-action-default => {
+                root.pick(o.id);
+            }
+            init => {
+                if self.me {
+                    root.at = i;
+                }
+            }
+            changed me => {
+                if self.me {
+                    root.at = i;
+                }
+            }
+            Rectangle {
+                y: 6px;
+                height: 12px;
+                border-radius: 2px;
+                background: i <= root.at ? Theme.primary : i <= root.over ? Theme.cell-mid : Theme.cell-off;
+                animate background { duration: Theme.dur-enter; easing: Theme.ease-out; }
+            }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                changed has-hover => {
+                    if self.has-hover {
+                        root.over = i;
+                    } else if root.over == i {
+                        root.over = -1;
+                    }
+                }
+                clicked => {
+                    root.pick(o.id);
+                }
+            }
+        }
+    }
+    if root.options.length > 1: HorizontalLayout {
+        Text { overflow: elide;
+            text: root.options[0].name;
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtlest;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        Text { overflow: elide;
+            text: root.options[root.options.length - 1].name;
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtlest;
+            accessible-role: none;
+        }
+    }
+}
+
+// The quick search at the top of a long list of models: it takes the keyboard as the menu opens, Enter picks the first.
+export component MenuSearch inherits Rectangle {
+    in property <string> hint;
+    in-out property <string> text <=> field.text;
+    callback edited(string);
+    callback accepted();
+    callback cancelled();
+    height: Theme.control;
+    border-radius: Theme.radius-md;
+    background: Theme.inset;
+    border-width: 1px;
+    border-color: field.has-focus ? Theme.border-hover : Theme.border;
+    Icon {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        source: Icons.search;
+        size: Theme.icon-xs;
+        tint: Theme.icon-subtlest;
+    }
+    if field.text == "": Text {
+        x: 34px;
+        width: parent.width - 44px;
+        text: root.hint;
+        font-size: Theme.ui-caption;
+        color: Theme.foreground-subtlest;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    field := TextInput {
+        x: 34px;
+        y: (parent.height - self.height) / 2;
+        width: parent.width - 44px;
+        height: 18px;
+        single-line: true;
+        font-size: Theme.ui-caption;
+        color: Theme.foreground;
+        selection-background-color: Theme.selected;
+        accessible-label: "Search models";
+        init => {
+            self.focus();
+        }
+        edited => {
+            root.edited(self.text);
+        }
+        accepted => {
+            root.accepted();
+        }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.cancelled();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+// One part of the options popup of a narrow box: its title and the choices of one picker.
+export component HarnessModes inherits VerticalLayout {
+    in property <bool> machine: DockUi.machine;
+    in property <bool> research: DockUi.research;
+    in property <bool> code-mode: DockUi.code-mode;
+    in property <bool> code-mode-supported: DockUi.code-mode-supported;
+    // The main chat picks by itself, a widget of the grid sends the choice to its own session.
+    in property <bool> own-pick;
+    callback pick(string);
+    function choose(id: string) {
+        if root.own-pick {
+            root.pick(id);
+        } else {
+            DockUi.pick-option("mode", id);
+            DockUi.picker-open = "";
+        }
+    }
+    spacing: 1px;
+    MenuRule { }
+    OptionItem {
+        text: @tr("Machine");
+        description: @tr("Asks nothing and may use this computer");
+        label: "mode-option Machine";
+        checked: root.machine;
+        clicked => {
+            root.choose("harness:machine");
+        }
+    }
+    OptionItem {
+        text: @tr("Deep research");
+        description: @tr("Reads the web and writes a report with sources");
+        label: "mode-option Deep research";
+        checkbox: true;
+        checked: root.research;
+        clicked => {
+            root.choose("harness:research");
+        }
+    }
+    if !root.own-pick: OptionItem {
+        text: @tr("PRD");
+        checkbox: true;
+        description: @tr("Plan a feature and track its tasks");
+        label: "mode-option PRD";
+        checked: DockUi.prd;
+        clicked => { root.choose("harness:prd"); }
+    }
+    if root.code-mode-supported: OptionItem {
+        text: @tr("Code mode");
+        checkbox: true;
+        description: @tr("Writes one script that calls many tools");
+        label: "mode-option Code mode";
+        checked: root.code-mode;
+        clicked => {
+            root.choose("harness:codemode");
+        }
+    }
+}
+
+export component OptionSection inherits VerticalLayout {
+    in property <string> which;
+    spacing: 1px;
+    MenuHeading {
+        text: DockUi.picker-label(root.which);
+    }
+    for o in (root.which == "mode" ? DockUi.modes : DockUi.models): OptionItem {
+        text: root.which == "mode" ? DockUi.mode-text(o.id, o.name) : o.name;
+        label: root.which + "-option " + o.name;
+        checked: o.id == (root.which == "mode" ? DockUi.mode : DockUi.model) && !(root.which == "mode" && DockUi.machine);
+        clicked => {
+            DockUi.pick-option(root.which, o.id);
+            DockUi.picker-open = "";
+        }
+    }
+    if root.which == "mode": HarnessModes { }
+}
+
+// The modes Harness adds to those of the agent.

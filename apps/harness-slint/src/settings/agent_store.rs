@@ -168,10 +168,15 @@ fn custom_done(ui: &StoreUi<'_>, failed: Option<&(String, String)>) {
 
 /// Listing or progress from the hub.
 pub fn event(event: StoreEvent) {
+    let event = match event {
+        StoreEvent::Updates(result) => return super::agent_updates::event(result),
+        event => event,
+    };
     let mut signed_in = false;
     with_state(|s| {
         let ui = s.window.global::<StoreUi>();
         match event {
+            StoreEvent::Updates(_) => {}
             StoreEvent::Progress { id, line } => {
                 if ui.get_busy_id().as_str() == id {
                     ui.set_progress(line.into());

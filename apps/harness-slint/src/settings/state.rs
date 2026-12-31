@@ -43,6 +43,12 @@ fn apply_layout(look: &crate::ui::Look<'_>, a: &harness_settings::AppearanceSett
     look.set_session_meta(a.session_meta.as_str().into());
     look.set_agent_dot(a.agent_dot);
     look.set_account_card(a.account_card);
+    look.set_crew(a.crew);
+    look.set_crew_size(a.crew_size.as_str().into());
+    look.set_crew_count(i32::try_from(a.crew_count.clamp(1, 8)).unwrap_or(3));
+    look.set_crew_roam(a.crew_roam);
+    look.set_crew_talk(a.crew_talk);
+    crate::pets::worn(&a.crew_pets);
     look.set_on_work(a.on_work);
     look.set_sidebar_actions(a.sidebar_actions.as_str().into());
     look.set_brand(a.brand.as_str().into());
@@ -92,7 +98,7 @@ impl State {
             .accent_color
             .eq_ignore_ascii_case("#7C8CFF")
         {
-            "#C8F04A"
+            "#FF8F2B"
         } else {
             settings.appearance.accent_color.as_str()
         };
@@ -110,6 +116,9 @@ impl State {
         if slint::select_bundled_translation(bundle).is_err() {
             self.status("language unavailable", true);
         }
+        self.window
+            .global::<crate::ui::GlassUi>()
+            .set_pick(settings.appearance.home_glass.as_str().into());
         let family = crate::bridge::ui_font_family(bundle == "zh_CN", &settings.appearance.ui_font);
         self.window.set_ui_font_family(family.into());
         self.window.global::<Theme>().set_ui_font(family.into());
@@ -176,6 +185,8 @@ impl State {
             }
             "archive" => self.refresh_archive(0),
             "plugins" => crate::plugins::open(),
+            "pets" => crate::pets::open(),
+            "agent-updates" => super::agent_updates::open(),
             concept if concept_of(concept).is_some() => {
                 let cfg = self.window.global::<ConfigUi>();
                 cfg.set_concept(sv(concept));

@@ -40,6 +40,8 @@ pub(super) async fn run(
         .filter(|a| !a.is_empty())
         .map(AgentId::new);
     let mut role_line = String::new();
+    // The team member that gets the task (its Orchestra node).
+    let mut member: Option<String> = None;
     // Model the Orchestra helper is set to run with ("" = the agent's default).
     let mut helper_model = String::new();
     let continuing = args["session_id"].as_str().is_some_and(|s| !s.is_empty());
@@ -83,9 +85,7 @@ pub(super) async fn run(
     if let Some(team) = team {
         // 修复：同一个 agent 可以在团队里出现多次（每个用不同模型）；先按节点 id（如 "cleve#2"）匹配，再按 agent。
         let node = if let Some(id) = &agent {
-            team.iter()
-                .find(|n| n.id == id.as_str())
-                .or_else(|| team.iter().find(|n| &n.agent == id))
+            crate::members::find(&team, id.as_str())
                 .ok_or_else(|| format!("{id} is not in the Orchestra team; use list_agents"))?
         } else {
             let list = hub.list_agents().await.unwrap_or_default();
@@ -102,6 +102,10 @@ pub(super) async fn run(
         agent = Some(node.agent.clone());
         helper_model.clone_from(&node.model);
         role_line = format!("[Harness Orchestra] Your role: {}.", node.role.label());
+        if !node.name.is_empty() {
+            role_line = format!("{role_line} Your name: {}.", node.name);
+        }
+        member = Some(node.id.clone());
         if !node.instructions.trim().is_empty() {
             role_line = format!("{role_line}\n{}", node.instructions.trim());
         }
@@ -143,6 +147,9 @@ pub(super) async fn run(
                 .create_child_session(request, &parent.id)
                 .await
                 .map_err(|e| e.to_string())?;
+            if let Some(node) = &member {
+                crate::members::record_task(&hub.ctx, node, &summary.id).await;
+            }
             // New subagents start in Machine mode (every permission request is approved), so they
             // never stop to ask (user request 2026-11-05). The user can turn it off in the subagent's
             // session.

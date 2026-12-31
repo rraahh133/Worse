@@ -2,7 +2,7 @@
 // what a sidebar session row shows, and corner shape. Rust mirrors the values into `Look`.
 import { Theme } from "../../theme/tokens.slint";
 import { SettingsUi } from "../globals.slint";
-import { Group, SettingRow, SegmentedControl } from "../parts.slint";
+import { Group, SettingRow, SegmentedControl, Stepper } from "../parts.slint";
 import { BoolRow, Swatch } from "./parts.slint";
 import { SnapGrid } from "../../layout/snap_grid.slint";
 
@@ -218,6 +218,56 @@ export component LayoutCard inherits Group {
         key: "appearance.accountCard";
         title: @tr("Account card");
         description: @tr("Workspace, plan usage and the settings button at the bottom of the sidebar. When hidden, a gear next to the sidebar toggle opens Settings.");
+    }
+    BoolRow {
+        stacked: root.stacked;
+        pad-y: 10px;
+        key: "appearance.crew";
+        title: @tr("Crew");
+        description: "Your sessions as small characters that live in the window and say what they do. Drag to throw one, click to open its session. Uses no tokens.";
+    }
+    if SettingsUi.get-bool("appearance.crew", SettingsUi.rev): BoolRow {
+        stacked: root.stacked;
+        pad-y: 10px;
+        key: "appearance.crewRoam";
+        title: "Crew goes everywhere";
+        description: "Walks, leaps and climbs all over the window. When off, it stays at the bottom of the sidebar.";
+    }
+    if SettingsUi.get-bool("appearance.crew", SettingsUi.rev): BoolRow {
+        stacked: root.stacked;
+        pad-y: 10px;
+        key: "appearance.crewTalk";
+        title: "Crew speech bubbles";
+        description: "Shows the command or file each one is working on. When off, they only move; point at one to see its session.";
+    }
+    if SettingsUi.get-bool("appearance.crew", SettingsUi.rev): SettingRow {
+        stacked: root.stacked;
+        wide: true;
+        pad-y: 10px;
+        title: "Crew size";
+        SegmentedControl {
+            label: "Crew size";
+            options: [{ id: "small", label: "Small" }, { id: "medium", label: "Medium" }, { id: "large", label: "Large" }];
+            current: SettingsUi.get-string("appearance.crewSize", SettingsUi.rev);
+            select(id) => {
+                SettingsUi.set-string("appearance.crewSize", id);
+            }
+        }
+    }
+    if SettingsUi.get-bool("appearance.crew", SettingsUi.rev): SettingRow {
+        stacked: root.stacked;
+        pad-y: 10px;
+        title: "Crew members";
+        description: "The most sessions shown at once. Those at work come first.";
+        Stepper {
+            label: "Crew members";
+            value: SettingsUi.get-int("appearance.crewCount", SettingsUi.rev);
+            minimum: 1;
+            maximum: 8;
+            changed-value(v) => {
+                SettingsUi.set-int("appearance.crewCount", v);
+            }
+        }
     }
     BoolRow {
         stacked: root.stacked;

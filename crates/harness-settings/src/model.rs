@@ -16,6 +16,9 @@ pub use sections::{
 /// Schema version this build reads and writes.
 pub const SCHEMA_VERSION: u64 = 1;
 
+/// Current sidebar design (`appearance.sidebarDesign`).
+const SIDEBAR_DESIGN: u16 = 1;
+
 /// Root of `settings.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -230,8 +233,9 @@ pub struct ProxySettings {
 #[allow(clippy::struct_excessive_bools)]
 pub struct AppearanceSettings {
     pub theme: ThemePref,
-    /// "nunito" | "jakarta" | "inter" | "system".
+    /// "geist" | "nunito" | "jakarta" | "inter" | "system".
     pub ui_font: String,
+    pub home_glass: String,
     pub ui_font_size: u16,
     pub zoom_percent: u16,
     pub code_theme_light: String,
@@ -289,6 +293,18 @@ pub struct AppearanceSettings {
     pub agent_dot: bool,
     /// Account card (workspace, plan usage, settings) at the bottom of the sidebar.
     pub account_card: bool,
+    /// The sessions as small characters that live in the window.
+    pub crew: bool,
+    /// Their size: "small" | "medium" | "large".
+    pub crew_size: String,
+    /// The most of them at once.
+    pub crew_count: u32,
+    /// They go all over the window; off = only at the bottom of the sidebar.
+    pub crew_roam: bool,
+    /// Their speech bubbles: the step a session is on, or what it needs.
+    pub crew_talk: bool,
+    /// Pets they wear: `claude=<pet>` (a folder in `<HARNESS_HOME>/pets`); `-codex`: its default pet is removed.
+    pub crew_pets: String,
     /// "On work" card at the bottom of the sidebar: sessions whose turn is running.
     pub on_work: bool,
     /// Top of the sidebar: "button" (large New session button + search box) | "list" | "icons".
@@ -302,15 +318,33 @@ pub struct AppearanceSettings {
     /// Snap layout: "classic" | "mirror" (sessions right) | "focus" (no sidebar) | "ide" | "studio" |
     /// "code" (editor + chat) | "grid" (the user's own widget grid, `grid_layout`).
     pub arrangement: String,
+    /// Which sidebar design the options above were chosen for; a file from before the redesign has none.
+    pub sidebar_design: u16,
     /// Widgets of the "grid" arrangement: `id:col,row,w,h` joined by `;` on a 12×12 grid ("" = default).
     pub grid_layout: String,
+}
+
+impl AppearanceSettings {
+    /// Puts the parts of the sidebar back to the defaults of the current design; every other choice stays.
+    pub(crate) fn adopt_sidebar_design(&mut self) {
+        let design = Self::default();
+        self.session_meta = design.session_meta;
+        self.agent_dot = design.agent_dot;
+        self.account_card = design.account_card;
+        self.sidebar_actions = design.sidebar_actions;
+        self.brand = design.brand;
+        self.nav_arrows = design.nav_arrows;
+        self.section_labels = design.section_labels;
+        self.sidebar_design = SIDEBAR_DESIGN;
+    }
 }
 
 impl Default for AppearanceSettings {
     fn default() -> Self {
         Self {
             theme: ThemePref::System,
-            ui_font: "jakarta".into(),
+            ui_font: "geist".into(),
+            home_glass: "hour".into(),
             ui_font_size: 14,
             zoom_percent: 100,
             code_theme_light: "github-light".into(),
@@ -319,7 +353,7 @@ impl Default for AppearanceSettings {
             wrap_lines: false,
             code_font_size: 13,
             native_frame: true,
-            accent_color: "#C8F04A".into(),
+            accent_color: "#FF8F2B".into(),
             density: "comfortable".into(),
             reduce_motion: false,
             show_token_usage: true,
@@ -339,15 +373,22 @@ impl Default for AppearanceSettings {
             pane_tint: String::new(),
             topbar_style: "clear".into(),
             corners: "soft".into(),
-            session_meta: "full".into(),
+            session_meta: "none".into(),
             agent_dot: true,
             account_card: true,
+            crew: true,
+            crew_size: "medium".into(),
+            crew_count: 3,
+            crew_roam: true,
+            crew_talk: true,
+            crew_pets: String::new(),
             on_work: true,
             sidebar_actions: "button".into(),
-            brand: "none".into(),
-            nav_arrows: true,
+            brand: "full".into(),
+            nav_arrows: false,
             section_labels: true,
             arrangement: "classic".into(),
+            sidebar_design: SIDEBAR_DESIGN,
             grid_layout: String::new(),
         }
     }

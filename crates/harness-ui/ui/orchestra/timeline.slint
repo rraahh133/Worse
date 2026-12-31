@@ -1,0 +1,165 @@
+// The lanes of the Orchestra: every session that has helpers, one line per helper, its steps as cells.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { Icons } from "../components/controls.slint";
+import { ChatUi, SubagentRow } from "../chat/globals.slint";
+import { AgentMark } from "../components/agent_logo.slint";
+import { EmptyPlace } from "../settings/rows.slint";
+import { LiveStatus, StatusPill } from "live_parts.slint";
+import { ArtClock } from "../components/ascii.slint";
+
+component AgentLine inherits Rectangle {
+    in property <SubagentRow> item;
+    in property <length> available;
+    in property <bool> selected;
+    callback choose();
+    property <color> ink: LiveStatus.tint(root.item.status);
+    height: 70px;
+    Rectangle {
+        y: 2px;
+        height: parent.height - 5px;
+        border-radius: Theme.radius-control;
+        background: root.selected ? Theme.selected : hit.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
+        animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+    accessible-role: button;
+    accessible-label: root.item.title + ", " + LiveStatus.label(root.item.status);
+    accessible-action-default => { root.choose(); }
+    HorizontalLayout {
+        padding-left: 12px + min(3, root.item.depth) * 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        AgentMark {
+            y: (parent.height - self.height) / 2;
+            name: root.item.agent;
+            size: 32px;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.item.title == "" ? root.item.agent-name : root.item.title;
+                color: Theme.foreground;
+                font-size: Theme.ui-caption;
+                font-weight: Theme.weight-semibold;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.activity != "" ? root.item.activity : root.item.agent-name + (root.item.started-s > 0 ? ", " + ChatUi.elapsed(root.item.started-s, root.item.finished-s) : "");
+                color: Theme.foreground-subtle;
+                font-size: Theme.ui-sm;
+                overflow: elide;
+            }
+        }
+        if root.available >= 500px: Rectangle {
+            width: clamp(root.available * 0.30, 112px, 272px);
+            // One cell is one step of the agent.
+            property <int> slots: floor(self.width / 13px);
+            property <int> filled: min(root.item.steps, self.slots);
+            accessible-role: text;
+            accessible-label: @tr("{0} steps", root.item.steps);
+            for i in self.slots: Rectangle {
+                x: i * 13px;
+                y: (parent.height - self.height) / 2;
+                width: 10px;
+                height: 10px;
+                border-radius: 2px;
+                background: i >= parent.filled ? Theme.cell-off : i == parent.filled - 1 ? root.ink : Theme.cell-mid;
+                opacity: i == parent.filled - 1 && root.item.status == 0 && !Theme.reduce-motion ? 0.6 + 0.4 * abs(sin(ArtClock.busy-tick * 9deg)) : 1;
+                animate background { duration: Theme.dur-enter; }
+            }
+        }
+        if root.available >= 390px: Text {
+            width: 28px;
+            horizontal-alignment: right;
+            text: root.item.steps;
+            overflow: elide;
+            color: Theme.foreground-subtle;
+            font-family: Theme.mono-font;
+            font-size: Theme.ui-xs;
+            vertical-alignment: center;
+        }
+        // One width for every state, so the cells of all lanes start at the same place.
+        Rectangle {
+            width: 100px;
+            StatusPill {
+                x: parent.width - self.width;
+                y: (parent.height - self.height) / 2;
+                width: self.preferred-width;
+                status: root.item.status;
+            }
+        }
+    }
+    hit := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.choose(); }
+    }
+}
+
+export component FleetTimeline inherits Rectangle {
+    in property <int> group-index;
+    in property <int> agent-index;
+    callback picked(int, int);
+    ScrollView {
+        horizontal-scrollbar-policy: always-off;
+        VerticalLayout {
+            alignment: start;
+            padding: root.width < 480px ? 12px : 24px;
+            spacing: 26px;
+            if ChatUi.fleet.length == 0: EmptyPlace {
+                icon: Icons.network;
+                title: @tr("No agents at work");
+                why: @tr("When a session hands work to helpers, each of them gets a lane here with its steps.");
+            }
+            for group[gi] in ChatUi.fleet: VerticalLayout {
+                spacing: 0px;
+                Rectangle {
+                    height: 66px;
+                    accessible-role: button;
+                    accessible-label: group.title;
+                    accessible-action-default => { ChatUi.subagent-action("open", group.id); }
+                    VerticalLayout {
+                        spacing: 2px;
+                        alignment: center;
+                        Text {
+                            text: group.title;
+                            font-size: Theme.ui-settings-title - 2px;
+                            font-weight: Theme.weight-semibold;
+                            overflow: elide;
+                            color: title-hit.has-hover ? Theme.foreground-subtle : Theme.foreground;
+                        }
+                        Text {
+                            text: group.subagents.length == 0 ? group.agent-name : group.subagents.length == 1 ? @tr("{0} leads one helper", group.agent-name) : @tr("{0} leads {1} helpers", group.agent-name, group.subagents.length);
+                            color: Theme.foreground-subtle;
+                            font-size: Theme.ui-caption;
+                            overflow: elide;
+                        }
+                    }
+                    title-hit := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { ChatUi.subagent-action("open", group.id); }
+                    }
+                }
+                Rectangle { height: 1px; background: Theme.border; }
+                if group.subagents.length == 0: Text {
+                    text: @tr("No helpers in this session");
+                    color: Theme.foreground-subtle;
+                    height: 44px;
+                    vertical-alignment: center;
+                }
+                for agent[i] in group.subagents: AgentLine {
+                    item: agent;
+                    available: root.width - 60px;
+                    selected: gi == root.group-index && i == root.agent-index;
+                    choose => { root.picked(gi, i); }
+                }
+            }
+        }
+    }
+}

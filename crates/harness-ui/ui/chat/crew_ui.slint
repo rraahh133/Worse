@@ -1,0 +1,47 @@
+// State of the crew (crew_layer.slint). Rust (apps/harness-slint/src/crew) moves the characters; the UI tells it where
+// they can stand.
+
+// One session as a character. `x`, `y`: its middle in the window.
+export struct CrewActor {
+    id: string,
+    title: string,
+    // Display name of its agent.
+    agent: string,
+    // Clawd holds things: its picture is larger than itself, and its middle is `picture-up` above that of the body.
+    picture: image,
+    picture-w: length,
+    picture-h: length,
+    picture-up: length,
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    // Degrees, clockwise.
+    lean: float,
+    // The ground below it and how strong its shadow is there (0 to 1).
+    ground: length,
+    shadow: float,
+}
+
+export global CrewUi {
+    in property <[CrewActor]> actors;
+    // What is being said ("" = nothing) and the point above the head of the speaker.
+    in property <string> bubble;
+    in property <length> bubble-x;
+    in property <length> bubble-y;
+    // A press on a character at a window position; `release` returns true for a click.
+    callback press(string, length, length);
+    callback release() -> bool;
+    // What they can stand on, in window coordinates: the foot of the sidebar, the message box, the floor of the pane.
+    in-out property <bool> foot-shown;
+    in-out property <length> foot-x;
+    in-out property <length> foot-y;
+    in-out property <length> foot-w;
+    in-out property <bool> dock-shown;
+    in-out property <length> dock-x;
+    in-out property <length> dock-y;
+    in-out property <length> dock-w;
+    in-out property <length> dock-h;
+    in-out property <length> floor-x;
+    in-out property <length> floor-w;
+}

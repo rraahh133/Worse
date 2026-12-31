@@ -51,7 +51,7 @@ pub(super) fn scope_paths(workspace: &str, tool: &ToolCallView) -> Vec<String> {
 }
 
 pub(super) fn tool_view(value: &Value) -> ToolCallView {
-    ToolCallView {
+    let mut tool = ToolCallView {
         tool_call_id: value
             .get("toolCallId")
             .and_then(Value::as_str)
@@ -82,7 +82,9 @@ pub(super) fn tool_view(value: &Value) -> ToolCallView {
                 other => other.to_string(),
             })
         }),
-    }
+    };
+    crate::shell_command::unwrap_shell(&mut tool);
+    tool
 }
 
 pub(super) fn permission_option(value: &Value) -> Option<PermissionOption> {

@@ -13,7 +13,10 @@ mod layout;
 mod render;
 mod sheet;
 
-use actions::install_v3_callbacks;
+pub use actions::open_at;
+use actions::{install_v3_callbacks, open_pending};
+pub(crate) use layout::headline_for;
+pub(crate) use render::card_models;
 use render::render;
 use sheet::SheetState;
 
@@ -29,6 +32,8 @@ struct State {
     confirm_clear: bool,
     sheet: SheetState,
     generation: u64,
+    /// Sheet to open once the team is read: a node id, or "" for a new helper (`open_at`).
+    pending: Option<String>,
     save_timer: Option<slint::Timer>,
 }
 
@@ -44,7 +49,7 @@ fn model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
     ModelRc::from(std::rc::Rc::new(VecModel::from(rows)))
 }
 
-fn sync<T: Clone + PartialEq + 'static>(
+pub(crate) fn sync<T: Clone + PartialEq + 'static>(
     current: &ModelRc<T>,
     rows: Vec<T>,
     set: impl FnOnce(ModelRc<T>),
@@ -135,6 +140,7 @@ pub fn install(window: &AppWindow) {
 /// Refreshes the Orchestra "Computer executor" choices after the agent cards changed.
 pub fn publish_executor(window: &AppWindow) {
     executor::publish(window);
+    crate::bridge::members::models_changed(window);
 }
 
 #[allow(clippy::too_many_lines)]
@@ -161,8 +167,7 @@ fn install_graph_callbacks(ui: &OrchestraUi<'_>) {
                 role,
                 x: x + offset,
                 y: y + offset,
-                instructions: String::new(),
-                model: String::new(),
+                ..OrchestraNode::default()
             });
             s.selected = id;
         });
@@ -320,6 +325,7 @@ pub fn open() {
             Ok(graph) => {
                 STATE.with(|s| s.borrow_mut().graph = graph);
                 set_error("");
+                open_pending();
             }
             Err(error) => set_error(&error.to_string()),
         }
@@ -359,7 +365,10 @@ fn save_now() {
     crate::bridge::send(Command::Chat(ChatCall::SetOrchestra(graph, reply)));
     let _ = slint::spawn_local(async move {
         match answer.await.unwrap_or(Err(ApiError::ShutDown)) {
-            Ok(()) => set_error(""),
+            Ok(()) => {
+                set_error("");
+                crate::bridge::members::refresh();
+            }
             Err(error) => set_error(&error.to_string()),
         }
     });

@@ -1,0 +1,53 @@
+// Live data of the shell: what every session is doing right now. Rust (apps/harness-slint/src/shell_live.rs) is the
+// only writer; the sidebar, the rail and Home read it.
+
+// One row of "Pick up where you left" on Home.
+export struct RecentRow {
+    id: string,
+    title: string,
+    agent: string,
+    // The last thing it did ("Edited queue.rs"); "" when nothing is known yet.
+    note: string,
+    // "turn" | "run" | "ok" | "bad" | "quiet"
+    tone: string,
+    ago-unit: string,
+    ago-n: int,
+    project: string,
+    // The last 30 minutes, oldest first: 0 nothing, 1 worked, 2 works now, 3 waits for the user.
+    minutes: [int],
+}
+
+export global ShellUi {
+    // Rust adds one whenever a session's activity changed, so the lookups below run again.
+    in property <int> tick;
+    // Steps (tool calls) of the running turn of a session.
+    pure callback steps(string, int) -> int;
+    // "turn" (waits for the user) | "run" | "bad" | "ok" | "" (nothing to say).
+    pure callback tone(string, int) -> string;
+    in property <[RecentRow]> recents;
+    in property <[RecentRow]> requests;
+    // Sessions that wait for the user, over all projects.
+    in property <int> your-turn;
+    // Sessions with a running turn, over all projects (their cells move, so the busy clock has to run).
+    in property <int> working;
+    // Add one and the message box takes the keyboard (New session, Home).
+    in-out property <int> focus-request;
+    // What the agent of the open session does right now ("Editing queue.rs"); "" = no step has started yet.
+    in property <string> doing;
+
+    // ---- plans of the agents (the same numbers as Settings, Usage) ----
+    // Rust adds one when they changed.
+    in property <int> plan-tick;
+    // The most used limit of an agent's plan in percent, plus one; 0 = not known.
+    pure callback plan-used(string, int) -> int;
+    // The plan an agent runs on ("Claude Max"); "" = not known.
+    pure callback plan-name(string, int) -> string;
+
+    // ---- settings from anywhere in the window (app.slint watches the counter) ----
+    out property <string> settings-page;
+    out property <int> settings-request;
+    public function open-settings(page: string) {
+        self.settings-page = page;
+        self.settings-request += 1;
+    }
+}

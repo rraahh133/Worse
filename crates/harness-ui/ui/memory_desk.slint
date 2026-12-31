@@ -1,0 +1,88 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme/tokens.slint";
+import { GraphEmpty } from "chat/overlays.slint";
+import { GraphCanvas } from "settings/graph_canvas.slint";
+import { RecallUi, GraphUi } from "settings/graph_globals.slint";
+import { RecallItem } from "settings/config/doc_recall.slint";
+import { SearchField, TextField } from "settings/parts.slint";
+import { Icons, Button } from "components/controls.slint";
+import { SideScroll } from "components/side_scroll.slint";
+import { EmptyPlace } from "settings/rows.slint";
+import { MemoryViews } from "page_actions.slint";
+import { MemoryPageUi } from "pages.slint";
+
+export component MemoryDesk inherits Rectangle {
+    callback settings();
+    property <string> mode: MemoryPageUi.mode;
+    init => { RecallUi.refresh(); }
+    background: Theme.background;
+    VerticalLayout {
+        if root.width < 640px: SideScroll {
+            HorizontalLayout {
+                padding: 10px;
+                MemoryViews { }
+            }
+        }
+        if root.mode == "graph" && GraphUi.has-graph: GraphCanvas {
+            vertical-stretch: 1;
+            wide: true;
+        }
+        if root.mode == "graph" && !GraphUi.has-graph: GraphEmpty {
+            vertical-stretch: 1;
+            open-settings => { root.settings(); }
+        }
+        if root.mode != "graph": VerticalLayout {
+            vertical-stretch: 1;
+            // The list keeps a readable width on a wide window.
+            padding-top: 16px;
+            padding-bottom: 16px;
+            padding-left: max(16px, (root.width - 760px) / 2);
+            padding-right: self.padding-left;
+            spacing: 12px;
+            SearchField {
+                height: 34px;
+                text <=> RecallUi.query;
+                placeholder: root.mode == "sessions" ? @tr("Search session summaries") : @tr("Find a note");
+                edited(q) => { RecallUi.refresh(); }
+            }
+            if MemoryPageUi.adding && root.mode == "memories": HorizontalLayout {
+                height: 36px;
+                spacing: 8px;
+                TextField {
+                    label: @tr("New memory");
+                    placeholder: RecallUi.draft-global ? @tr("Note for all projects") : @tr("Note for this project");
+                    text <=> RecallUi.draft;
+                    accepted(text) => { if text != "" { RecallUi.add(); } }
+                }
+                Button {
+                    text: @tr("Save");
+                    enabled: RecallUi.draft != "";
+                    clicked => { RecallUi.add(); }
+                }
+            }
+            if RecallUi.note != "": Text {
+                text: RecallUi.note;
+                color: Theme.foreground-subtle;
+                font-size: Theme.ui-sm;
+                wrap: word-wrap;
+            }
+            ScrollView {
+                horizontal-scrollbar-policy: always-off;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 4px;
+                    for entry in RecallUi.rows: RecallItem {
+                        entry: entry;
+                        pin(on) => { RecallUi.pin(entry.id, on); }
+                        forget => { RecallUi.forget(entry.id); }
+                    }
+                    if RecallUi.rows.length == 0: EmptyPlace {
+                        icon: Icons.brain;
+                        title: RecallUi.query != "" ? @tr("No matches") : root.mode == "sessions" ? @tr("No session summaries yet") : @tr("No saved notes yet");
+                        why: RecallUi.query != "" ? @tr("Try fewer or other words.") : root.mode == "sessions" ? @tr("A finished session leaves a short summary here.") : @tr("Agents save what they learn here, and you can add a note yourself.");
+                    }
+                }
+            }
+        }
+    }
+}

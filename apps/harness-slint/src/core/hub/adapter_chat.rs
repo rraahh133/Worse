@@ -237,6 +237,9 @@ impl Adapter {
             ChatCall::RunScheduleNow(id, reply) => {
                 answer(reply, async move { core.run_schedule_now(id).await });
             }
+            ChatCall::Members(call) => {
+                tokio::spawn(crate::core::members::run(core, call));
+            }
             ChatCall::GetOrchestra(reply) => {
                 answer(reply, async move { core.get_orchestra().await });
             }

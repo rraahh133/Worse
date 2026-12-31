@@ -1,16 +1,12 @@
 //! Installs a store agent into `<store>/bin/<id>` (binary) or `<store>/npm/<id>` (npm), or records a `uvx` launch.
 
 use std::path::{Component, Path, PathBuf};
-use std::time::Duration;
 
 use harness_core_api::StoreSource;
 
 use super::installed::Record;
 use super::registry::{archive_kind, Agent, ArchiveKind, Binary, Package, Plan};
 use crate::tools::fetch::{self, Progress};
-
-const NPM_TIMEOUT: Duration = Duration::from_secs(600);
-const ERROR_LINES: usize = 6;
 
 pub(super) async fn install(
     store_dir: &Path,
@@ -21,7 +17,7 @@ pub(super) async fn install(
     let kind = plan.kind();
     let (program, args, env, dir) = match plan {
         Plan::Binary(binary) => binary_install(store_dir, agent, binary, progress).await?,
-        Plan::Npx(package) => npm_install(store_dir, &agent.id, package, progress).await?,
+        Plan::Npx(package) => npm_install(store_dir, &folder(agent), package, progress).await?,
         Plan::Uvx(package) => {
             let uvx = crate::agents::resolve_program("uvx").ok_or("uvx was not found on PATH")?;
             let mut args = vec![package.package];
@@ -42,6 +38,22 @@ pub(super) async fn install(
         installed_at: crate::util::now_ms(),
         dir,
     })
+}
+
+/// Folder of one version: a new version never touches the files the running one uses.
+fn folder(agent: &Agent) -> String {
+    let version: String = agent
+        .version
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("{}@{version}", agent.id)
 }
 
 type Launch = (
@@ -66,7 +78,8 @@ async fn binary_install(
     }
     progress("Unpacking".to_owned());
     let root = store_dir.join("bin");
-    let id = agent.id.clone();
+    let folder = folder(agent);
+    let id = folder.clone();
     let kind = archive_kind(&binary.archive);
     let rel = cmd.clone();
     let target = tokio::task::spawn_blocking(move || {
@@ -81,12 +94,7 @@ async fn binary_install(
         return Err(format!("the download has no {}", binary.cmd));
     }
     fetch::make_executable(&exe)?;
-    Ok((
-        exe,
-        binary.args,
-        binary.env,
-        Some(format!("bin/{}", agent.id)),
-    ))
+    Ok((exe, binary.args, binary.env, Some(format!("bin/{folder}"))))
 }
 
 fn unpack(bytes: &[u8], kind: ArchiveKind, dir: &Path, cmd: &Path) -> Result<(), String> {
@@ -135,20 +143,24 @@ async fn npm_install(
     package: Package,
     progress: Progress<'_>,
 ) -> Result<Launch, String> {
-    let npm = if let Some(npm) = crate::setup::npm_command() {
-        npm
-    } else {
-        crate::tools::download_node(progress).await?;
-        crate::tools::harness_npm().ok_or("npm is not available")?
-    };
-    let dir = store_dir.join("npm").join(id);
+    let exe = npm_into(&store_dir.join("npm").join(id), &package.package, progress).await?;
+    Ok((exe, package.args, package.env, Some(format!("npm/{id}"))))
+}
+
+/// Installs the npm package `spec` (`name@version`) into the folder `dir` and returns its launcher.
+pub(crate) async fn npm_into(
+    dir: &Path,
+    spec: &str,
+    progress: Progress<'_>,
+) -> Result<PathBuf, String> {
+    let npm = crate::setup::npm_or_download(progress).await?;
     let io = |e: std::io::Error| format!("{}: {e}", dir.display());
-    tokio::fs::create_dir_all(&dir).await.map_err(io)?;
+    tokio::fs::create_dir_all(dir).await.map_err(io)?;
     // 固定 package.json，防止 npm 向上查找到用户自己的项目。
     tokio::fs::write(dir.join("package.json"), b"{\"private\":true}\n")
         .await
         .map_err(io)?;
-    progress(format!("Installing {} with npm", package.package));
+    progress(format!("Installing {spec} with npm"));
     let prefix = dir.to_string_lossy().into_owned();
     let args = [
         "install",
@@ -157,19 +169,10 @@ async fn npm_install(
         "--no-audit",
         "--no-fund",
         "--omit=dev",
-        package.package.as_str(),
+        spec,
     ];
-    let output = tokio::time::timeout(NPM_TIMEOUT, crate::setup::npm(&npm, &args).output())
-        .await
-        .map_err(|_| "npm install timed out".to_owned())?
-        .map_err(|e| format!("cannot run npm: {e}"))?;
-    if !output.status.success() {
-        let err = String::from_utf8_lossy(&output.stderr);
-        let tail: Vec<&str> = err.lines().rev().take(ERROR_LINES).collect();
-        let tail: Vec<&str> = tail.into_iter().rev().collect();
-        return Err(format!("npm install failed:\n{}", tail.join("\n")));
-    }
-    let name = package_name(&package.package);
+    crate::setup::npm_output(&npm, &args).await?;
+    let name = package_name(spec);
     let bin = bin_name(
         &dir.join("node_modules").join(name).join("package.json"),
         name,
@@ -184,7 +187,7 @@ async fn npm_install(
     if !exe.is_file() {
         return Err(format!("{name} installed no launcher ({})", exe.display()));
     }
-    Ok((exe, package.args, package.env, Some(format!("npm/{id}"))))
+    Ok(exe)
 }
 
 /// The package's executable: `bin` as a string is the unscoped name; as a map, the entry named like the

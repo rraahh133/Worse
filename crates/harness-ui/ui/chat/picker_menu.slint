@@ -1,27 +1,20 @@
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Button, IconButton, MenuShell, MenuItem, SectionLabel } from "../components/controls.slint";
-import { ProgressTrack } from "../panels/common.slint";
+import { MenuShell } from "../components/controls.slint";
 import { DockUi } from "./dock_ui.slint";
-import { OptionItem, MenuRule, OptionSection, MenuHeading } from "./picker_items.slint";
-export { OptionItem, MenuRule, OptionSection, MenuHeading }
+import { EffortBar, HarnessModes, MenuHeading, MenuRule, MenuSearch, OptionItem, OptionSection } from "./picker_items.slint";
+export { EffortBar, HarnessModes, MenuHeading, MenuRule, MenuSearch, OptionItem, OptionSection }
 
+// The open menu of the message box: mode, model with the effort, or both in one for a narrow box. Whoever shows it
+// puts it over the button that opened it (`DockUi.anchor-x`); it reports where it lies, so a click beside it closes it.
 export component PickerMenu inherits HorizontalLayout {
-    // Height the menu may take above the composer; a taller one scrolls.
+    // Height the menu may take; a taller one scrolls.
     in property <length> room: 10000px;
-    // Above the button that opened it, kept inside the composer.
     alignment: start;
-    // Set from `report` (a plain property: binding it to the position would be a layout loop).
-    property <length> pad;
-    property <length> anchor: DockUi.anchor-x;
-    padding-left: root.pad;
-    changed anchor => {
-        root.report();
-    }
     function report() {
-        DockUi.menu-x = self.absolute-position.x;
-        DockUi.menu-y = self.absolute-position.y;
-        DockUi.menu-w = self.width;
-        root.pad = clamp(DockUi.anchor-x - self.absolute-position.x, 0px, max(0px, self.width - 312px));
+        DockUi.menu-x = root.absolute-position.x;
+        DockUi.menu-y = root.absolute-position.y;
+        DockUi.menu-w = root.width;
+        DockUi.menu-h = root.height;
     }
     init => {
         root.report();
@@ -32,13 +25,16 @@ export component PickerMenu inherits HorizontalLayout {
     changed width => {
         root.report();
     }
+    changed height => {
+        root.report();
+    }
     if DockUi.picker-open == "mode": MenuShell {
-        width: 304px;
+        width: 320px;
         MenuHeading {
             text: @tr("Mode");
         }
         for o[i] in DockUi.modes: OptionItem {
-            text: o.name;
+            text: DockUi.mode-text(o.id, o.name);
             description: DockUi.mode-description(o.id);
             hint: (i + 1) + "";
             label: "mode-option " + o.name;
@@ -48,112 +44,46 @@ export component PickerMenu inherits HorizontalLayout {
                 DockUi.picker-open = "";
             }
         }
-        MenuRule { }
-        OptionItem {
-            text: @tr("Machine");
-            description: @tr("Full access: no prompts, controls this computer");
-            label: "mode-option Machine";
-            checked: DockUi.machine;
-            clicked => {
-                DockUi.pick-option("mode", "harness:machine");
-                DockUi.picker-open = "";
-            }
-        }
-        OptionItem {
-            text: "Deep research";
-            description: "Search the web and write a sourced report";
-            label: "mode-option Deep research";
-            checked: DockUi.research;
-            clicked => {
-                DockUi.pick-option("mode", "harness:research");
-                DockUi.picker-open = "";
-            }
-        }
-        if DockUi.code-mode-supported: MenuRule { }
-        if DockUi.code-mode-supported: OptionItem {
-            text: "Code mode";
-            checkbox: true;
-            description: "Write one script that calls many tools";
-            label: "mode-option Code mode";
-            checked: DockUi.code-mode;
-            clicked => {
-                DockUi.pick-option("mode", "harness:codemode");
-                DockUi.picker-open = "";
-            }
-        }
+        HarnessModes { }
     }
-    if DockUi.picker-open == "model": MenuShell {
-        // A long list (OpenRouter, Command Code: dozens of models) gets a search box that takes the keyboard
-        // as the menu opens: type to narrow, Enter picks the first match.
+    if DockUi.picker-open == "model" || DockUi.picker-open == "effort": MenuShell {
+        // A long list (OpenRouter, Command Code: dozens of models) gets a search that takes the keyboard.
         property <bool> searchable: DockUi.models.length > 8;
-        width: self.searchable ? 304px : 260px;
-        if self.searchable: Rectangle {
-            height: 30px;
-            border-radius: 8px;
-            background: Theme.surface;
-            border-width: 1px;
-            border-color: model-search.has-focus ? Theme.border-hover : Theme.border;
-            Icon {
-                x: 9px;
-                y: (parent.height - self.height) / 2;
-                source: Icons.search;
-                size: Theme.icon-xs;
-                tint: Theme.icon-subtlest;
+        width: self.searchable ? 320px : 270px;
+        if DockUi.models.length > 0: MenuHeading {
+            text: @tr("Model");
+        }
+        if self.searchable: MenuSearch {
+            hint: @tr("Search {0} models", DockUi.models.length);
+            text <=> DockUi.model-query;
+            edited(t) => {
+                DockUi.filter-models(t);
             }
-            if model-search.text == "": Text {
-                x: 30px;
-                width: parent.width - 40px;
-                text: "Search " + DockUi.models.length + " models";
-                font-size: Theme.ui-sm;
-                color: Theme.foreground-subtlest;
-                vertical-alignment: center;
-                accessible-role: none;
+            accepted => {
+                if DockUi.models-shown.length > 0 {
+                    DockUi.pick-option("model", DockUi.models-shown[0].id);
+                    DockUi.picker-open = "";
+                }
             }
-            model-search := TextInput {
-                x: 30px;
-                y: (parent.height - self.height) / 2;
-                width: parent.width - 40px;
-                height: 18px;
-                text <=> DockUi.model-query;
-                single-line: true;
-                font-size: Theme.ui-sm;
-                color: Theme.foreground;
-                accessible-label: "Search models";
-                init => {
-                    self.focus();
-                }
-                edited => {
-                    DockUi.filter-models(self.text);
-                }
-                accepted => {
-                    if DockUi.models-shown.length > 0 {
-                        DockUi.pick-option("model", DockUi.models-shown[0].id);
-                        DockUi.picker-open = "";
-                    }
-                }
-                key-pressed(event) => {
-                    if event.text == Key.Escape {
-                        DockUi.picker-open = "";
-                        return accept;
-                    }
-                    reject
-                }
+            cancelled => {
+                DockUi.picker-open = "";
             }
         }
-        if DockUi.models-shown.length == 0: Text {
+        if DockUi.models.length > 0 && DockUi.models-shown.length == 0: Text {
             height: 34px;
-            text: "No model matches";
-            font-size: Theme.ui-sm;
-            color: Theme.foreground-subtlest;
+            text: @tr("No model with that name");
+            font-size: Theme.ui-caption;
+            color: Theme.foreground-subtle;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
-        Flickable {
-            height: max(68px, min(DockUi.models-shown.length * 34px, 340px, root.room - 100px));
-            content-height: DockUi.models-shown.length * 34px;
+        if DockUi.models-shown.length > 0: Flickable {
+            height: max(66px, min(DockUi.models-shown.length * 33px, 330px, root.room - 170px));
+            content-height: DockUi.models-shown.length * 33px;
+            mouse-drag-pan-enabled: false;
             VerticalLayout {
                 width: parent.width;
-                spacing: 2px;
+                spacing: 1px;
                 for o[i] in DockUi.models-shown: OptionItem {
                     text: o.name;
                     // Number keys pick from a short list; a long one is searched instead.
@@ -167,91 +97,42 @@ export component PickerMenu inherits HorizontalLayout {
                 }
             }
         }
-        if DockUi.efforts.length > 0: MenuRule { }
-        if DockUi.efforts.length > 0: OptionItem {
-            text: @tr("Effort");
-            hint: DockUi.effort-name;
-            submenu: true;
-            label: @tr("Effort") + ": " + DockUi.effort-name;
-            clicked => {
-                DockUi.picker-open = "effort";
-            }
-        }
-    }
-    if DockUi.picker-open == "effort": MenuShell {
-        width: 260px;
-        HorizontalLayout {
-            height: 30px;
-            spacing: 4px;
-            Rectangle {
-                width: 28px;
-                border-radius: 8px;
-                background: back-ta.has-hover ? Theme.menu-hover : transparent;
-                accessible-role: button;
-                accessible-label: @tr("Back");
-                accessible-action-default => {
-                    if DockUi.models.length > 0 {
-                        DockUi.refresh-models();
-                        DockUi.picker-open = "model";
-                    } else {
-                        DockUi.picker-open = "";
-                    }
-                }
-                Icon {
-                    source: Icons.chevron-left;
-                    size: Theme.icon-sm;
-                    tint: Theme.icon-subtle;
-                }
-                back-ta := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        if DockUi.models.length > 0 {
-                            DockUi.refresh-models();
-                            DockUi.picker-open = "model";
-                        } else {
-                            DockUi.picker-open = "";
-                        }
-                    }
-                }
-            }
-            Text {
-                text: @tr("Effort");
-                font-size: Theme.ui-sm;
-                font-weight: Theme.weight-medium;
-                color: Theme.foreground-subtle;
-                vertical-alignment: center;
-            }
-        }
-        for o[i] in DockUi.efforts: OptionItem {
-            text: o.name;
-            hint: (i + 1) + "";
-            label: "effort-option " + o.name;
-            checked: o.id == DockUi.effort;
-            clicked => {
-                DockUi.pick-option("effort", o.id);
-                DockUi.picker-open = "";
+        if DockUi.efforts.length > 0 && DockUi.models.length > 0: MenuRule { }
+        if DockUi.efforts.length > 0: EffortBar {
+            options: DockUi.efforts;
+            current: DockUi.effort;
+            current-name: DockUi.effort-name;
+            pick(id) => {
+                DockUi.pick-option("effort", id);
             }
         }
     }
     if DockUi.picker-open == "options": MenuShell {
-        width: 280px;
+        width: 300px;
         accessible-role: AccessibleRole.groupbox;
         accessible-label: @tr("Mode & effort");
         // 修复：聊天组件很小时这个菜单比可用空间高，上半部分跑出组件看不到；现在限高，多出的部分滚动。
         Flickable {
             height: max(96px, min(sections.preferred-height, root.room - 16px));
             content-height: sections.preferred-height;
+            mouse-drag-pan-enabled: false;
             sections := VerticalLayout {
                 width: parent.width;
                 // Mode has its own button except at the narrowest level ("tiny", picker_bar.slint).
                 if DockUi.picker-layout == "tiny" && DockUi.modes.length > 0: OptionSection {
                     which: "mode";
                 }
-                if (DockUi.picker-layout == "compact" || DockUi.picker-layout == "tiny") && DockUi.models.length > 0: OptionSection {
+                if DockUi.picker-layout != "full" && DockUi.models.length > 0: OptionSection {
                     which: "model";
                 }
-                if DockUi.efforts.length > 0: OptionSection {
-                    which: "effort";
+                if DockUi.efforts.length > 0: MenuRule { }
+                if DockUi.efforts.length > 0: EffortBar {
+                    options: DockUi.efforts;
+                    current: DockUi.effort;
+                    current-name: DockUi.effort-name;
+                    pick(id) => {
+                        DockUi.pick-option("effort", id);
+                    }
                 }
             }
         }

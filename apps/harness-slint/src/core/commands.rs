@@ -1,4 +1,4 @@
-use super::{api, AgentId, ItemId, PathBuf, SessionId, SessionSummary};
+use super::{api, AgentId, ItemId, MembersCall, PathBuf, SessionId, SessionSummary};
 
 // 9.2 的新命令（ChoosePermission、SendContext、Chat）由 B 的 9.2 UI 构造；在其接入前不算死代码错误。
 #[allow(dead_code)]
@@ -341,6 +341,8 @@ pub enum ChatCall {
     DeleteSchedule(String, Reply<()>),
     RunScheduleNow(String, Reply<api::ScheduleRun>),
     /// Orchestra graph (phase-9-parity.md §9.11).
+    /// Personal agents and the members of the team.
+    Members(MembersCall),
     GetOrchestra(Reply<api::Orchestra>),
     SetOrchestra(api::Orchestra, Reply<()>),
     Board(String, Reply<api::Board>),

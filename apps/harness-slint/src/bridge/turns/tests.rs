@@ -1,4 +1,4 @@
-use super::parts::diff_counts;
+use super::parts::{diff_counts, shell_input};
 use super::rows::Trail;
 use super::ToolContent;
 
@@ -24,6 +24,26 @@ fn diff_counts_only_the_changed_middle() {
         diff_counts(&[diff(None, "a\nb"), diff(Some("x"), "y")]),
         (3, 1)
     );
+}
+
+#[test]
+fn a_shell_input_reads_as_command_and_folder() {
+    let shell = |raw: &str| shell_input(raw);
+    assert_eq!(
+        shell(r#"{"command":"rg \"a\" D:\\x","cwd":"D:\\Worse"}"#),
+        Some((r#"rg "a" D:\x"#.into(), Some(r"D:\Worse".into())))
+    );
+    assert_eq!(
+        shell(r#"{"command":"ls","description":"List"}"#),
+        Some(("ls".into(), None))
+    );
+    // Clipped by the hub, once inside an escape.
+    assert_eq!(
+        shell("{\"command\":\"echo a\\\n…"),
+        Some(("echo a…".into(), None))
+    );
+    assert_eq!(shell(r#"{"command":"view","path":"a.rs"}"#), None);
+    assert_eq!(shell(r#"{"path":"a.rs"}"#), None);
 }
 
 #[test]

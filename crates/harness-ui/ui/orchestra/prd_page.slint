@@ -1,20 +1,24 @@
-// PRD page (PRD mode plan, milestones 1 and 3): opened from the top bar "PRD" button and from the Orchestra header.
-// Shows the PRDs the agent wrote in PRD mode (docs/specs/<slug>/prd.json) as phase columns of feature groups and
-// task cards (status, REQ id, assigned agent, target files, Done when). Reloads every few seconds while open, so
-// status changes the agent writes into prd.json show up live.
+// PRD page (PRD mode plan, milestones 1 and 3). It shows the PRDs the agent wrote in PRD mode
+// (docs/specs/<slug>/prd.json): the list on the left, the picked one as numbered phases with their tasks (state, REQ
+// id, agent, files, Done when). It reloads every few seconds while open, so status changes the agent writes into
+// prd.json show up live.
+import { ScrollView } from "std-widgets.slint";
+import { CellMeter } from "../components/cells.slint";
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, IconButton } from "../components/controls.slint";
+import { Button, Icons } from "../components/controls.slint";
+import { EmptyPlace } from "../settings/rows.slint";
+import { SideScroll } from "../components/side_scroll.slint";
 import { DockUi } from "../chat/dock_ui.slint";
-import { LiveButton } from "./live_parts.slint";
 import { PrdUi, PrdSpec, PrdPhase, PrdNode } from "./prd_ui.slint";
-import { PrdColumn, PrdHeaderPill } from "./prd_parts.slint";
+import { PrdSection, PrdLine } from "./prd_parts.slint";
 export { PrdUi, PrdSpec, PrdPhase, PrdNode }
 
 export component PrdPage inherits Rectangle {
     callback close();
-    // Switch to the Orchestra live view (which agent works on which part of the PRD).
-    callback open-orchestra();
-    background: Theme.canvas;
+    property <bool> has-list: PrdUi.specs.length > 0;
+    property <bool> split: root.width >= 760px && root.has-list;
+    property <length> lane: root.split ? 236px : 0px;
+    background: Theme.background;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: "PRD";
     TouchArea { }
@@ -28,145 +32,124 @@ export component PrdPage inherits Rectangle {
             PrdUi.refresh();
         }
     }
-
-    VerticalLayout {
-        Rectangle {
-            height: 56px;
-            HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 16px;
-                spacing: 10px;
-                VerticalLayout {
-                    alignment: center;
-                    IconButton {
-                        icon: Icons.chevron-left;
-                        label: @tr("Back to chat");
-                        clicked => {
-                            root.close();
-                        }
-                    }
+    function start-prd() {
+        DockUi.pick-option("mode", "harness:prd");
+        root.close();
+    }
+    if root.split: Rectangle {
+        x: 0px;
+        width: root.lane;
+        height: parent.height;
+        ScrollView {
+            width: parent.width - 1px;
+            horizontal-scrollbar-policy: always-off;
+            VerticalLayout {
+                alignment: start;
+                padding: 10px;
+                padding-top: 14px;
+                spacing: 2px;
+                for s[i] in PrdUi.specs: PrdLine {
+                    text: s.title;
+                    trailing: i == PrdUi.selected && PrdUi.total > 0 ? @tr("{0} of {1}", PrdUi.done, PrdUi.total) : "";
+                    on: i == PrdUi.selected;
+                    clicked => { PrdUi.select(i); }
                 }
-                Text {
-                    text: PrdUi.title == "" ? "PRD" : "PRD · " + PrdUi.title;
-                    font-family: Theme.display-font;
-                    font-size: 15px;
-                    font-weight: 700;
-                    color: Theme.foreground;
-                    vertical-alignment: center;
-                    overflow: elide;
-                    min-width: 60px;
+                PrdLine {
+                    text: DockUi.prd ? @tr("PRD mode is on") : "+   " + @tr("New PRD");
+                    clicked => { root.start-prd(); }
                 }
-                if PrdUi.total > 0: PrdHeaderPill {
-                    text: PrdUi.done + " / " + PrdUi.total + " done";
-                    tint: PrdUi.done == PrdUi.total ? Theme.success : Theme.accent-fg;
-                }
-                if PrdUi.gate-mode != "": PrdHeaderPill {
-                    text: (PrdUi.gate-mode == "strict" ? "Strict gate" : "Advisory gate") + (PrdUi.gate-passed ? " · passed" : " · " + PrdUi.gate-issues + " issues");
-                    tint: PrdUi.gate-passed ? Theme.success : (PrdUi.gate-mode == "strict" ? Theme.destructive : Theme.warning);
-                }
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
-                // PRD picker when the workspace has several.
-                if PrdUi.specs.length > 1: HorizontalLayout {
-                    spacing: 4px;
-                    for s[i] in PrdUi.specs: VerticalLayout {
-                        alignment: center;
-                        LiveButton {
-                            text: s.title;
-                            variant: i == PrdUi.selected ? "accent" : "secondary";
-                            clicked => {
-                                PrdUi.select(i);
-                            }
-                        }
-                    }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    LiveButton {
-                        text: @tr("Orchestra");
-                        clicked => {
-                            root.open-orchestra();
-                        }
-                    }
-                }
-            }
-            Rectangle {
-                y: parent.height - 1px;
-                height: 1px;
-                background: Theme.border;
             }
         }
+        Rectangle {
+            x: parent.width - 1px;
+            width: 1px;
+            background: Theme.border;
+        }
+    }
+    VerticalLayout {
+        x: root.lane;
+        width: parent.width - root.lane;
+        height: parent.height;
         if PrdUi.error != "": Rectangle {
-            height: 30px;
-            background: Theme.destructive.with-alpha(0.1);
+            height: 34px;
+            background: Theme.destructive-surface;
             Text {
+                x: 16px;
+                width: parent.width - 32px;
                 text: PrdUi.error;
                 font-size: Theme.ui-sm;
-                color: Theme.destructive;
+                color: Theme.destructive-surface-foreground;
+                vertical-alignment: center;
                 overflow: elide;
             }
         }
-        // Canvas: one column per phase, scrolled sideways.
-        if PrdUi.phases.length > 0: Flickable {
-            vertical-stretch: 1;
-            content-width: max(self.width, columns.preferred-width);
-            content-height: max(self.height, columns.preferred-height);
-            columns := HorizontalLayout {
-                padding: 16px;
-                spacing: 14px;
-                alignment: start;
-                for p[pi] in PrdUi.phases: PrdColumn {
-                    phase: p;
-                    index: pi;
-                    width: 300px;
+        if !root.split && PrdUi.specs.length > 1: SideScroll {
+            spacing: 6px;
+            Rectangle { width: 6px; height: 48px; }
+            for s[i] in PrdUi.specs: VerticalLayout {
+                alignment: center;
+                Button {
+                    text: s.title;
+                    variant: "ghost";
+                    active: i == PrdUi.selected;
+                    clicked => { PrdUi.select(i); }
                 }
             }
+            Rectangle { horizontal-stretch: 1; }
         }
-        // Empty state: no prd.json in this workspace yet.
-        if PrdUi.phases.length == 0: Rectangle {
+        ScrollView {
             vertical-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
             VerticalLayout {
-                alignment: center;
-                spacing: 12px;
-                HorizontalLayout {
-                    alignment: center;
-                    Icon {
-                        source: Icons.list-todo;
-                        size: 28px;
-                        tint: Theme.muted;
-                    }
-                }
-                Text {
-                    text: PrdUi.specs.length == 0 ? "No PRD in this workspace yet" : "This PRD has no tasks yet";
-                    font-size: 15px;
+                alignment: start;
+                padding-top: root.split ? 36px : 20px;
+                padding-bottom: 32px;
+                padding-left: max(16px, (root.width - root.lane - 680px) / 2);
+                padding-right: self.padding-left;
+                spacing: 14px;
+                if PrdUi.title != "": Text {
+                    text: PrdUi.title;
+                    font-family: Theme.display-font;
+                    font-size: root.split ? 34px : 26px;
                     font-weight: Theme.weight-semibold;
                     color: Theme.foreground;
-                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    min-height: self.preferred-height;
                 }
-                HorizontalLayout {
-                    alignment: center;
-                    padding-left: 24px;
-                    padding-right: 24px;
+                if PrdUi.total > 0: HorizontalLayout {
+                    spacing: 14px;
+                    CellMeter {
+                        y: (parent.height - self.height) / 2;
+                        cell: 14px;
+                        gap: 4px;
+                        total: min(PrdUi.total, root.width < 560px ? 8 : 16);
+                        columns: max(1, self.total);
+                        ink: PrdUi.done == PrdUi.total ? Theme.success : Theme.foreground;
+                        value: PrdUi.done * 1.0 / max(1, PrdUi.total);
+                    }
                     Text {
-                        text: "Turn on PRD mode and describe what you want to build. The agent asks a few questions, writes docs/specs/<feature>/prd.md, runs the review gate (Strict or Advisory) and plans conflict-free tasks in tasks.md and prd.json, which this page shows.";
-                        font-size: Theme.ui-sm;
-                        color: Theme.muted;
-                        wrap: word-wrap;
-                        horizontal-alignment: center;
-                        max-width: 520px;
+                        horizontal-stretch: 1;
+                        text: @tr("{0} of {1} tasks done", PrdUi.done, PrdUi.total);
+                        font-size: Theme.ui-caption;
+                        font-weight: Theme.weight-medium;
+                        color: Theme.foreground;
+                        vertical-alignment: center;
+                        overflow: elide;
                     }
                 }
-                HorizontalLayout {
-                    alignment: center;
-                    LiveButton {
-                        text: DockUi.prd ? "PRD mode is on" : "Start a PRD";
-                        variant: "accent";
+                for p[pi] in PrdUi.phases: PrdSection {
+                    phase: p;
+                    index: pi;
+                }
+                if PrdUi.phases.length == 0: EmptyPlace {
+                    icon: Icons.list-todo;
+                    title: PrdUi.specs.length == 0 ? @tr("No PRD in this project yet") : @tr("This PRD has no tasks yet");
+                    why: @tr("Turn on PRD mode and say what you want to build. The agent asks a few questions, writes the plan, checks it and splits it into tasks. They show up here.");
+                    Button {
+                        text: DockUi.prd ? @tr("PRD mode is on") : @tr("Start a PRD");
+                        variant: "primary";
                         enabled: !DockUi.prd;
-                        clicked => {
-                            DockUi.pick-option("mode", "harness:prd");
-                            root.close();
-                        }
+                        clicked => { root.start-prd(); }
                     }
                 }
             }

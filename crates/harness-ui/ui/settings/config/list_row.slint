@@ -1,36 +1,14 @@
 import { Theme } from "../../theme/tokens.slint";
-import { Icon, Icons } from "../../components/controls.slint";
+import { Icons } from "../../components/controls.slint";
 import { ConfigUi } from "../globals.slint";
 import { Labels } from "../labels.slint";
 import { SetLook } from "../look.slint";
-import { Hairline } from "./parts.slint";
-
-export component RowBg inherits Rectangle {
-    in property <int> index;
-    in property <bool> selected;
-    in property <bool> clickable: true;
-    callback clicked;
-    background: root.selected ? SetLook.surface-active : (ta.has-hover && root.clickable ? SetLook.hover-subtle : transparent);
-    animate background { duration: SetLook.dur; }
-    if root.index > 0: Hairline {
-        x: 0;
-        y: 0;
-        width: parent.width;
-    }
-    ta := TouchArea {
-        enabled: root.clickable;
-        mouse-cursor: root.clickable ? pointer : default;
-        clicked => {
-            root.clicked();
-        }
-    }
-}
+import { EmptyPlace } from "../rows.slint";
+import { KitButton } from "../inbox/kit.slint";
 
 export component GroupRow inherits HorizontalLayout {
     in property <string> text;
-    padding-left: 16px;
-    padding-right: 16px;
-    padding-top: 10px;
+    padding-top: 14px;
     padding-bottom: 6px;
     Text {
         text: root.text;
@@ -42,25 +20,24 @@ export component GroupRow inherits HorizontalLayout {
     }
 }
 
-export component EmptyBody inherits VerticalLayout {
-    padding: 28px;
-    spacing: 4px;
-    alignment: center;
-    Text {
-        text: ConfigUi.loading ? @tr("Loading…") : ConfigUi.query != "" ? @tr("No matches") : @tr("Nothing configured yet");
-        font-family: SetLook.font;
-        font-size: SetLook.t-md;
-        font-weight: 500;
-        color: SetLook.fg-nav;
-        horizontal-alignment: center;
-    }
-    Text {
-        text: ConfigUi.query != "" ? @tr("Try another search term or clear the filter.") : @tr("Use the button below to add your first entry, or import from another CLI.");
-        font-family: SetLook.font;
-        font-size: SetLook.t-xs;
-        color: SetLook.muted;
-        horizontal-alignment: center;
-        wrap: word-wrap;
+// What an empty list says: what is missing, what it is for, and the way to write the first one.
+export component EmptyList inherits EmptyPlace {
+    property <bool> finding: ConfigUi.query != "";
+    property <string> concept: ConfigUi.concept;
+    icon: root.concept == "mcp" ? Icons.cable : root.concept == "command" ? Icons.square-terminal : root.concept == "hook" ? Icons.anchor : Icons.git-fork;
+    title: ConfigUi.loading ? @tr("Loading…") : root.finding ? @tr("No matches")
+        : root.concept == "mcp" ? "No servers yet" : root.concept == "command" ? "No commands yet"
+        : root.concept == "hook" ? "No hooks yet" : root.concept == "subagent" ? "No subagents yet" : @tr("Nothing configured yet");
+    why: root.finding ? @tr("Try another search term or clear the filter.")
+        : root.concept == "mcp" ? "A server gives agents more tools. Add one, or import what another CLI has."
+        : root.concept == "command" ? "Save a message you write often, then type / to use it."
+        : root.concept == "hook" ? "A hook runs your own script when something happens in a session."
+        : root.concept == "subagent" ? "A subagent is a role an agent can hand work to." : "";
+    if !root.finding && !ConfigUi.loading && !ConfigUi.editing && root.concept != "skill": KitButton {
+        text: Labels.new-label(root.concept);
+        clicked => {
+            ConfigUi.create();
+        }
     }
 }
 
@@ -74,8 +51,8 @@ export component SectionHead inherits HorizontalLayout {
     Text {
         text: root.title;
         font-family: SetLook.font;
-        font-size: SetLook.t-sm;
-        font-weight: 500;
+        font-size: SetLook.t-lg;
+        font-weight: 600;
         color: SetLook.fg;
         vertical-alignment: center;
     }
@@ -110,35 +87,5 @@ export component SectionHead inherits HorizontalLayout {
         vertical-alignment: center;
         horizontal-alignment: right;
         overflow: elide;
-    }
-}
-
-// 36x36 leading icon tile of a list row.
-export component IconTile inherits Rectangle {
-    in property <image> icon;
-    in property <color> tint: SetLook.fg-nav;
-    in property <bool> dim: false;
-    width: 36px;
-    height: 36px;
-    border-radius: SetLook.r-sm;
-    background: root.dim ? SetLook.input-search : SetLook.surface-high;
-    border-width: 1px;
-    border-color: SetLook.hairline;
-    Icon {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        source: root.icon;
-        size: 16px;
-        tint: root.tint;
-    }
-}
-
-// Trailing disclosure chevron of a clickable row.
-export component RowChevron inherits VerticalLayout {
-    alignment: center;
-    Icon {
-        source: Icons.chevron-right;
-        size: 16px;
-        tint: SetLook.muted;
     }
 }

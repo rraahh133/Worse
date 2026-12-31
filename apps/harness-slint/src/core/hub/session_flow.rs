@@ -179,6 +179,10 @@ pub(super) fn tool_call(
     else {
         return;
     };
+    let tool = view.merge_tool(&tool);
+    if tool.is_quiet_review() {
+        return;
+    }
     // 工具调用之后的文字属于新的助手段落，先结束当前段落以保持时间顺序。
     if let Some(previous) = view
         .turns
@@ -196,7 +200,6 @@ pub(super) fn tool_call(
             },
         );
     }
-    let tool = view.merge_tool(&tool);
     if let Some(&item) = view.tools.get(&tool.tool_call_id) {
         emit(
             ev,

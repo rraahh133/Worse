@@ -1,0 +1,96 @@
+// The page beside the sidebar (Inbox, Board, Orchestra, Memory, PRD): one bar for all of them, then the page itself.
+import { Theme } from "theme/tokens.slint";
+import { PaneHead } from "chat/top_bar_parts.slint";
+import { MemoryDesk } from "memory_desk.slint";
+import { BoardPage } from "board/board.slint";
+import { OrchestraLive } from "orchestra/live.slint";
+import { PrdPage } from "orchestra/prd_page.slint";
+import { InboxDesk } from "inbox_desk.slint";
+import { InboxActions, BoardActions, OrchestraActions, MemoryActions, PrdActions } from "page_actions.slint";
+import { Pages } from "pages.slint";
+
+export component PageHost inherits Rectangle {
+    in property <string> project;
+    in property <bool> narrow;
+    in property <bool> native-frame;
+    in property <length> window-width;
+    in property <bool> win-maximized;
+    in property <string> model-name;
+    callback window-action(string);
+    callback show-sidebar();
+    // Opens the settings on a page.
+    callback open-settings(string);
+    // Closes the page and starts the message box with this text.
+    callback ask(string);
+    callback open-session(string);
+    PaneHead {
+        y: 0px;
+        width: parent.width;
+        project: root.project;
+        title: Pages.current == "inbox" ? @tr("Inbox") : Pages.current == "board" ? @tr("Board") : Pages.current == "orchestra" ? @tr("Orchestra") : Pages.current == "memory" ? @tr("Memory") : @tr("PRD");
+        narrow: root.narrow;
+        native-frame: root.native-frame;
+        window-width: root.window-width;
+        win-maximized: root.win-maximized;
+        window-action(a) => {
+            root.window-action(a);
+        }
+        show-sidebar => {
+            root.show-sidebar();
+        }
+        if Pages.current == "inbox": InboxActions {
+            room: root.width;
+            settings => { root.open-settings("inbox"); }
+        }
+        if Pages.current == "board": BoardActions {
+            room: root.width;
+        }
+        if Pages.current == "orchestra": OrchestraActions {
+            room: root.width;
+            settings => { root.open-settings("orchestra"); }
+            delegate => { root.ask(@tr("Delegate to subagents: ")); }
+        }
+        if Pages.current == "memory": MemoryActions {
+            room: root.width;
+            settings => { root.open-settings("memory"); }
+        }
+        if Pages.current == "prd": PrdActions {
+            room: root.width;
+        }
+    }
+    Rectangle {
+        y: Theme.topbar-height;
+        width: parent.width;
+        height: parent.height - self.y;
+        clip: true;
+        if Pages.current == "inbox": InboxDesk {
+            width: 100%;
+            height: 100%;
+            open-session(id) => { root.open-session(id); }
+        }
+        if Pages.current == "board": BoardPage {
+            width: 100%;
+            height: 100%;
+        }
+        if Pages.current == "orchestra": OrchestraLive {
+            width: 100%;
+            height: 100%;
+            model-name: root.model-name;
+            close => {
+                Pages.close();
+            }
+        }
+        if Pages.current == "prd": PrdPage {
+            width: 100%;
+            height: 100%;
+            close => {
+                Pages.close();
+            }
+        }
+        if Pages.current == "memory": MemoryDesk {
+            width: 100%;
+            height: 100%;
+            settings => { root.open-settings("memory"); }
+        }
+    }
+}

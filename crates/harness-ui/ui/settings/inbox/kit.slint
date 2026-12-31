@@ -5,15 +5,9 @@ import { Theme } from "../../theme/tokens.slint";
 import { Icon, Icons } from "../../components/controls.slint";
 import { SetLook } from "../look.slint";
 
-// Rounded card (surface, 1px hairline, 12px radius) whose children stack vertically.
+// Rows straight on the page, stacked.
 export component KitCard inherits Rectangle {
-    background: SetLook.surface;
-    border-radius: SetLook.r-md;
-    border-width: 1px;
-    border-color: SetLook.hairline;
-    clip: true;
     VerticalLayout {
-        padding: 1px;
         @children
     }
 }
@@ -56,8 +50,8 @@ export component KitSection inherits HorizontalLayout {
     Text {
         text: root.title;
         font-family: SetLook.font;
-        font-size: SetLook.t-md;
-        font-weight: 500;
+        font-size: SetLook.t-lg;
+        font-weight: 600;
         color: SetLook.fg;
         vertical-alignment: center;
     }
@@ -79,23 +73,23 @@ export component KitPill inherits Rectangle {
     in property <string> text;
     in property <color> tint: SetLook.muted;
     in property <bool> dot: false;
-    height: 24px;
+    height: 22px;
     width: row.preferred-width;
     horizontal-stretch: 0;
-    border-radius: 6px;
+    border-radius: Theme.radius-sm;
     background: root.tint.with-alpha(0.13);
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     row := HorizontalLayout {
         padding-left: 9px;
         padding-right: 9px;
-        spacing: 7px;
+        spacing: 6px;
         if root.dot: VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 6px;
-                height: 6px;
-                border-radius: 3px;
+                width: 5px;
+                height: 5px;
+                border-radius: 1px;
                 background: root.tint;
             }
         }
@@ -336,14 +330,14 @@ export component KitEmpty inherits VerticalLayout {
 export component CardHead inherits HorizontalLayout {
     in property <string> title;
     in property <string> hint;
-    height: 44px;
-    padding-left: 16px;
-    padding-right: 16px;
+    height: 32px;
+    padding-left: SetLook.row-x;
+    padding-right: SetLook.row-x;
     alignment: space-between;
     Text {
         text: root.title;
         font-family: SetLook.font;
-        font-size: SetLook.t-sm;
+        font-size: SetLook.t-lg;
         font-weight: 600;
         color: SetLook.fg;
         vertical-alignment: center;

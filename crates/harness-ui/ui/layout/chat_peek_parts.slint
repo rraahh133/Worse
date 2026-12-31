@@ -1,42 +1,69 @@
-// Small parts of the extra chat widget (`chat_peek.slint`): header buttons, composer toolbar buttons, attachment chips.
+// Small parts of the extra chat widget (`chat_peek.slint`): the head of a chat on the grid, attachment chips.
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons } from "../components/controls.slint";
+import { Icon, IconButton, Icons } from "../components/controls.slint";
+import { AgentMark } from "../components/agent_logo.slint";
+import { StatusChip } from "../components/cells.slint";
+import { GridUi } from "grid_ui.slint";
 
-// Small round header button (Stop / Open).
-export component HeadButton inherits Rectangle {
-    in property <string> label;
-    in property <image> icon;
-    in property <color> tint: Theme.icon-subtle;
-    callback clicked();
-    width: row.preferred-width + 16px;
-    border-radius: 12px;
-    background: bta.has-hover ? Theme.hover : Theme.foreground.with-alpha(0.06);
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-action-default => {
-        root.clicked();
+// Whose chat this is, what it is about and how it stands.
+export component PaneTitle inherits Rectangle {
+    in property <string> agent;
+    in property <string> title;
+    in property <bool> running;
+    in property <bool> waiting;
+    in property <bool> paused;
+    in property <bool> can-open;
+    callback open();
+    callback close();
+    height: GridUi.head-h;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
     }
-    row := HorizontalLayout {
-        padding-left: 8px;
+    HorizontalLayout {
+        padding-left: 12px;
         padding-right: 8px;
-        spacing: 4px;
-        Icon {
-            y: (parent.height - self.height) / 2;
-            source: root.icon;
-            size: 11px;
-            tint: root.tint;
+        padding-bottom: 8px;
+        spacing: 8px;
+        if root.agent != "": AgentMark {
+            y: 0px;
+            size: 24px;
+            name: root.agent;
         }
         Text {
-            text: root.label;
-            font-size: Theme.ui-xs + 1px;
+            text: root.title;
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-semibold;
             color: Theme.foreground;
             vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
         }
-    }
-    bta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
+        if root.waiting || root.paused || root.running: StatusChip {
+            y: 2px;
+            tone: root.waiting ? "turn" : root.paused ? "quiet" : "run";
+            text: root.waiting ? @tr("Your turn") : root.paused ? @tr("Paused") : @tr("Working");
+        }
+        if root.can-open: IconButton {
+            y: -1px;
+            size: Theme.control-sm;
+            icon-size: Theme.icon-sm;
+            icon: Icons.maximize-2;
+            label: @tr("Open");
+            clicked => {
+                root.open();
+            }
+        }
+        IconButton {
+            y: -1px;
+            size: Theme.control-sm;
+            icon-size: Theme.icon-sm;
+            icon: Icons.x;
+            label: @tr("Close widget");
+            clicked => {
+                root.close();
+            }
         }
     }
 }

@@ -1,0 +1,203 @@
+// The agents in the sidebar, between the pages and the projects: the user's personal agents and the team of the
+// Orchestra. One line each: face, name, what it is for; a cell at the right while it works or waits for the user.
+import { Icon, IconButton, Icons } from "../components/controls.slint";
+import { Theme } from "../theme/tokens.slint";
+import { Look } from "../theme/look.slint";
+import { Pages } from "../pages.slint";
+import { MemberAvatar } from "./member_parts.slint";
+import { MemberRow, MembersUi } from "./members_ui.slint";
+import { ShellUi } from "./shell_ui.slint";
+
+component MemberItem inherits Rectangle {
+    in property <MemberRow> m;
+    callback picked();
+    // Its running task, else its own chat.
+    property <string> tone: root.m.task-tone != "" ? root.m.task-tone : ShellUi.tone(root.m.session, ShellUi.tick);
+    property <bool> busy: root.tone == "turn" || root.tone == "run";
+    property <bool> current: Pages.current == "" && MembersUi.current != "" && (MembersUi.current == root.m.session || MembersUi.current == root.m.task);
+    property <bool> lit: ta.has-hover || more.hovered;
+    height: Look.compact ? 28px : 32px;
+    border-radius: Theme.radius-row;
+    background: root.current ? Theme.selected : (root.lit ? Theme.hover : Theme.hover.with-alpha(0));
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    accessible-role: list-item;
+    accessible-label: root.m.name;
+    accessible-description: root.m.note + (root.tone == "turn" ? @tr(", waits for you") : root.tone == "run" ? @tr(", working") : "");
+    accessible-item-selected: root.current;
+    accessible-action-default => { root.open(); }
+    function open() {
+        root.picked();
+        MembersUi.open(root.m.id);
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                MembersUi.show-menu(root.m, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: root.lit ? 32px : root.busy ? 24px : 8px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            MemberAvatar {
+                avatar: root.m.avatar;
+                agent: root.m.agent;
+            }
+        }
+        // The name keeps its room; what it is for takes the rest of the line.
+        name := Text {
+            max-width: root.width * 0.62;
+            text: root.m.name;
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-medium;
+            color: root.current || root.lit ? Theme.foreground : Theme.foreground-subtle;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.m.note;
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtlest;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    if root.busy && !root.lit: Rectangle {
+        x: parent.width - 16px;
+        y: (parent.height - self.height) / 2;
+        width: 7px;
+        height: 7px;
+        border-radius: 1.5px;
+        background: root.tone == "turn" ? Theme.turn : Theme.run;
+    }
+    more := IconButton {
+        x: parent.width - self.width - 3px;
+        y: (parent.height - self.height) / 2;
+        icon: Icons.ellipsis;
+        label: @tr("More actions for {0}", root.m.name);
+        size: Theme.control-sm;
+        icon-size: Theme.icon-xs;
+        opacity: root.lit ? 1 : 0;
+        clicked => {
+            MembersUi.show-menu(root.m, self.absolute-position.x, self.absolute-position.y + self.height);
+        }
+    }
+}
+
+component SectionHead inherits Rectangle {
+    in property <string> text;
+    in property <int> count;
+    in property <string> add-label;
+    in-out property <bool> folded;
+    callback add();
+    height: 28px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-description: root.folded ? @tr("collapsed") : @tr("expanded");
+    accessible-action-default => { root.folded = !root.folded; }
+    ta := TouchArea {
+        mouse-cursor: root.count > 0 ? pointer : default;
+        clicked => {
+            if root.count > 0 {
+                root.folded = !root.folded;
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 6px;
+        spacing: 4px;
+        Text {
+            text: root.text;
+            font-size: Theme.ui-sm;
+            font-weight: Theme.weight-medium;
+            color: ta.has-hover && root.count > 0 ? Theme.foreground-subtle : Theme.foreground-subtlest;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.count > 0: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.folded ? Icons.chevron-right : Icons.chevron-down;
+                size: 12px;
+                tint: Theme.icon-subtlest;
+                opacity: root.folded || ta.has-hover ? 1 : 0;
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.plus;
+                label: root.add-label;
+                size: Theme.control-xs;
+                icon-size: Theme.icon-xs;
+                tint: Theme.icon-subtlest;
+                clicked => { root.add(); }
+            }
+        }
+    }
+}
+
+export component MemberSections inherits Flickable {
+    // Something that shows in the work pane was picked (the drawer closes itself).
+    callback picked();
+    vertical-stretch: 0;
+    // The sidebar decides the width: a row's name is a share of it, so the rows must not ask for one back.
+    min-width: 0px;
+    preferred-width: 0px;
+    max-width: 100000px;
+    // A short window takes the room from here first; the list scrolls then.
+    min-height: min(list.preferred-height, 56px);
+    preferred-height: list.preferred-height;
+    max-height: list.preferred-height;
+    content-width: self.width;
+    content-height: list.preferred-height;
+    mouse-drag-pan-enabled: false;
+    list := VerticalLayout {
+        width: parent.width;
+        spacing: 1px;
+        padding-bottom: 6px;
+        SectionHead {
+            text: @tr("Personal agents");
+            count: MembersUi.personal.length;
+            add-label: @tr("New personal agent");
+            folded <=> MembersUi.personal-folded;
+            add => { MembersUi.create(); }
+        }
+        if !MembersUi.personal-folded: VerticalLayout {
+            spacing: 1px;
+            for m in MembersUi.personal: MemberItem {
+                m: m;
+                picked => { root.picked(); }
+            }
+        }
+        if MembersUi.team.length > 0: SectionHead {
+            text: @tr("Team agents");
+            count: MembersUi.team.length;
+            add-label: @tr("Add a helper to the team");
+            folded <=> MembersUi.team-folded;
+            add => {
+                root.picked();
+                MembersUi.action("", "add-team");
+            }
+        }
+        if MembersUi.team.length > 0 && !MembersUi.team-folded: VerticalLayout {
+            spacing: 1px;
+            for m in MembersUi.team: MemberItem {
+                m: m;
+                picked => { root.picked(); }
+            }
+        }
+    }
+}

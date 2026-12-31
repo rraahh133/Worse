@@ -1,394 +1,140 @@
-// Frame 01: Agents overview: "Your agents" unified-status list, compact "More agents" card,
-// and bottom "Custom API endpoints & fallback order" card.
-import { Theme } from "../../theme/tokens.slint";
+// Agents page: the installed agents, who takes over at a limit, own endpoints, and the agents that can be added.
+import { Icons } from "../../components/controls.slint";
 import { AgentsUi, AgentCard } from "../globals.slint";
+import { PageHeader, Group, SettingRow, SetButton } from "../parts.slint";
+import { ItemRow, EmptyPlace } from "../rows.slint";
 import { StoreUi } from "./store_ui.slint";
 import { FallbackRow } from "./types.slint";
-import { CustomApiEntryCard } from "./provider_entry.slint";
-import { AgLook, AgButton, AgStatus, AgLogoTile } from "./ui_parts.slint";
-
-component AgentListRow inherits Rectangle {
-    in property <AgentCard> card;
-    in property <int> account-count: 0;
-    callback open;
-    property <string> subtitle: root.account-count > 1 && root.card.installed
-        ? root.card.summary + " · " + root.account-count + " accounts"
-        : root.card.summary;
-    height: 74px;
-    background: ta.pressed ? AgLook.surface-sel : ta.has-hover ? AgLook.surface-hi : transparent;
-    border-width: fs.has-focus ? 2px : 0px;
-    border-color: AgLook.accent;
-    animate background { duration: AgLook.dur; }
-    accessible-role: button;
-    accessible-label: root.card.name;
-    accessible-action-default => {
-        root.open();
-    }
-    fs := FocusScope {
-        key-pressed(event) => {
-            if event.text == Key.Return || event.text == " " {
-                root.open();
-                return accept;
-            }
-            return reject;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.open();
-        }
-    }
-    HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 20px;
-        spacing: 14px;
-        VerticalLayout {
-            alignment: center;
-            AgLogoTile {
-                agent-id: root.card.id;
-                agent-name: root.card.name;
-                size: 40px;
-                dim: root.card.status-kind == 2;
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: 3px;
-            horizontal-stretch: 1;
-            Text {
-                text: root.card.name;
-                font-family: AgLook.font;
-                font-size: 15px + Theme.fs-delta;
-                font-weight: 600;
-                color: root.card.status-kind == 2 ? AgLook.fg-sub : AgLook.fg;
-                overflow: elide;
-                accessible-role: none;
-            }
-            Text {
-                text: root.subtitle;
-                font-family: AgLook.font;
-                font-size: 14px + Theme.fs-delta;
-                color: AgLook.muted;
-                overflow: elide;
-                accessible-role: none;
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            AgStatus {
-                kind: root.card.status-kind;
-            }
-        }
-        Text {
-            text: "›";
-            font-family: AgLook.font;
-            font-size: 16px + Theme.fs-delta;
-            color: ta.has-hover ? AgLook.fg : AgLook.muted;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-    }
-}
-
-component UninstalledRow inherits Rectangle {
-    in property <AgentCard> card;
-    callback setup;
-    height: 64px;
-    background: transparent;
-    HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 20px;
-        spacing: 14px;
-        VerticalLayout {
-            alignment: center;
-            AgLogoTile {
-                agent-id: root.card.id;
-                agent-name: root.card.name;
-                size: 36px;
-                dim: true;
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: 2px;
-            horizontal-stretch: 1;
-            Text {
-                text: root.card.name;
-                font-family: AgLook.font;
-                font-size: 15px + Theme.fs-delta;
-                font-weight: 600;
-                color: AgLook.fg;
-                overflow: elide;
-            }
-            Text {
-                text: root.card.summary;
-                font-family: AgLook.font;
-                font-size: 14px + Theme.fs-delta;
-                color: AgLook.muted;
-                overflow: elide;
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            AgButton {
-                text: @tr("Set up");
-                variant: "secondary";
-                h: 32px;
-                pad-h: 12px;
-                size: 13px;
-                accessible-name: @tr("Set up {0}", root.card.name);
-                clicked => {
-                    root.setup();
-                }
-            }
-        }
-    }
-}
-
-component ActionCardRow inherits Rectangle {
-    in property <string> title;
-    in property <string> subtitle;
-    in property <string> action-text;
-    in property <bool> show-plus-tile: false;
-    in property <length> row-height: 62px;
-    callback clicked;
-    height: root.row-height;
-    background: ta.has-hover ? AgLook.surface-hi : transparent;
-    border-width: fs.has-focus ? 2px : 0px;
-    border-color: AgLook.accent;
-    animate background { duration: AgLook.dur; }
-    accessible-role: button;
-    accessible-label: root.title;
-    accessible-action-default => {
-        root.clicked();
-    }
-    fs := FocusScope {
-        key-pressed(event) => {
-            if event.text == Key.Return || event.text == " " {
-                root.clicked();
-                return accept;
-            }
-            return reject;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
-        }
-    }
-    HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 20px;
-        spacing: 14px;
-        if root.show-plus-tile: VerticalLayout {
-            alignment: center;
-            Rectangle {
-                width: 36px;
-                height: 36px;
-                border-radius: 10px;
-                background: AgLook.surface-hi;
-                border-width: 1px;
-                border-color: #323742;
-                Text {
-                    text: "+";
-                    font-family: AgLook.font;
-                    font-size: 16px + Theme.fs-delta;
-                    font-weight: 600;
-                    color: AgLook.fg-sub;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: 2px;
-            horizontal-stretch: 1;
-            Text {
-                text: root.title;
-                font-family: AgLook.font;
-                font-size: 15px + Theme.fs-delta;
-                font-weight: 600;
-                color: AgLook.fg;
-                overflow: elide;
-                accessible-role: none;
-            }
-            Text {
-                text: root.subtitle;
-                font-family: AgLook.font;
-                font-size: 14px + Theme.fs-delta;
-                color: AgLook.muted;
-                overflow: elide;
-                accessible-role: none;
-            }
-        }
-        Text {
-            text: root.action-text;
-            font-family: AgLook.font;
-            font-size: 14px + Theme.fs-delta;
-            font-weight: 600;
-            color: ta.has-hover ? AgLook.fg : AgLook.fg-sub;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-    }
-}
+import { AgStatus, AgButton } from "./ui_parts.slint";
 
 export component AgentsOverview inherits VerticalLayout {
     in property <[FallbackRow]> fallback;
     in property <bool> stacked;
-    padding-top: 32px;
-    padding-bottom: 36px;
-    padding-left: root.stacked ? 20px : 44px;
-    padding-right: root.stacked ? 20px : 44px;
+    // The first agents of the order; the rest is on the page behind "Change order".
+    property <string> order: root.fallback.length >= 4 ? root.fallback[0].name + ", " + root.fallback[1].name + ", " + root.fallback[2].name + @tr(" and {0} more", root.fallback.length - 3)
+        : root.fallback.length == 3 ? root.fallback[0].name + ", " + root.fallback[1].name + ", " + root.fallback[2].name
+        : root.fallback.length == 2 ? root.fallback[0].name + ", " + root.fallback[1].name
+        : root.fallback.length == 1 ? root.fallback[0].name : @tr("No fallback agents enabled");
     spacing: 24px;
-    // Page header
-    HorizontalLayout {
-        spacing: 20px;
-        VerticalLayout {
-            spacing: 4px;
-            horizontal-stretch: 1;
-            Text {
-                text: @tr("Agents");
-                font-family: AgLook.font;
-                font-size: 24px + Theme.fs-delta;
-                font-weight: 600;
-                color: AgLook.fg;
-            }
-            Text {
-                text: @tr("Choose which coding agents Harness can use and how each one starts new sessions.");
-                font-family: AgLook.font;
-                font-size: 14px + Theme.fs-delta;
-                color: AgLook.muted;
-                wrap: word-wrap;
+    function browse() {
+        StoreUi.open();
+        AgentsUi.open-view("store");
+    }
+    PageHeader {
+        title: @tr("Agents");
+        description: @tr("Harness starts the agents you have. When one runs out, the next goes on with the same chat.");
+        AgButton {
+            text: @tr("Refresh");
+            variant: "secondary";
+            h: 32px;
+            size: 13px;
+            clicked => {
+                AgentsUi.refresh();
             }
         }
-        HorizontalLayout {
-            spacing: 10px;
-            alignment: end;
-            VerticalLayout {
-                alignment: center;
-                AgButton {
-                    text: @tr("Refresh");
-                    variant: "secondary";
-                    clicked => {
-                        AgentsUi.refresh();
-                    }
+        AgButton {
+            text: @tr("+ Add agent");
+            variant: "primary";
+            h: 32px;
+            size: 13px;
+            clicked => {
+                root.browse();
+            }
+        }
+    }
+    Group {
+        title: @tr("Your agents");
+        for c in AgentsUi.cards: VerticalLayout {
+            property <int> accounts: c.id == "claude-code" ? AgentsUi.accounts.length : c.id == "agy" ? AgentsUi.agy-accounts.length : 0;
+            // 修复：额外账号（Claude Code · Main、agy · rkp）被当成单独的 agent 列出；账号只在所属 agent 的详情里显示。
+            if c.installed && !c.account: ItemRow {
+                agent: c.id;
+                title: c.name;
+                detail: parent.accounts > 1 ? c.summary + " · " + @tr("{0} accounts", parent.accounts) : c.summary;
+                dim: c.status-kind == 2;
+                clickable: true;
+                clicked => {
+                    AgentsUi.open-agent-detail(c.id);
+                }
+                AgStatus {
+                    kind: c.status-kind;
                 }
             }
-            VerticalLayout {
-                alignment: center;
-                AgButton {
-                    text: @tr("+ Add agent");
-                    variant: "primary";
-                    clicked => {
-                        StoreUi.open();
-                        AgentsUi.open-view("store");
-                    }
+        }
+        if AgentsUi.first-installed-id == "": EmptyPlace {
+            icon: Icons.terminal;
+            title: @tr("No agents yet");
+            why: @tr("Add one, or set up an agent from the list below.");
+            SetButton {
+                text: @tr("Add an agent");
+                clicked => {
+                    root.browse();
                 }
             }
         }
     }
-    // Section 1: Your agents (installed)
-    VerticalLayout {
-        spacing: 10px;
-        Text {
-            text: @tr("Your agents");
-            font-family: AgLook.font;
-            font-size: 14px + Theme.fs-delta;
-            font-weight: 600;
-            color: AgLook.fg-sub;
-        }
-        Rectangle {
-            background: AgLook.surface;
-            border-radius: 16px;
-            border-width: 1px;
-            border-color: AgLook.border;
-            clip: true;
-            VerticalLayout {
-                for c in AgentsUi.cards: VerticalLayout {
-                    // 修复：额外账号（Claude Code · Main、agy · rkp）被当成单独的 agent 列出；账号只在所属 agent 的详情里显示。
-                    if c.installed && !c.account: VerticalLayout {
-                        if c.id != AgentsUi.first-installed-id: Rectangle {
-                            height: 1px;
-                            background: AgLook.rule;
-                        }
-                        AgentListRow {
-                            card: c;
-                            account-count: c.id == "claude-code" ? AgentsUi.accounts.length : c.id == "agy" ? AgentsUi.agy-accounts.length : 0;
-                            open => {
-                                AgentsUi.open-agent-detail(c.id);
-                            }
-                        }
-                    }
-                }
-                if AgentsUi.first-installed-id == "": Rectangle {
-                    height: 68px;
-                    Text {
-                        text: @tr("No coding agents installed yet. Click + Add agent or set one up below.");
-                        font-family: AgLook.font;
-                        font-size: 14px + Theme.fs-delta;
-                        color: AgLook.muted;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
+    Group {
+        title: @tr("When one runs out");
+        SettingRow {
+            first: true;
+            stacked: root.stacked;
+            title: @tr("Order");
+            description: root.order;
+            SetButton {
+                text: @tr("Change order");
+                clicked => {
+                    AgentsUi.open-view("providers");
                 }
             }
         }
     }
-    // Section 2: More agents (not installed + directory)
-    VerticalLayout {
-        spacing: 10px;
-        Text {
-            text: @tr("More agents");
-            font-family: AgLook.font;
-            font-size: 14px + Theme.fs-delta;
-            font-weight: 600;
-            color: AgLook.fg-sub;
-        }
-        Rectangle {
-            background: AgLook.surface;
-            border-radius: 16px;
-            border-width: 1px;
-            border-color: AgLook.border;
-            clip: true;
-            VerticalLayout {
-                for c in AgentsUi.cards: VerticalLayout {
-                    if !c.installed && !c.account: VerticalLayout {
-                        UninstalledRow {
-                            card: c;
-                            setup => {
-                                AgentsUi.open-agent-detail(c.id);
-                            }
-                        }
-                        Rectangle {
-                            height: 1px;
-                            background: AgLook.rule;
-                        }
-                    }
-                }
-                ActionCardRow {
-                    title: @tr("Browse agent directory");
-                    subtitle: @tr("Gemini CLI, GitHub Copilot, Cline, goose, and more");
-                    action-text: @tr("Browse ›");
-                    show-plus-tile: true;
-                    row-height: 60px;
+    Group {
+        title: @tr("Can be added");
+        for c in AgentsUi.cards: VerticalLayout {
+            if !c.installed && !c.account: ItemRow {
+                agent: c.id;
+                title: c.name;
+                detail: c.summary;
+                SetButton {
+                    text: @tr("Set up");
+                    label: @tr("Set up {0}", c.name);
                     clicked => {
-                        StoreUi.open();
-                        AgentsUi.open-view("store");
+                        AgentsUi.open-agent-detail(c.id);
                     }
                 }
             }
         }
+        ItemRow {
+            icon: Icons.plus;
+            title: @tr("Browse agent directory");
+            detail: @tr("Gemini CLI, GitHub Copilot, Cline, goose, and more");
+            last: true;
+            clickable: true;
+            clicked => {
+                root.browse();
+            }
+            SetButton {
+                text: @tr("Browse");
+                clicked => {
+                    root.browse();
+                }
+            }
+        }
     }
-    // Section 3: Advanced (API providers + fallback order, Custom API v1 — Agents entry)
-    CustomApiEntryCard {
-        fallback: root.fallback;
-        open => {
-            AgentsUi.open-view("providers");
+    Group {
+        title: @tr("Your own endpoint");
+        SettingRow {
+            first: true;
+            stacked: root.stacked;
+            title: @tr("OpenAI-compatible address");
+            description: AgentsUi.providers.length == 0 ? @tr("DeepSeek, OpenRouter, a local server. The key stays on this computer.")
+                : AgentsUi.providers.length == 1 ? @tr("1 endpoint") : @tr("{0} endpoints", AgentsUi.providers.length);
+            SetButton {
+                text: AgentsUi.providers.length == 0 ? @tr("Add an endpoint") : @tr("Manage endpoints");
+                clicked => {
+                    AgentsUi.open-view("providers");
+                }
+            }
         }
     }
 }

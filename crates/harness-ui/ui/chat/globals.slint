@@ -1,5 +1,6 @@
 // Chat and workspace view state of Phase 9.2 (spec docs/specs/harness/phase-9-parity.md §7). Rust (src/chat)
 // owns every list here; Slint only renders it and reports input. Nothing in this global is a core fact.
+import { Theme } from "../theme/tokens.slint";
 import { PaletteRow, ChipRow, ChatImage, ToolPart, UsagePart, PlanBar, PlanLimit, PlanSimple, OutputRow, ChangeRow, PlanRow, SubagentRow, FleetGroup, BackgroundTaskRow, GroupRow, ScheduleRow, MdLink } from "./chat_types.slint";
 export { PaletteRow, ChipRow, ChatImage, ToolPart, UsagePart, PlanBar, PlanLimit, PlanSimple, OutputRow, ChangeRow, PlanRow, SubagentRow, FleetGroup, BackgroundTaskRow, GroupRow, ScheduleRow, MdLink }
 
@@ -59,15 +60,16 @@ export global ChatUi {
     in property <[PlanLimit]> plan-active;
     in property <bool> agy-plan;
     in-out property <string> limit-open;
+    // The parts of the context in one ink, the largest reader first: colour stays free for states.
     pure public function usage-tone(tone: int) -> color {
-        if tone == 0 { return #4a8af4; }
-        if tone == 1 { return #e8743b; }
-        if tone == 2 { return #3fb68b; }
-        if tone == 3 { return #d9a53a; }
-        if tone == 4 { return #9a9a9a; }
-        if tone == 5 { return #7a7a7a; }
-        if tone == 6 { return #5c5c5c; }
-        return #3a3a3a;
+        if tone == 0 { return Theme.foreground; }
+        if tone == 1 { return Theme.foreground.with-alpha(0.72); }
+        if tone == 2 { return Theme.foreground.with-alpha(0.54); }
+        if tone == 3 { return Theme.foreground.with-alpha(0.4); }
+        if tone == 4 { return Theme.foreground.with-alpha(0.3); }
+        if tone == 5 { return Theme.foreground.with-alpha(0.22); }
+        if tone == 6 { return Theme.foreground.with-alpha(0.16); }
+        return Theme.cell-off;
     }
     in property <string> usage-used-text;
     in property <string> usage-buffer-text;

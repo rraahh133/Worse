@@ -1,0 +1,65 @@
+// The pages that fill the work pane beside the sidebar: Inbox, Board, Orchestra, Memory, PRD. One at a time; with none
+// open the pane shows the chat, or Home while no session is open.
+import { BoardUi } from "board/board_ui.slint";
+import { PrdUi } from "orchestra/prd_ui.slint";
+import { GraphUi, RecallUi } from "settings/graph_globals.slint";
+
+export global OrchLiveUi {
+    in-out property <bool> open;
+    // Lanes (false) or the canvas with every agent as a node.
+    in-out property <bool> graph;
+}
+
+export global InboxPageUi {
+    in-out property <bool> open;
+    // "turn" | "all" | "builds" | "subagents"
+    in-out property <string> filter: "turn";
+}
+
+export global MemoryPageUi {
+    // "graph" | "memories" | "sessions"
+    in-out property <string> mode: "graph";
+    in-out property <bool> adding;
+    public function show(id: string) {
+        self.mode = id;
+        if id != "graph" {
+            RecallUi.filter = id;
+            RecallUi.refresh();
+        }
+    }
+    public function toggle-add() {
+        self.adding = self.mode != "memories" || !self.adding;
+        RecallUi.query = "";
+        self.show("memories");
+    }
+}
+
+export global Pages {
+    // "" | "inbox" | "board" | "orchestra" | "memory" | "prd"
+    out property <string> current: InboxPageUi.open ? "inbox" : BoardUi.open ? "board" : OrchLiveUi.open ? "orchestra" : PrdUi.open ? "prd" : GraphUi.view-wide ? "memory" : "";
+    public function close() {
+        InboxPageUi.open = false;
+        BoardUi.open = false;
+        OrchLiveUi.open = false;
+        PrdUi.open = false;
+        GraphUi.view-wide = false;
+    }
+    public function show(id: string) {
+        self.close();
+        if id == "inbox" {
+            InboxPageUi.open = true;
+        } else if id == "board" {
+            // Rust opens it once the cards are read.
+            BoardUi.action("open", "");
+        } else if id == "orchestra" {
+            OrchLiveUi.open = true;
+        } else if id == "prd" {
+            PrdUi.open = true;
+        } else if id == "memory" {
+            if !GraphUi.has-graph {
+                GraphUi.refresh();
+            }
+            GraphUi.view-wide = true;
+        }
+    }
+}

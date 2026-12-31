@@ -7,7 +7,7 @@ import { ChatUi } from "globals.slint";
 export component FindBar inherits Rectangle {
     callback close();
     property <string> query;
-    height: 38px;
+    height: 42px;
     background: Theme.card;
     border-radius: Theme.radius-lg;
     border-width: 1px;
@@ -26,7 +26,7 @@ export component FindBar inherits Rectangle {
     TouchArea { }
     HorizontalLayout {
         padding-left: 12px;
-        padding-right: 4px;
+        padding-right: 7px;
         spacing: 6px;
         Icon {
             source: Icons.search;
@@ -51,7 +51,7 @@ export component FindBar inherits Rectangle {
                     text <=> root.query;
                     single-line: true;
                     vertical-alignment: center;
-                    font-size: 13px;
+                    font-size: Theme.ui-caption;
                     color: Theme.foreground;
                     selection-background-color: Theme.selected;
                     accessible-label: @tr("Find");
@@ -65,15 +65,15 @@ export component FindBar inherits Rectangle {
                 height: parent.height;
                 vertical-alignment: center;
                 text: @tr("Find in session");
-                font-size: 13px;
+                font-size: Theme.ui-caption;
                 color: Theme.foreground-subtlest;
                 accessible-role: none;
             }
         }
         Text {
             text: root.query == "" ? "" : ChatUi.find-count == 0 ? @tr("No results") : @tr("{0} of {1}", ChatUi.find-current, ChatUi.find-count);
-            font-size: 11px;
-            color: ChatUi.find-count == 0 && root.query != "" ? Theme.destructive-surface-foreground : Theme.muted;
+            font-size: Theme.ui-sm;
+            color: ChatUi.find-count == 0 && root.query != "" ? Theme.destructive-surface-foreground : Theme.foreground-subtle;
             vertical-alignment: center;
             accessible-role: AccessibleRole.text;
             accessible-label: "find-status " + self.text;

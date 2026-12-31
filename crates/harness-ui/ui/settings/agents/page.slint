@@ -3,7 +3,6 @@
 // "store" -> AgentsStoreView, "providers" -> AgentsProvidersView.
 import { AgentsUi } from "../globals.slint";
 import { FallbackRow } from "./types.slint";
-import { AgLook } from "./ui_parts.slint";
 import { AgentsOverview } from "./overview.slint";
 import { AgentDetailView } from "./detail.slint";
 import { AgentNotInstalledView } from "./not_installed.slint";
@@ -13,7 +12,6 @@ export component AgentsPage inherits Rectangle {
     in property <bool> stacked;
     in property <[FallbackRow]> fallback;
     callback move-fallback(int, int);
-    background: AgLook.canvas;
     VerticalLayout {
         if AgentsUi.view == "": AgentsOverview {
             stacked: root.stacked;

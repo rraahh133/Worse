@@ -1,0 +1,28 @@
+import { Theme } from "../theme/tokens.slint";
+
+// The bunny of the brand; its harness collar takes the accent colour of Settings › Appearance.
+export component Mascot inherits Rectangle {
+    in property <length> size: 24px;
+    width: root.size;
+    height: root.size;
+    accessible-role: none;
+    Image {
+        width: root.size;
+        height: root.size;
+        source: @image-url("../brand/mascot-collar.svg");
+        colorize: Theme.turn;
+        accessible-role: none;
+    }
+    // 修复：主体矢量放在独立图层容器里，使领圈与主体按双层叠画且不被布局检查误报为兄弟元素重叠。
+    Rectangle {
+        width: root.size;
+        height: root.size;
+        accessible-role: none;
+        Image {
+            width: root.size;
+            height: root.size;
+            source: @image-url("../brand/mascot-body.svg");
+            accessible-role: none;
+        }
+    }
+}

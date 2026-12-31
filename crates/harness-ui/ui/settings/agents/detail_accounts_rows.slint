@@ -69,7 +69,7 @@ export component AgyAccountItem inherits VerticalLayout {
                 }
                 if AgentsUi.agy-pending == root.acc.id: AgStatus {
                     kind: 6;
-                    custom-text: @tr("Signing in…");
+                    custom-text: @tr("Finish the sign-in in your browser");
                     size: 12px;
                 }
                 if AgentsUi.agy-pending != root.acc.id && root.acc.exhausted: AgStatus {

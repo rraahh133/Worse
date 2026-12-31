@@ -26,7 +26,7 @@ fn agent_models(w: &crate::ui::AppWindow) -> HashMap<String, String> {
 }
 
 /// The models `agent` offers (from its Agents card) and the label of `model` among them.
-fn card_models(
+pub(crate) fn card_models(
     w: &crate::ui::AppWindow,
     agent: &str,
     model: &str,
@@ -100,6 +100,14 @@ pub(super) fn render() {
                 .find(|a| a.0 == agent)
                 .map_or_else(|| format!("{agent} (missing)"), |a| a.1.clone())
         };
+        // The user's name for a member, else its agent's.
+        let node_name = |n: &OrchestraNode| {
+            if n.name.is_empty() {
+                name_of(n.agent.as_str())
+            } else {
+                n.name.clone()
+            }
+        };
 
         // 1. Legacy node/edge/link/connection models (kept intact for existing callbacks & routing rules).
         let nodes: Vec<OrchNode> = s
@@ -107,7 +115,7 @@ pub(super) fn render() {
             .nodes
             .iter()
             .map(|n| {
-                let name = name_of(n.agent.as_str());
+                let name = node_name(n);
                 let usable = agents.iter().any(|a| a.0 == n.agent.as_str() && a.2);
                 OrchNode {
                     id: sv(&n.id),
@@ -163,7 +171,7 @@ pub(super) fn render() {
                 let node = find(other)?;
                 Some(OrchLink {
                     edge: i32::try_from(i).unwrap_or(i32::MAX),
-                    name: sv(&name_of(node.agent.as_str())),
+                    name: sv(&node_name(node)),
                 })
             })
             .collect();
@@ -190,10 +198,10 @@ pub(super) fn render() {
             edge: i32::try_from(i).unwrap_or(-1),
             from_id: sv(&from.id),
             from_agent: sv(from.agent.as_str()),
-            from_name: sv(&name_of(from.agent.as_str())),
+            from_name: sv(&node_name(from)),
             to_id: sv(&to.id),
             to_agent: sv(to.agent.as_str()),
-            to_name: sv(&name_of(to.agent.as_str())),
+            to_name: sv(&node_name(to)),
             role: role_int(to.role),
         };
         let connections: Vec<OrchConn> = s
@@ -306,7 +314,7 @@ pub(super) fn render() {
         ui.set_selected(sv(selected_pair.map_or("", |(_, n)| n.id.as_str())));
         ui.set_selected_idx(selected_pair.map_or(-1, |(i, _)| i32::try_from(i).unwrap_or(-1)));
         ui.set_selected_name(sv(&selected_pair
-            .map(|(_, n)| name_of(n.agent.as_str()))
+            .map(|(_, n)| node_name(n))
             .unwrap_or_default()));
         ui.set_selected_role(selected_pair.map_or(1, |(_, n)| role_int(n.role)));
         ui.set_selected_headline(sv(&selected_pair
@@ -323,9 +331,7 @@ pub(super) fn render() {
         ui.set_sheet_mode(sv(&s.sheet.mode));
         ui.set_sheet_node_idx(s.sheet.node_idx);
         ui.set_sheet_parent_id(sv(&s.sheet.parent_id));
-        let parent_name = find(&s.sheet.parent_id)
-            .map(|n| name_of(n.agent.as_str()))
-            .unwrap_or_default();
+        let parent_name = find(&s.sheet.parent_id).map(node_name).unwrap_or_default();
         ui.set_sheet_parent_name(sv(&parent_name));
         ui.set_sheet_agent(sv(&s.sheet.agent));
         ui.set_sheet_agent_name(sv(&if s.sheet.agent.is_empty() {
@@ -343,6 +349,10 @@ pub(super) fn render() {
             &sheet_model_label
         }));
         ui.set_sheet_role(s.sheet.role);
+        if ui.get_sheet_name().as_str() != s.sheet.name {
+            ui.set_sheet_name(sv(&s.sheet.name));
+        }
+        ui.set_sheet_avatar(sv(&s.sheet.avatar));
         if ui.get_sheet_instructions().as_str() != s.sheet.instructions {
             ui.set_sheet_instructions(sv(&s.sheet.instructions));
         }

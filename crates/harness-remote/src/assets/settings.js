@@ -1,105 +1,63 @@
 import { appearanceBody } from '/assets/appearance.js';
 import { renderSettingRow, closeSettingSheet } from '/assets/settings_edit.js';
-import { attachLens } from '/assets/motion.js';
 
 let root = null;
 let api = null;
 let seq = 0;
 
 const GROUPS = [
-  { id: 'prefs', label: 'Preferences' },
-  { id: 'team', label: 'Agents & team' },
-  { id: 'sys', label: 'Connectivity & system' },
+  { id: 'phone', label: 'This phone' },
+  { id: 'host', label: 'Desktop' },
+  { id: 'conn', label: 'Connection' },
 ];
 
 const PAGES = [
-  { id: 'general', title: 'General', sub: 'Default workspace, composer, display', icon: 'gear', group: 'prefs' },
-  { id: 'appearance', title: 'Appearance', sub: 'Theme and accent color', icon: 'palette', group: 'prefs' },
-  { id: 'notifications', title: 'Notifications', sub: 'Task and build alerts', icon: 'bell', group: 'prefs' },
-  { id: 'shortcuts', title: 'Shortcuts', sub: 'Desktop keyboard bindings', icon: 'keyboard', group: 'prefs' },
-  { id: 'agents', title: 'Agents', sub: 'Enabled agents and defaults', icon: 'bot', group: 'team' },
-  { id: 'orchestra', title: 'Orchestra', sub: 'Leader, helpers, routing rules', icon: 'network', group: 'team', nav: 'orchestra' },
-  { id: 'usage', title: 'Usage', sub: 'Plan limits, cost and tokens', icon: 'usage', group: 'team', nav: 'usage' },
-  { id: 'memory', title: 'Memory', sub: 'Workspace memory settings', icon: 'chip', group: 'team' },
-  { id: 'skill', title: 'Skills', sub: 'Installed agent skills', icon: 'zap', group: 'team' },
-  { id: 'remote', title: 'Remote', sub: 'Connection and paired devices', icon: 'monitor', group: 'sys' },
-  { id: 'about', title: 'About', sub: 'Version and API info', icon: 'info', group: 'sys' },
+  { id: 'appearance', title: 'Appearance', icon: 'palette', group: 'phone' },
+  { id: 'notifications', title: 'Notifications', icon: 'inbox', group: 'phone' },
+  { id: 'general', title: 'General', icon: 'gear', group: 'phone' },
+  { id: 'shortcuts', title: 'Shortcuts', icon: 'keyboard', group: 'phone' },
+  { id: 'agents', title: 'Agents', icon: 'terminal', group: 'host' },
+  { id: 'usage', title: 'Usage', icon: 'clock', group: 'host', nav: 'usage' },
+  { id: 'orchestra', title: 'Orchestra', icon: 'network', group: 'host', nav: 'orchestra' },
+  { id: 'memory', title: 'Memory', icon: 'brain', group: 'host' },
+  { id: 'skill', title: 'Skills', icon: 'zap', group: 'host' },
+  { id: 'remote', title: 'Remote', icon: 'smartphone', group: 'conn' },
+  { id: 'about', title: 'About', icon: 'info', group: 'conn' },
 ];
 
 const ICONS = {
-  monitor: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
-  bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
-  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-  palette: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/>',
+  palette: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5h-.5a2 2 0 0 1 0-4h4.5"/><circle cx="8.5" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="10" r="1" fill="currentColor" stroke="none"/>',
+  inbox: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/>',
   keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
-  bot: '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M9 13v2M15 13v2M2 14h2M20 14h2"/><circle cx="12" cy="3" r="1"/>',
-  network: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M12 12l-5.4 4.9M12 12l5.4 4.9"/>',
-  chip: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+  terminal: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m8 10 3 2.5L8 15M13 15h3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  network: '<circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2V12M12 12l-5.3 5M12 12l5.3 5"/>',
+  brain: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/>',
   zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+  smartphone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 18h.01"/>',
+  monitor: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
-  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
-  usage: '<rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="17" y="9" width="4" height="11" rx="1"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
-  back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
 };
 
-const SVG_OPEN =
-  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
-
-function icon(name, className) {
+function icon(name, className, size = 19) {
   const box = document.createElement('span');
   box.className = className;
   box.setAttribute('aria-hidden', 'true');
-  box.innerHTML = SVG_OPEN + (ICONS[name] || ICONS.gear) + '</svg>';
+  box.innerHTML =
+    '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size +
+    '" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' +
+    (ICONS[name] || ICONS.gear) + '</svg>';
   return box;
 }
 
-export function bottomNav(viewApi, active, action) {
-  const dock = document.createElement('div');
-  dock.className = 'app-dock';
-  const nav = document.createElement('nav');
-  nav.className = 'app-nav';
-  nav.setAttribute('aria-label', 'Main');
-  const items = [
-    { id: 'chats', label: 'Chats', icon: 'chat', go: () => viewApi.closeSettings() },
-    { id: 'orchestra', label: 'Orchestra', icon: 'network', go: () => viewApi.openOrchestra() },
-    { id: 'usage', label: 'Usage', icon: 'usage', go: () => viewApi.openUsage() },
-    { id: 'settings', label: 'Settings', icon: 'gear', go: () => viewApi.openSettings('') },
-  ];
-  for (const item of items) {
-    const on = item.id === active;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = on ? 'app-nav-item on' : 'app-nav-item';
-    btn.dataset.nav = item.id;
-    if (on) btn.setAttribute('aria-current', 'page');
-    btn.appendChild(icon(item.icon, 'app-nav-icon'));
-    const label = document.createElement('span');
-    label.className = 'app-nav-label';
-    label.textContent = item.label;
-    btn.appendChild(label);
-    if (!on) btn.addEventListener('click', item.go);
-    nav.appendChild(btn);
-  }
-  dock.appendChild(nav);
-  attachLens(nav, items.findIndex((item) => item.id === active));
-  if (action) {
-    const fab = document.createElement('button');
-    fab.type = 'button';
-    fab.className = 'app-fab';
-    fab.setAttribute('aria-label', action.title);
-    fab.innerHTML =
-      action.icon === 'plus'
-        ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
-        : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-    const label = document.createElement('span');
-    label.textContent = action.title;
-    fab.appendChild(label);
-    fab.addEventListener('click', action.onClick);
-    dock.appendChild(fab);
-  }
-  return dock;
+/** Kept exported for compatibility; the drawer replaces the old bottom tab capsule. */
+export function bottomNav() {
+  const empty = document.createElement('div');
+  empty.hidden = true;
+  return empty;
 }
 
 const TONES = new Set(['default', 'accent', 'success', 'warning', 'danger', 'muted', 'info']);
@@ -143,19 +101,46 @@ function labelOf(pageId) {
 
 function themeSummary() {
   const engine = window.HarnessTheme;
-  if (!engine) return 'Dark theme';
+  if (!engine) return 'Dark';
   const pref = engine.get();
-  const scheme = document.documentElement.getAttribute('data-scheme') === 'light' ? 'Light theme' : 'Dark theme';
-  const t = engine.themes.find((x) => x.id === pref.theme);
-  return scheme + (t ? ' · ' + t.name + ' accent' : '');
+  if (pref.scheme === 'system') return 'System';
+  return pref.scheme === 'light' ? 'Light' : 'Dark';
 }
 
 function emptyNote() {
-  const box = api.el('div', 'set-empty-box');
-  box.appendChild(icon('monitor', 'set-empty-ico'));
-  box.appendChild(api.el('p', 'set-empty-title', "This page isn't available on the phone yet"));
-  box.appendChild(api.el('p', 'set-empty-sub', 'Manage this setting on the Harness desktop app.'));
+  const box = api.el('div', 'empty-box');
+  box.appendChild(icon('monitor', 'empty-box-ico', 22));
+  box.appendChild(api.el('p', 'empty-box-title', 'Not available on this phone'));
+  box.appendChild(api.el('p', 'empty-box-sub', 'Change this setting in Harness on your computer.'));
   return box;
+}
+
+function confirmUnpair() {
+  const ov = api.el('div', 'set-dlg-ov');
+  const box = api.el('div', 'set-dlg');
+  box.setAttribute('role', 'alertdialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', 'Unpair this phone');
+  box.append(
+    api.el('h2', 'set-dlg-title', 'Unpair this phone?'),
+    api.el('p', 'set-dlg-sub', 'Your sessions stay on the computer. You can pair again any time.'),
+  );
+  const acts = api.el('div', 'set-dlg-acts');
+  const keep = api.el('button', 'btn', 'Keep it');
+  keep.type = 'button';
+  keep.addEventListener('click', () => ov.remove());
+  const drop = api.el('button', 'btn danger', 'Unpair');
+  drop.type = 'button';
+  drop.addEventListener('click', () => {
+    ov.remove();
+    api.disconnectDevice();
+  });
+  acts.append(keep, drop);
+  box.appendChild(acts);
+  ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+  keep.focus();
 }
 
 function openIndex(token) {
@@ -163,67 +148,78 @@ function openIndex(token) {
   const page = api.el('div', 'set-page');
 
   const head = api.el('header', 'set-head');
-  head.appendChild(api.el('h1', 'set-title', 'Settings'));
-  const pill = api.el('span', 'set-host-pill');
-  pill.append(api.el('i', 'set-hdot'), api.el('span', 'set-htxt', 'Live'));
-  head.appendChild(pill);
+  const back = api.el('button', 'icon-btn set-back');
+  back.type = 'button';
+  back.setAttribute('aria-label', 'Back to home');
+  back.appendChild(icon('back', 'set-back-icon', 20));
+  back.addEventListener('click', () => api.closeSettings());
+  head.append(back, api.el('h1', 'set-title', 'Settings'));
   page.appendChild(head);
 
   const body = api.el('div', 'set-body');
   const subs = new Map();
+  let hostLabelNode = null;
 
   for (const group of GROUPS) {
     const wrap = api.el('section', 'set-section');
-    wrap.appendChild(api.el('p', 'set-caps', group.label));
-    const card = api.el('div', 'set-card');
+    const lbl = group.id === 'host' && api.host && api.host() ? api.host() : group.label;
+    const cap = api.el('p', 'set-caps', lbl);
+    if (group.id === 'host') hostLabelNode = cap;
+    wrap.appendChild(cap);
+
+    const list = api.el('div', 'set-list');
     for (const entry of PAGES) {
       if (entry.group !== group.id) continue;
       const row = api.el('button', 'set-row');
       row.type = 'button';
       row.dataset.page = entry.id;
-      const tile = icon(entry.icon, 'set-tile is-' + entry.id);
-      row.appendChild(tile);
-      const lines = api.el('span', 'set-lines');
-      lines.appendChild(api.el('span', 'set-label', entry.title));
-      const initialSub = entry.id === 'appearance' ? themeSummary() : entry.sub;
-      const sub = api.el('span', 'set-value', initialSub);
-      subs.set(entry.id, sub);
-      lines.appendChild(sub);
-      row.appendChild(lines);
-      row.appendChild(icon('chevron', 'set-chev'));
+      row.appendChild(icon(entry.icon, 'set-glyph', 19));
+      row.appendChild(api.el('span', 'set-label', entry.title));
+      const initialVal =
+        entry.id === 'appearance'
+          ? themeSummary()
+          : entry.id === 'remote'
+            ? (api.relayActive ? 'Encrypted' : 'Direct')
+            : '';
+      const val = api.el('span', 'set-side', initialVal);
+      subs.set(entry.id, val);
+      row.appendChild(val);
+      row.appendChild(icon('chevron', 'set-chev', 15));
       row.addEventListener('click', () => {
         if (entry.nav === 'orchestra') api.openOrchestra();
         else if (entry.nav === 'usage') api.openUsage();
         else api.openSettings(entry.id);
       });
-      card.appendChild(row);
+      list.appendChild(row);
     }
-    wrap.appendChild(card);
+    wrap.appendChild(list);
     body.appendChild(wrap);
   }
 
+  const unpair = api.el('button', 'btn danger set-unpair', 'Unpair this phone');
+  unpair.type = 'button';
+  unpair.addEventListener('click', confirmUnpair);
+  body.appendChild(unpair);
+
   page.appendChild(body);
-  page.appendChild(bottomNav(api, 'settings'));
   root.appendChild(page);
 
   if (!overviewPending) overviewPending = loadOverview();
   overviewPending.then((overview) => {
     if (token !== seq || !overview) return;
-    const host = text(overview.host).trim().toUpperCase();
-    const htxt = pill.querySelector('.set-htxt');
-    if (htxt && host) htxt.textContent = host + ' · Live';
+    const host = text(overview.host).trim();
+    if (hostLabelNode && host) hostLabelNode.textContent = host;
     const items = overview.items && typeof overview.items === 'object' ? overview.items : {};
-    for (const [pageId, sub] of subs) {
+    for (const [pageId, val] of subs) {
       if (pageId === 'appearance') {
-        sub.textContent = themeSummary();
+        val.textContent = themeSummary();
         continue;
       }
       const shown = text(items[pageId]).trim();
       if (pageId === 'remote') {
-        const mode = api.relayActive ? 'Relay E2E' : 'Direct';
-        sub.textContent = shown ? mode + ' · ' + shown : mode;
+        val.textContent = api.relayActive ? 'Encrypted' : (shown || 'Direct');
       } else if (shown) {
-        sub.textContent = shown;
+        val.textContent = shown;
       }
     }
   });
@@ -249,22 +245,13 @@ async function openPage(pageId, token) {
   const page = api.el('div', 'set-page');
 
   const head = api.el('header', 'set-head set-head-page');
-  const back = api.el('button', 'set-back');
+  const back = api.el('button', 'icon-btn set-back');
   back.type = 'button';
   back.setAttribute('aria-label', 'Back to Settings');
-  back.appendChild(icon('back', 'set-back-icon'));
+  back.appendChild(icon('back', 'set-back-icon', 20));
   back.addEventListener('click', () => api.openSettings(''));
-  head.appendChild(back);
-  const titleWrap = api.el('div', 'set-head-col');
   const title = api.el('h1', 'set-title', labelOf(pageId));
-  const crumb = api.el('p', 'set-crumb', 'Settings / ' + labelOf(pageId));
-  titleWrap.append(title, crumb);
-  head.appendChild(titleWrap);
-  if (pageId === 'remote') {
-    const conn = api.el('span', 'set-conn-pill');
-    conn.append(api.el('i', 'set-hdot'), api.el('span', null, 'Connected'));
-    head.appendChild(conn);
-  }
+  head.append(back, title);
   page.appendChild(head);
 
   const body = api.el('div', 'set-body');
@@ -283,7 +270,7 @@ async function openPage(pageId, token) {
         rows: [
           { title: 'Version', value: (status && status.version) || 'Desktop' },
           { title: 'Remote API', value: 'v' + ((status && status.api_version) || 1) },
-          { title: 'Transport', value: api.relayActive ? 'Cloudflare Relay (E2E)' : 'Direct / Tunnel' },
+          { title: 'Connection', value: api.relayActive ? 'Relay, encrypted' : 'Direct' },
         ],
       }),
     );
@@ -312,8 +299,6 @@ async function openPage(pageId, token) {
 
   const heading = text(data.title).trim();
   if (heading) title.textContent = heading;
-  const subtitle = text(data.subtitle).trim();
-  if (subtitle) crumb.textContent = 'Settings / ' + subtitle;
 
   const list = Array.isArray(data.sections) ? data.sections : [];
   let written = 0;
@@ -323,9 +308,9 @@ async function openPage(pageId, token) {
     body.appendChild(sectionNode(section));
   }
   if (pageId === 'remote') {
-    const btn = api.el('button', 'set-disconnect', 'Disconnect this device');
+    const btn = api.el('button', 'btn danger set-unpair', 'Unpair this phone');
     btn.type = 'button';
-    btn.addEventListener('click', () => api.disconnectDevice());
+    btn.addEventListener('click', confirmUnpair);
     body.appendChild(btn);
   }
   if (!written && pageId !== 'remote') body.appendChild(emptyNote());

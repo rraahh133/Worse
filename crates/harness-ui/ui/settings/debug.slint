@@ -63,7 +63,7 @@ component Actions inherits HorizontalLayout {
 export component DebugPage inherits VerticalLayout {
     in property <bool> stacked;
     property <bool> on: SettingsUi.get-bool("general.debugMode", SettingsUi.rev);
-    spacing: 16px;
+    spacing: 24px;
     init => {
         DebugUi.refresh();
     }
@@ -87,7 +87,6 @@ export component DebugPage inherits VerticalLayout {
 
     DebugCard {
         VerticalLayout {
-            padding: 16px;
             spacing: 12px;
             HorizontalLayout {
                 spacing: 8px;

@@ -64,6 +64,11 @@ export global OrchestraUi {
     in property <string> sheet-model;
     in property <string> sheet-model-label;
     callback sheet-set-model(string);
+    // The user's name and picture for the helper; "" = those of its agent.
+    in-out property <string> sheet-name;
+    in property <string> sheet-avatar;
+    callback sheet-set-name(string);
+    callback sheet-set-avatar(string);
     // Machine mode executor for `computer_task`: every agent's models as "agent::model" ids.
     in property <[SelectOption]> executor-options;
     pure callback executor-label(string) -> string;

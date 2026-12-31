@@ -8,6 +8,7 @@ import { Icon, Icons } from "../components/controls.slint";
 import { SidePane } from "../panels/side_pane.slint";
 import { FileRow } from "../models.slint";
 import { ChatPeek } from "chat_peek.slint";
+import { PaneTitle } from "chat_peek_parts.slint";
 import { Edges } from "grid_edges.slint";
 
 component Frame inherits Rectangle {
@@ -16,8 +17,9 @@ component Frame inherits Rectangle {
     // 修复：Sessions 卡片在 app.slint 里画在网格之前，这里的半透明填充盖在它的内容上面，整张卡片（文字、图标）发暗。
     // 现在 Sessions 由 SidebarCard 自己在内容下面画同样的填充（finish "pane"），这里的框不填充。
     property <bool> own-card: root.item.id == "sessions";
-    // Chat widgets wear their slot colour once there is more than one; lit while linking (grid_ui `lit`).
-    property <bool> tinted: root.item.slot > 0 && GridUi.peeks.length > 0;
+    // Something in this chat waits for the user.
+    in property <bool> waiting;
+    // Lit while linking (grid_ui `lit`).
     property <bool> lit: GridUi.lit(root.item);
     x: GridUi.x(root.item);
     y: GridUi.y(root.item);
@@ -25,8 +27,8 @@ component Frame inherits Rectangle {
     height: GridUi.h(root.item);
     border-radius: Look.card-radius;
     background: root.own-card || Look.pane-style == "clear" ? transparent : Look.pane-style == "solid" ? Theme.glass-strong : Theme.panel;
-    border-width: root.lit ? 2px : 1px;
-    border-color: root.dragging ? Theme.accent-fg : root.lit ? GridUi.slot-color(root.item.slot) : root.tinted ? GridUi.slot-color(root.item.slot).with-alpha(0.55) : root.own-card ? transparent : Theme.glass-rim;
+    border-width: 1px;
+    border-color: root.dragging ? Theme.accent-fg : root.waiting ? Theme.turn-line : root.lit ? Theme.foreground-subtlest : root.own-card ? transparent : Theme.glass-rim;
     animate border-color { duration: 120ms; }
     // 修复：卡片背景是半透明的 Theme.panel，阴影画在卡片下面并透过卡片显示：模糊阴影中间最暗、边缘变淡，
     // 看起来像卡片里面还有一块更暗的圆角框，顶部和四周留出一圈亮边（Live / Overview / Files 的顶栏不"满"）。
@@ -42,8 +44,33 @@ component Frame inherits Rectangle {
 
 // Cards; drawn below the widgets' content.
 export component GridFrames inherits Rectangle {
+    // The main chat, for its head.
+    in property <string> agent;
+    in property <bool> running;
+    in property <bool> waiting;
     for c in GridUi.widgets: Frame {
         item: c;
+        waiting: c.slot == 1 && root.waiting && GridUi.main-head;
+        if c.slot == 1 && GridUi.main-head: PaneTitle {
+            y: GridUi.header;
+            agent: root.agent;
+            title: c.title;
+            running: root.running;
+            waiting: root.waiting;
+            close => {
+                GridUi.close(c.id);
+            }
+        }
+    }
+    for p in GridUi.peeks: Rectangle {
+        visible: p.perm-visible;
+        x: GridUi.x(p.cell);
+        y: GridUi.y(p.cell);
+        width: GridUi.w(p.cell);
+        height: GridUi.h(p.cell);
+        border-radius: Look.card-radius;
+        border-width: 1px;
+        border-color: Theme.turn-line;
     }
 }
 
@@ -112,13 +139,6 @@ component DragPill inherits Rectangle {
             source: Icons.grip-vertical;
             size: 11px;
             tint: root.dragging ? Theme.accent-fg : Theme.icon-subtle;
-        }
-        if root.item.slot > 0 && GridUi.peeks.length > 0: Rectangle {
-            y: (parent.height - self.height) / 2;
-            width: 7px;
-            height: 7px;
-            border-radius: 3.5px;
-            background: GridUi.slot-color(root.item.slot);
         }
         Text {
             text: root.item.title;

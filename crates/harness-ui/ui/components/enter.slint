@@ -1,0 +1,17 @@
+// Lets a part come in with a motion: `shown` turns true one frame after the part appeared. (Set in `init` it would
+// already be true when the animated properties are read for the first time, and nothing would move.)
+import { Theme } from "../theme/tokens.slint";
+
+export component Enter inherits Rectangle {
+    property <bool> fired;
+    out property <bool> shown: Theme.reduce-motion || root.fired;
+    width: 0px;
+    height: 0px;
+    Timer {
+        interval: 16ms;
+        running: !root.fired;
+        triggered => {
+            root.fired = true;
+        }
+    }
+}

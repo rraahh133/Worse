@@ -7,7 +7,7 @@ import { PanelDiff, DiffRow, DiffPair } from "globals.slint";
 import { PanelBar, PanelNotice } from "common.slint";
 
 global DiffMetrics {
-    out property <length> row-height: 20px;
+    out property <length> row-height: max(21px, Theme.code-size + 7px);
     out property <length> gutter: 40px;
 }
 
@@ -31,7 +31,7 @@ component CodeText inherits Text {
 component HunkHeader inherits Rectangle {
     in property <string> text;
     height: DiffMetrics.row-height;
-    background: Theme.accent-soft;
+    background: Theme.raised;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     CodeText {
@@ -223,12 +223,14 @@ export component DiffPanel inherits Rectangle {
                     horizontal-stretch: 0;
                     spacing: Theme.space-1;
                     Text {
+                        font-family: Theme.mono-font;
                         text: "+" + PanelDiff.added;
                         font-size: Theme.ui-sm;
                         color: Theme.diff-added;
                         vertical-alignment: center;
                     }
                     Text {
+                        font-family: Theme.mono-font;
                         text: "−" + PanelDiff.removed;
                         font-size: Theme.ui-sm;
                         color: Theme.diff-removed;

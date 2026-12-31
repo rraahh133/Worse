@@ -1,5 +1,5 @@
-// Pulls tab: open/draft PRs across desktop projects via `list_pulls` RPC.
-import { bottomNav } from '/assets/settings.js';
+// Pulls view: open/draft PRs across desktop projects via `list_pulls` RPC.
+import { drawerButton } from '/assets/drawer.js';
 
 let root = null;
 let api = null;
@@ -79,12 +79,7 @@ function build(node) {
 
   const head = api.el('header', 'pr-head');
   const left = api.el('div', 'pr-head-l');
-  const backBtn = api.el('button', 'pr-refresh');
-  backBtn.type = 'button';
-  backBtn.setAttribute('aria-label', 'Back to Chats');
-  backBtn.innerHTML = BACK_SVG;
-  backBtn.addEventListener('click', () => api.closeSettings());
-  left.appendChild(backBtn);
+  left.appendChild(drawerButton());
   left.appendChild(api.el('h1', 'pr-title', 'Pulls'));
   countNode = api.el('span', 'pr-head-count', '');
   countNode.hidden = true;
@@ -106,7 +101,6 @@ function build(node) {
 
   bodyNode = api.el('div', 'pr-body');
   page.appendChild(bodyNode);
-  page.appendChild(bottomNav(api, 'chats'));
   node.appendChild(page);
 }
 

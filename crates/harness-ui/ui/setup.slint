@@ -1,8 +1,15 @@
-// First-run setup dialog (phase-9-parity.md §9.10): which agent CLIs and ACP adapters are installed, and one-click
-// install of the missing adapters with npm. State owner: src/setup.rs. Strings are English only.
+// The first run (phase-9-parity.md §9.10): which agent CLIs and ACP adapters are on this computer, and one-click install
+// of what is missing. It fills the window: the glass of the hour at the left, the list at the right. Settings › Agents
+// opens it again. State owner: src/setup.rs. Strings are English only.
+import { Glass } from "./theme/glass.slint";
 import { Theme } from "./theme/tokens.slint";
-import { Button, Tag, Divider, Dialog } from "./components/controls.slint";
-import { Pill, ProgressTrack, CapsHeader } from "./panels/common.slint";
+import { Mascot } from "./components/mascot.slint";
+import { Button } from "./components/controls.slint";
+import { StatusChip } from "./components/cells.slint";
+import { AgentMark } from "./components/agent_logo.slint";
+import { ProgressTrack } from "./panels/common.slint";
+import { WindowControls } from "./chat/top_bar_parts.slint";
+import { TitleDrag } from "./chat/title_drag.slint";
 
 export struct SetupRow {
     agent: string,
@@ -34,203 +41,213 @@ export global SetupUi {
     callback close();
 }
 
-// One tool / agent row (frame 11): bordered card, round status badge, name 13 semibold + path 11 muted,
-// status pill or action button on the right, indeterminate 4px track while installing.
+// One tool: its logo, name and where it is, then "Ready" or the button that installs it.
 component SetupRowView inherits Rectangle {
     in property <SetupRow> item;
+    in property <bool> first;
     property <bool> busy: SetupUi.busy == root.item.agent;
-    property <color> tone: root.busy ? Theme.accent-fg : root.item.state == 0 ? Theme.success-surface-foreground : root.item.state == 1 ? Theme.warning-surface-foreground : root.item.state == 3 ? Theme.warning-surface-foreground : Theme.muted;
-    border-radius: Theme.radius-lg;
-    background: root.item.state == 0 ? Theme.surface : Theme.raised;
-    border-width: 1px;
-    border-color: root.item.state == 0 ? Theme.border : Theme.border-hover;
+    height: 58px;
+    if !root.first: Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.border;
+    }
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 12px;
-        padding-top: 10px;
-        padding-bottom: 10px;
         spacing: 12px;
-        Rectangle {
+        AgentMark {
             y: (parent.height - self.height) / 2;
-            width: 20px;
-            height: 20px;
-            border-radius: 10px;
-            background: root.tone.with-alpha(0.14);
-            Text {
-                text: root.item.state == 0 ? "✓" : root.item.state == 2 ? "–" : "!";
-                font-size: 11px;
-                font-weight: 700;
-                color: root.tone;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
-            }
+            size: 32px;
+            name: root.item.agent;
+            letter: root.item.agent == "gh" ? "G" : "";
         }
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 1;
-            spacing: 3px;
-            HorizontalLayout {
-                spacing: 8px;
-                Text {
-                    text: root.item.name;
-                    font-size: 13px;
-                    font-weight: Theme.weight-semibold;
-                    color: Theme.foreground;
-                    overflow: elide;
-                    vertical-alignment: center;
-                }
-                if root.item.state != 0 && !root.busy: Pill {
-                    y: (parent.height - self.height) / 2;
-                    text: root.item.state == 1 ? "Adapter missing" : "Not found";
-                    tint: root.item.state == 2 ? Theme.muted : Theme.warning-surface-foreground;
-                }
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
+            spacing: 2px;
+            Text {
+                text: root.item.name;
+                font-size: Theme.ui-caption;
+                font-weight: Theme.weight-medium;
+                color: Theme.foreground;
+                overflow: elide;
             }
             Text {
                 text: root.item.cli-path != "" ? root.item.cli-path : "CLI not found (" + root.item.cli + ")";
-                font-family: Theme.mono-font;
-                font-size: 11px;
-                color: Theme.muted;
+                font-size: Theme.ui-sm;
+                color: Theme.foreground-subtle;
                 overflow: elide;
             }
             if root.busy: VerticalLayout {
                 padding-top: 4px;
                 ProgressTrack {
-                    tint: Theme.accent-fg;
+                    tint: Theme.run-ink;
                 }
             }
         }
-        if root.item.state == 0 || root.busy: VerticalLayout {
-            alignment: center;
-            Pill {
-                text: root.busy ? "Installing…" : "Ready";
-                tint: root.busy ? Theme.accent-fg : Theme.success-surface-foreground;
-            }
+        if root.busy || root.item.state == 0 || root.item.state == 1 || root.item.state == 2: StatusChip {
+            y: (parent.height - self.height) / 2;
+            tone: root.busy ? "run" : root.item.state == 0 ? "ok" : "quiet";
+            text: root.busy ? "Installing" : root.item.state == 0 ? "Ready" : root.item.state == 1 ? "Adapter missing" : "Not found";
         }
-        if root.item.state == 3 && !root.busy: VerticalLayout {
-            alignment: center;
-            Button {
-                text: "Download & install";
-                label: "Install " + root.item.name;
-                size: "sm";
-                enabled: SetupUi.busy == "";
-                clicked => {
-                    SetupUi.install(root.item.agent);
-                }
-            }
-        }
-        if root.item.state == 1 && !root.busy: VerticalLayout {
-            alignment: center;
-            Button {
-                text: "Install";
-                label: "Install " + root.item.package;
-                size: "sm";
-                enabled: SetupUi.busy == "";
-                clicked => {
-                    SetupUi.install(root.item.agent);
-                }
+        if !root.busy && (root.item.state == 1 || root.item.state == 3): Button {
+            y: (parent.height - self.height) / 2;
+            text: root.item.state == 3 ? "Download" : "Install";
+            label: "Install " + (root.item.state == 3 ? root.item.name : root.item.package);
+            variant: "secondary";
+            size: "sm";
+            enabled: SetupUi.busy == "";
+            clicked => {
+                SetupUi.install(root.item.agent);
             }
         }
     }
 }
 
-export component SetupDialog inherits Dialog {
-    title: "Set up Harness";
-    close-label: "Close setup";
-    dialog-width: 600px;
-    close => {
-        SetupUi.close();
-    }
-    Text {
-        text: "Harness downloads missing tools from their official sources (Claude Code, Codex, agy, Node.js and the GitHub CLI) into its own folder and installs the ACP adapters there. Nothing is added to your PATH or shell. A CLI you already installed is used instead. Signing in stays with you.";
-        font-size: 13px;
-        color: Theme.muted;
-        wrap: word-wrap;
-    }
-    CapsHeader {
-        height: 18px;
-        text: "Required tools";
-        count: SetupUi.any-missing ? "" : "· all ready";
-    }
-    VerticalLayout {
-        spacing: 8px;
-        for r in SetupUi.rows: SetupRowView {
-            item: r;
+export component SetupDialog inherits Rectangle {
+    in property <bool> native-frame;
+    in property <bool> win-maximized;
+    callback window-action(string);
+    property <length> art-w: Glass.shown && root.width >= 900px ? round(root.width * 0.39 / 1px) * 1px : 0px;
+    property <length> pad: root.width < 620px ? 20px : max(32px, min(110px, (root.width - root.art-w) * 0.125));
+    property <bool> small: root.width < 620px || root.height < 600px;
+    background: Theme.background;
+    TouchArea { }
+    if root.art-w > 0px: Rectangle {
+        x: 0px;
+        width: root.art-w;
+        clip: true;
+        Image {
+            width: 100%;
+            height: 100%;
+            source: Glass.large[Glass.now];
+            image-fit: cover;
         }
-    }
-    if SetupUi.log != "": Rectangle {
-        border-radius: Theme.radius-md;
-        background: Theme.card;
-        border-width: 1px;
-        border-color: Theme.border;
-        VerticalLayout {
-            padding: 10px;
-            Text {
-                text: SetupUi.log;
-                accessible-label: "Install output";
-                font-family: Theme.mono-font;
-                font-size: 11px;
-                color: Theme.muted;
-                wrap: word-wrap;
-            }
+        Mascot {
+            x: min(60px, parent.width * 0.11);
+            y: parent.height - self.height - 60px;
+            size: min(130px, parent.width * 0.28);
         }
-    }
-    if SetupUi.error != "": Text {
-        text: SetupUi.error;
-        font-size: 12px;
-        color: Theme.destructive-surface-foreground;
-        wrap: word-wrap;
     }
     Rectangle {
-        height: 40px;
-        border-radius: Theme.radius-md;
-        background: Theme.info-surface;
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
+        x: root.art-w;
+        width: parent.width - root.art-w;
+        Rectangle {
+            y: 0px;
+            height: Theme.topbar-height;
+            TitleDrag {
+                enabled: !root.native-frame;
+                bar-width: root.width;
+                maximized: root.win-maximized;
+                action(a) => {
+                    root.window-action(a);
+                }
+            }
+            if !root.native-frame: WindowControls {
+                x: parent.width - self.width - 6px;
+                width: self.preferred-width;
+                window-action(a) => {
+                    root.window-action(a);
+                }
+            }
+        }
+        Flickable {
+            x: root.pad;
+            y: Theme.topbar-height + (root.small ? 8px : max(12px, (root.height - 560px) * 0.16));
+            width: parent.width - 2 * root.pad;
+            height: foot.y - self.y - 12px;
+            // 鼠标拖动不滚动，滚轮和触摸照常滚动。
+            mouse-drag-pan-enabled: false;
+            content-width: self.width;
+            content-height: max(self.height, content.preferred-height);
+            content := VerticalLayout {
+                width: parent.width;
+                alignment: start;
+                Text {
+                    text: SetupUi.any-missing ? "Getting your agents ready" : "Your agents are here already";
+                    font-family: Theme.display-font;
+                    font-size: root.small ? 28px : 40px;
+                    font-weight: 600;
+                    letter-spacing: root.small ? -0.6px : -1.2px;
+                    color: Theme.foreground;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: SetupUi.any-missing ? "Harness downloads what is missing from its official source into its own folder. Nothing is added to your PATH, and signing in stays with you." : "Harness found these on this computer and uses their own sign-in. Nothing was copied.";
+                    font-size: Theme.ui-base;
+                    color: Theme.foreground-subtle;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    height: root.small ? 14px : 26px;
+                }
+                for r[i] in SetupUi.rows: SetupRowView {
+                    item: r;
+                    first: i == 0;
+                }
+                if SetupUi.error != "": VerticalLayout {
+                    padding-top: 14px;
+                    Text {
+                        text: SetupUi.error;
+                        font-size: Theme.ui-caption;
+                        color: Theme.destructive-surface-foreground;
+                        wrap: word-wrap;
+                    }
+                }
+                if SetupUi.log != "": VerticalLayout {
+                    padding-top: 14px;
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: Theme.inset;
+                        VerticalLayout {
+                            padding: 12px;
+                            Text {
+                                text: SetupUi.log;
+                                accessible-label: "Install output";
+                                font-family: Theme.mono-font;
+                                font-size: Theme.ui-sm;
+                                color: Theme.foreground-subtle;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        foot := HorizontalLayout {
+            x: root.pad;
+            y: parent.height - self.height - (root.small ? 16px : 44px);
+            width: parent.width - 2 * root.pad;
+            height: Theme.control;
             spacing: 8px;
             Text {
-                text: "ⓘ";
-                font-size: 12px;
-                color: Theme.info;
-                vertical-alignment: center;
-            }
-            Text {
-                text: "You can re-run this check any time from Settings › Agents › Set up agents…";
-                font-size: 12px;
+                text: root.small ? "" : "Open this again from Settings, Agents.";
+                font-size: Theme.ui-sm;
                 color: Theme.foreground-subtle;
                 vertical-alignment: center;
                 overflow: elide;
                 horizontal-stretch: 1;
             }
-        }
-    }
-    Divider { }
-    HorizontalLayout {
-        spacing: 8px;
-        alignment: end;
-        if !SetupUi.installed-any: Button {
-            text: "Skip for now";
-            variant: "ghost";
-            clicked => {
-                SetupUi.close();
+            if SetupUi.any-missing && !SetupUi.installed-any: Button {
+                text: "Skip for now";
+                variant: "ghost";
+                clicked => {
+                    SetupUi.close();
+                }
             }
-        }
-        if SetupUi.installed-any: Button {
-            text: "Done";
-            clicked => {
-                SetupUi.close();
+            if !SetupUi.any-missing || SetupUi.installed-any: Button {
+                text: "Done";
+                variant: SetupUi.any-missing ? "ghost" : "primary";
+                clicked => {
+                    SetupUi.close();
+                }
             }
-        }
-        Button {
-            text: "Install missing";
-            variant: "primary";
-            enabled: SetupUi.busy == "" && SetupUi.any-missing;
-            clicked => {
-                SetupUi.install-missing();
+            if SetupUi.any-missing: Button {
+                text: "Install missing";
+                variant: "primary";
+                enabled: SetupUi.busy == "";
+                clicked => {
+                    SetupUi.install-missing();
+                }
             }
         }
     }

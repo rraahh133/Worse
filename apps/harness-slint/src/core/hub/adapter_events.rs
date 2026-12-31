@@ -2,6 +2,22 @@ use super::{
     api, emit_overview, emit_setup_status, prefs, Adapter, Event, EventKind, HubEvent, Pref,
 };
 
+/// Notes when a turn of any session starts and ends.
+// 修复：工作行的计时只记当前打开会话，切走再回来就从 0 开始；这里为所有会话记下回合开始时间。
+fn clock_turns(event: &HubEvent) {
+    if let Some(session) = &event.session_id {
+        match &event.kind {
+            EventKind::TurnStarted { turn_id, .. } => {
+                crate::turn_clock::started(session.as_str(), turn_id.as_str(), None);
+            }
+            EventKind::TurnFinished { .. } | EventKind::TurnPaused { .. } => {
+                crate::turn_clock::ended(session.as_str());
+            }
+            _ => {}
+        }
+    }
+}
+
 impl Adapter {
     /// The hub rebuilt its agent list: picker, failover order, overview and setup status follow.
     async fn agents_changed(&mut self) {
@@ -35,6 +51,7 @@ impl Adapter {
                 workspace_key: workspace_key.clone(),
             }),
             EventKind::InboxChanged => self.emit(Event::Inbox),
+            EventKind::AgentUpdates { updates } => self.updates(updates),
             EventKind::AgentStoreProgress { id, line } => self.store_progress(id, line),
             EventKind::AdapterInstall {
                 agent,
@@ -58,31 +75,29 @@ impl Adapter {
             }
             _ => {}
         }
-        // 修复：工作行的计时只记当前打开会话，切走再回来就从 0 开始；这里为所有会话记下回合开始时间。
-        if let Some(session) = &event.session_id {
-            match &event.kind {
-                EventKind::TurnStarted { turn_id, .. } => {
-                    crate::turn_clock::started(session.as_str(), turn_id.as_str(), None);
-                }
-                EventKind::TurnFinished { .. } | EventKind::TurnPaused { .. } => {
-                    crate::turn_clock::ended(session.as_str());
-                }
-                _ => {}
-            }
-        }
+        clock_turns(&event);
         // 修复说明：重试/回退/编辑重发后端口会重新打开会话；hub 在快照之前已发布的本会话事件（TurnQueued、
         // TurnStarted…）仍在订阅缓冲里。若照常应用，TurnQueued 会以空映射覆盖快照建立的条目映射并重复添加用户
         // 气泡，之后的 MessageDelta 另起新助手行，快照里的助手行永远停在 Streaming。快照之前的事件已包含在快照中，丢弃。
         // 主会话与额外窗格（pane）都按各自视图的 since 过滤。
+        let main = self.active_id();
+        if let Some(tool) = self.fleet.file_tool(main.as_deref(), &event) {
+            self.emit(tool);
+        }
         let open = event
             .session_id
             .as_ref()
             .map(|id| id.0.clone())
             .filter(|id| self.views.get(id).is_some_and(|v| event.seq > v.since));
         let Some(id) = open else {
-            let main = self.active_id();
-            if let Some(tool) = main.and_then(|main| self.fleet.subagent_tool(&main, &event)) {
-                self.emit(tool);
+            let shown = event
+                .session_id
+                .as_ref()
+                .is_some_and(|id| self.views.get(id.as_str()).is_some());
+            if !shown {
+                if let Some(doing) = self.fleet.elsewhere(&event) {
+                    self.emit(doing);
+                }
             }
             return;
         };
@@ -117,6 +132,13 @@ impl Adapter {
         if meta {
             self.session_meta(&id).await;
         }
+    }
+
+    fn updates(&self, updates: &api::agent_store::AgentUpdates) {
+        let updates = Box::new(updates.clone());
+        self.emit(Event::AgentStore(crate::core::StoreEvent::Updates(Ok(
+            updates,
+        ))));
     }
 
     fn store_progress(&self, id: &str, line: &str) {

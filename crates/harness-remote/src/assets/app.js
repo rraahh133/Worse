@@ -67,7 +67,8 @@ import { initMedia, extractMediaPaths, mediaGalleryNode, clearMediaCache } from 
 import { openDocSheet, svg as dvIcon } from '/assets/docview.js';
 import { thoughtNode, showThinking } from '/assets/thinking.js';
 import { initSubagents, openSubagents, updateSubagents, closeSubagents } from '/assets/subagents.js';
-import { agentGlyph } from '/assets/avatar.js';
+import { agentAvatar, agentGlyph } from '/assets/avatar.js';
+import { initDrawer, updateDrawer, closeDrawer, glassOfHour } from '/assets/drawer.js';
 import { initWidgets, pushWidgets, widgetEvent } from '/assets/widgets.js';
 import { initMotion, viewChanged } from '/assets/motion.js';
 import { initPicker, openPicker, closePicker, cacheAgentModels, syncPickerIfOpen } from '/assets/picker.js';
@@ -135,6 +136,12 @@ const state = {
   tail: 60,
   research: loadResearch(),
   machine: false,
+  offline: false,
+  offlineSince: 0,
+  offlineDismissed: false,
+  offlineQueue: [],
+  detailCache: new Map(),
+  stepCache: new Map(),
 };
 
 /* ---------- formatting ---------- */
@@ -338,10 +345,28 @@ const VIEWS = {
   settings: '#view-settings',
 };
 
+function syncDrawer() {
+  updateDrawer({
+    view: state.view,
+    sessionId: state.sessionId,
+    sessions: state.sessions,
+    activity: state.activity,
+    steps: state.stepCache,
+    host: state.host,
+    live: wsLive() && !state.offline,
+  });
+}
+
 function show(name) {
   const prev = state.view;
   state.view = name;
+  closeDrawer();
   for (const [key, sel] of Object.entries(VIEWS)) $(sel).hidden = key !== name;
+  if (name === 'pair') {
+    const pg = $('#pair-glass');
+    if (pg) pg.style.backgroundImage = 'url("' + glassOfHour() + '")';
+  }
+  syncDrawer();
   viewChanged(prev, name);
 }
 
@@ -464,6 +489,7 @@ function renderList() {
     remote: state.remote || null,
   });
   pushWidgets({ sessions: state.sessions, activity: state.activity, host: state.host });
+  syncDrawer();
 }
 
 function agentTone(id) {
@@ -510,6 +536,12 @@ function viewApi() {
     sessionHash,
     openChild,
     disconnectDevice,
+    host: () => state.host,
+    live: () => wsLive() && !state.offline,
+    onStepCache: (map) => {
+      state.stepCache = map;
+      syncDrawer();
+    },
     reload: () => loadList().catch(() => undefined),
     createSession,
     openOrchestra: (sub) => {
@@ -1016,9 +1048,20 @@ function turnBlocks(turn) {
   };
   const lastSeg = turn.segments[turn.segments.length - 1];
   const shown = showThinking();
+  let toolRun = [];
+  let toolGroupIdx = 0;
+  const flushTools = () => {
+    if (!toolRun.length) return;
+    const tools = toolRun;
+    toolRun = [];
+    const gKey = turn.id + ':tg:' + toolGroupIdx++;
+    const sig = tools.map((t) => t.toolCallId + ':' + (t.status || '') + ':' + (t.title || '') + ':' + ((t.content && t.content.length) || 0)).join('|');
+    blocks.push({ key: gKey, sig, make: () => toolGroupCard(gKey, tools) });
+  };
   turn.segments.forEach((seg, idx) => {
     if (seg.type === 'thought') {
       flushText();
+      flushTools();
       const live = BUSY.has(turn.status) && seg === lastSeg;
       // 关闭显示时只在正在思考时留一行 “Thinking…”。
       if (!shown && !live) return;
@@ -1026,18 +1069,23 @@ function turnBlocks(turn) {
       const text = seg.text;
       blocks.push({ key: 'thought' + idx, sig: shown + '|' + live + '|' + text, make: () => thoughtNode(el, key, text, live) });
     } else if (seg.type === 'text') {
+      flushTools();
       textBuf += seg.text;
     } else if (seg.type === 'tool') {
-      flushText();
       const tool = turn.tools.get(seg.id);
-      if (tool) blocks.push({ key: 'tool:' + seg.id, sig: tool, make: () => toolCard(tool) });
+      // Codex 的自动审批（Guardian Review）只在拒绝时显示。
+      if (isQuietReview(tool)) return;
+      flushText();
+      if (tool) toolRun.push(tool);
     } else if (seg.type === 'steer') {
       flushText();
+      flushTools();
       const text = seg.text;
       blocks.push({ key: 'steer' + count++, sig: text, make: () => userBubble(text) });
     }
   });
   flushText();
+  flushTools();
   const agentCombined = allAgentText.join('\n\n').trim();
   const wsPath = (state.summary && state.summary.workspacePath) || '';
   const mediaPaths = extractMediaPaths(turn, wsPath);
@@ -1092,6 +1140,76 @@ function patchTurn(turn) {
 }
 
 const TOOL_STATUS = { pending: 'pending', inProgress: 'running', completed: 'done', failed: 'failed' };
+const CHEV_RIGHT_SVG =
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+function toolKindIcon(tool) {
+  const k = String((tool && (tool.kind || tool.title)) || '').toLowerCase();
+  if (/read|view|open|cat/.test(k)) return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  if (/edit|write|patch|create|update/.test(k)) return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+  if (/search|grep|find|glob/.test(k)) return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+  if (/web|http|fetch|url|browser/.test(k)) return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+  return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 4 3-4 3M12 16h6"/></svg>';
+}
+
+function diffTotals(tools) {
+  let added = 0;
+  let removed = 0;
+  let hasDiff = false;
+  for (const tool of tools) {
+    for (const item of tool.content || []) {
+      if (item && item.type === 'diff') {
+        hasDiff = true;
+        if (item.newText) added += String(item.newText).split('\n').length;
+        if (item.oldText) removed += String(item.oldText).split('\n').length;
+      }
+    }
+  }
+  return { hasDiff, added, removed };
+}
+
+function toolGroupCard(groupKey, tools) {
+  const wrap = el('details', 'tool-group');
+  const failedCount = tools.filter((t) => t.status === 'failed').length;
+  const activeTool = tools.find((t) => t.status === 'inProgress' || t.status === 'pending');
+  if (state.openTools.has(groupKey) || failedCount > 0) wrap.open = true;
+  wrap.addEventListener('toggle', () => {
+    if (wrap.open) state.openTools.add(groupKey);
+    else state.openTools.delete(groupKey);
+  });
+
+  const summary = el('summary');
+  const chev = el('span', 'tg-chev');
+  chev.innerHTML = CHEV_RIGHT_SVG;
+  summary.appendChild(chev);
+
+  const label = activeTool
+    ? (activeTool.title || activeTool.kind || 'Running step')
+    : tools.length === 1
+      ? (tools[0].title || tools[0].kind || '1 step')
+      : (tools[tools.length - 1].title || (tools.length + ' steps'));
+  summary.appendChild(el('span', 'tg-title', label));
+
+  const totals = diffTotals(tools);
+  if (failedCount > 0) {
+    summary.appendChild(el('span', 'tg-badge is-bad', failedCount + ' of ' + tools.length + ' failed'));
+  } else if (activeTool) {
+    summary.appendChild(el('span', 'tg-badge is-run', 'Running'));
+  } else if (totals.hasDiff) {
+    const d = el('span', 'tg-delta');
+    if (totals.added) d.appendChild(el('span', 'tg-add', '+' + totals.added));
+    if (totals.removed) d.appendChild(el('span', 'tg-del', '−' + totals.removed));
+    summary.appendChild(d);
+  } else if (tools.length > 1) {
+    summary.appendChild(el('span', 'tg-delta', tools.length + ' steps'));
+  }
+  wrap.appendChild(summary);
+
+  const list = el('div', 'tg-list');
+  for (const tool of tools) list.appendChild(toolCard(tool));
+  wrap.appendChild(list);
+  return wrap;
+}
 
 function prettyJson(text) {
   if (!text) return '';
@@ -1100,6 +1218,18 @@ function prettyJson(text) {
   } catch (err) {
     return String(text);
   }
+}
+
+// 修复：命令显示成多层转义的 JSON；与桌面端一样改为命令文本加工作目录。
+const SHELL_FIELDS = new Set(['command', 'cwd', 'description', 'timeout', 'run_in_background']);
+function toolInput(raw) {
+  try {
+    const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (obj && typeof obj.command === 'string' && obj.command.trim() && Object.keys(obj).every((k) => SHELL_FIELDS.has(k))) {
+      return obj.command.trim() + (obj.cwd ? '\n\nFolder: ' + obj.cwd : '');
+    }
+  } catch (_) { /* clipped or plain text: shown as it is */ }
+  return prettyJson(raw);
 }
 
 function mergeTool(prev, next) {
@@ -1113,21 +1243,29 @@ function mergeTool(prev, next) {
   return out;
 }
 
+function isQuietReview(tool) {
+  return Boolean(tool) && String(tool.toolCallId).startsWith('guardian_assessment:') && tool.status !== 'failed';
+}
+
 function toolCard(tool) {
   const card = el('details', 'tool');
   card.dataset.status = tool.status || 'pending';
-  if (state.openTools.has(tool.toolCallId)) card.open = true;
+  if (state.openTools.has(tool.toolCallId) || tool.status === 'failed') card.open = true;
   card.addEventListener('toggle', () => {
     if (card.open) state.openTools.add(tool.toolCallId);
     else state.openTools.delete(tool.toolCallId);
   });
   const summary = el('summary');
+  const ico = el('span', 't-ico');
+  ico.setAttribute('aria-hidden', 'true');
+  ico.innerHTML = toolKindIcon(tool);
+  summary.appendChild(ico);
   summary.appendChild(el('span', 't-title', tool.title || tool.kind || 'Tool call'));
   summary.appendChild(el('span', 't-status', TOOL_STATUS[tool.status] || 'pending'));
   card.appendChild(summary);
   const body = el('div', 't-body');
   for (const loc of tool.locations || []) body.appendChild(el('pre', null, loc.path + (loc.line ? ':' + loc.line : '')));
-  const input = prettyJson(tool.rawInput);
+  const input = toolInput(tool.rawInput);
   if (input) body.appendChild(el('pre', null, clip(input, 4000)));
   for (const item of tool.content || []) {
     if (item.type === 'text' && item.text) body.appendChild(el('pre', null, clip(item.text, 6000)));
@@ -1214,7 +1352,7 @@ function emptyHero(box) {
   if (!hero) {
     hero = el('div', 'turns-hero');
     hero.appendChild(el('h3'));
-    hero.appendChild(el('p', '', 'Type below to start — the agent works on your desktop.'));
+    hero.appendChild(el('p', '', 'Write below to start. The agent runs on your computer.'));
     box.appendChild(hero);
   }
   const h3 = hero.querySelector('h3');
@@ -1236,6 +1374,7 @@ async function openSession(id) {
     $('#perms').textContent = '';
     $('#input').value = '';
     autoGrow($('#input'));
+    state.offlineDismissed = false;
     // attachments belong to the composer of the session they were picked in
     state.attachments = [];
     renderAttachments();
@@ -1253,11 +1392,23 @@ async function openSession(id) {
   } catch (err) {
     if (state.opening === id) state.opening = null;
     if (err instanceof Unauthorized) return;
-    $('#s-title').textContent = 'Session';
-    toast('Could not open session: ' + err.message);
+    const cached = state.detailCache.get(id);
+    if (cached) applyDetail(cached, isSame);
+    else {
+      const known = state.sessions.find((s) => s.id === id);
+      if (known) {
+        state.summary = known;
+        renderHeader();
+      } else {
+        $('#s-title').textContent = 'Session';
+      }
+    }
+    setOffline(true);
     return;
   }
   if (state.sessionId !== id) return;
+  state.detailCache.set(id, detail);
+  setOffline(false);
   applyDetail(detail, isSame);
   if (detail && detail.summary && detail.summary.unread) {
     detail.summary.unread = false;
@@ -1317,44 +1468,139 @@ function applyDetail(detail, keep) {
 function renderHeader() {
   const s = state.summary;
   $('#s-title').textContent = (s && (s.title || baseName(s.workspacePath))) || 'Session';
-  $('#s-agent').textContent = agentName(s && s.activeAgent);
+  const aName = agentName(s && s.activeAgent);
+  const host = (state.host || '').trim();
+  $('#s-agent').textContent = host && aName !== '—' ? aName + ' on ' + host : aName;
+  const logoHost = $('#s-agent-logo');
+  if (logoHost) {
+    logoHost.textContent = '';
+    if (s && s.activeAgent) logoHost.appendChild(agentGlyph(s.activeAgent, 12));
+  }
   $('#s-agent').parentElement.dataset.agent = agentTone(s && s.activeAgent);
   $('#s-proj').textContent = (s && s.title && baseName(s.workspacePath)) || '';
   $('#back').setAttribute('aria-label', state.stack.length ? 'Back to parent session' : 'Back to sessions');
 }
 
-/* ---------- permissions ---------- */
+function openChatMenu() {
+  const existing = document.querySelector('.chat-menu-ov');
+  if (existing) { existing.remove(); return; }
+  const ov = el('div', 'chat-menu-ov');
+  const box = el('div', 'chat-menu');
+  box.setAttribute('role', 'menu');
+  const close = () => ov.remove();
+  const addItem = (label, sub, fn) => {
+    const b = el('button', 'chat-menu-item');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.appendChild(el('span', null, label));
+    if (sub) b.appendChild(el('span', 'chat-menu-sub', sub));
+    b.addEventListener('click', () => { close(); fn(); });
+    box.appendChild(b);
+  };
+  const subs = [...state.subs.values()].filter((s) => s.parentId === state.sessionId);
+  addItem('Subagents', subs.length ? String(subs.length) : '', () => {
+    openSubagents({
+      parentId: state.sessionId || '',
+      parentTitle: (state.summary && (state.summary.title || baseName(state.summary.workspacePath))) || 'Session',
+      subs,
+    });
+  });
+  addItem('Model and options', '', () => openPicker());
+  addItem('Refresh session', '', () => { if (state.sessionId) openSession(state.sessionId); });
+  addItem('Home', '', () => {
+    history.replaceState(null, '', HOME);
+    leaveSession();
+    loadList().catch(() => undefined);
+  });
+  ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+}
+
+/* ---------- permissions (bottom sheet) ---------- */
 
 const ALLOW = new Set(['allow_once', 'allow_always']);
+
+function extractPermissionCommand(rawInput) {
+  if (!rawInput) return { cmd: '', desc: '' };
+  if (typeof rawInput === 'string') {
+    try {
+      const obj = JSON.parse(rawInput);
+      if (obj && typeof obj === 'object') {
+        const cmd = obj.command || obj.cmd || obj.CommandLine || obj.script || '';
+        const desc = obj.description || obj.reason || '';
+        if (cmd) return { cmd: String(cmd), desc: String(desc || '') };
+      }
+    } catch (_) {
+      return { cmd: rawInput, desc: '' };
+    }
+    return { cmd: prettyJson(rawInput), desc: '' };
+  }
+  if (typeof rawInput === 'object') {
+    const cmd = rawInput.command || rawInput.cmd || rawInput.CommandLine || '';
+    const desc = rawInput.description || rawInput.reason || '';
+    if (cmd) return { cmd: String(cmd), desc: String(desc || '') };
+    return { cmd: JSON.stringify(rawInput, null, 2), desc: '' };
+  }
+  return { cmd: '', desc: '' };
+}
 
 function addPermission(req) {
   if (!req || !req.requestId || state.perms.has(req.requestId)) return;
   const card = el('div', 'perm');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', 'Approval needed');
   const tool = req.tool || {};
-  const top = el('div', 'p-top');
-  top.appendChild(el('div', 'p-head', tool.title || tool.kind || 'Permission request'));
-  top.appendChild(el('span', 'p-badge', 'Approval'));
+  const parsed = extractPermissionCommand(tool.rawInput);
+
+  card.appendChild(el('span', 'perm-grab'));
+
+  const top = el('div', 'perm-top');
+  top.appendChild(agentAvatar(req.agent, agentName(req.agent)));
+  const col = el('div', 'perm-head-col');
+  col.appendChild(el('div', 'p-head', tool.title || tool.kind || 'Approval needed'));
+  const subText = parsed.desc || [agentName(req.agent), tool.kind].filter(Boolean).join(' · ');
+  if (subText) col.appendChild(el('div', 'p-sub', subText));
+  top.appendChild(col);
   card.appendChild(top);
-  const sub = [agentName(req.agent)];
-  if (tool.kind) sub.push(tool.kind);
-  card.appendChild(el('div', 'p-sub', sub.join(' · ')));
-  const input = prettyJson(tool.rawInput);
-  if (input) card.appendChild(el('pre', 'p-sub', clip(input, 600)));
-  const acts = el('div', 'p-acts');
-  let primaryUsed = false;
-  for (const option of req.options || []) {
-    const allow = ALLOW.has(option.kind);
-    let cls = 'btn deny';
-    if (allow) {
-      cls = !primaryUsed ? 'btn allow-primary' : 'btn allow-sec';
-      primaryUsed = true;
-    }
-    const btn = el('button', cls, option.name || (allow ? 'Allow' : 'Deny'));
-    btn.type = 'button';
-    btn.addEventListener('click', () => respondPermission(req.requestId, option.optionId, acts));
-    acts.appendChild(btn);
+
+  if (parsed.cmd) {
+    card.appendChild(el('pre', 'p-cmd', clip(parsed.cmd, 600)));
   }
-  card.appendChild(acts);
+
+  const options = Array.isArray(req.options) ? req.options : [];
+  const primaryAllow = options.find((o) => o.kind === 'allow_once') || options.find((o) => ALLOW.has(o.kind)) || null;
+  const primaryReject = options.find((o) => o.kind === 'reject_once') || options.find((o) => !ALLOW.has(o.kind) && o !== primaryAllow) || null;
+  const extras = options.filter((o) => o !== primaryAllow && o !== primaryReject);
+
+  const actsWrap = el('div', 'p-acts');
+  if (primaryAllow || primaryReject) {
+    const row = el('div', 'p-acts-row' + (!(primaryAllow && primaryReject) ? ' is-single' : ''));
+    if (primaryAllow) {
+      const btn = el('button', 'btn approve', primaryAllow.name || (primaryAllow.kind === 'allow_once' ? 'Run once' : 'Always allow'));
+      btn.type = 'button';
+      btn.addEventListener('click', () => respondPermission(req.requestId, primaryAllow.optionId, card));
+      row.appendChild(btn);
+    }
+    if (primaryReject) {
+      const btn = el('button', 'btn', primaryReject.name || 'Say no');
+      btn.type = 'button';
+      btn.addEventListener('click', () => respondPermission(req.requestId, primaryReject.optionId, card));
+      row.appendChild(btn);
+    }
+    actsWrap.appendChild(row);
+  }
+  if (extras.length) {
+    const ex = el('div', 'p-acts-extra');
+    for (const option of extras) {
+      const btn = el('button', 'p-link-btn', option.name || (ALLOW.has(option.kind) ? 'Always allow' : 'Deny'));
+      btn.type = 'button';
+      btn.addEventListener('click', () => respondPermission(req.requestId, option.optionId, card));
+      ex.appendChild(btn);
+    }
+    actsWrap.appendChild(ex);
+  }
+  card.appendChild(actsWrap);
   $('#perms').appendChild(card);
   state.perms.set(req.requestId, card);
 }
@@ -1381,7 +1627,8 @@ function dropPermission(requestId) {
 function renderQueue() {
   const list = $('#queue');
   list.textContent = '';
-  $('#queue-wrap').hidden = state.queue.length === 0;
+  const localItems = state.offlineQueue.filter((q) => q.sessionId === state.sessionId);
+  $('#queue-wrap').hidden = state.queue.length === 0 && localItems.length === 0;
   for (const item of state.queue) {
     const li = el('li');
     li.appendChild(el('span', 'q-text', clip(item.userText || 'Queued message', 140)));
@@ -1392,6 +1639,39 @@ function renderQueue() {
     li.appendChild(x);
     list.appendChild(li);
   }
+  for (const item of localItems) {
+    const li = el('li');
+    li.appendChild(el('span', 'q-text', 'Send when connected: ' + clip(item.text, 120)));
+    const x = el('button', 'q-x', '✕');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Remove pending message');
+    x.addEventListener('click', () => {
+      state.offlineQueue = state.offlineQueue.filter((q) => q.clientMessageId !== item.clientMessageId);
+      renderQueue();
+    });
+    li.appendChild(x);
+    list.appendChild(li);
+  }
+}
+
+async function flushOfflineQueue() {
+  if (!state.offlineQueue.length || state.offline) return;
+  const pending = state.offlineQueue.slice();
+  for (const item of pending) {
+    try {
+      await rpc('send_message', {
+        sessionId: item.sessionId,
+        text: item.text,
+        agent: null,
+        clientMessageId: item.clientMessageId,
+        context: [],
+      });
+      state.offlineQueue = state.offlineQueue.filter((q) => q.clientMessageId !== item.clientMessageId);
+    } catch (_) {
+      break;
+    }
+  }
+  renderQueue();
 }
 
 async function cancelQueued(turnId, btn) {
@@ -1912,6 +2192,18 @@ async function submitComposer() {
   const text = input.value.trim();
   const items = state.attachments.slice();
   if (!state.sessionId || (!text && !items.length)) return;
+  if (state.offline && !items.length) {
+    state.offlineQueue.push({
+      sessionId: state.sessionId,
+      text,
+      clientMessageId: newClientId(),
+    });
+    input.value = '';
+    autoGrow(input);
+    renderQueue();
+    toast('Saved. Will send when connected.');
+    return;
+  }
   // the core rejects empty text, so an attachment-only message gets a generated caption
   const caption = text || 'Attached: ' + items.map((item) => item.name).join(', ');
   input.value = '';
@@ -2002,10 +2294,78 @@ function setConn(live) {
   const dot = $('#conn');
   dot.className = 'dot ' + (live ? 'live' : 'dead');
   dot.title = live ? 'live' : 'reconnecting';
+  syncDrawer();
+}
+
+function renderSessionLost() {
+  const host = $('#session-lost');
+  const input = $('#input');
+  if (input) input.placeholder = state.offline ? 'Write now, send later' : 'Ask anything';
+  if (!host) return;
+  const showLost = state.view === 'session' && state.offline && !state.offlineDismissed;
+  host.hidden = !showLost;
+  if (!showLost) {
+    host.textContent = '';
+    return;
+  }
+  host.textContent = '';
+  const gap = el('div', 'nc-lost-gap');
+  gap.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 15; i += 1) {
+    gap.appendChild(el('i', i >= 5 && i <= 9 ? 'is-gap' : ''));
+  }
+  const comp = (state.host || '').trim() || 'The computer';
+  const since = state.offlineSince ? ' since ' + timeFmt.format(new Date(state.offlineSince)) : '';
+  host.append(
+    gap,
+    el('h2', 'nc-lost-h', comp + ' does not answer'),
+    el('p', 'nc-lost-p', 'The computer is asleep or offline' + since + '. What you write is sent when it is back.'),
+  );
+  const acts = el('div', 'nc-lost-acts');
+  const retry = el('button', 'btn primary', 'Try again');
+  retry.type = 'button';
+  retry.addEventListener('click', async () => {
+    retry.disabled = true;
+    state.backoff = BACKOFF_MIN;
+    connect();
+    const status = await getStatus();
+    if (status && !status.unauthorized) {
+      setOffline(false);
+      if (state.sessionId) openSession(state.sessionId).catch(() => undefined);
+    } else {
+      retry.disabled = false;
+      toast('Still offline');
+    }
+  });
+  acts.appendChild(retry);
+  const hasCached = Boolean(state.sessionId && (state.detailCache.has(state.sessionId) || state.order.length > 0));
+  if (hasCached) {
+    const read = el('button', 'btn', 'Read the last messages');
+    read.type = 'button';
+    read.addEventListener('click', () => {
+      state.offlineDismissed = true;
+      renderSessionLost();
+      setOffline(state.offline);
+    });
+    acts.appendChild(read);
+  }
+  host.appendChild(acts);
 }
 
 function setOffline(offline) {
-  $('#offline').hidden = !offline;
+  const next = Boolean(offline);
+  if (next && !state.offline) {
+    state.offlineSince = Date.now();
+    state.offlineDismissed = false;
+  } else if (!next) {
+    state.offlineSince = 0;
+    state.offlineDismissed = false;
+  }
+  state.offline = next;
+  const showBanner = next && !(state.view === 'session' && !state.offlineDismissed);
+  $('#offline').hidden = !showBanner;
+  renderSessionLost();
+  syncDrawer();
 }
 
 function connect() {
@@ -2027,6 +2387,7 @@ function connect() {
     state.backoff = BACKOFF_MIN;
     setConn(true);
     setOffline(false);
+    flushOfflineQueue().catch(() => undefined);
     if (state.stale) {
       state.stale = false;
       resyncView();
@@ -2319,13 +2680,13 @@ function bindUi() {
     const foot = $('#pair-foot-t');
     if (hint) {
       hint.textContent = isRelay
-        ? 'Open Harness Desktop → Settings → Remote and scan the QR code'
-        : 'Open Harness Desktop → Settings → Remote on the same Wi-Fi or tunnel';
+        ? 'Open Harness on your computer, go to Settings, then Remote, and scan the QR code.'
+        : 'Open Harness on your computer, go to Settings, then Remote, on the same Wi-Fi.';
     }
     if (foot) {
       foot.textContent = isRelay
-        ? 'Relay carries ciphertext only · desktop approval required once'
-        : 'Direct connection · desktop approval required once';
+        ? 'Relay carries encrypted traffic only. Desktop approval is needed once.'
+        : 'Direct connection. Desktop approval is needed once.';
     }
   };
   setPairMode(relayActive ? 'relay' : 'direct');
@@ -2385,6 +2746,7 @@ function bindUi() {
   $('#s-head-info')?.addEventListener('dblclick', () => {
     if (state.sessionId) openSession(state.sessionId);
   });
+  $('#chat-menu')?.addEventListener('click', openChatMenu);
   $('#subs-btn')?.addEventListener('click', () => {
     const subs = [...state.subs.values()].filter((s) => s.parentId === state.sessionId);
     openSubagents({
@@ -2495,6 +2857,7 @@ function bindUi() {
 async function boot() {
   const api = viewApi();
   initSessions($('#view-list'), api);
+  initDrawer($('#drawer'), api);
   initMotion();
   initWidgets({
     rpcSoft,

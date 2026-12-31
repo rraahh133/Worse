@@ -5,6 +5,7 @@ import { Divider, Icon, Icons } from "../components/controls.slint";
 import { PageHeader, SettingRow, Switch, TextField } from "parts.slint";
 import { SetLook } from "look.slint";
 import { KitBanner } from "./inbox/kit.slint";
+import { RowFill } from "./rows.slint";
 import { SettingsUi } from "globals.slint";
 import { GeminiApproval, GeminiCallRow, RemoteDevice, RemoteUi } from "./remote_ui.slint";
 export { GeminiApproval, GeminiCallRow, RemoteDevice, RemoteUi }
@@ -22,7 +23,7 @@ export component RemotePage inherits VerticalLayout {
     property <string> bin: SettingsUi.get-string("remote.tunnelBin", SettingsUi.rev);
     property <string> url: RemoteUi.has-url ? RemoteUi.public-url : RemoteUi.local-url;
     property <color> tunnel-tone: RemoteUi.tunnel-state == 2 ? SetLook.success : RemoteUi.tunnel-state == 1 ? Theme.warning : RemoteUi.tunnel-state == 3 ? RemoteLook.danger : SetLook.muted;
-    spacing: 16px;
+    spacing: 24px;
     PageHeader {
         title: @tr("Remote");
         description: "Continue your work from your phone or another computer.";
@@ -40,11 +41,12 @@ export component RemotePage inherits VerticalLayout {
     // ---- Advanced: own relay, manual pairing, own tunnel ----
     Rectangle {
         min-height: 48px;
-        border-radius: SetLook.r-md;
-        border-width: fs.has-focus ? 2px : 1px;
-        border-color: fs.has-focus ? SetLook.accent : SetLook.hairline;
-        background: adv-ta.has-hover ? SetLook.surface-mid : SetLook.surface;
-        animate background { duration: SetLook.dur; }
+        RowFill {
+            width: parent.width + 20px;
+            height: parent.height;
+            hot: adv-ta.has-hover;
+            focused: fs.has-focus;
+        }
         accessible-role: button;
         accessible-label: "Advanced";
         accessible-expandable: true;
@@ -68,8 +70,6 @@ export component RemotePage inherits VerticalLayout {
             }
         }
         HorizontalLayout {
-            padding-left: 14px;
-            padding-right: 16px;
             padding-top: 12px;
             padding-bottom: 12px;
             spacing: 10px;
@@ -84,8 +84,8 @@ export component RemotePage inherits VerticalLayout {
             Text {
                 text: "Advanced";
                 font-family: SetLook.font;
-                font-size: SetLook.t-md;
-                font-weight: 500;
+                font-size: SetLook.t-lg;
+                font-weight: 600;
                 color: SetLook.fg;
                 vertical-alignment: center;
             }

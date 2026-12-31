@@ -357,7 +357,8 @@ pub(super) async fn agents(hub: &Arc<Hub>, parent: &store::SessionRow) -> Value 
                 let shared = team.iter().filter(|n| n.agent == node.agent).count() > 1;
                 let mut entry = json!({
                     "id": if shared { node.id.as_str() } else { node.agent.as_str() },
-                    "name": a.display_name,
+                    "name": if node.name.is_empty() { &a.display_name } else { &node.name },
+                    "agent": a.display_name,
                     "state": agent_state(a),
                     "role": node.role.label(),
                     "instructions": node.instructions.lines().next().unwrap_or_default(),

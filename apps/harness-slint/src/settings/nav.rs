@@ -3,7 +3,8 @@
 use super::{model, sv, NavEntry, SettingsUi, State};
 use slint::ComponentHandle;
 
-/// One navigation entry: `(page_id, group_index, display_label, search_keywords)`.
+/// One navigation entry: `(page_id, group_index, display_label, search_keywords)`, in the order the list shows them.
+/// Groups: 0 this app, 1 agents, 2 add-ons, 3 data (`Labels.group-label`); entries of a group stay together.
 pub(super) const NAV_SPEC: &[(&str, i32, &str, &str)] = &[
     (
         "general",
@@ -18,22 +19,16 @@ pub(super) const NAV_SPEC: &[(&str, i32, &str, &str)] = &[
         "theme dark light system accent color colour font size zoom density wallpaper blur dim clear motion layout glass",
     ),
     (
-        "agents",
+        "pets",
         0,
-        "Agents",
-        "claude codex antigravity agy api providers fallback order model mode permission accounts login failover store",
+        "Pets",
+        "crew mascot character codex pet store community animals",
     ),
     (
-        "orchestra",
+        "shortcuts",
         0,
-        "Orchestra",
-        "subagents helpers team delegation diagram routing decision router concurrent nested",
-    ),
-    (
-        "usage",
-        0,
-        "Usage",
-        "tokens cost plan quota limits billing",
+        "Shortcuts",
+        "keyboard keybindings hotkeys keys ctrl",
     ),
     (
         "inbox",
@@ -48,10 +43,34 @@ pub(super) const NAV_SPEC: &[(&str, i32, &str, &str)] = &[
         "phone mobile pairing qr relay tunnel cloudflare",
     ),
     (
-        "shortcuts",
-        0,
-        "Shortcuts",
-        "keyboard keybindings hotkeys keys ctrl",
+        "agents",
+        1,
+        "Agents",
+        "claude codex antigravity agy api providers fallback order model mode permission accounts login failover store",
+    ),
+    (
+        "agent-updates",
+        1,
+        "Agent updates",
+        "acp adapter version newest upgrade install automatic old copies claude codex antigravity agy",
+    ),
+    (
+        "usage",
+        1,
+        "Usage",
+        "tokens cost plan quota limits billing",
+    ),
+    (
+        "orchestra",
+        1,
+        "Orchestra",
+        "subagents helpers team delegation diagram routing decision router concurrent nested",
+    ),
+    (
+        "subagent",
+        1,
+        "Subagents",
+        "custom subagent definitions agents tools model prompt",
     ),
     (
         "instructions",
@@ -66,63 +85,57 @@ pub(super) const NAV_SPEC: &[(&str, i32, &str, &str)] = &[
         "memory.md recall graph notes knowledge",
     ),
     (
-        "subagent",
-        1,
-        "Subagents",
-        "custom subagent definitions agents tools model prompt",
-    ),
-    (
         "mcp",
-        1,
-        "MCP",
+        2,
+        "MCP servers",
         "mcp servers model context protocol stdio http tools overlay",
     ),
     (
         "skill",
-        1,
+        2,
         "Skills",
         "skill.md catalog install browse health",
     ),
     (
         "command",
-        1,
+        2,
         "Commands",
         "slash commands prompts templates markdown",
     ),
+    // Hooks page stays built but is hidden from the nav (user request); add ("hook", 2, …) back to show it.
     (
         "plugins",
-        1,
+        2,
         "Plugins",
         "marketplace extensions hooks",
     ),
-    // Hooks page stays built but is hidden from the nav (user request); add ("hook", 1, …) back to show it.
     (
         "projects",
-        2,
+        3,
         "Projects",
         "workspaces folders repositories sessions",
     ),
     (
         "archive",
-        2,
+        3,
         "Archive",
         "archived sessions history unarchive delete",
     ),
     (
         "import",
-        2,
+        3,
         "Import",
         "zcode claude code history migrate sessions",
     ),
     (
         "performance",
-        2,
+        3,
         "Performance",
         "cpu memory profiler fps",
     ),
     (
         "debug",
-        2,
+        3,
         "Debug",
         "logs diagnostics verbose",
     ),
@@ -180,6 +193,11 @@ mod tests {
     }
 
     #[test]
+    fn entries_of_a_group_stay_together() {
+        assert!(NAV_SPEC.is_sorted_by_key(|(_, group, _, _)| *group));
+    }
+
+    #[test]
     fn keyword_matches_expected_pages() {
         let wp = filter_nav("wallpaper");
         assert_eq!(wp, vec![("appearance", 0)]);
@@ -188,7 +206,7 @@ mod tests {
         assert_eq!(proxy, vec![("general", 0)]);
 
         let mcp = filter_nav("stdio");
-        assert_eq!(mcp, vec![("mcp", 1)]);
+        assert_eq!(mcp, vec![("mcp", 2)]);
 
         let phone = filter_nav("phone");
         assert_eq!(phone, vec![("remote", 0)]);

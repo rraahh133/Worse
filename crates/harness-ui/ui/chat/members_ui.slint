@@ -1,0 +1,69 @@
+// The named agents of the sidebar: personal agents and the members of the Orchestra team. Rust
+// (apps/harness-slint/src/bridge/members.rs) fills the rows and reads the draft when it is saved.
+import { SelectOption } from "../settings/parts_select.slint";
+
+export struct MemberRow {
+    // "personal:<id>" or "team:<node id>"
+    id: string,
+    name: string,
+    // A bot of MemberFaces; "" = the logo of its agent.
+    avatar: string,
+    // Display name of its agent.
+    agent: string,
+    // What it is for, or the task it works on.
+    note: string,
+    // Its own chat; "" = none yet.
+    session: string,
+    // The latest task it was given, and "run" or "turn" (waits for the user) while it works on it.
+    task: string,
+    task-tone: string,
+}
+
+export global MembersUi {
+    in property <[MemberRow]> personal;
+    in property <[MemberRow]> team;
+    // The session on screen.
+    in property <string> current;
+    in-out property <bool> personal-folded;
+    in-out property <bool> team-folded;
+    // A click on a row.
+    callback open(string);
+    // "open" | "fresh" | "task" | "edit" | "add-team" | "remove" with the member's id.
+    callback action(string, string);
+
+    // ---- row menu (menu_layer.slint) ----
+    in-out property <bool> menu-open;
+    in-out property <MemberRow> menu-row;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    public function show-menu(row: MemberRow, x: length, y: length) {
+        self.menu-row = row;
+        self.menu-x = x;
+        self.menu-y = y;
+        self.menu-open = true;
+    }
+    // The agent whose removal has to be confirmed.
+    in-out property <bool> remove-open;
+
+    // ---- the dialog (member_dialog.slint) ----
+    in-out property <bool> dialog-open;
+    // "" = a new agent.
+    in property <string> draft-id;
+    in-out property <string> draft-name;
+    in-out property <string> draft-avatar;
+    in-out property <string> draft-agent;
+    in property <string> draft-agent-name;
+    in-out property <string> draft-model;
+    in property <string> draft-model-label;
+    in-out property <string> draft-instructions;
+    in-out property <string> draft-folder;
+    in property <[SelectOption]> agents;
+    in property <[SelectOption]> models;
+    in property <string> error;
+    in property <bool> saving;
+    callback create();
+    // Another agent or model was picked: Rust fills the labels and the models.
+    callback draft-changed();
+    callback choose-folder();
+    callback save();
+}

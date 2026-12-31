@@ -3,6 +3,7 @@
 //! user's own agy login is never read.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use harness_agent_config::AgentKind;
 use harness_core_api::{AgentId, AgyAccountOp, AgyAccounts, ApiError, ApiResult, QuotaState};
@@ -49,7 +50,7 @@ async fn clear_quota(ctx: &HubCtx, id: &str) {
 }
 
 /// Runs one account operation and answers with the fresh list.
-pub(crate) async fn run(ctx: &HubCtx, op: AgyAccountOp) -> ApiResult<AgyAccounts> {
+pub(crate) async fn run(ctx: &Arc<HubCtx>, op: AgyAccountOp) -> ApiResult<AgyAccounts> {
     let _guard = ctx.agy.lock.lock().await;
     let home = ctx.config.home.clone();
     let mut file = accounts::load(&home).await?;
@@ -65,12 +66,8 @@ pub(crate) async fn run(ctx: &HubCtx, op: AgyAccountOp) -> ApiResult<AgyAccounts
         // Default 账号属于内置 agy：删除只表示登出（删掉它 profile 里的登录文件）。
         AgyAccountOp::Remove { id } if id == agy_profile::DEFAULT => {
             ctx.pool.stop_agent(&agent_of(&id)).await;
-            match tokio::fs::remove_file(agy_profile::token_path(&home, &id)).await {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                    return Err(ApiError::Storage(format!("sign out: {e}")));
-                }
-                _ => {}
-            }
+            agy_profile::sign_out(&home, &id)
+                .map_err(|e| ApiError::Storage(format!("sign out: {e}")))?;
         }
         AgyAccountOp::Remove { id } => {
             file.remove(&id).map_err(ApiError::InvalidArgument)?;
@@ -111,11 +108,23 @@ pub(crate) async fn run(ctx: &HubCtx, op: AgyAccountOp) -> ApiResult<AgyAccounts
 
 /// Google sign-in of account `id` inside its own profile; its agent is stopped first so only one agy process
 /// uses the profile's login file.
-async fn sign_in(ctx: &HubCtx, id: &str) -> ApiResult<()> {
+async fn sign_in(ctx: &Arc<HubCtx>, id: &str) -> ApiResult<()> {
     let base = ctx
         .specs
         .get(&AgentId::new(BASE_AGY))
         .ok_or_else(|| ApiError::AgentUnavailable("Antigravity (agy) is not set up".into()))?;
+    // 登录页空白的版本：先装 Harness 自己的最新版；装不了时 sign_in 会说明要更新。
+    if let Some(program) = crate::agents::resolve_program(&base.program) {
+        if agy_profile::blank_page(&agy_profile::version_of(&program).await) {
+            if let Some(known) = crate::setup::known_cli("agy") {
+                let result =
+                    crate::managed::install_newest(ctx, known, &base, &|_: String| {}).await;
+                if let Err(error) = result {
+                    tracing::warn!(%error, "agy not updated before the sign-in");
+                }
+            }
+        }
+    }
     ctx.pool.stop_agent(&agent_of(id)).await;
     agy_profile::sign_in(&ctx.config.home, id, &base.program, &base.args)
         .await

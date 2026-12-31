@@ -2,7 +2,7 @@ import { Theme } from "../theme/tokens.slint";
 import { Icon, Icons, Button, Dialog } from "../components/controls.slint";
 import { SetLook } from "./look.slint";
 
-// Key cap (Settings v2: 6-8px radius, mono 12px, subtle hairline).
+// Key cap.
 export component Kbd inherits Rectangle {
     in property <string> text;
     in property <bool> muted: false;
@@ -28,14 +28,14 @@ export component Kbd inherits Rectangle {
     }
 }
 
-// Badge -> pill.
+// Small label.
 export component Badge inherits Rectangle {
     in property <string> text;
     in property <color> tint: SetLook.muted;
     height: 20px;
-    preferred-width: bt.preferred-width + 16px;
+    preferred-width: bt.preferred-width + 12px;
     horizontal-stretch: 0;
-    border-radius: Theme.radius-full;
+    border-radius: Theme.radius-xs;
     background: root.tint.with-alpha(0.12);
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
@@ -117,19 +117,19 @@ export component StatusLine inherits HorizontalLayout {
     }
 }
 
-// Floating v2 Snackbar (44px, 12px radius, shadow, message + dismiss button).
+// Message at the bottom of the settings window, with a dismiss button.
 export component SettingsSnackbar inherits Rectangle {
     in property <string> text;
     in property <bool> error: false;
     callback dismiss();
     height: 44px;
     border-radius: SetLook.r-md;
-    background: root.error ? SetLook.danger-bg : SetLook.surface-high;
+    background: Theme.raised;
     border-width: 1px;
     border-color: root.error ? SetLook.danger.with-alpha(0.3) : SetLook.hairline-strong;
-    drop-shadow-blur: 20px;
-    drop-shadow-offset-y: 8px;
-    drop-shadow-color: #00000080;
+    drop-shadow-blur: Theme.shadow-md-blur;
+    drop-shadow-offset-y: Theme.shadow-md-y;
+    drop-shadow-color: Theme.shadow-md-color;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     HorizontalLayout {
@@ -211,16 +211,16 @@ export component ConfirmDialog inherits Dialog {
     }
 }
 
-// Pill badge.
+// Small label of fixed width.
 export component Pill inherits Rectangle {
     in property <string> text;
     in property <color> tint: SetLook.accent;
     height: 20px;
-    preferred-width: pt.preferred-width + 16px;
+    preferred-width: pt.preferred-width + 12px;
     min-width: self.preferred-width;
     max-width: self.preferred-width;
     horizontal-stretch: 0;
-    border-radius: Theme.radius-full;
+    border-radius: Theme.radius-xs;
     background: root.tint.with-alpha(0.12);
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
@@ -236,7 +236,7 @@ export component Pill inherits Rectangle {
     }
 }
 
-// Settings v2 button (32px, 8px radius, Nunito Sans 13px, 2px lime focus ring).
+// Settings button, 32px.
 // variant: "secondary" | "primary" | "accent" | "destructive" | "ghost".
 export component SetButton inherits Rectangle {
     in property <string> text;
@@ -250,13 +250,13 @@ export component SetButton inherits Rectangle {
         : root.variant == "ghost" ? (root.hot ? SetLook.fg : SetLook.muted)
         : SetLook.fg;
     height: 32px;
-    preferred-width: bt.preferred-width + 28px;
+    preferred-width: bt.preferred-width + 24px;
     min-width: self.preferred-width;
     max-width: self.preferred-width;
     horizontal-stretch: 0;
     border-radius: SetLook.r-sm;
-    border-width: fs.has-focus ? 2px : (root.variant == "secondary" ? 1px : 0px);
-    border-color: fs.has-focus ? SetLook.accent : (root.hot ? SetLook.hairline-strong : SetLook.hairline);
+    border-width: fs.has-focus ? 1.5px : (root.variant == "secondary" ? 1px : 0px);
+    border-color: fs.has-focus ? Theme.input-border-focused : SetLook.hairline-strong;
     background: root.variant == "primary" || root.variant == "accent"
         ? (ta.pressed ? SetLook.accent-pressed : root.hot ? SetLook.accent-hover : SetLook.accent)
         : root.variant == "destructive"
@@ -288,7 +288,7 @@ export component SetButton inherits Rectangle {
         text: root.text;
         font-family: SetLook.font;
         font-size: SetLook.t-sm;
-        font-weight: root.variant == "primary" || root.variant == "accent" || root.variant == "destructive" ? 600 : 500;
+        font-weight: 500;
         color: root.fg;
         horizontal-alignment: center;
         vertical-alignment: center;

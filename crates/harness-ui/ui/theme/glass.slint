@@ -1,0 +1,69 @@
+// Textured glass with the light of an hour behind it. The product shows it in few places: the band on Home, the
+// first run, and the picker in Settings › Appearance. Rust writes `pick` (settings.json) and `minute` (local time).
+import { Theme } from "tokens.slint";
+
+export global Glass {
+    // "hour" (follows the clock) | "none" | one of `ids`.
+    in-out property <string> pick: "hour";
+    // Local time in minutes since midnight.
+    in-out property <int> minute: 1100;
+    out property <[string]> ids: ["reeded", "frosted", "hammered", "block", "prism", "fishscale", "bullseye", "wave", "rain", "crackle"];
+    out property <[string]> names: ["Reeded", "Frosted", "Hammered", "Block", "Prism", "Fishscale", "Bullseye", "Wave", "Rain", "Crackle"];
+    out property <[string]> hours: ["05:40", "07:00", "08:30", "10:00", "12:00", "14:00", "16:00", "18:20", "20:00", "23:50"];
+    // When each one starts, in minutes since midnight.
+    out property <[int]> from: [340, 420, 510, 600, 720, 840, 960, 1100, 1200, 1430];
+    out property <[image]> small: [@image-url("glass/reeded-s.jpg"), @image-url("glass/frosted-s.jpg"), @image-url("glass/hammered-s.jpg"), @image-url("glass/block-s.jpg"), @image-url("glass/prism-s.jpg"), @image-url("glass/fishscale-s.jpg"), @image-url("glass/bullseye-s.jpg"), @image-url("glass/wave-s.jpg"), @image-url("glass/rain-s.jpg"), @image-url("glass/crackle-s.jpg")];
+    out property <[image]> large: [@image-url("glass/reeded.jpg"), @image-url("glass/frosted.jpg"), @image-url("glass/hammered.jpg"), @image-url("glass/block.jpg"), @image-url("glass/prism.jpg"), @image-url("glass/fishscale.jpg"), @image-url("glass/bullseye.jpg"), @image-url("glass/wave.jpg"), @image-url("glass/rain.jpg"), @image-url("glass/crackle.jpg")];
+    pure public function at(minute: int) -> int {
+        // Before the first light of the day the last glass of the night is still up.
+        return minute < self.from[0] || minute >= self.from[9] ? 9 : minute < self.from[1] ? 0 : minute < self.from[2] ? 1 : minute < self.from[3] ? 2 : minute < self.from[4] ? 3 : minute < self.from[5] ? 4 : minute < self.from[6] ? 5 : minute < self.from[7] ? 6 : minute < self.from[8] ? 7 : 8;
+    }
+    pure public function index(id: string) -> int {
+        return id == "reeded" ? 0 : id == "frosted" ? 1 : id == "hammered" ? 2 : id == "block" ? 3 : id == "prism" ? 4 : id == "fishscale" ? 5 : id == "bullseye" ? 6 : id == "wave" ? 7 : id == "rain" ? 8 : id == "crackle" ? 9 : root.at(root.minute);
+    }
+    out property <int> now: self.index(self.pick);
+    out property <bool> shown: self.pick != "none";
+    // The glass at this size in screen pixels with the squares of the fade cut out (src/glass_band.rs).
+    pure callback melted(glass: image, fade: image, width: int, height: int, scale: float) -> image;
+}
+
+// The band: the glass of the hour, dissolving into the page in square cells.
+export component GlassBand inherits Rectangle {
+    // What the glass dissolves into.
+    in property <color> page: Theme.background;
+    // Over a wallpaper or a see-through window the page has no colour of its own: the squares are holes.
+    in property <bool> see-through;
+    clip: true;
+    accessible-role: none;
+    if root.see-through: Image {
+        width: 100%;
+        height: 100%;
+        source: Glass.melted(Glass.large[Glass.now], @image-url("glass/fade.png"), round(root.width / 1phx), round(root.height / 1phx), 1px / 1phx);
+        image-fit: fill;
+        accessible-role: none;
+    }
+    if !root.see-through: Image {
+        width: 100%;
+        height: 100%;
+        source: Glass.large[Glass.now];
+        image-fit: cover;
+        vertical-alignment: top;
+        accessible-role: none;
+    }
+    if !root.see-through: Rectangle {
+        width: parent.width;
+        height: parent.height;
+        clip: true;
+        // Drawn at one size (a cell is 6 px) and cut at the right, so the cells never blur or stretch.
+        Image {
+            x: 0px;
+            y: parent.height - self.height;
+            width: max(1164px, parent.width);
+            height: self.width * 360 / 1164;
+            source: @image-url("glass/fade.png");
+            colorize: root.page;
+            image-rendering: pixelated;
+            accessible-role: none;
+        }
+    }
+}

@@ -1,6 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
 import { Icon, Icons, Segmented, SegmentOption } from "../components/controls.slint";
+import { KeyCap } from "../components/cells.slint";
 import { FileIcons } from "../components/icons.slint";
 import { ChatUi, PaletteRow } from "globals.slint";
 
@@ -77,11 +78,9 @@ export component ResultList inherits Rectangle {
             if r.kind == "header": Text {
                 x: 12px;
                 y: parent.height - self.height - 6px;
-                text: ChatUi.section-label(r.title).to-uppercase();
-                font-size: 10px;
-                font-weight: Theme.weight-semibold;
-                letter-spacing: 0.8px;
-                color: Theme.caps-label;
+                text: ChatUi.section-label(r.title);
+                font-size: Theme.ui-sm;
+                color: Theme.foreground-subtle;
                 accessible-role: AccessibleRole.text;
                 accessible-label: "section " + self.text;
             }
@@ -92,9 +91,7 @@ export component ResultList inherits Rectangle {
                 padding-bottom: 1px;
                 Rectangle {
                     border-radius: Theme.radius-md;
-                    background: i == root.current ? Theme.raised : (rta.has-hover ? Theme.hover : transparent);
-                    border-width: i == root.current ? 1px : 0px;
-                    border-color: Theme.border-hover;
+                    background: i == root.current ? Theme.selected : (rta.has-hover ? Theme.hover : transparent);
                     accessible-role: list-item;
                     accessible-label: r.title;
                     accessible-description: r.kind + (r.detail != "" ? " · " + r.detail : "");
@@ -111,36 +108,29 @@ export component ResultList inherits Rectangle {
                         }
                         Text {
                             text: r.title;
-                            font-size: 13px;
-                            color: i == root.current ? Theme.foreground : Theme.foreground-subtle;
+                            font-size: Theme.ui-caption;
+                            font-weight: Theme.weight-medium;
+                            color: Theme.foreground;
                             vertical-alignment: center;
                             overflow: elide;
-                            horizontal-stretch: 1;
+                            horizontal-stretch: 0;
                             accessible-role: none;
                         }
                         if r.detail != "": Text {
                             text: r.detail;
-                            font-size: 11px;
-                            color: Theme.foreground-subtlest;
+                            font-size: Theme.ui-sm;
+                            color: Theme.foreground-subtle;
                             vertical-alignment: center;
                             overflow: elide;
-                            max-width: 220px;
+                            horizontal-stretch: 0;
                             accessible-role: none;
                         }
-                        if r.shortcut != "": Rectangle {
-                            width: kt.preferred-width + 12px;
-                            height: 20px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        if r.shortcut != "": KeyCap {
                             y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-sm;
-                            background: Theme.raised;
-                            border-width: 1px;
-                            border-color: Theme.border-hover;
-                            kt := Text {
-                                text: r.shortcut;
-                                font-size: 10px;
-                                color: Theme.muted;
-                                accessible-role: none;
-                            }
+                            text: r.shortcut;
                         }
                     }
                     rta := TouchArea {
@@ -160,24 +150,14 @@ export component HintKey inherits HorizontalLayout {
     in property <string> key;
     spacing: 6px;
     alignment: start;
-    Rectangle {
+    KeyCap {
         y: (parent.height - self.height) / 2;
-        width: kt.preferred-width + 10px;
-        height: 18px;
-        border-radius: Theme.radius-sm;
-        background: Theme.raised;
-        border-width: 1px;
-        border-color: Theme.border-hover;
-        kt := Text {
-            text: root.key;
-            font-size: 10px;
-            color: Theme.muted;
-        }
+        text: root.key;
     }
     Text {
         text: root.label;
-        font-size: 11px;
-        color: Theme.foreground-subtlest;
+        font-size: Theme.ui-sm;
+        color: Theme.foreground-subtle;
         vertical-alignment: center;
     }
 }

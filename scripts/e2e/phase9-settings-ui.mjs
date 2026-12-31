@@ -433,7 +433,8 @@ async function firstRun(agentsFile) {
       await waitFile("CLAUDE.md", path.join(claudeDir, "CLAUDE.md"), (t) => t.includes("gate instructions"));
 
       await openPage(mcp, "Memory");
-      await press(mcp, "Global");
+      await press(mcp, "Everywhere");
+      await press(mcp, "New memory");
       await fill(mcp, "Memory content", "- gate memory note\n");
       await press(mcp, "Save memory");
       await writeThroughDiff(mcp);
@@ -532,6 +533,10 @@ async function restart(agentsFile) {
       await press(mcp, "Claude Code");
       await mcp.waitFor("instructions after restart", (e) => label(e) === "Instructions content" && String(e.accessibleValue ?? "").includes("gate instructions"));
       await openPage(mcp, "Memory");
+      await press(mcp, "Everywhere");
+      // The notes are a list; one opens when it is pressed.
+      const note = await locate(mcp, "memory note after restart", (e) => String(label(e) ?? "").includes("gate memory note") && isRole(e, "button"));
+      await mcp.activate(note);
       await mcp.waitFor("memory after restart", (e) => label(e) === "Memory content" && String(e.accessibleValue ?? "").includes("gate memory note"));
       await openPage(mcp, "Keyboard Shortcuts");
       await locate(mcp, "rebound binding shown", (e) => label(e) === "Ctrl+Alt+K");

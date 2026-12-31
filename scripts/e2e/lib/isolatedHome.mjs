@@ -208,6 +208,8 @@ export function installIsolatedHome(gate) {
     mkdirSync(dir, { recursive: true });
   }
   for (const key of INHERITED_PATH_OVERRIDES) delete process.env[key];
+  // gate 不应在后台下载新的 agent 版本。
+  process.env.HARNESS_AGENT_UPDATES = "0";
   // TEMP/TMP 保持真实值：临时目录不属于 ZCode 用户数据，且 mkdtemp/ConPTY 依赖可用的系统临时目录。
   Object.assign(process.env, env);
   active = { gate, home, env, snapshot, realHomes: homes, cleaned: false };

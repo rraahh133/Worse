@@ -1,0 +1,166 @@
+// The crew over the window: small solid characters that walk, leap, climb and talk (apps/harness-slint/src/crew).
+// Only the characters themselves take the pointer; everything between them stays usable.
+import { AgentMark } from "../components/agent_logo.slint";
+import { Look } from "../theme/look.slint";
+import { Theme } from "../theme/tokens.slint";
+import { CrewActor, CrewUi } from "./crew_ui.slint";
+
+component CrewSprite inherits Rectangle {
+    in property <CrewActor> actor;
+    out property <bool> hovered: touch.has-hover;
+    callback open();
+    // The picture has air around the drawing.
+    width: root.actor.w * 0.8;
+    height: root.actor.h * 0.9;
+    accessible-role: button;
+    accessible-label: root.actor.agent + ": " + root.actor.title;
+    accessible-action-default => {
+        root.open();
+    }
+    Image {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 - root.actor.picture-up;
+        width: root.actor.picture-w;
+        height: root.actor.picture-h;
+        image-fit: fill;
+        source: root.actor.picture;
+        transform-rotation: root.actor.lean * 1deg;
+        // Around the middle of the body.
+        transform-origin: { x: self.width / 2, y: self.height / 2 + root.actor.picture-up };
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        mouse-cursor: self.pressed ? grabbing : grab;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                CrewUi.press(root.actor.id, root.absolute-position.x + self.mouse-x, root.absolute-position.y + self.mouse-y);
+            }
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                if CrewUi.release() {
+                    root.open();
+                }
+            }
+        }
+    }
+}
+
+export component CrewLayer inherits Rectangle {
+    // The pane with the chat or a page: its bottom is the floor.
+    in property <length> floor-x;
+    in property <length> floor-w;
+    in property <bool> sidebar;
+    in property <bool> dock;
+    callback open-session(string);
+    property <int> named: -1;
+    property <bool> talking: Look.crew-talk && CrewUi.bubble != "" && root.named < 0;
+    function place() {
+        CrewUi.floor-x = root.floor-x;
+        CrewUi.floor-w = root.floor-w;
+        CrewUi.foot-shown = root.sidebar;
+        CrewUi.dock-shown = root.dock;
+    }
+    init => { root.place(); }
+    changed floor-x => { root.place(); }
+    changed floor-w => { root.place(); }
+    changed sidebar => { root.place(); }
+    changed dock => { root.place(); }
+    for a in CrewUi.actors: Rectangle {
+        x: a.x - self.width / 2;
+        y: a.ground - 2px;
+        width: a.w * 0.5 * (0.5 + a.shadow / 2);
+        height: 5px;
+        border-radius: 2.5px;
+        background: Theme.shadow-md-color;
+        opacity: a.shadow;
+    }
+    for a[i] in CrewUi.actors: CrewSprite {
+        x: a.x - self.width / 2;
+        y: a.y - self.height / 2;
+        actor: a;
+        open => {
+            root.open-session(a.id);
+        }
+        changed hovered => {
+            if self.hovered {
+                root.named = i;
+            } else if root.named == i {
+                root.named = -1;
+            }
+        }
+    }
+    // Who it is, while the pointer is on it.
+    if root.named >= 0 && root.named < CrewUi.actors.length: Rectangle {
+        property <CrewActor> who: CrewUi.actors[root.named];
+        x: clamp(self.who.x - self.width / 2, 8px, root.width - self.width - 8px);
+        y: max(8px, self.who.y - self.who.h / 2 - self.height - 4px);
+        width: min(260px, name.preferred-width + 40px);
+        height: 28px;
+        border-radius: 4px;
+        background: Theme.popover;
+        border-width: 1px;
+        border-color: Theme.border;
+        AgentMark {
+            x: 7px;
+            y: (parent.height - self.height) / 2;
+            size: 16px;
+            name: parent.who.agent;
+        }
+        name := Text {
+            x: 30px;
+            y: 0px;
+            width: parent.width - 38px;
+            height: parent.height;
+            text: parent.who.title;
+            font-size: Theme.ui-sm;
+            color: Theme.foreground;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    if root.talking: Rectangle {
+        x: clamp(CrewUi.bubble-x - self.width / 2, 8px, max(8px, root.width - self.width - 8px));
+        y: max(8px, CrewUi.bubble-y - self.height - 9px);
+        width: min(230px, words.preferred-width + 20px);
+        height: long.preferred-height + 10px;
+        border-radius: 4px;
+        background: Theme.popover;
+        border-width: 1px;
+        border-color: Theme.border;
+        // Measures one unbroken line.
+        words := Text {
+            visible: false;
+            wrap: no-wrap;
+            overflow: elide;
+            text: CrewUi.bubble;
+            font-family: Theme.pixel-font;
+            font-size: Theme.ui-sm;
+            accessible-role: none;
+        }
+        long := Text {
+            x: 10px;
+            y: 5px;
+            width: parent.width - 20px;
+            text: CrewUi.bubble;
+            font-family: Theme.pixel-font;
+            font-size: Theme.ui-sm;
+            color: Theme.foreground;
+            wrap: word-wrap;
+        }
+    }
+    // The tail of the bubble, in square pixels.
+    if root.talking: Rectangle {
+        x: CrewUi.bubble-x - 3px;
+        y: CrewUi.bubble-y - 7px;
+        width: 6px;
+        height: 3px;
+        background: Theme.border-hover;
+    }
+    if root.talking: Rectangle {
+        x: CrewUi.bubble-x - 1.5px;
+        y: CrewUi.bubble-y - 2px;
+        width: 3px;
+        height: 3px;
+        background: Theme.border-hover;
+    }
+}

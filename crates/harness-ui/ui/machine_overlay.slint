@@ -1,9 +1,10 @@
-// Computer use overlay: a small pill at the top of the screen, above every window, while an agent controls
+// Computer use overlay: a small bar at the top of the screen, above every window, while an agent controls
 // the computer (Machine mode). It says who is at the controls and what they just did, and Stop ends the turn.
 // The sidebar's Control computer button opens it with a text field instead: the line goes to the open chat.
 // A window of its own (src/machine_overlay.rs): never focused, left out of the agent's screenshots.
-import { AgentTint } from "panels/common.slint";
+import { Theme } from "theme/tokens.slint";
 import { Icon, Icons } from "components/controls.slint";
+import { AgentMark } from "components/agent_logo.slint";
 
 // Round icon button of the pill (send, close). Always dark, like the pill: it floats above other apps.
 component PillButton inherits Rectangle {
@@ -14,7 +15,7 @@ component PillButton inherits Rectangle {
     callback clicked();
     width: 30px;
     height: 30px;
-    border-radius: 15px;
+    border-radius: 8px;
     background: root.primary ? (ta.has-hover ? #ffffff : #e6e7ea) : (ta.has-hover ? #ffffff1f : #ffffff0d);
     transform-scale: ta.pressed ? 0.94 : 1;
     animate background, transform-scale { duration: 150ms; easing: ease-out-quint; }
@@ -38,6 +39,7 @@ component PillButton inherits Rectangle {
 
 export component MachineOverlay inherits Window {
     title: "Harness overlay";
+    default-font-family: "Geist";
     no-frame: true;
     always-on-top: true;
     background: transparent;
@@ -59,15 +61,13 @@ export component MachineOverlay inherits Window {
     callback stop();
     callback show-app();
 
-    property <color> tint: AgentTint.of(root.agent);
-
     pill := Rectangle {
         x: 6px;
         y: 6px;
         width: parent.width - 12px;
         height: parent.height - 12px;
-        border-radius: self.height / 2;
-        background: #101217f5;
+        border-radius: 12px;
+        background: #101114f5;
         border-width: 1px;
         border-color: #ffffff24;
         drop-shadow-blur: 6px;
@@ -88,21 +88,9 @@ export component MachineOverlay inherits Window {
 
             VerticalLayout {
                 alignment: center;
-                // Pointer glyph on a soft disc in the agent colour; the disc pulses while the agent acts
-                // (animation-tick only redraws while busy).
-                Rectangle {
-                    width: 30px;
-                    height: 30px;
-                    Rectangle {
-                        border-radius: 15px;
-                        background: root.tint.with-alpha(0.22);
-                        opacity: root.busy ? 0.7 + 0.3 * Math.sin(animation-tick() / 900ms * 360deg) : 0.6;
-                    }
-                    Icon {
-                        source: Icons.cursor;
-                        size: 16px;
-                        tint: root.tint;
-                    }
+                AgentMark {
+                    size: 28px;
+                    name: root.agent != "" ? root.agent : root.agent-name;
                 }
             }
 
@@ -111,18 +99,32 @@ export component MachineOverlay inherits Window {
                 horizontal-stretch: 1;
                 spacing: 1px;
                 Text {
-                    text: root.busy ? @tr("{0} is using this computer", root.agent-name) : @tr("{0} is thinking…", root.agent-name);
-                    color: #f2f3f5;
+                    text: root.action != "" ? root.action : @tr("{0} is thinking…", root.agent-name);
+                    color: Theme.glass-ink;
                     font-size: 13px;
                     font-weight: 600;
                     overflow: elide;
                 }
-                if root.action != "": Text {
-                    text: root.action;
-                    color: #9a9ca2;
-                    font-family: "Consolas";
-                    font-size: 11px;
+                Text {
+                    text: @tr("{0} is using this computer", root.agent-name);
+                    color: #a9adb6;
+                    font-size: 12px;
                     overflow: elide;
+                }
+            }
+
+            // Four cells light up one after another while the agent acts (animation-tick only redraws while busy).
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 3px;
+                    property <int> at: root.busy && !Theme.reduce-motion ? Math.mod(Math.floor(animation-tick() / 180ms), 4) : root.busy ? 3 : -1;
+                    for i in 4: Rectangle {
+                        width: 5px;
+                        height: 5px;
+                        border-radius: 1px;
+                        background: parent.at == i ? Theme.run.brighter(0.4) : Theme.glass-ink.with-alpha(0.18);
+                    }
                 }
             }
 
@@ -130,9 +132,9 @@ export component MachineOverlay inherits Window {
                 alignment: center;
                 stop := Rectangle {
                     width: 64px;
-                    height: 30px;
-                    border-radius: 15px;
-                    background: stop-ta.has-hover ? #e5484d : #ffffff14;
+                    height: 28px;
+                    border-radius: 7px;
+                    background: stop-ta.has-hover ? #e5484d : #e5484d.with-alpha(0.18);
                     transform-scale: stop-ta.pressed ? 0.96 : 1;
                     animate background, transform-scale { duration: 150ms; easing: ease-out-quint; }
                     accessible-role: button;
@@ -148,7 +150,7 @@ export component MachineOverlay inherits Window {
                     }
                     Text {
                         text: @tr("Stop");
-                        color: stop-ta.has-hover ? #ffffff : #f2f3f5;
+                        color: stop-ta.has-hover ? Theme.glass-ink : #ff8f92;
                         font-size: 13px;
                         font-weight: 600;
                         horizontal-alignment: center;
@@ -201,7 +203,7 @@ export component MachineOverlay inherits Window {
                         width: parent.width;
                         height: field.line-h;
                         text <=> root.draft;
-                        color: #f2f3f5;
+                        color: Theme.glass-ink;
                         font-size: 14px;
                         single-line: true;
                         vertical-alignment: center;

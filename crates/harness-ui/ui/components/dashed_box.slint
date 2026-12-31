@@ -1,0 +1,86 @@
+// An empty place: dashes along the four sides, solid round the corners.
+import { Theme } from "../theme/tokens.slint";
+
+component Corner inherits Rectangle {
+    in property <bool> right;
+    in property <bool> bottom;
+    in property <length> radius;
+    in property <color> ink;
+    width: root.radius;
+    height: root.radius;
+    clip: true;
+    Rectangle {
+        x: root.right ? -root.radius : 0px;
+        y: root.bottom ? -root.radius : 0px;
+        width: root.radius * 2;
+        height: root.radius * 2;
+        border-radius: root.radius;
+        border-width: 1px;
+        border-color: root.ink;
+    }
+}
+
+export component DashedBox inherits Rectangle {
+    in property <length> radius: Theme.radius-lg;
+    in property <color> ink: Theme.border-hover;
+    property <int> across: max(0, floor((root.width - root.radius * 2 - 4px) / 8px));
+    property <int> down: max(0, floor((root.height - root.radius * 2 - 4px) / 8px));
+    border-radius: root.radius;
+    Corner {
+        x: 0px;
+        y: 0px;
+        radius: root.radius;
+        ink: root.ink;
+    }
+    Corner {
+        x: parent.width - self.width;
+        y: 0px;
+        radius: root.radius;
+        ink: root.ink;
+        right: true;
+    }
+    Corner {
+        x: 0px;
+        y: parent.height - self.height;
+        radius: root.radius;
+        ink: root.ink;
+        bottom: true;
+    }
+    Corner {
+        x: parent.width - self.width;
+        y: parent.height - self.height;
+        radius: root.radius;
+        ink: root.ink;
+        right: true;
+        bottom: true;
+    }
+    for i in root.across: Rectangle {
+        x: root.radius + 4px + i * 8px;
+        y: 0px;
+        width: 4px;
+        height: 1px;
+        background: root.ink;
+    }
+    for i in root.across: Rectangle {
+        x: root.radius + 4px + i * 8px;
+        y: parent.height - 1px;
+        width: 4px;
+        height: 1px;
+        background: root.ink;
+    }
+    for i in root.down: Rectangle {
+        x: 0px;
+        y: root.radius + 4px + i * 8px;
+        width: 1px;
+        height: 4px;
+        background: root.ink;
+    }
+    for i in root.down: Rectangle {
+        x: parent.width - 1px;
+        y: root.radius + 4px + i * 8px;
+        width: 1px;
+        height: 4px;
+        background: root.ink;
+    }
+    @children
+}

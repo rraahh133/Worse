@@ -1,29 +1,28 @@
-import { BoardUi } from "../board/board.slint";
-import { SessionRow, AgentTint } from "../models.slint";
-import { ChatUi } from "./globals.slint";
-import { AsciiArt, GlyphAnim } from "../components/ascii.slint";
-import { Button, Icon, IconButton, Icons, MenuItem, MenuShell, SectionLabel, StatusDot } from "../components/controls.slint";
+// The sidebar: brand row, New session, the pages, the projects with their sessions, the plan and this computer.
+// `SidebarBody` is all of it, for the docked column and the drawer; the grid widget (sidebar_card) shows only the
+// sessions, because the rail beside the grid already has the rest.
 import { ListView } from "std-widgets.slint";
-import { ThinScrollbar } from "../components/thin_scrollbar.slint";
+import { SessionRow } from "../models.slint";
+import { IconButton, Icons } from "../components/controls.slint";
 import { Theme } from "../theme/tokens.slint";
 import { Look } from "../theme/look.slint";
-import { AccountCard, SessionSearch } from "./account_card.slint";
+import { SettingsUi } from "../settings/globals.slint";
+import { ChatUi } from "./globals.slint";
+import { DeviceRow, PlanCard } from "./account_card.slint";
+import { CrewUi } from "./crew_ui.slint";
+import { MemberSections } from "./members.slint";
 import { SessionItem } from "./session_item.slint";
+import { SidebarActions } from "./sidebar_actions.slint";
+import { SidebarNav } from "./sidebar_nav.slint";
+import { SidebarTop } from "./sidebar_top.slint";
 
 export component Sidebar inherits Rectangle {
     in property <[SessionRow]> sessions;
-    in property <string> initial;
-    in property <string> workspace;
-    // Narrow drawer: no brand row above the sidebar, so show the New session button inside it.
-    in property <bool> show-new: false;
-    callback new-session();
+    // Without a brand row above it the header has the search, and always shows.
+    in property <bool> search;
     callback new-menu(length, length);
-    callback new-worktree-session();
     callback open-session(string);
     callback archive-session(string);
-    callback open-settings();
-    // Opens a settings page from the sidebar ("projects", "archive").
-    callback open-page(string);
     // Session context menu at a window position (right click or the row's "More" button).
     callback menu(string, length, length);
     // Group menu (header right click or its "More" button).
@@ -34,89 +33,60 @@ export component Sidebar inherits Rectangle {
     property <bool> dragged;
     property <length> drag-y;
     property <string> drop-target: "*";
-    // Nothing here yet: the ASCII bunny naps where the list would be.
-    if root.sessions.length == 0: VerticalLayout {
-        x: 0;
-        y: root.height * 0.32;
-        width: root.width;
-        height: 96px;
-        alignment: center;
-        spacing: 10px;
-        HorizontalLayout {
-            alignment: center;
-            GlyphAnim {
-                frames: AsciiArt.bunny-sleep;
-                divider: 6;
-                font-size: 13px;
-                color: Theme.foreground-subtlest;
-            }
-        }
-        Text {
-            text: @tr("No sessions yet");
-            font-size: Theme.ui-sm;
-            color: Theme.foreground-subtlest;
-            horizontal-alignment: center;
-            accessible-role: none;
-        }
-    }
     VerticalLayout {
-        padding: 12px;
-        padding-top: 4px;
         spacing: 2px;
-        if root.show-new: HorizontalLayout {
-            padding-top: 8px;
-            padding-bottom: 8px;
-            spacing: 6px;
-            Button {
-                horizontal-stretch: 1;
-                text: @tr("New session");
-                variant: "primary";
-                has-icon: true;
-                icon: Icons.plus;
-                clicked => {
-                    root.new-session();
-                }
-            }
-            Button {
-                label: "New session in worktree";
-                variant: "secondary";
-                has-icon: true;
-                icon: Icons.git-fork;
-                clicked => {
-                    root.new-worktree-session();
-                }
-            }
-        }
-        // Narrow drawer only: the drawer has no top row, so it keeps the search box.
-        if root.show-new: SessionSearch {
-            height: Look.compact ? 30px : 34px;
-        }
-        Rectangle {
-            height: Look.section-labels ? 4px : 2px;
-        }
-        if Look.section-labels: HorizontalLayout {
+        if Look.section-labels || root.search: HorizontalLayout {
             height: 28px;
-            padding-left: 10px;
-            SectionLabel {
-                text: @tr("Open project").to-uppercase();
+            padding-left: 8px;
+            padding-right: 6px;
+            Text {
+                text: ChatUi.by-project ? @tr("Projects") : @tr("Sessions");
+                font-size: Theme.ui-sm;
+                font-weight: Theme.weight-medium;
+                color: Theme.foreground-subtlest;
+                vertical-alignment: center;
                 horizontal-stretch: 1;
+                overflow: elide;
+            }
+            if root.search: IconButton {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.search;
+                label: @tr("Search");
+                size: Theme.control-xs;
+                icon-size: Theme.icon-xs;
+                tint: Theme.icon-subtlest;
+                clicked => {
+                    ChatUi.palette-open = true;
+                }
             }
             IconButton {
-                icon: Icons.ellipsis;
+                y: (parent.height - self.height) / 2;
+                icon: Icons.plus;
                 label: @tr("Project actions");
-                size: Theme.control-sm;
+                size: Theme.control-xs;
                 icon-size: Theme.icon-xs;
+                tint: Theme.icon-subtlest;
                 clicked => {
-                    ChatUi.group-action("new", "");
+                    root.new-menu(self.absolute-position.x, self.absolute-position.y + self.height + 4px);
                 }
             }
         }
-        list-area := TouchArea {
+        Rectangle {
             vertical-stretch: 1;
+            if root.sessions.length == 0: Text {
+                x: 8px;
+                y: 6px;
+                width: parent.width - 16px;
+                text: @tr("No sessions yet");
+                font-size: Theme.ui-caption;
+                color: Theme.foreground-subtlest;
+                wrap: word-wrap;
+            }
             lv := ListView {
                 width: parent.width;
                 height: parent.height;
                 vertical-scrollbar-policy: always-off;
+                horizontal-scrollbar-policy: always-off;
                 for s in root.sessions: SessionItem {
                     // 修复：列表高度不是行高的整数倍，最后一行被硬生生切断；现在切到的行变淡，表示下面还有。
                     property <length> cut: self.y + self.height + lv.content-y - lv.visible-height;
@@ -141,24 +111,142 @@ export component Sidebar inherits Rectangle {
                     }
                 }
             }
-            ThinScrollbar {
-                x: parent.width - self.width;
-                height: parent.height;
-                content-y <=> lv.content-y;
-                content-height: lv.content-height;
-                visible-height: lv.visible-height;
-                active: list-area.has-hover;
+        }
+    }
+}
+
+export component SidebarBody inherits VerticalLayout {
+    in property <bool> native-frame: true;
+    in property <length> window-width;
+    in property <bool> win-maximized;
+    // The drawer of a narrow window closes by a click beside it.
+    in property <bool> can-hide: true;
+    // 修复：网格模式下图标列和 Sessions 卡片各有一套标题、新会话、页面和设置，像两个侧边栏；卡片现在只留会话列表。
+    in property <bool> list-only;
+    in property <[SessionRow]> sessions;
+    callback window-action(string);
+    callback hide-sidebar();
+    callback show-settings();
+    // Home: a fresh message box for a new session.
+    callback home();
+    callback new-session();
+    callback open-session(string);
+    callback archive-session(string);
+    // Positions in window coordinates.
+    callback open-new-menu(length, length);
+    callback open-menu(string, length, length);
+    callback open-group-menu(string, length, length);
+    // Something that shows in the work pane was picked (the drawer closes itself).
+    callback picked();
+    function open-page(id: string) {
+        root.picked();
+        root.show-settings();
+        SettingsUi.open-page(id);
+    }
+    padding: 4px;
+    padding-top: 6px;
+    padding-bottom: 8px;
+    spacing: 2px;
+    if !root.list-only: SidebarTop {
+        native-frame: root.native-frame;
+        window-width: root.window-width;
+        win-maximized: root.win-maximized;
+        can-hide: root.can-hide;
+        window-action(a) => {
+            root.window-action(a);
+        }
+        hide-sidebar => {
+            root.hide-sidebar();
+        }
+        open-settings => {
+            root.picked();
+            root.show-settings();
+        }
+        open-page(id) => {
+            root.open-page(id);
+        }
+        open-new-menu(x, y) => {
+            root.open-new-menu(x, y);
+        }
+    }
+    if !root.list-only: SidebarActions {
+        new-session => {
+            root.picked();
+            root.new-session();
+        }
+        open-new-menu(x, y) => {
+            root.open-new-menu(x, y);
+        }
+    }
+    if !root.list-only: SidebarNav {
+        home => {
+            root.home();
+        }
+        picked => {
+            root.picked();
+        }
+    }
+    if !root.list-only: MemberSections {
+        picked => {
+            root.picked();
+        }
+    }
+    Sidebar {
+        vertical-stretch: 1;
+        // The chats keep room for a few rows; in a short window the agents above give up theirs first.
+        min-height: 156px;
+        preferred-height: 160px;
+        sessions: root.sessions;
+        search: root.list-only;
+        new-menu(x, y) => {
+            root.open-new-menu(x, y);
+        }
+        open-session(id) => {
+            root.picked();
+            root.open-session(id);
+        }
+        archive-session(id) => {
+            root.archive-session(id);
+        }
+        menu(id, x, y) => {
+            root.open-menu(id, x, y);
+        }
+        group-menu(id, x, y) => {
+            root.open-group-menu(id, x, y);
+        }
+    }
+    // The crew stands here. It keeps room for them only when they never go anywhere else.
+    if !root.list-only && Look.crew: Rectangle {
+        vertical-stretch: 0;
+        height: Look.crew-roam ? 0px : Look.crew-size == "small" ? 34px : Look.crew-size == "large" ? 66px : 50px;
+        function place() {
+            CrewUi.foot-x = self.absolute-position.x;
+            CrewUi.foot-y = self.absolute-position.y + self.height;
+            CrewUi.foot-w = self.width;
+        }
+        property <length> at-x: self.absolute-position.x;
+        property <length> at-y: self.absolute-position.y + self.height;
+        init => { self.place(); }
+        changed at-x => { self.place(); }
+        changed at-y => { self.place(); }
+        changed width => { self.place(); }
+    }
+    if !root.list-only && Look.account-card && ChatUi.plan-active.length > 0 && ChatUi.plan-active[0].known: VerticalLayout {
+        padding-top: 6px;
+        padding-bottom: 4px;
+        PlanCard {
+            open-usage => {
+                root.open-page("usage");
             }
         }
-        Rectangle {
-            height: 6px;
+    }
+    if !root.list-only: DeviceRow {
+        open-settings => {
+            root.picked();
+            root.show-settings();
         }
-        // Account card (design 01): avatar, workspace name, plan usage track, settings gear.
-        if Look.account-card: AccountCard {
-            initial: root.initial;
-            workspace: root.workspace;
-            open-settings => { root.open-settings(); }
-            open-page(id) => { root.open-page(id); }
+        open-remote => {
+            root.open-page("remote");
         }
     }
 }

@@ -161,7 +161,7 @@ function fixtures() {
   mkdirSync(fakeState, { recursive: true });
   mkdirSync(harnessHome, { recursive: true });
   // Same theme as the ZCode reference shots (light) so the compare pictures differ in layout only.
-  writeFileSync(settingsFile, `${JSON.stringify({ appearance: { theme: "light" } }, null, 2)}\n`);
+  writeFileSync(settingsFile, `${JSON.stringify({ appearance: { theme: "light", navArrows: true, sidebarDesign: 1 } }, null, 2)}\n`);
   const agent = (id, name) => ({
     id,
     name,

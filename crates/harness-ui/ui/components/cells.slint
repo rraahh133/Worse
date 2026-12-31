@@ -1,0 +1,193 @@
+// The cell motif. One cell always stands for one real unit: a step of a session, ten percent of the context,
+// a task of a plan. Colour says the state, and the pattern says it a second time for people who do not see it.
+import { Theme } from "../theme/tokens.slint";
+import { ArtClock } from "ascii.slint";
+
+// 2 x 2 cells: "turn" all four, "run" a diagonal that walks, "ok" three, "bad" the top row, "quiet" none.
+export component StateMark inherits Rectangle {
+    in property <string> tone: "quiet";
+    in property <length> size: 8px;
+    // Only a "run" mark moves, on the shared busy clock (which runs only while an agent works).
+    in property <bool> live: true;
+    property <length> cell: root.size / 2 - 0.5px;
+    property <color> ink: root.tone == "turn" ? Theme.turn : root.tone == "run" ? Theme.run : root.tone == "ok" ? Theme.success : root.tone == "bad" ? Theme.destructive : Theme.foreground-subtlest;
+    property <int> beat: root.tone == "run" && root.live ? mod(floor(ArtClock.busy-tick / 5), 2) : 0;
+    // 修复：图案曾是数组模型，每一拍都换新数组，四个格子随之销毁重建；现在格子固定，只改颜色。
+    pure function lit(i: int) -> bool {
+        root.tone == "turn" ? true : root.tone == "run" ? ((i == 0 || i == 3) == (root.beat == 0)) : root.tone == "ok" ? i > 0 : root.tone == "bad" ? i < 2 : false
+    }
+    width: root.size;
+    height: root.size;
+    accessible-role: none;
+    for i in 4: Rectangle {
+        x: mod(i, 2) * (root.cell + 1px);
+        y: floor(i / 2) * (root.cell + 1px);
+        width: root.cell;
+        height: root.cell;
+        border-radius: root.size >= 12px ? 2px : 1px;
+        background: root.lit(i) ? root.ink : Theme.cell-off;
+    }
+}
+
+// 3 x 3 cells an agent at work runs through: a bright one walks round the edge, the others follow and fade.
+export component WorkCells inherits Rectangle {
+    in property <length> cell: 4px;
+    in property <color> ink: Theme.run;
+    // Position of each cell on the way round (the middle one is last).
+    property <[int]> way: [0, 1, 2, 7, 8, 3, 6, 5, 4];
+    property <int> head: Theme.reduce-motion ? 0 : mod(floor(ArtClock.busy-tick * 0.8), 8);
+    width: root.cell * 3 + 4px;
+    height: self.width;
+    accessible-role: none;
+    for at[i] in root.way: Rectangle {
+        property <int> behind: mod(root.head - at + 16, 8);
+        x: mod(i, 3) * (root.cell + 2px);
+        y: floor(i / 3) * (root.cell + 2px);
+        width: root.cell;
+        height: root.cell;
+        border-radius: 1px;
+        background: at == 8 ? (mod(root.head, 4) == 0 ? root.ink.with-alpha(0.7) : Theme.cell-off) : self.behind == 0 ? root.ink : self.behind == 1 ? root.ink.with-alpha(0.75) : self.behind == 2 ? root.ink.with-alpha(0.5) : self.behind == 3 ? root.ink.with-alpha(0.3) : Theme.cell-off;
+    }
+}
+
+// A status in words, led by its mark. tone: "turn" | "run" | "ok" | "bad" | "quiet".
+export component StatusChip inherits Rectangle {
+    in property <string> text;
+    in property <string> tone: "quiet";
+    height: 22px;
+    preferred-width: row.preferred-width;
+    min-width: self.preferred-width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-sm;
+    background: root.tone == "turn" ? Theme.turn-soft : root.tone == "run" ? Theme.run-soft : root.tone == "ok" ? Theme.success-surface : root.tone == "bad" ? Theme.destructive-surface : Theme.selected;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    row := HorizontalLayout {
+        padding-left: root.tone == "quiet" ? 8px : 7px;
+        padding-right: 8px;
+        spacing: 6px;
+        if root.tone != "quiet": StateMark {
+            y: (parent.height - self.height) / 2;
+            tone: root.tone;
+        }
+        Text {
+            text: root.text;
+            font-size: Theme.ui-sm;
+            font-weight: Theme.weight-medium;
+            color: root.tone == "turn" ? Theme.turn-ink : root.tone == "run" ? Theme.run-ink : root.tone == "ok" ? Theme.success-surface-foreground : root.tone == "bad" ? Theme.destructive-surface-foreground : Theme.foreground-subtle;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+}
+
+// The last eight steps of a session, newest on the right end of the filled part. `tone` colours the newest one
+// while the session works or waits for the user; "quiet" leaves it grey.
+export component StepPulse inherits Rectangle {
+    in property <int> steps;
+    in property <string> tone: "run";
+    in property <int> of: 8;
+    in property <length> cell: 4px;
+    property <int> filled: max(root.tone == "quiet" ? 0 : 1, min(root.steps, root.of));
+    width: root.of * (root.cell + 2px) - 2px;
+    height: root.cell;
+    accessible-role: none;
+    for i in root.of: Rectangle {
+        x: i * (root.cell + 2px);
+        width: root.cell;
+        height: root.cell;
+        border-radius: 1px;
+        background: i == root.filled - 1 && root.tone != "quiet" ? (root.tone == "turn" ? Theme.turn : root.tone == "bad" ? Theme.destructive : Theme.run) : i < root.filled ? Theme.cell-mid : Theme.cell-off;
+        opacity: i == root.filled - 1 && root.tone == "run" ? 0.55 + 0.45 * abs(sin(ArtClock.busy-tick * 9deg)) : 1;
+        animate background { duration: Theme.dur-enter; easing: Theme.ease-out; }
+    }
+}
+
+// A fill of `total` cells in `columns` columns; `value` is 0..1. `mark` colours the filled part when it is high.
+export component CellMeter inherits Rectangle {
+    in property <float> value;
+    in property <int> total: 10;
+    in property <int> columns: 5;
+    in property <length> cell: 4px;
+    in property <length> gap: 2px;
+    in property <color> ink: root.value > 0.9 ? Theme.destructive : root.value > 0.75 ? Theme.turn : Theme.foreground-subtle;
+    width: root.columns * (root.cell + root.gap) - root.gap;
+    height: ceil(root.total / root.columns) * (root.cell + root.gap) - root.gap;
+    accessible-role: none;
+    for i in root.total: Rectangle {
+        x: mod(i, root.columns) * (root.cell + root.gap);
+        y: floor(i / root.columns) * (root.cell + root.gap);
+        width: root.cell;
+        height: root.cell;
+        border-radius: root.cell > 6px ? 2px : 1px;
+        background: root.value > 0 && i < max(1, round(root.value * root.total)) ? root.ink : Theme.cell-off;
+        animate background { duration: Theme.dur-enter; easing: Theme.ease-out; }
+    }
+}
+
+// A plan limit as a row of ticks (3 px ticks, 2 px apart); it fills the width it is given.
+export component TickMeter inherits Rectangle {
+    in property <float> value;
+    in property <length> tick: 3px;
+    in property <length> gap: 2px;
+    in property <color> ink: root.value > 0.9 ? Theme.destructive : root.value > 0.75 ? Theme.turn : Theme.foreground;
+    property <int> count: max(1, floor((root.width + root.gap) / (root.tick + root.gap)));
+    height: 10px;
+    min-width: 40px;
+    horizontal-stretch: 1;
+    accessible-role: none;
+    for i in root.count: Rectangle {
+        x: i * (root.tick + root.gap);
+        width: root.tick;
+        height: root.height;
+        border-radius: 1px;
+        background: root.value > 0 && i < max(1, round(root.value * root.count)) ? root.ink : Theme.cell-off;
+        animate background { duration: Theme.dur-enter; easing: Theme.ease-out; }
+    }
+}
+
+// A key on a button or in a hint.
+export component KeyCap inherits Rectangle {
+    in property <string> text;
+    in property <color> ink: Theme.foreground-subtlest;
+    // On a filled button the cap is a darker spot without a line.
+    in property <bool> on-fill;
+    height: 18px;
+    preferred-width: kt.preferred-width + 10px;
+    min-width: self.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-xs;
+    background: root.on-fill ? Theme.on-fill-cap : Theme.hover;
+    border-width: root.on-fill ? 0px : 1px;
+    border-color: Theme.border;
+    accessible-role: none;
+    kt := Text {
+        text: root.text;
+        font-size: Theme.ui-xs;
+        font-weight: Theme.weight-medium;
+        color: root.ink;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+// The light that runs round a box while an agent works: one lap in 4.5 s.
+export component BorderBeam inherits Rectangle {
+    in property <length> radius: 16px;
+    property <angle> at: 0deg;
+    border-radius: root.radius;
+    border-width: 1.5px;
+    border-color: @conic-gradient(from root.at, Theme.run.with-alpha(0) 0deg, Theme.run.with-alpha(0) 70deg, Theme.run.with-alpha(0.35) 130deg, Theme.run 172deg, Theme.run.with-alpha(0) 180deg, Theme.run.with-alpha(0) 360deg);
+    accessible-role: none;
+    Timer {
+        interval: 33ms;
+        running: !Theme.reduce-motion && ArtClock.visible;
+        triggered => {
+            root.at = mod(root.at / 1deg + 2.64, 360) * 1deg;
+        }
+    }
+}

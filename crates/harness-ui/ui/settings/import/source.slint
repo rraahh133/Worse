@@ -15,10 +15,11 @@ export component ImportSourceCard inherits DtCard {
         sub: @tr("Detected agent history folders");
         sub-mono: false;
         sub-inline: false;
+        flat: true;
     }
     Rule { }
     VerticalLayout {
-        padding: 16px;
+        padding-top: 12px;
         spacing: 12px;
         // Folder row (design: 36px field with a green dot and mono paths, then Scan).
         HorizontalLayout {

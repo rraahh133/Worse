@@ -1,3 +1,4 @@
+use super::notice::{short_command, stopped_task};
 use super::{
     is_turn_content, new_id, now_ms, store, text, watch, ActorMsg, AgentId, Autonomous, EventKind,
     Running, SessionActor, ToolCallStatus, TurnAttempt, TurnId, TurnOrigin, TurnOutcome,
@@ -69,7 +70,7 @@ impl SessionActor {
         } else if description.trim().is_empty() {
             "Background task finished".to_owned()
         } else {
-            format!("Background task finished: {}", description.trim())
+            format!("Background task finished: {}", short_command(description))
         };
         let attempt = TurnAttempt {
             attempt: 1,
@@ -156,6 +157,11 @@ impl SessionActor {
 
     pub(crate) async fn on_unprompted_update(&mut self, native: &str, update: &Value) {
         if self.running.is_some() || !is_turn_content(update) {
+            return;
+        }
+        // 修复：用户停止后台任务时，适配器发来的提示被当成 agent 自行继续，界面显示约 20 秒的假“思考中”，
+        // 新消息也只能排队；这条提示不是 agent 的工作，后台任务列表已显示停止状态。
+        if stopped_task(update).is_some() {
             return;
         }
         let Some(agent) = self.agent_of_native(native) else {

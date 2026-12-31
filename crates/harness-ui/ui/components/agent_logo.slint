@@ -68,10 +68,30 @@ export global AgentLogo {
         if key == "codex" || key == "openai" { return Theme.agent-codex; }
         if key == "antigravity" { return Theme.agent-agy; }
         if key == "gemini" { return Theme.agent-gemini; }
-        if key == "commandcode" { return Theme.dark ? #e9e9ec : #1a1b1d; }
+        if key == "commandcode" { return Theme.foreground; }
         if key == "deepseek" { return Theme.agent-deepseek; }
         return Theme.accent-fg;
     }
+}
+
+// Logos drawn in one white tone: they follow the ink, so they stay visible on paper.
+export global AgentInk {
+    pure public function plain(key: string) -> bool {
+        return key == "fireworks" || key == "groq" || key == "lmstudio" || key == "nousresearch" || key == "ollama" || key == "openai" || key == "opencode" || key == "openrouter" || key == "vercel" || key == "xai" || key == "zai";
+    }
+}
+
+// The bare logo, for list rows and chips.
+export component AgentGlyph inherits Image {
+    in property <string> name;
+    in property <length> size: 14px;
+    property <string> key: AgentLogo.key(root.name);
+    width: root.size;
+    height: root.size;
+    source: AgentLogo.image(root.key);
+    colorize: AgentInk.plain(root.key) ? Theme.foreground : transparent;
+    image-fit: contain;
+    accessible-role: none;
 }
 
 export component AgentMark inherits Rectangle {
@@ -83,9 +103,9 @@ export component AgentMark inherits Rectangle {
     border-radius: root.size * 0.26;
     // The Codex and Command Code marks bring their own tile: they are drawn edge to edge.
     property <bool> bleed: root.key == "codex" || root.key == "commandcode";
-    background: root.bleed ? transparent : #17181C;
+    background: root.bleed ? transparent : Theme.tile;
     border-width: root.bleed ? 0px : 1px;
-    border-color: #2A2D33;
+    border-color: Theme.border;
     clip: true;
     accessible-role: none;
     // A letter to show when the name has no logo (provider presets); without one the default mark is used.
@@ -95,7 +115,7 @@ export component AgentMark inherits Rectangle {
         text: root.letter;
         font-size: root.size * 0.5;
         font-weight: 600;
-        color: #E9E9EC;
+        color: Theme.foreground;
         horizontal-alignment: center;
         vertical-alignment: center;
         accessible-role: none;
@@ -106,6 +126,7 @@ export component AgentMark inherits Rectangle {
         width: root.bleed ? root.size : root.size * 0.66;
         height: self.width;
         source: AgentLogo.image(root.key);
+        colorize: AgentInk.plain(root.key) ? Theme.foreground : transparent;
         image-fit: contain;
         accessible-role: none;
     }

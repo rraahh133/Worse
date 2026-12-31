@@ -16,7 +16,7 @@ import { KitCard, KitRule, KitSection, KitPill, KitButton, KitBanner } from "./i
 export component InboxPage inherits VerticalLayout {
     in property <bool> stacked;
     alignment: start;
-    spacing: 16px;
+    spacing: 24px;
     PageHeader {
         title: @tr("Inbox");
         description: @tr("Notifications from subagents, builds and pull requests.");
@@ -82,7 +82,7 @@ export component InboxPage inherits VerticalLayout {
     }
     // GitHub watcher.
     VerticalLayout {
-        spacing: 10px;
+        spacing: 4px;
         KitSection {
             title: @tr("GitHub watcher");
             // 修复：窄窗口放不下数量标签，"Add repository" 被切断；那里省略数量。
@@ -148,7 +148,8 @@ export component InboxPage inherits VerticalLayout {
             if InboxUi.sources.length == 0: VerticalLayout {
                 KitRule { }
                 HorizontalLayout {
-                    padding: 16px;
+                    padding-top: 12px;
+                    padding-bottom: 12px;
                     Caption {
                         text: @tr("No repository yet. Add one with the local clone Harness should work in.");
                         // 修复：布局按未扣除内边距的宽度估算换行行数；最小高度取实际宽度下的文字高度，底部不再被切掉。
@@ -161,7 +162,7 @@ export component InboxPage inherits VerticalLayout {
     }
     // Open tickets.
     VerticalLayout {
-        spacing: 10px;
+        spacing: 4px;
         KitSection {
             title: @tr("Open tickets");
             count: InboxUi.tickets.length;
@@ -194,8 +195,8 @@ export component InboxPage inherits VerticalLayout {
             KitRule { }
             HorizontalLayout {
                 min-height: 44px;
-                padding-left: 16px;
-                padding-right: 16px;
+                padding-left: SetLook.row-x;
+                padding-right: SetLook.row-x;
                 padding-top: 8px;
                 padding-bottom: 8px;
                 spacing: 10px;

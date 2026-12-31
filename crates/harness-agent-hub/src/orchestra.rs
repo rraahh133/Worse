@@ -5,7 +5,7 @@ use harness_core_api::{AgentId, ApiError, ApiResult, Orchestra};
 use crate::hub::{Hub, HubCtx};
 use crate::store;
 
-const KEY: &str = "orchestra";
+pub(crate) const KEY: &str = "orchestra";
 
 impl Hub {
     pub(crate) async fn do_get_orchestra(&self) -> ApiResult<Orchestra> {
@@ -20,7 +20,10 @@ impl Hub {
             serde_json::to_string(&orchestra).map_err(|e| ApiError::Internal(e.to_string()))?;
         self.ctx
             .store
-            .run(move |c| store::set_setting(c, KEY, &json))
+            .run(move |c| {
+                crate::members::team_changed(c, &orchestra)?;
+                store::set_setting(c, KEY, &json)
+            })
             .await?;
         Ok(())
     }
@@ -79,10 +82,7 @@ mod tests {
             id: id.into(),
             agent: AgentId::new(id),
             role,
-            x: 0.0,
-            y: 0.0,
-            instructions: String::new(),
-            model: String::new(),
+            ..OrchestraNode::default()
         }
     }
 

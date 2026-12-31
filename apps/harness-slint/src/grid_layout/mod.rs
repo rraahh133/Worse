@@ -37,6 +37,8 @@ struct State {
     active: Option<String>,
     /// Session titles (sidebar order events and peeks).
     titles: HashMap<String, String>,
+    /// Session ids in sidebar recency order (used to fill new slots on `1 | 2 | 3 | 4`).
+    order: Vec<String>,
     /// Latest tail of each pinned session.
     glances: HashMap<String, chats::Glance>,
     /// Peek refresh ticks (idle sessions are refreshed less often).
@@ -94,10 +96,25 @@ pub fn install(window: &AppWindow) {
         push(true);
         crate::bridge::refresh_session_rows();
     });
+    // 修复：顶部栏 1|2|3|4 网格聊天数量切换按钮此前未在 Rust 端绑定，点击无反应。
+    ui.on_set_chats(set_chats);
     chats::wire(&ui);
     attach::wire(&ui);
     others::wire(&ui);
     push(true);
+}
+
+fn set_chats(count: i32) {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let active = s.active.clone();
+        let order = s.order.clone();
+        slots::set_chats(&mut s.cells, count, active.as_deref(), &order);
+    });
+    save();
+    push(true);
+    chats::request_all();
+    crate::bridge::refresh_session_rows();
 }
 
 /// Settings snapshot → grid (from `settings::state::apply_layout`). Only re-places widgets when the

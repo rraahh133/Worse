@@ -1,19 +1,66 @@
 import { ChatUi } from "./globals.slint";
-import { ArtClock, ThinkGlyph } from "../components/ascii.slint";
+import { ShellUi } from "./shell_ui.slint";
+import { ThinkGlyph } from "../components/ascii.slint";
+import { WorkCells } from "../components/cells.slint";
 import { Look } from "../theme/look.slint";
 import { Theme } from "../theme/tokens.slint";
 
-export component WorkingLine inherits Rectangle {
-    property <int> secs;
-    // "playful" words change every few seconds and start somewhere else each turn.
-    property <[string]> playful: [@tr("Thinking…"), @tr("Sniffing around…"), @tr("Digging in…"), @tr("Hopping through the code…"), @tr("Nibbling on it…"), @tr("Following the trail…"), @tr("Ears up…"), @tr("Burrowing deeper…")];
-    property <string> label: Look.words == "playful" ? root.playful[mod(floor(root.secs / 4) + Look.turn, root.playful.length)] : @tr("Thinking…");
-    // Same 2.4 s breathing as before (20 steps of 120 ms), now stepped by the shared busy clock (90 ms), so
-    // the glow, the scan and the tool spinner change in the same redraw.
-    property <float> glow: 0.55 + 0.45 * sin(ArtClock.busy-tick * 13.5deg);
-    height: 26px;
+// The words of the working line while no step has started: "Thinking", or the playful set.
+export global WorkWords {
+    out property <[string]> playful: [@tr("Thinking…"), @tr("Sniffing around…"), @tr("Digging in…"), @tr("Hopping through the code…"), @tr("Nibbling on it…"), @tr("Following the trail…"), @tr("Ears up…"), @tr("Burrowing deeper…")];
+    // The playful words change every few seconds and start somewhere else each turn.
+    pure public function idle(secs: int) -> string {
+        Look.words == "playful" ? self.playful[mod(floor(secs / 4) + Look.turn, self.playful.length)] : @tr("Thinking…")
+    }
+    pure public function clock(secs: int) -> string {
+        secs < 60 ? secs + " s" : floor(secs / 60) + " min " + mod(secs, 60) + " s"
+    }
+}
+
+// The one line that moves while an agent works: what it does right now and since when.
+export component WorkingRow inherits Rectangle {
+    in property <string> doing;
+    in property <int> secs;
+    in property <string> speed;
+    property <string> label: root.doing != "" ? root.doing : WorkWords.idle(root.secs);
+    height: 28px;
     accessible-role: text;
     accessible-label: root.label + " " + root.secs + " seconds";
+    HorizontalLayout {
+        spacing: 10px;
+        if Look.think-cells: WorkCells {
+            y: (parent.height - self.height) / 2;
+        }
+        // Another animation picked in Settings › Appearance.
+        if !Look.think-cells: ThinkGlyph {
+            y: (parent.height - self.height) / 2;
+            index: Look.think-now;
+            ink: Theme.run-ink;
+        }
+        Text {
+            text: root.label;
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-medium;
+            color: Theme.foreground;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            text: WorkWords.clock(root.secs) + (root.speed != "" ? "  " + root.speed : "");
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtlest;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+    }
+}
+
+export component WorkingLine inherits WorkingRow {
+    doing: ShellUi.doing;
+    // Generation speed while text arrives (an estimate; the exact figure lands under the answer).
+    speed: ChatUi.show-speed ? ChatUi.speed : "";
     // 修复：原来是本地每秒 +1，切换会话后工作行重建、从 0 开始；改为读回合真正开始以来的秒数（未知时才自增）。
     function sync() {
         let at = ChatUi.turn-secs();
@@ -31,39 +78,6 @@ export component WorkingLine inherits Rectangle {
         triggered => {
             root.sync();
             ChatUi.speed-tick();
-        }
-    }
-    HorizontalLayout {
-        padding-left: 6px;
-        spacing: 10px;
-        // The unicode animation picked in Settings › Appearance (default: a shade ramp sweeping eight cells).
-        ThinkGlyph {
-            y: (parent.height - self.height) / 2;
-            index: Look.think-now;
-        }
-        Text {
-            text: root.label;
-            font-size: Theme.ui-caption;
-            color: Theme.foreground-subtle;
-            opacity: root.glow;
-            vertical-alignment: center;
-        }
-        Text {
-            text: root.secs < 60 ? root.secs + "s" : floor(root.secs / 60) + "m " + mod(root.secs, 60) + "s";
-            font-size: Theme.ui-sm;
-            color: Theme.muted;
-            vertical-alignment: center;
-        }
-        // Generation speed while text arrives (an estimate; the exact figure lands under the answer).
-        if ChatUi.show-speed && ChatUi.speed != "": Text {
-            text: ChatUi.speed;
-            font-family: Theme.art-font;
-            font-size: 10px;
-            color: Theme.foreground-subtlest;
-            vertical-alignment: center;
-        }
-        Rectangle {
-            horizontal-stretch: 1;
         }
     }
 }

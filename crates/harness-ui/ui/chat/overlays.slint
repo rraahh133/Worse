@@ -1,23 +1,26 @@
+// What lies over the shell: the drop hint, the message at the bottom right, the settings, and the empty Memory page.
 import { Theme } from "../theme/tokens.slint";
-import { MidnightBackdrop } from "../theme/backdrop.slint";
+import { Enter } from "../components/enter.slint";
 import { Button, Icon, Icons } from "../components/controls.slint";
 import { SettingsShell, FallbackRow } from "../settings/shell.slint";
 import { SettingsUi, GraphUi } from "../settings/globals.slint";
 import { ChatUi } from "./globals.slint";
 import { DockUi } from "./dock.slint";
+import { TitleDrag } from "./title_drag.slint";
+import { WindowControls } from "./top_bar_parts.slint";
 
 export component DropHint inherits Rectangle {
     background: Theme.scrim;
     Rectangle {
         width: min(360px, parent.width - 48px);
-        height: 120px;
+        height: 104px;
         border-radius: Theme.radius-2xl;
-        border-width: 2px;
+        border-width: 1.5px;
         border-color: Theme.input-border-focused;
-        background: Theme.popover;
+        background: Theme.menu;
         VerticalLayout {
             alignment: center;
-            spacing: 8px;
+            spacing: 10px;
             HorizontalLayout {
                 alignment: center;
                 Icon {
@@ -27,6 +30,8 @@ export component DropHint inherits Rectangle {
             }
             Text {
                 text: @tr("Drop files to attach");
+                font-size: Theme.ui-caption;
+                font-weight: Theme.weight-medium;
                 horizontal-alignment: center;
                 color: Theme.foreground;
             }
@@ -34,26 +39,40 @@ export component DropHint inherits Rectangle {
     }
 }
 
+// A message: comes up from the bottom right and leaves on its own (Rust empties the text).
 export component Toast inherits Rectangle {
-    width: tt.preferred-width + 24px;
-    height: 32px;
+    property <bool> shown: enter.shown;
+    enter := Enter {}
+    width: min(360px, tt.preferred-width + 32px);
+    height: max(44px, tt.preferred-height + 24px);
     border-radius: Theme.radius-lg;
-    background: Theme.toast;
+    background: Theme.menu;
     border-width: 1px;
-    border-color: Theme.popover-border;
+    border-color: Theme.border-hover;
     drop-shadow-blur: Theme.shadow-md-blur;
-    drop-shadow-offset-y: Theme.shadow-md-y;
+    drop-shadow-offset-y: root.shown ? Theme.shadow-md-y : 0px;
     drop-shadow-color: Theme.shadow-md-color;
+    opacity: root.shown ? 1 : 0;
+    animate opacity { duration: Theme.dur-enter; easing: Theme.ease-out; }
     accessible-role: AccessibleRole.text;
     accessible-label: "toast " + ChatUi.toast;
     tt := Text {
+        x: 16px;
+        y: root.shown ? 12px : 24px;
+        width: parent.width - 32px;
+        height: parent.height - 24px;
+        animate y { duration: Theme.dur-view; easing: Theme.ease-out; }
         text: ChatUi.toast;
         color: Theme.foreground;
-        font-size: Theme.ui-sm;
+        font-size: Theme.ui-caption;
+        font-weight: Theme.weight-medium;
+        vertical-alignment: center;
+        wrap: word-wrap;
         accessible-role: none;
     }
 }
 
+// A click anywhere but in the open picker menu closes it.
 export component PickerScrim inherits Rectangle {
     callback close();
     TouchArea {
@@ -88,118 +107,96 @@ export component PickerScrim inherits Rectangle {
     }
 }
 
+// The settings: their own list where the sidebar was, the page in the work pane. The shell behind stays the window's own
+// surface (app.slint hides the sidebar and the pane meanwhile).
 export component SettingsOverlay inherits Rectangle {
     in property <bool> narrow;
     in property <[FallbackRow]> fallback;
     in property <bool> update-ready;
+    in property <bool> native-frame;
+    in property <length> window-width;
+    in property <bool> win-maximized;
+    callback window-action(string);
     callback close();
     callback restart-for-update();
     callback open-folder();
     callback move-fallback(int, int);
-    visible: !GraphUi.view-wide;
-    property <bool> modal: !root.narrow && root.width >= 760px && root.height >= 520px;
-    background: self.modal ? Theme.scrim : transparent;
-    TouchArea {
-        clicked => {
+    // Nothing behind the settings may be clicked.
+    TouchArea {}
+    SettingsShell {
+        width: 100%;
+        height: 100%;
+        init => {
+            SettingsUi.open-page(SettingsUi.page);
+        }
+        fallback: root.fallback;
+        narrow: root.narrow;
+        native-frame: root.native-frame;
+        version: SettingsUi.get-string("app.version", SettingsUi.rev);
+        update-ready: root.update-ready;
+        restart-for-update => {
+            root.restart-for-update();
+        }
+        add-folder => {
+            root.open-folder();
+        }
+        close => {
             root.close();
         }
-    }
-    Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        width: parent.modal ? min(1120px, parent.width - 96px) : parent.width;
-        height: parent.modal ? min(780px, parent.height - 96px) : parent.height;
-        border-radius: parent.modal ? Theme.radius-3xl : 0px;
-        drop-shadow-blur: parent.modal ? 60px : 0px;
-        drop-shadow-offset-y: parent.modal ? 20px : 0px;
-        drop-shadow-color: Theme.shadow-lg-color;
-        background: Theme.canvas;
-        Rectangle {
-            border-radius: parent.border-radius;
-            clip: true;
-            MidnightBackdrop {
-                plain: true;
-            }
-            SettingsShell {
-    init => {
-        SettingsUi.open-page(SettingsUi.page);
-    }
-    fallback: root.fallback;
-    narrow: root.narrow;
-    version: SettingsUi.get-string("app.version", SettingsUi.rev);
-    update-ready: root.update-ready;
-    restart-for-update => {
-        root.restart-for-update();
-    }
-    add-folder => {
-        root.open-folder();
-    }
-    close => {
-        root.close();
-    }
-    move-fallback(index, delta) => {
-        root.move-fallback(index, delta);
-    }
-            }
+        move-fallback(index, delta) => {
+            root.move-fallback(index, delta);
         }
-        Rectangle {
-            border-radius: parent.border-radius;
-            border-width: root.modal ? 1px : 0px;
-            border-color: Theme.glass-rim;
+    }
+    if !root.native-frame: TitleDrag {
+        x: 280px;
+        width: max(0px, parent.width - self.x - 128px);
+        height: 44px;
+        enabled: true;
+        bar-width: root.window-width;
+        maximized: root.win-maximized;
+        action(a) => {
+            root.window-action(a);
+        }
+    }
+    if !root.native-frame: WindowControls {
+        x: parent.width - self.width - 16px;
+        y: 10px;
+        width: 96px;
+        height: 32px;
+        window-action(a) => {
+            root.window-action(a);
         }
     }
 }
 
 export component GraphEmpty inherits Rectangle {
     callback open-settings();
-    width: 100%;
-    height: 100%;
-    background: Theme.canvas;
-    TouchArea { }
-    empty-keys := FocusScope {
-        init => {
-            self.focus();
-        }
-        key-pressed(event) => {
-            if event.text == Key.Escape {
-                GraphUi.view-wide = false;
-                return accept;
-            }
-            return reject;
-        }
-    }
     VerticalLayout {
         alignment: center;
-        spacing: 14px;
+        spacing: 6px;
         Text {
             text: GraphUi.checked ? @tr("This project has no memory graph yet") : @tr("Loading the memory graph…");
-            font-size: Theme.ui-lg;
-            font-weight: Theme.weight-medium;
+            font-size: Theme.ui-base;
+            font-weight: Theme.weight-semibold;
             color: Theme.foreground;
             horizontal-alignment: center;
+            wrap: word-wrap;
         }
         if GraphUi.checked: Text {
             text: @tr("Build it with Graphify in Settings › Memory › Graph.");
-            font-size: Theme.ui-sm;
-            color: Theme.muted;
+            font-size: Theme.ui-caption;
+            color: Theme.foreground-subtle;
             horizontal-alignment: center;
+            wrap: word-wrap;
         }
-        HorizontalLayout {
+        if GraphUi.checked: HorizontalLayout {
+            padding-top: 12px;
             alignment: center;
-            spacing: 8px;
-            if GraphUi.checked: Button {
-                text: @tr("Open settings");
-                variant: "primary";
-                clicked => {
-                    GraphUi.view-wide = false;
-                    root.open-settings();
-                    SettingsUi.open-page("memory");
-                }
-            }
             Button {
-                text: @tr("Close");
+                text: @tr("Open settings");
+                variant: "secondary";
                 clicked => {
-                    GraphUi.view-wide = false;
+                    root.open-settings();
                 }
             }
         }

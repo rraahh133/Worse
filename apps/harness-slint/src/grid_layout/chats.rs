@@ -227,6 +227,7 @@ pub fn sessions_changed(order: &[(String, String)], active: Option<&str>) {
         let mut s = s.borrow_mut();
         let mut changed = s.active.as_deref() != active;
         s.active = active.map(str::to_owned);
+        s.order = order.iter().map(|(id, _)| id.clone()).collect();
         for (id, title) in order {
             if s.titles.get(id) != Some(title) {
                 s.titles.insert(id.clone(), title.clone());

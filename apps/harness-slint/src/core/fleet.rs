@@ -2,6 +2,8 @@ use std::collections::HashMap;
 
 use harness_core_api::{self as api, EventKind, HubEvent};
 
+use super::{Elsewhere, Event};
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FleetSession {
     pub id: String,
@@ -123,19 +125,48 @@ impl Fleet {
         }
     }
 
-    /// A file tool call of a subagent under the open session `open`, as an event for the Live tab. Tool updates
-    /// often omit the kind or locations, so the last ones seen per tool call fill them in.
-    pub(super) fn subagent_tool(&mut self, open: &str, event: &HubEvent) -> Option<super::Event> {
+    /// A file tool call outside the open session `open`, as an event for the Live tab: any of a subagent under it,
+    /// and the edits of every other session.
+    pub(super) fn file_tool(&mut self, open: Option<&str>, event: &HubEvent) -> Option<Event> {
         let session = event.session_id.as_ref()?.0.as_str();
+        if open == Some(session) {
+            return None;
+        }
         let (EventKind::ToolCall { tool, .. } | EventKind::ToolCallUpdated { tool, .. }) =
             &event.kind
         else {
             return None;
         };
-        let root = self.root_of(session)?;
-        if root != open {
-            return None;
+        let parent = self.root_of(session);
+        let subagent = parent.is_some();
+        let root = parent.unwrap_or_else(|| session.to_owned());
+        let has_diff = tool
+            .content
+            .iter()
+            .any(|c| matches!(c, api::ToolContent::Diff { .. }));
+        let (kind, locations) = self.tool_facts(tool);
+        if open == Some(root.as_str()) {
+            return (has_diff || !locations.is_empty()).then(|| Event::SubagentTool {
+                root,
+                title: self.subagent_title(session),
+                kind,
+                content: tool.content.clone(),
+                locations,
+            });
         }
+        has_diff.then(|| Event::Elsewhere {
+            session: root,
+            doing: Elsewhere::Edit {
+                subagent,
+                kind,
+                content: tool.content.clone(),
+                locations,
+            },
+        })
+    }
+
+    /// Kind and locations of a tool call. Updates often omit them, so the last ones seen per call fill them in.
+    fn tool_facts(&mut self, tool: &api::ToolCallView) -> (Option<String>, Vec<api::ToolLocation>) {
         if self.tool_meta.len() > 512 {
             self.tool_meta.clear();
         }
@@ -146,21 +177,41 @@ impl Fleet {
         if !tool.locations.is_empty() {
             meta.1.clone_from(&tool.locations);
         }
-        let (kind, locations) = meta.clone();
-        let has_diff = tool
-            .content
-            .iter()
-            .any(|c| matches!(c, api::ToolContent::Diff { .. }));
-        if locations.is_empty() && !has_diff {
+        meta.clone()
+    }
+
+    /// 修复：没有打开聊天的会话只有列表里的摘要，侧栏的状态和小人看不到它在运行、在等回答、在做哪一步。
+    /// The turns, questions and steps of a session without a chat on screen (subagents belong to their parent).
+    pub(super) fn elsewhere(&self, event: &HubEvent) -> Option<Event> {
+        let session = event.session_id.as_ref()?.0.clone();
+        if self.children.contains_key(&session) {
             return None;
         }
-        Some(super::Event::SubagentTool {
-            root,
-            title: self.subagent_title(session),
-            kind,
-            content: tool.content.clone(),
-            locations,
-        })
+        let doing = match &event.kind {
+            EventKind::TurnStarted { .. } => Elsewhere::Started,
+            EventKind::TurnFinished { outcome, .. } => {
+                Elsewhere::Ended(Some(super::hub::outcome_status(outcome)))
+            }
+            EventKind::TurnPaused { .. } => Elsewhere::Ended(None),
+            EventKind::PermissionRequested { request } => {
+                Elsewhere::Asks(request.tool.title.clone())
+            }
+            EventKind::PermissionResolved { .. } => Elsewhere::Answered,
+            EventKind::ToolCall { tool, .. } if !tool.is_quiet_review() => Elsewhere::Step {
+                title: tool.title.clone(),
+                new: true,
+            },
+            EventKind::ToolCallUpdated { tool, .. }
+                if !tool.is_review() && !tool.title.trim().is_empty() =>
+            {
+                Elsewhere::Step {
+                    title: tool.title.clone(),
+                    new: false,
+                }
+            }
+            _ => return None,
+        };
+        Some(Event::Elsewhere { session, doing })
     }
 
     /// Top-level session `id` belongs to, when `id` is a subagent.
@@ -249,5 +300,67 @@ impl Fleet {
             }
         }
         (out, parents)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{api, Elsewhere, Event, EventKind, Fleet, HubEvent};
+
+    fn edit(session: &str) -> HubEvent {
+        HubEvent {
+            seq: 1,
+            session_id: Some(api::SessionId::new(session.to_owned())),
+            kind: EventKind::ToolCall {
+                turn_id: api::TurnId::new("t".to_owned()),
+                agent: api::AgentId::new("codex".to_owned()),
+                tool: api::ToolCallView {
+                    tool_call_id: "c".into(),
+                    title: "Edit a.rs".into(),
+                    kind: Some("edit".into()),
+                    status: None,
+                    raw_input: None,
+                    content: vec![api::ToolContent::Diff {
+                        path: "a.rs".into(),
+                        old_text: None,
+                        new_text: "x".into(),
+                    }],
+                    locations: Vec::new(),
+                    raw_output: None,
+                },
+            },
+        }
+    }
+
+    #[test]
+    fn edits_go_to_the_session_they_belong_to() {
+        let mut fleet = Fleet::default();
+        fleet.children.insert("kid".into(), "other".into());
+        assert!(fleet.file_tool(Some("main"), &edit("main")).is_none());
+        for (from, by_subagent) in [("other", false), ("kid", true)] {
+            assert!(matches!(
+                fleet.file_tool(Some("main"), &edit(from)),
+                Some(Event::Elsewhere { session, doing: Elsewhere::Edit { subagent, .. } })
+                    if session == "other" && subagent == by_subagent
+            ));
+        }
+        assert!(matches!(
+            fleet.file_tool(Some("other"), &edit("kid")),
+            Some(Event::SubagentTool { root, .. }) if root == "other"
+        ));
+    }
+
+    #[test]
+    fn a_session_without_a_chat_reports_its_steps_and_a_subagent_does_not() {
+        let mut fleet = Fleet::default();
+        fleet.children.insert("kid".into(), "other".into());
+        assert!(matches!(
+            fleet.elsewhere(&edit("other")),
+            Some(Event::Elsewhere {
+                doing: Elsewhere::Step { new: true, .. },
+                ..
+            })
+        ));
+        assert!(fleet.elsewhere(&edit("kid")).is_none());
     }
 }

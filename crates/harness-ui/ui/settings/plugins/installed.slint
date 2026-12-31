@@ -1,11 +1,13 @@
-// Settings › Plugins › Installed (FigCraft frame 7667): one card with every added connector and installed plugin,
-// a status pill + fix action for connectors that need attention, then the "Browse in Discover" footer.
+// Settings › Plugins › Installed: every added connector and installed plugin as a row, with a status and a fix for
+// connectors that need attention, then the way to Discover.
 import { Theme } from "../../theme/tokens.slint";
 import { Icons, Icon, Spinner } from "../../components/controls.slint";
 import { SetLook } from "../look.slint";
-import { AgLook, AgButton, AgSwitch } from "../agents/ui_parts.slint";
+import { AgLook, AgButton } from "../agents/ui_parts.slint";
+import { Switch, SettingRow } from "../parts.slint";
+import { EmptyPlace } from "../rows.slint";
 import { PluginsUi, PluginRow, ConnectorRow } from "../plugins_ui.slint";
-import { PlLook, PlTile, PlPill } from "parts.slint";
+import { PlTile, PlPill } from "parts.slint";
 
 component RowText inherits VerticalLayout {
     in property <string> title;
@@ -24,23 +26,15 @@ component RowText inherits VerticalLayout {
         Text {
             text: root.title;
             font-family: SetLook.font;
-            font-size: SetLook.t-md;
-            font-weight: 600;
+            font-size: SetLook.t-sm;
+            font-weight: 500;
             color: AgLook.fg;
             vertical-alignment: center;
             overflow: elide;
         }
-        if root.verified: VerticalLayout {
-            alignment: center;
-            Icon { source: Icons.circle-check; size: 15px; tint: SetLook.success; }
-        }
-        if root.builtin || root.custom: VerticalLayout {
-            alignment: center;
-            PlPill { text: root.builtin ? @tr("Built-in") : @tr("Custom"); dot: false; tint: AgLook.fg-sub; height: 22px; }
-        }
         Text {
             horizontal-stretch: 1;
-            text: root.meta;
+            text: root.builtin ? @tr("Built in") : root.custom ? @tr("Custom") + " · " + root.meta : root.verified ? root.meta + " · " + @tr("verified") : root.meta;
             font-family: SetLook.font;
             font-size: 12px + Theme.fs-delta;
             color: AgLook.muted;
@@ -90,12 +84,12 @@ export component InstalledConnectorRow inherits Rectangle {
     in property <bool> first;
     // 0 on, 1 disabled, 2 needs sign-in, 3 auth error
     property <int> state: root.item.note-error ? 3 : !root.item.connected ? 2 : !root.item.enabled ? 1 : 0;
-    background: root.state == 2 ? PlLook.warn-row : root.state == 3 ? PlLook.error-row : transparent;
     VerticalLayout {
-        if !root.first: Rectangle { height: 1px; background: AgLook.rule; }
+        if !root.first: Rectangle { height: 1px; background: SetLook.hairline; }
         HorizontalLayout {
-            padding: 16px;
-            spacing: 14px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 12px;
             VerticalLayout {
                 alignment: center;
                 PlTile { icon: root.item.icon; has-icon: root.item.has-icon; title: root.item.title; }
@@ -132,7 +126,7 @@ export component InstalledConnectorRow inherits Rectangle {
                     }
                     if !root.item.busy && root.state <= 1: VerticalLayout {
                         alignment: center;
-                        AgSwitch {
+                        Switch {
                             label: root.item.enabled ? @tr("Turn off {0}", root.item.title) : @tr("Turn on {0}", root.item.title);
                             checked: root.item.enabled;
                             toggled(on) => { PluginsUi.set-connector-enabled(root.item.id, on); }
@@ -152,10 +146,11 @@ export component InstalledPluginRow inherits Rectangle {
     in property <PluginRow> item;
     in property <bool> first;
     VerticalLayout {
-        if !root.first: Rectangle { height: 1px; background: AgLook.rule; }
+        if !root.first: Rectangle { height: 1px; background: SetLook.hairline; }
         HorizontalLayout {
-            padding: 16px;
-            spacing: 14px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 12px;
             VerticalLayout {
                 alignment: center;
                 PlTile { icon: root.item.icon; has-icon: root.item.has-icon; title: root.item.title; }
@@ -189,7 +184,7 @@ export component InstalledPluginRow inherits Rectangle {
                     }
                     if !root.item.busy: VerticalLayout {
                         alignment: center;
-                        AgSwitch {
+                        Switch {
                             label: root.item.enabled ? @tr("Disable {0}", root.item.title) : @tr("Enable {0}", root.item.title);
                             checked: root.item.enabled;
                             toggled(on) => { PluginsUi.set-enabled(root.item.key, on); }
@@ -210,76 +205,28 @@ export component InstalledList inherits VerticalLayout {
     property <bool> show-plugins: PluginsUi.kind-filter != "connector";
     property <int> shown: (root.show-connectors ? PluginsUi.connectors-yours.length : 0) + (root.show-plugins ? PluginsUi.yours.length : 0);
     property <int> discover: PluginsUi.connectors.length + PluginsUi.connectors-hidden + PluginsUi.rows.length + PluginsUi.hidden;
-    spacing: 20px;
-    Rectangle {
-        border-radius: 12px;
-        clip: true;
-        background: PlLook.card;
-        border-width: 1px;
-        border-color: PlLook.border;
-        VerticalLayout {
-            if root.shown == 0: Text {
-                height: 76px;
-                text: PluginsUi.loading ? @tr("Loading plugins…") : PluginsUi.query != "" ? @tr("Nothing installed matches.") : @tr("Nothing added yet.");
-                font-family: SetLook.font;
-                font-size: SetLook.t-sm;
-                color: AgLook.muted;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-            if root.show-plugins: VerticalLayout {
-                for p[i] in PluginsUi.yours: InstalledPluginRow { item: p; first: i == 0; }
-            }
-            if root.show-connectors: VerticalLayout {
-                for c[i] in PluginsUi.connectors-yours: InstalledConnectorRow {
-                    item: c;
-                    first: i == 0 && !(root.show-plugins && PluginsUi.yours.length > 0);
-                }
+    spacing: 12px;
+    if root.shown == 0: EmptyPlace {
+        icon: Icons.wrench;
+        title: PluginsUi.loading ? @tr("Loading plugins…") : PluginsUi.query != "" ? @tr("No matches") : @tr("Nothing added yet");
+        why: PluginsUi.loading ? "" : PluginsUi.query != "" ? @tr("Nothing installed matches.") : @tr("A plugin gives every agent a new app or a new skill.");
+    }
+    VerticalLayout {
+        if root.show-plugins: VerticalLayout {
+            for p[i] in PluginsUi.yours: InstalledPluginRow { item: p; first: i == 0; }
+        }
+        if root.show-connectors: VerticalLayout {
+            for c[i] in PluginsUi.connectors-yours: InstalledConnectorRow {
+                item: c;
+                first: i == 0 && !(root.show-plugins && PluginsUi.yours.length > 0);
             }
         }
     }
-    if root.discover > 0: Rectangle {
-        height: 44px;
-        border-radius: 10px;
-        background: PlLook.card;
-        border-width: 1px;
-        border-color: PlLook.border;
-        HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            spacing: 12px;
-            Text {
-                horizontal-stretch: 1;
-                text: @tr("Need Gmail, Google Drive, GitHub, Slack, or Postgres?");
-                font-family: SetLook.font;
-                font-size: SetLook.t-xs;
-                color: AgLook.muted;
-                vertical-alignment: center;
-                overflow: elide;
-            }
-            browse := HorizontalLayout {
-                spacing: 6px;
-                Text {
-                    text: @tr("Browse {0} in Discover", root.discover);
-                    font-family: SetLook.font;
-                    font-size: SetLook.t-xs;
-                    font-weight: 600;
-                    color: AgLook.accent;
-                    vertical-alignment: center;
-                }
-                VerticalLayout {
-                    alignment: center;
-                    Icon { source: Icons.arrow-right; size: 14px; tint: AgLook.accent; }
-                }
-            }
-        }
-        TouchArea {
-            x: browse.x;
-            width: browse.width;
-            mouse-cursor: pointer;
-            accessible-role: button;
-            accessible-label: @tr("Browse {0} in Discover", root.discover);
-            accessible-action-default => { PluginsUi.view = "discover"; }
+    if root.discover > 0: SettingRow {
+        title: @tr("Find more");
+        description: @tr("Gmail, Google Drive, GitHub, Slack, Postgres and others.");
+        AgButton {
+            text: @tr("Browse {0} in Discover", root.discover);
             clicked => { PluginsUi.view = "discover"; }
         }
     }

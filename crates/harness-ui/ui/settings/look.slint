@@ -1,59 +1,59 @@
-// Shared Settings v2 design tokens (M3 dark tonal base + Fluent 2 / Primer / Linear refinements).
+// Names the settings pages use for the theme's tokens.
 // Reused by Settings shell, General, Appearance, Config lists, Agents (AgLook) and Orchestra (OrLook).
 import { Theme } from "../theme/tokens.slint";
 
 export global SetLook {
     // 修复：设置页以前写死 Nunito Sans，"Interface font" 选什么都不生效；改为跟随 Rust 传入的界面字体。
-    out property <string> font: Theme.ui-font != "" ? Theme.ui-font : "Nunito Sans";
-    out property <string> mono: Theme.art-font;
+    out property <string> font: Theme.ui-font != "" ? Theme.ui-font : "Geist";
+    out property <string> mono: Theme.mono-font;
     out property <duration> dur: Theme.reduce-motion ? 0ms : 100ms;
 
-    // Tonal surfaces (hierarchy by tone + subtle translucent hairlines).
-    out property <color> canvas: Theme.dark ? #08090a : Theme.canvas;
-    out property <color> sidebar: Theme.dark ? #111316 : #f7f6f2;
-    out property <color> surface: Theme.dark ? #111316 : #ffffff;
-    out property <color> surface-low: Theme.dark ? #0f1114 : #f1f0ec;
-    out property <color> surface-mid: Theme.dark ? #14161a : #f5f4f0;
-    out property <color> surface-high: Theme.dark ? #1a1d23 : #ffffff;
-    out property <color> surface-highest: Theme.dark ? #252a31 : #e6e5e0;
-    out property <color> surface-active: Theme.dark ? #23262d : #e6e5e0;
-    out property <color> seg-active: Theme.dark ? #23272f : #ffffff;
-    out property <color> input: Theme.dark ? #14161a : #ffffff;
-    out property <color> input-search: Theme.dark ? #17191e : #ffffff;
-    out property <color> wallpaper-row: Theme.dark ? #121418 : #f4f3ef;
+    // Surfaces come from the theme: the raised pane, cards on it, and inset wells.
+    out property <color> canvas: Theme.background;
+    out property <color> sidebar: Theme.side;
+    out property <color> surface: Theme.card;
+    out property <color> surface-low: Theme.inset;
+    out property <color> surface-mid: Theme.raised;
+    out property <color> surface-high: Theme.surface-hover;
+    out property <color> surface-highest: Theme.selected;
+    out property <color> surface-active: Theme.selected;
+    out property <color> seg-active: Theme.raised;
+    out property <color> input: Theme.inset;
+    out property <color> input-search: Theme.inset;
+    out property <color> wallpaper-row: Theme.card;
 
-    // Interactive state layers (6% subtle hover, 8% hover, 10% press).
-    out property <color> hover: Theme.dark ? #ffffff0f : #08090a0d;
-    out property <color> hover-subtle: Theme.dark ? #ffffff0a : #08090a08;
-    out property <color> pressed: Theme.dark ? #ffffff1a : #08090a17;
+    out property <color> hover: Theme.hover;
+    out property <color> hover-subtle: Theme.hover;
+    out property <color> pressed: Theme.selected;
 
-    // Quiet Linear/Vercel hairlines (6-10% opacity).
-    out property <color> hairline-soft: Theme.dark ? #ffffff12 : #08090a10;
-    out property <color> hairline: Theme.dark ? #ffffff14 : #08090a14;
-    out property <color> hairline-strong: Theme.dark ? #ffffff1c : #08090a1f;
+    out property <color> hairline-soft: Theme.border;
+    out property <color> hairline: Theme.border;
+    out property <color> hairline-strong: Theme.border-hover;
 
-    // Foreground & semantic roles.
-    out property <color> fg: Theme.dark ? #f4f4f5 : Theme.foreground;
-    out property <color> fg-nav: Theme.dark ? #b8bbc2 : #3a3c42;
-    out property <color> muted: Theme.dark ? #8f9197 : Theme.muted;
-    out property <color> accent: Theme.dark ? Theme.accent-fill : #4c6600;
-    out property <color> on-accent: Theme.dark ? Theme.on-accent : #ffffff;
-    out property <color> accent-hover: Theme.dark ? #d5f56e : #3f5500;
-    out property <color> accent-pressed: Theme.dark ? #b6dc3b : #334500;
-    out property <color> danger: Theme.dark ? #f2555a : Theme.destructive;
-    out property <color> danger-bg: Theme.dark ? #2a1417 : #fdebec;
-    out property <color> danger-bg-hover: Theme.dark ? #36191d : #fad9db;
-    out property <color> danger-fg-soft: Theme.dark ? #fcd5d7 : #6e1518;
-    out property <color> success: Theme.dark ? #4bd992 : Theme.success;
+    // Text, and the solid ink used by primary buttons, switches and focus lines.
+    out property <color> fg: Theme.foreground;
+    out property <color> fg-nav: Theme.foreground-subtle;
+    out property <color> muted: Theme.foreground-subtlest;
+    out property <color> accent: Theme.primary;
+    out property <color> on-accent: Theme.primary-foreground;
+    out property <color> accent-hover: Theme.primary-hover;
+    out property <color> accent-pressed: Theme.primary-hover;
+    out property <color> danger: Theme.destructive-surface-foreground;
+    out property <color> danger-bg: Theme.destructive-surface;
+    out property <color> danger-bg-hover: Theme.destructive.with-alpha(0.2);
+    out property <color> danger-fg-soft: Theme.destructive-surface-foreground;
+    out property <color> success: Theme.success-surface-foreground;
 
-    // Radii & type scale (4px grid; 5-step type scale 13/14/15/17/26).
-    out property <length> r-xs: 4px;
+    // Radii & type scale (12 / 13 / 13 / 14 / 24).
+    // Side padding of rows that lie straight on the page: their text keeps the column's edge.
+    out property <length> row-x: 0px;
+    out property <length> r-xs: 6px;
     out property <length> r-sm: 8px;
     out property <length> r-md: 12px;
-    out property <length> r-lg: 20px;
-    out property <length> t-xs: 13px + Theme.fs-delta;
-    out property <length> t-sm: 14px + Theme.fs-delta;
-    out property <length> t-md: 15px + Theme.fs-delta;
-    out property <length> t-lg: 17px + Theme.fs-delta;
-    out property <length> t-title: 26px + Theme.fs-delta;
+    out property <length> r-lg: 16px;
+    out property <length> t-xs: 12px + Theme.fs-delta;
+    out property <length> t-sm: 13px + Theme.fs-delta;
+    out property <length> t-md: 13px + Theme.fs-delta;
+    out property <length> t-lg: 14px + Theme.fs-delta;
+    out property <length> t-title: 24px + Theme.fs-delta;
 }

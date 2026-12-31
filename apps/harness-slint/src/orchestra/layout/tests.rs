@@ -10,7 +10,7 @@ fn node(id: &str, role: OrchestraRole, instructions: &str) -> OrchestraNode {
         x: 0.0,
         y: 0.0,
         instructions: instructions.into(),
-        model: String::new(),
+        ..OrchestraNode::default()
     }
 }
 

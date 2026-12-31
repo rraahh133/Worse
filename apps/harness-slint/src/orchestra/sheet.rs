@@ -14,6 +14,9 @@ pub struct SheetState {
     pub instructions: String,
     /// Model override of the helper; empty = the agent's default.
     pub model: String,
+    /// The user's name and picture for the helper; empty = those of its agent.
+    pub name: String,
+    pub avatar: String,
     pub confirm_remove: bool,
 }
 
@@ -73,6 +76,8 @@ impl SheetState {
         self.role = if role == 2 || role == 3 { role } else { 1 };
         prefill_instructions.clone_into(&mut self.instructions);
         self.model.clear();
+        self.name.clear();
+        self.avatar.clear();
         self.confirm_remove = false;
     }
 
@@ -95,6 +100,8 @@ impl SheetState {
         self.role = role_int(node.role);
         self.instructions.clone_from(&node.instructions);
         self.model.clone_from(&node.model);
+        self.name.clone_from(&node.name);
+        self.avatar.clone_from(&node.avatar);
         self.confirm_remove = false;
     }
 
@@ -154,6 +161,8 @@ impl SheetState {
                     // 修复：子代理以前只能用 agent 的默认模型；现在每个 helper 可单独选模型。
                     if node.role != OrchestraRole::Orchestrator {
                         node.model.clone_from(&self.model);
+                        self.name.trim().clone_into(&mut node.name);
+                        node.avatar.clone_from(&self.avatar);
                     }
                     *selected = node.id.clone();
                     true
@@ -174,15 +183,7 @@ impl SheetState {
                     node.role = OrchestraRole::Orchestrator;
                     *selected = node.id.clone();
                 } else {
-                    graph.nodes.push(OrchestraNode {
-                        id: self.agent.clone(),
-                        agent: self.agent.as_str().into(),
-                        role: OrchestraRole::Orchestrator,
-                        x: 40.0,
-                        y: 40.0,
-                        instructions: String::new(),
-                        model: String::new(),
-                    });
+                    graph.nodes.push(leader_node(&self.agent));
                     selected.clone_from(&self.agent);
                 }
                 true
@@ -198,15 +199,7 @@ impl SheetState {
                         .find(|a| a.2 && a.0 != self.agent)
                         .or_else(|| agents.iter().find(|a| a.0 != self.agent))
                     {
-                        graph.nodes.push(OrchestraNode {
-                            id: first_lead.0.clone(),
-                            agent: first_lead.0.as_str().into(),
-                            role: OrchestraRole::Orchestrator,
-                            x: 40.0,
-                            y: 40.0,
-                            instructions: String::new(),
-                            model: String::new(),
-                        });
+                        graph.nodes.push(leader_node(&first_lead.0));
                         parent.clone_from(&first_lead.0);
                     }
                 }
@@ -221,6 +214,8 @@ impl SheetState {
                     y: 40.0,
                     instructions: self.instructions.trim().to_owned(),
                     model: self.model.clone(),
+                    name: self.name.trim().to_owned(),
+                    avatar: self.avatar.clone(),
                 });
                 if !parent.is_empty() && parent != node_id {
                     let exists = graph.edges.iter().any(|e| {
@@ -267,6 +262,17 @@ impl SheetState {
     }
 }
 
+fn leader_node(agent: &str) -> OrchestraNode {
+    OrchestraNode {
+        id: agent.to_owned(),
+        agent: agent.into(),
+        role: OrchestraRole::Orchestrator,
+        x: 40.0,
+        y: 40.0,
+        ..OrchestraNode::default()
+    }
+}
+
 fn apply_change_leader(graph: &mut Orchestra, new_agent: &str, selected: &mut String) {
     let old_lead = graph.orchestrator().map(|n| n.id.clone());
     if old_lead.as_deref() == Some(new_agent) {
@@ -280,18 +286,7 @@ fn apply_change_leader(graph: &mut Orchestra, new_agent: &str, selected: &mut St
         existing.role = OrchestraRole::Orchestrator;
         existing.id.clone()
     } else {
-        graph.nodes.insert(
-            0,
-            OrchestraNode {
-                id: new_agent.to_owned(),
-                agent: new_agent.into(),
-                role: OrchestraRole::Orchestrator,
-                x: 40.0,
-                y: 40.0,
-                instructions: String::new(),
-                model: String::new(),
-            },
-        );
+        graph.nodes.insert(0, leader_node(new_agent));
         new_agent.to_owned()
     };
     if let Some(old_id) = old_lead {
@@ -347,19 +342,14 @@ mod tests {
                     id: "claude".into(),
                     agent: "claude".into(),
                     role: OrchestraRole::Orchestrator,
-                    x: 0.0,
-                    y: 0.0,
-                    instructions: String::new(),
-                    model: String::new(),
+                    ..OrchestraNode::default()
                 },
                 OrchestraNode {
                     id: "codex".into(),
                     agent: "codex".into(),
                     role: OrchestraRole::Reviewer,
-                    x: 0.0,
-                    y: 0.0,
                     instructions: "Review".into(),
-                    model: String::new(),
+                    ..OrchestraNode::default()
                 },
             ],
             edges: vec![OrchestraEdge {

@@ -1,0 +1,9 @@
+// What an agent waits for, beyond the title and the options of the request (Rust: src/bridge/ask.rs).
+export global AskUi {
+    // "run" a command | "edit" a file | "delete" | "fetch" a page | "read" | "question" | "" = something else.
+    in property <string> kind;
+    // Something is gone for good afterwards: the button has to be held.
+    in property <bool> careful;
+    // Says no to the request and tells the agent why: (request, text).
+    callback answer-with(int, string);
+}

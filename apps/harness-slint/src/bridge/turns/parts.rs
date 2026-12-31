@@ -160,7 +160,39 @@ pub(super) fn peek_parts(parts: &[ToolPart]) -> Vec<ToolPart> {
     out
 }
 
-/// `ToolPart` rows of an expanded tool card. Section labels carry an id ("input" / "output") translated in Slint.
+/// Input fields that may stand beside `command` in a plain shell call; any other field keeps the JSON.
+const SHELL_FIELDS: [&str; 5] = [
+    "command",
+    "cwd",
+    "description",
+    "timeout",
+    "run_in_background",
+];
+
+/// The command and folder of a shell call's input. Older turns keep only the start of their input.
+pub(super) fn shell_input(raw: &str) -> Option<(String, Option<String>)> {
+    let Ok(input) = serde_json::from_str::<serde_json::Value>(raw) else {
+        let cut = raw.strip_prefix("{\"command\":\"")?.strip_suffix("\n…")?;
+        // The cut may fall inside an escape: drop up to one `\uXXXX`.
+        return (0..6).find_map(|drop| {
+            let start = cut.get(..cut.len().checked_sub(drop)?)?;
+            let command: String = serde_json::from_str(&format!("\"{start}\"")).ok()?;
+            Some((format!("{command}…"), None))
+        });
+    };
+    let fields = input.as_object()?;
+    if fields.keys().any(|k| !SHELL_FIELDS.contains(&k.as_str())) {
+        return None;
+    }
+    let text = |key: &str| {
+        let value = fields.get(key)?.as_str()?.trim();
+        (!value.is_empty()).then(|| value.to_owned())
+    };
+    Some((text("command")?, text("cwd")))
+}
+
+/// `ToolPart` rows of an expanded tool card. Section labels carry an id ("input" / "folder" / "output") translated
+/// in Slint.
 pub(super) fn tool_parts(
     content: &[ToolContent],
     locations: &[ToolLocation],
@@ -195,6 +227,16 @@ pub(super) fn tool_parts(
     for (label, raw) in [("input", raw_input), ("output", raw_output)] {
         if let Some(raw) = raw.filter(|r| !r.trim().is_empty()) {
             out.push(part(5, label));
+            // 修复：命令显示成多层转义的 JSON，难以阅读；改为命令文本加工作目录。
+            if let Some((command, folder)) = (label == "input").then(|| shell_input(raw)).flatten()
+            {
+                out.push(part(6, &clip(&command)));
+                if let Some(folder) = folder {
+                    out.push(part(5, "folder"));
+                    out.push(part(6, &folder));
+                }
+                continue;
+            }
             out.push(part(6, &clip(raw.trim_end())));
         }
     }

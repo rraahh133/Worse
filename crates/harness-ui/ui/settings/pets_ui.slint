@@ -1,0 +1,63 @@
+// State of Settings › Pets, shared between `ui/settings/pets.slint` and `apps/harness-slint/src/pets/`. Rust is the only
+// writer of the models and of what the site answered; the page calls callbacks. A pet is addressed by its id.
+
+export struct PetCard {
+    id: string,
+    name: string,
+    by: string,
+    likes: int,
+    face: image,
+    has-face: bool,
+    // On this computer.
+    mine: bool,
+    // Being downloaded.
+    busy: bool,
+    // Who wears it.
+    claude: bool,
+    codex: bool,
+    antigravity: bool,
+    other: bool,
+}
+
+// The pet a kind of agent has by itself.
+export struct DefaultPet {
+    // "claude" | "codex" | "antigravity" | "other"
+    who: string,
+    face: image,
+    // Removed by the user.
+    gone: bool,
+    // The pet worn instead ("" = none).
+    instead: string,
+}
+
+export global PetsUi {
+    in property <[DefaultPet]> own;
+    in property <[PetCard]> mine;
+    in property <[PetCard]> store;
+    in property <bool> loading;
+    // Why the list could not be loaded.
+    in property <string> error;
+    in property <string> status;
+    in property <bool> status-error;
+    in property <int> page: 1;
+    in property <int> pages: 1;
+    in property <int> total;
+    in-out property <string> query;
+    // "popular" | "" (newest) | "views" | "random"
+    in-out property <string> sort: "popular";
+    // "" | "animal" | "creature" | "object" | "person"
+    in-out property <string> kind;
+    callback search(string);
+    callback set-sort(string);
+    callback set-kind(string);
+    callback go(int);
+    callback retry();
+    callback get(string);
+    callback remove(string);
+    // who: "claude" | "codex" | "antigravity" | "other"; puts it on, or off when worn.
+    callback wear(id: string, who: string);
+    // Removes the default pet of a kind of agent (false) or takes it back (true).
+    callback keep(who: string, keep: bool);
+    // The page of a pet on the site ("" = the site).
+    callback visit(string);
+}

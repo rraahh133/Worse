@@ -1,0 +1,113 @@
+// The face of a named agent, and the picker for it.
+import { Theme } from "../theme/tokens.slint";
+import { AgentGlyph, AgentMark } from "../components/agent_logo.slint";
+
+export global MemberFaces {
+    out property <[string]> all: ["fezz", "gutron", "kapo", "kazz", "mogg", "mota", "tenk", "wizo", "yozo"];
+    pure public function picture(id: string) -> image {
+        if id == "gutron" { return @image-url("../brand/crew/pixelbot-gutron.svg"); }
+        if id == "kapo" { return @image-url("../brand/crew/pixelbot-kapo.svg"); }
+        if id == "kazz" { return @image-url("../brand/crew/pixelbot-kazz.svg"); }
+        if id == "mogg" { return @image-url("../brand/crew/pixelbot-mogg.svg"); }
+        if id == "mota" { return @image-url("../brand/crew/pixelbot-mota.svg"); }
+        if id == "tenk" { return @image-url("../brand/crew/pixelbot-tenk.svg"); }
+        if id == "wizo" { return @image-url("../brand/crew/pixelbot-wizo.svg"); }
+        if id == "yozo" { return @image-url("../brand/crew/pixelbot-yozo.svg"); }
+        return @image-url("../brand/crew/pixelbot-fezz.svg");
+    }
+}
+
+// The bot the user picked, else the logo of the agent.
+export component MemberAvatar inherits Rectangle {
+    in property <string> avatar;
+    in property <string> agent;
+    in property <length> size: 18px;
+    width: root.size;
+    height: root.size;
+    accessible-role: none;
+    if root.avatar == "": AgentGlyph {
+        name: root.agent;
+        size: root.size * 0.84;
+    }
+    if root.avatar != "": Image {
+        width: root.size;
+        height: root.size;
+        source: MemberFaces.picture(root.avatar);
+        image-fit: contain;
+        image-rendering: pixelated;
+        accessible-role: none;
+    }
+}
+
+component FaceTile inherits Rectangle {
+    in property <string> face;
+    in property <string> agent;
+    in property <bool> picked;
+    callback clicked();
+    width: 40px;
+    height: 40px;
+    border-radius: Theme.radius-md;
+    background: root.picked ? Theme.selected : (ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0));
+    border-width: fs.has-focus || root.picked ? 1.5px : 1px;
+    border-color: fs.has-focus ? Theme.input-border-focused : root.picked ? Theme.foreground : Theme.border;
+    accessible-role: radio-button;
+    accessible-label: root.face == "" ? @tr("Logo of {0}", root.agent) : root.face;
+    accessible-checked: root.picked;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    if root.face == "": AgentMark {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        name: root.agent;
+        size: 26px;
+    }
+    if root.face != "": MemberAvatar {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        avatar: root.face;
+        size: 27px;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Two rows of five: the agent's own logo first, then the bots.
+export component FacePicker inherits VerticalLayout {
+    in property <string> avatar;
+    in property <string> agent;
+    callback picked(string);
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        FaceTile {
+            agent: root.agent;
+            picked: root.avatar == "";
+            clicked => { root.picked(""); }
+        }
+        for i in 4: FaceTile {
+            face: MemberFaces.all[i];
+            picked: root.avatar == self.face;
+            clicked => { root.picked(self.face); }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        for i in 5: FaceTile {
+            face: MemberFaces.all[i + 4];
+            picked: root.avatar == self.face;
+            clicked => { root.picked(self.face); }
+        }
+    }
+}

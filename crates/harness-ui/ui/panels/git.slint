@@ -98,7 +98,8 @@ component SectionHeader inherits Rectangle {
         padding-right: Theme.space-1;
         spacing: Theme.space-1;
         SectionLabel {
-            text: root.title + " (" + root.count + ")";
+            horizontal-stretch: 1;
+            text: root.title + "  " + root.count;
         }
         if root.count > 0: VerticalLayout {
             alignment: center;
@@ -200,60 +201,39 @@ export component GitPanel inherits Rectangle {
             vertical-stretch: 1;
             padding: Theme.space-2;
             spacing: Theme.space-2;
-            // Commit box (ZCode GitPane: message input + primary commit button).
-            Rectangle {
-                height: 64px;
-                border-radius: Theme.radius-md;
-                border-width: 1px;
-                border-color: message.has-focus ? Theme.accent-line : Theme.border;
-                background: Theme.surface;
-                message := TextInput {
-                    x: Theme.space-2;
-                    y: Theme.space-1-5;
-                    width: parent.width - 2 * Theme.space-2;
-                    height: parent.height - 2 * Theme.space-1-5;
-                    text <=> PanelGit.message;
-                    font-size: Theme.ui-sm;
-                    color: Theme.foreground;
-                    wrap: word-wrap;
-                    single-line: false;
-                    accessible-role: text-input;
-                    accessible-label: @tr("Commit message");
-                }
-                if PanelGit.message == "": Text {
-                    x: Theme.space-2;
-                    y: Theme.space-1-5;
-                    text: @tr("Commit message");
-                    font-size: Theme.ui-sm;
-                    color: Theme.foreground-subtlest;
+            if PanelGit.staged.length + PanelGit.unstaged.length > 0: ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    if PanelGit.staged.length > 0: SectionHeader {
+                        title: @tr("Staged changes");
+                        count: PanelGit.staged.length;
+                        action-label: @tr("Unstage all");
+                        action-icon: Icons.x;
+                        action => {
+                            PanelGit.unstage-all();
+                        }
+                    }
+                    for r in PanelGit.staged: ChangeRow {
+                        item: r;
+                    }
+                    if PanelGit.unstaged.length > 0: SectionHeader {
+                        title: @tr("Changes");
+                        count: PanelGit.unstaged.length;
+                        action-label: @tr("Stage all");
+                        action-icon: Icons.plus;
+                        action => {
+                            PanelGit.stage-all();
+                        }
+                    }
+                    for r in PanelGit.unstaged: ChangeRow {
+                        item: r;
+                    }
                 }
             }
-            HorizontalLayout {
-                spacing: Theme.space-1;
-                Button {
-                    horizontal-stretch: 1;
-                    text: PanelGit.staged.length > 0 ? @tr("Commit {} file(s)", PanelGit.staged.length) : @tr("Commit");
-                    label: @tr("Commit");
-                    variant: "primary";
-                    size: "sm";
-                    icon: Icons.check;
-                    has-icon: true;
-                    enabled: PanelGit.staged.length > 0 && PanelGit.message != "" && !PanelGit.loading;
-                    clicked => {
-                        PanelGit.commit();
-                    }
-                }
-                // Commit dialog (GIT-007): include unstaged changes, commit & push.
-                Button {
-                    size: "sm";
-                    icon: Icons.chevron-down;
-                    has-icon: true;
-                    label: @tr("More commit options");
-                    enabled: PanelGit.staged.length + PanelGit.unstaged.length > 0 && !PanelGit.loading;
-                    clicked => {
-                        GitUi.open("commit");
-                    }
-                }
+            if PanelGit.staged.length + PanelGit.unstaged.length == 0: PanelNotice {
+                vertical-stretch: 1;
+                text: PanelGit.loaded ? @tr("No changes") : @tr("Reading the changes…");
             }
             if PanelGit.error != "": Text {
                 text: PanelGit.error;
@@ -273,43 +253,64 @@ export component GitPanel inherits Rectangle {
                 accessible-role: AccessibleRole.text;
                 accessible-label: self.text;
             }
-            ScrollView {
-                vertical-stretch: 1;
+            // The commit card stays at the bottom: message, commit, and the menu with the other ways to commit.
+            Rectangle {
+                border-radius: Theme.radius-lg;
+                border-width: 1px;
+                border-color: message.has-focus ? Theme.border-hover : Theme.border;
+                background: Theme.surface;
+                vertical-stretch: 0;
                 VerticalLayout {
-                    alignment: start;
-                    SectionHeader {
-                        title: @tr("Staged changes");
-                        count: PanelGit.staged.length;
-                        action-label: @tr("Unstage all");
-                        action-icon: Icons.x;
-                        action => {
-                            PanelGit.unstage-all();
-                        }
-                    }
-                    for r in PanelGit.staged: ChangeRow {
-                        item: r;
-                    }
-                    SectionHeader {
-                        title: @tr("Changes");
-                        count: PanelGit.unstaged.length;
-                        action-label: @tr("Stage all");
-                        action-icon: Icons.plus;
-                        action => {
-                            PanelGit.stage-all();
-                        }
-                    }
-                    for r in PanelGit.unstaged: ChangeRow {
-                        item: r;
-                    }
-                    if PanelGit.loaded && PanelGit.staged.length == 0 && PanelGit.unstaged.length == 0: Text {
+                    padding: 12px;
+                    spacing: 10px;
+                    Rectangle {
                         height: 40px;
-                        text: @tr("No changes");
-                        font-size: Theme.ui-sm;
-                        color: Theme.foreground-subtle;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                        message := TextInput {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width;
+                            height: parent.height;
+                            text <=> PanelGit.message;
+                            font-size: Theme.ui-caption;
+                            color: Theme.foreground;
+                            wrap: word-wrap;
+                            single-line: false;
+                            accessible-role: text-input;
+                            accessible-label: @tr("Commit message");
+                        }
+                        if PanelGit.message == "": Text {
+                            x: 0px;
+                            y: 0px;
+                            text: @tr("What changed?");
+                            font-size: Theme.ui-caption;
+                            color: Theme.foreground-subtlest;
+                            accessible-role: none;
+                        }
                     }
-
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Button {
+                            property <bool> ready: PanelGit.staged.length > 0 && PanelGit.message != "" && !PanelGit.loading;
+                            text: PanelGit.staged.length > 0 ? @tr("Commit {n} file" | "Commit {n} files" % PanelGit.staged.length) : @tr("Commit");
+                            label: @tr("Commit");
+                            variant: self.ready ? "primary" : "secondary";
+                            enabled: self.ready;
+                            clicked => {
+                                PanelGit.commit();
+                            }
+                        }
+                        // Commit dialog (GIT-007): include unstaged changes, commit & push.
+                        Button {
+                            text: @tr("More…");
+                            label: @tr("More commit options");
+                            variant: "ghost";
+                            enabled: PanelGit.staged.length + PanelGit.unstaged.length > 0 && !PanelGit.loading;
+                            clicked => {
+                                GitUi.open("commit");
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -6,14 +6,19 @@
 //! the first message, and again after a compaction.
 
 use harness_config::PromptId;
-use harness_core_api::SessionId;
+use harness_core_api::{AgentId, SessionId};
 use serde_json::{json, Value};
 
 use crate::hub::HubCtx;
 
-/// The brief for `session`. The same text for as long as its servers and settings stay the same, so a loaded
+/// The brief for `agent` in `session`. The same text for as long as its servers and settings stay the same, so a loaded
 /// session keeps its cached prefix.
-pub(super) async fn text(ctx: &HubCtx, session: &SessionId, workspace: &str) -> String {
+pub(super) async fn text(
+    ctx: &HubCtx,
+    agent: &AgentId,
+    session: &SessionId,
+    workspace: &str,
+) -> String {
     let child = ctx.subagents.is_child(session);
     let delegate = ctx.subagents.endpoint.get().is_some();
     let computer = matches!(
@@ -43,6 +48,11 @@ pub(super) async fn text(ctx: &HubCtx, session: &SessionId, workspace: &str) -> 
         figcraft: figcraft.is_some(),
         figcraft_live: figcraft.is_some_and(|s| !s.headless),
     });
+    // A personal agent or a team member in its own chat hears who it is.
+    if let Some(identity) = crate::members::identity(ctx, session).await {
+        text.push('\n');
+        text.push_str(&identity);
+    }
     if style {
         text.push('\n');
         text.push_str(crate::about::STYLE);
@@ -50,6 +60,15 @@ pub(super) async fn text(ctx: &HubCtx, session: &SessionId, workspace: &str) -> 
     if let Some(rules) = rules {
         text.push('\n');
         text.push_str(&rules);
+    }
+    if let Some(shell) = ctx
+        .specs
+        .get(agent)
+        .as_ref()
+        .and_then(|s| crate::codex_shell::rules(s))
+    {
+        text.push('\n');
+        text.push_str(shell);
     }
     text
 }

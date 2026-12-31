@@ -110,6 +110,13 @@ pub fn compute_layout(
             .find(|a| a.0 == agent)
             .map_or_else(|| format!("{agent} (missing)"), |a| a.1.clone())
     };
+    let node_name = |n: &OrchestraNode| {
+        if n.name.is_empty() {
+            name_of(n.agent.as_str())
+        } else {
+            n.name.clone()
+        }
+    };
     let usable_of = |agent: &str| -> bool { agents.iter().any(|a| a.0 == agent && a.2) };
     let node_by_id: HashMap<&str, &OrchestraNode> =
         graph.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
@@ -156,7 +163,7 @@ pub fn compute_layout(
     let mut leaders = Vec::new();
     let mut helpers = Vec::new();
     for (idx, node) in graph.nodes.iter().enumerate() {
-        let name = name_of(node.agent.as_str());
+        let name = node_name(node);
         let parent_id = parent_of
             .get(node.id.as_str())
             .copied()
@@ -164,7 +171,7 @@ pub fn compute_layout(
             .to_owned();
         let parent_name = node_by_id
             .get(parent_id.as_str())
-            .map(|p| name_of(p.agent.as_str()))
+            .map(|p| node_name(p))
             .unwrap_or_default();
         let depth = if node.role == OrchestraRole::Orchestrator {
             0

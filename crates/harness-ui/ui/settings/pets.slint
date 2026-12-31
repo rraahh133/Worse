@@ -1,0 +1,400 @@
+// Settings › Pets: the pets on this computer and who wears them, and the community catalog of codex-pets.net below.
+import { Theme } from "../theme/tokens.slint";
+import { Look } from "../theme/look.slint";
+import { Icons, Icon, Spinner, MenuItem } from "../components/controls.slint";
+import { PageHeader, Group, RowDivider, SearchField, SegmentedControl, SettingRow, Select, SetButton, StatusLine } from "parts.slint";
+import { SetLook } from "look.slint";
+import { EmptyPlace } from "rows.slint";
+import { LinkText } from "data_parts.slint";
+import { SettingsUi } from "globals.slint";
+import { PlMenuButton } from "plugins/parts.slint";
+import { DefaultPet, PetCard, PetsUi } from "pets_ui.slint";
+
+component PetFace inherits Rectangle {
+    in property <PetCard> pet;
+    in property <length> pad: 4px;
+    border-radius: SetLook.r-md;
+    background: SetLook.surface-low;
+    if root.pet.has-face: Image {
+        x: root.pad;
+        y: root.pad;
+        width: root.width - root.pad * 2;
+        height: root.height - root.pad * 2;
+        source: root.pet.face;
+        image-fit: contain;
+        accessible-role: none;
+    }
+    if !root.pet.has-face: Icon {
+        source: Icons.paw;
+        size: 18px;
+        tint: SetLook.muted;
+    }
+}
+
+// Who wears the pet: a menu with one line for each character of the crew.
+component WearButton inherits PlMenuButton {
+    in property <PetCard> pet;
+    property <int> worn: (root.pet.claude ? 1 : 0) + (root.pet.codex ? 1 : 0) + (root.pet.antigravity ? 1 : 0) + (root.pet.other ? 1 : 0);
+    height: 32px;
+    text: root.worn == 0 ? @tr("Wear")
+        : root.worn > 1 ? @tr("On {0} agents", root.worn)
+        : root.pet.claude ? @tr("On Claude") : root.pet.codex ? @tr("On Codex")
+        : root.pet.antigravity ? @tr("On Antigravity")
+        : @tr("On other agents");
+    label: @tr("Who wears {0}", root.pet.name);
+    chevron: true;
+    items: 4;
+    menu-width: 190px;
+    MenuItem { text: "Claude"; checked: root.pet.claude; clicked => { PetsUi.wear(root.pet.id, "claude"); } }
+    MenuItem { text: "Codex"; checked: root.pet.codex; clicked => { PetsUi.wear(root.pet.id, "codex"); } }
+    MenuItem { text: "Antigravity"; checked: root.pet.antigravity; clicked => { PetsUi.wear(root.pet.id, "antigravity"); } }
+    MenuItem { text: @tr("Other agents"); checked: root.pet.other; clicked => { PetsUi.wear(root.pet.id, "other"); } }
+}
+
+component MyPet inherits HorizontalLayout {
+    in property <PetCard> pet;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    spacing: 12px;
+    PetFace {
+        width: 44px;
+        height: 48px;
+        pet: root.pet;
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text {
+            text: root.pet.name;
+            font-family: SetLook.font;
+            font-size: SetLook.t-lg;
+            font-weight: 500;
+            color: SetLook.fg;
+            overflow: elide;
+        }
+        if root.pet.by != "": Text {
+            text: @tr("by {0}", root.pet.by);
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.fg-nav;
+            overflow: elide;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        WearButton { pet: root.pet; }
+    }
+    VerticalLayout {
+        alignment: center;
+        SetButton {
+            text: @tr("Remove");
+            label: @tr("Remove {0}", root.pet.name);
+            variant: "ghost";
+            clicked => { PetsUi.remove(root.pet.id); }
+        }
+    }
+}
+
+// The pet a kind of agent has by itself. Removed, it stays in the list so that it can come back.
+component OwnPet inherits HorizontalLayout {
+    in property <DefaultPet> pet;
+    property <string> name: root.pet.who == "claude" ? "Claude" : root.pet.who == "codex" ? "Codex"
+        : root.pet.who == "antigravity" ? "Antigravity" : @tr("Other agents");
+    padding-top: 10px;
+    padding-bottom: 10px;
+    spacing: 12px;
+    PetFace {
+        width: 44px;
+        height: 48px;
+        pet: { face: root.pet.face, has-face: true };
+        opacity: root.pet.gone ? 0.35 : 1;
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text {
+            text: root.name;
+            font-family: SetLook.font;
+            font-size: SetLook.t-lg;
+            font-weight: 500;
+            color: root.pet.gone ? SetLook.fg-nav : SetLook.fg;
+            overflow: elide;
+        }
+        Text {
+            text: root.pet.instead != "" ? @tr("Wears {0} instead", root.pet.instead)
+                : root.pet.gone ? @tr("Removed")
+                : @tr("Comes with Harness");
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.fg-nav;
+            overflow: elide;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        SetButton {
+            text: root.pet.gone ? @tr("Add back") : @tr("Remove");
+            label: root.pet.gone ? @tr("Add back the default pet of {0}", root.name) : @tr("Remove the default pet of {0}", root.name);
+            variant: root.pet.gone ? "secondary" : "ghost";
+            clicked => { PetsUi.keep(root.pet.who, root.pet.gone); }
+        }
+    }
+}
+
+// One pet of the catalog: its picture, its name, who made it, and the way to get it.
+component PetOffer inherits VerticalLayout {
+    in property <PetCard> pet;
+    spacing: 8px;
+    PetFace {
+        height: 124px;
+        pad: 10px;
+        pet: root.pet;
+    }
+    VerticalLayout {
+        spacing: 1px;
+        Text {
+            text: root.pet.name;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            font-weight: 500;
+            color: SetLook.fg;
+            overflow: elide;
+        }
+        Text {
+            text: root.pet.likes == 0 ? @tr("by {0}", root.pet.by) : @tr("{0} likes, by {1}", root.pet.likes, root.pet.by);
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.fg-nav;
+            overflow: elide;
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        if root.pet.mine: WearButton { pet: root.pet; }
+        if !root.pet.mine: SetButton {
+            text: root.pet.busy ? @tr("Getting…") : @tr("Get");
+            label: @tr("Get {0}", root.pet.name);
+            enabled: !root.pet.busy;
+            clicked => { PetsUi.get(root.pet.id); }
+        }
+        SetButton {
+            text: @tr("Page");
+            label: @tr("Open the page of {0}", root.pet.name);
+            variant: "ghost";
+            clicked => { PetsUi.visit(root.pet.id); }
+        }
+    }
+}
+
+component PetGrid inherits Rectangle {
+    in property <[PetCard]> pets;
+    property <length> gap: 16px;
+    property <int> columns: max(2, floor((self.width + root.gap) / (156px + root.gap)));
+    property <length> cell: (self.width - root.gap * (root.columns - 1)) / root.columns;
+    property <length> tall: 124px + 8px + (SetLook.t-sm + SetLook.t-xs) * 1.45 + 8px + 32px;
+    property <int> rows: ceil(root.pets.length / root.columns);
+    height: root.rows * root.tall + max(0, root.rows - 1) * 24px;
+    for pet[i] in root.pets: PetOffer {
+        x: mod(i, root.columns) * (root.cell + root.gap);
+        y: floor(i / root.columns) * (root.tall + 24px);
+        width: root.cell;
+        height: root.tall;
+        pet: pet;
+    }
+}
+
+export component PetsPage inherits VerticalLayout {
+    in property <bool> stacked;
+    spacing: 24px;
+    PageHeader {
+        title: @tr("Pets");
+        description: @tr("Give the crew another look. Each kind of agent can wear one pet.");
+    }
+    if !Look.crew: HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: @tr("The crew is hidden, so no pet shows in the window.");
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: SetLook.fg-nav;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+        SetButton {
+            text: @tr("Show the crew");
+            clicked => { SettingsUi.set-bool("appearance.crew", true); }
+        }
+    }
+    if Look.crew: SettingRow {
+        first: true;
+        stacked: root.stacked;
+        flush: true;
+        wide: true;
+        pad-y: 0px;
+        title: @tr("Size");
+        description: @tr("How big all pets are in the window.");
+        SegmentedControl {
+            label: @tr("Size of the pets");
+            options: [{ id: "small", label: "Small" }, { id: "medium", label: "Medium" }, { id: "large", label: "Large" }];
+            current: SettingsUi.get-string("appearance.crewSize", SettingsUi.rev);
+            select(id) => { SettingsUi.set-string("appearance.crewSize", id); }
+        }
+    }
+    if PetsUi.status != "": StatusLine {
+        text: PetsUi.status;
+        error: PetsUi.status-error;
+    }
+    Group {
+        title: @tr("My pets");
+        if PetsUi.mine.length == 0: Text {
+            text: @tr("No pets yet. Get one below, then choose who wears it.");
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: SetLook.fg-nav;
+            wrap: word-wrap;
+        }
+        for pet[i] in PetsUi.mine: VerticalLayout {
+            if i > 0: RowDivider { }
+            MyPet { pet: pet; }
+        }
+    }
+    Group {
+        title: @tr("Default pets");
+        Text {
+            text: @tr("They come with Harness, one for each kind of agent. A removed one no longer shows in the window.");
+            font-family: SetLook.font;
+            font-size: SetLook.t-xs;
+            color: SetLook.fg-nav;
+            wrap: word-wrap;
+        }
+        for pet[i] in PetsUi.own: VerticalLayout {
+            if i > 0: RowDivider { }
+            OwnPet { pet: pet; }
+        }
+    }
+    VerticalLayout {
+        spacing: 16px;
+        Group {
+            title: @tr("Community pets");
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Text {
+                    text: @tr("Made and shared by people on");
+                    font-family: SetLook.font;
+                    font-size: SetLook.t-xs;
+                    color: SetLook.fg-nav;
+                    vertical-alignment: center;
+                }
+                LinkText {
+                    text: "codex-pets.net";
+                    height: 24px;
+                    clicked => { PetsUi.visit(""); }
+                }
+            }
+        }
+        SearchField {
+            placeholder: @tr("Search pets");
+            text <=> PetsUi.query;
+            edited(text) => { PetsUi.search(text); }
+            accepted(text) => { PetsUi.search(text); }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Select {
+                label: @tr("Order");
+                options: [
+                    { id: "popular", label: @tr("Most liked") },
+                    { id: "", label: @tr("Newest") },
+                    { id: "views", label: @tr("Most viewed") },
+                    { id: "random", label: @tr("Random") },
+                ];
+                current: PetsUi.sort;
+                current-label: PetsUi.sort == "popular" ? @tr("Most liked") : PetsUi.sort == "views" ? @tr("Most viewed")
+                    : PetsUi.sort == "random" ? @tr("Random") : @tr("Newest");
+                fit: true;
+                select(id) => { PetsUi.sort = id; PetsUi.set-sort(id); }
+            }
+            Select {
+                label: @tr("Kind of pet");
+                options: [
+                    { id: "", label: @tr("All kinds") },
+                    { id: "animal", label: @tr("Animals") },
+                    { id: "creature", label: @tr("Creatures") },
+                    { id: "object", label: @tr("Objects") },
+                    { id: "person", label: @tr("People") },
+                ];
+                current: PetsUi.kind;
+                current-label: PetsUi.kind == "animal" ? @tr("Animals") : PetsUi.kind == "creature" ? @tr("Creatures")
+                    : PetsUi.kind == "object" ? @tr("Objects") : PetsUi.kind == "person" ? @tr("People") : @tr("All kinds");
+                fit: true;
+                select(id) => { PetsUi.kind = id; PetsUi.set-kind(id); }
+            }
+            if PetsUi.loading: VerticalLayout {
+                alignment: center;
+                Spinner { size: 16px; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if !root.stacked && PetsUi.error == "" && PetsUi.total > 0: Text {
+                text: @tr("{0} pets", PetsUi.total);
+                overflow: elide;
+                font-family: SetLook.font;
+                font-size: SetLook.t-xs;
+                color: SetLook.fg-nav;
+                vertical-alignment: center;
+            }
+        }
+        if PetsUi.error != "": EmptyPlace {
+            icon: Icons.circle-alert;
+            title: @tr("The pets could not be loaded");
+            why: PetsUi.error;
+            SetButton {
+                text: @tr("Try again");
+                clicked => { PetsUi.retry(); }
+            }
+        }
+        if PetsUi.error == "" && PetsUi.store.length == 0 && PetsUi.loading: Text {
+            text: @tr("Loading pets…");
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: SetLook.fg-nav;
+        }
+        if PetsUi.error == "" && PetsUi.store.length == 0 && !PetsUi.loading: EmptyPlace {
+            icon: Icons.search;
+            title: @tr("No pet found");
+            why: @tr("Try another word or another kind.");
+        }
+        if PetsUi.error == "" && PetsUi.store.length > 0: PetGrid {
+            pets: PetsUi.store;
+            opacity: PetsUi.loading ? 0.5 : 1;
+        }
+        if PetsUi.error == "" && PetsUi.pages > 1: HorizontalLayout {
+            alignment: center;
+            spacing: 12px;
+            SetButton {
+                text: @tr("Previous");
+                label: @tr("Previous page of pets");
+                enabled: PetsUi.page > 1 && !PetsUi.loading;
+                clicked => { PetsUi.go(PetsUi.page - 1); }
+            }
+            Text {
+                text: @tr("{0} of {1}", PetsUi.page, PetsUi.pages);
+                overflow: elide;
+                font-family: SetLook.font;
+                font-size: SetLook.t-sm;
+                color: SetLook.fg-nav;
+                vertical-alignment: center;
+            }
+            SetButton {
+                text: @tr("Next");
+                label: @tr("Next page of pets");
+                enabled: PetsUi.page < PetsUi.pages && !PetsUi.loading;
+                clicked => { PetsUi.go(PetsUi.page + 1); }
+            }
+        }
+    }
+}

@@ -1,8 +1,7 @@
 use super::{
-    add_search_dir, clip, global_bin_dir, known_cli, npm, npm_command, resolve_program,
-    AdapterInstallResult, AdapterInstallStatus, AgentId, ApiError, ApiResult, AsyncBufReadExt,
-    Availability, BufReader, EventKind, GhSetup, HashSet, Hub, InstallSlot, Path, SetupAgent,
-    SetupState, SetupStatus, INSTALL_TIMEOUT, NPM_STEPS,
+    known_cli, npm_command, resolve_program, AdapterInstallResult, AdapterInstallStatus, AgentId,
+    ApiError, ApiResult, Availability, EventKind, GhSetup, HashSet, Hub, SetupAgent, SetupState,
+    SetupStatus, NPM_STEPS,
 };
 
 impl Hub {
@@ -162,120 +161,29 @@ impl Hub {
                     message: format!("{} is already installed", spec.display_name),
                 })
             }
-            Availability::NotInstalled { .. } if resolve_program(known.cli).is_none() => {
+            // agy 本身就是 agent，由下面的安装处理；其他 CLI 缺失时先下载它。
+            Availability::NotInstalled { .. }
+                if known.package.is_some() && resolve_program(known.cli).is_none() =>
+            {
                 if let Err(message) = self.download_cli(&agent, label, known.cli).await {
                     return Ok(self.install_done(&agent, label, false, message));
-                }
-                if spec.probe().is_available() {
-                    let message = format!("{} installed", spec.display_name);
-                    return Ok(self.install_done(&agent, label, true, message));
                 }
             }
             Availability::NotInstalled { .. } | Availability::AdapterMissing { .. } => {}
         }
-        let Some(package) = known.package else {
-            let message = format!("`{}` is still not found", known.program);
+        if !crate::managed::can_own(known) {
+            let message = format!("install the `{}` CLI first", known.cli);
             return Ok(self.install_done(&agent, label, false, message));
-        };
-        let npm_path = match self.npm_or_download(&agent, package).await {
-            Ok(path) => path,
-            Err(message) => return Ok(self.install_done(&agent, package, false, message)),
-        };
-        let Some(_slot) = InstallSlot::take(package) else {
-            return Err(ApiError::Busy(format!(
-                "{package} is already being installed"
-            )));
-        };
-        tracing::info!(%package, "adapter install started");
-        let code = self.run_npm_install(&agent, package, &npm_path).await;
-        tracing::info!(%package, ?code, "adapter install finished");
-        let code = match code {
-            Ok(code) => code,
-            Err(message) => return Ok(self.install_done(&agent, package, false, message)),
-        };
-        if code != Some(0) {
-            let message = format!(
-                "npm install -g {package} failed (exit code {})",
-                code.map_or_else(|| "none".to_owned(), |c| c.to_string())
-            );
-            return Ok(self.install_done(&agent, package, false, message));
         }
-        let bin = global_bin_dir(&npm_path).await;
-        if let Some(dir) = &bin {
-            add_search_dir(dir.clone());
-        }
-        if spec.probe().is_available() {
-            return Ok(self.install_done(&agent, package, true, format!("{package} installed")));
-        }
-        let place = bin.map_or_else(
-            || "the npm global directory".to_owned(),
-            |d| d.display().to_string(),
-        );
-        Ok(self.install_done(
-            &agent,
-            package,
-            false,
-            format!(
-                "npm installed {package} into {place}, but `{}` is still not found; restart Harness or add that directory to PATH",
-                known.program
-            ),
-        ))
-    }
-
-    /// Runs `npm install -g <package>`, streaming every output line as an event. `Ok(exit code)` or a message.
-    pub(crate) async fn run_npm_install(
-        &self,
-        agent: &AgentId,
-        package: &str,
-        npm_path: &Path,
-    ) -> Result<Option<i32>, String> {
-        let mut child = npm(npm_path, &["install", "-g", package])
-            .spawn()
-            .map_err(|e| format!("cannot start npm: {e}"))?;
-        let (line_tx, mut line_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
-        if let Some(stdout) = child.stdout.take() {
-            let tx = line_tx.clone();
-            tokio::spawn(async move {
-                let mut lines = BufReader::new(stdout).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    let _ = tx.send(line);
-                }
-            });
-        }
-        if let Some(stderr) = child.stderr.take() {
-            let tx = line_tx.clone();
-            tokio::spawn(async move {
-                let mut lines = BufReader::new(stderr).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    let _ = tx.send(line);
-                }
-            });
-        }
-        drop(line_tx);
-        let run = async {
-            while let Some(line) = line_rx.recv().await {
-                if line.trim().is_empty() {
-                    continue;
-                }
-                let line = clip(&line);
-                tracing::debug!(%package, %line, "npm");
-                self.install_event(
-                    agent,
-                    package,
-                    AdapterInstallStatus::Running,
-                    Some(line),
-                    None,
-                );
+        let progress = self.progress_sink(&agent, label);
+        let result = crate::managed::install_newest(&self.ctx, known, &spec, &progress).await;
+        drop(progress);
+        Ok(match result {
+            Ok(version) => {
+                let message = format!("{} {version} installed", spec.display_name);
+                self.install_done(&agent, label, true, message)
             }
-            child.wait().await
-        };
-        match tokio::time::timeout(INSTALL_TIMEOUT, run).await {
-            Ok(Ok(status)) => Ok(status.code()),
-            Ok(Err(error)) => Err(format!("npm failed: {error}")),
-            Err(_) => Err(format!(
-                "npm install -g {package} did not finish within {} minutes and was stopped",
-                INSTALL_TIMEOUT.as_secs() / 60
-            )),
-        }
+            Err(message) => self.install_done(&agent, label, false, message),
+        })
     }
 }

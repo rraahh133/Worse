@@ -284,13 +284,15 @@ mod convert;
 mod runtime;
 mod session_flow;
 mod snapshot;
+mod store_call;
 #[cfg(test)]
 mod tests;
 mod views;
 
+pub(super) use convert::outcome_status;
 use convert::{
-    emit, outcome_status, permission_detail, prompt_title, reset_label, summary, tool_detail,
-    tool_status, tool_title, with_content_warnings, DEFAULT_SESSION_TITLE,
+    emit, permission_detail, prompt_title, reset_label, summary, tool_detail, tool_status,
+    tool_title, with_content_warnings, DEFAULT_SESSION_TITLE,
 };
 use runtime::{accounts_call, emit_overview, emit_setup_status, providers_call, settings_call};
 pub use runtime::{core_handle, run};

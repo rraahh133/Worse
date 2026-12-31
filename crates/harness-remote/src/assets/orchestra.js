@@ -1,4 +1,4 @@
-import { bottomNav } from '/assets/settings.js';
+import { drawerButton } from '/assets/drawer.js';
 import { agentAvatar } from '/assets/avatar.js';
 import { openHelperSheet } from '/assets/orchestra_sheet.js';
 import { renderDiagram } from '/assets/orchestra_diagram.js';
@@ -171,11 +171,20 @@ function makeStepper(value, unit, min, onChange) {
 function paintList() {
   const page = api.el('div', 'oc-page');
   const head = api.el('header', 'oc-head');
+  head.appendChild(drawerButton());
   head.appendChild(api.el('h1', 'oc-h1', 'Orchestra'));
+  const headActs = api.el('div', 'oc-head-acts');
   const diagBtn = api.el('button', 'oc-diag-btn', 'Diagram');
   diagBtn.type = 'button';
   diagBtn.addEventListener('click', () => { state.subview = 'diagram'; paint(); });
-  head.appendChild(diagBtn);
+  const addBtn = api.el('button', 'icon-btn oc-add-btn');
+  addBtn.type = 'button';
+  addBtn.setAttribute('aria-label', 'Add helper');
+  addBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const leadNow = leadersOf(state.graph)[0] || null;
+  addBtn.addEventListener('click', () => openHelperSheet(ctx(), { node: null, parentId: leadNow ? leadNow.id : '' }));
+  headActs.append(diagBtn, addBtn);
+  head.appendChild(headActs);
   page.appendChild(head);
 
   const body = api.el('div', 'oc-body');
@@ -318,15 +327,8 @@ function paintList() {
   return finishPage(page, body, leader);
 }
 
-function finishPage(page, body, leader) {
+function finishPage(page, body) {
   page.appendChild(body);
-  page.appendChild(
-    bottomNav(api, 'orchestra', {
-      title: 'Add helper',
-      icon: 'plus',
-      onClick: () => openHelperSheet(ctx(), { node: null, parentId: leader ? leader.id : '' }),
-    }),
-  );
   return page;
 }
 

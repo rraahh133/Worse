@@ -122,7 +122,8 @@ function currentExtras(lead) {
 const STEP = { completed: 'done', failed: 'failed', inProgress: 'running', pending: 'running' };
 
 function stepsOf(turn) {
-  const calls = turn && Array.isArray(turn.toolCalls) ? turn.toolCalls : [];
+  const calls = (turn && Array.isArray(turn.toolCalls) ? turn.toolCalls : [])
+    .filter((c) => !String(c.toolCallId).startsWith('guardian_assessment:') || c.status === 'failed');
   return calls.slice(-3).map((c) => ({ title: clip(c.title || c.kind || 'Tool', 80), status: STEP[c.status] || 'done' }));
 }
 

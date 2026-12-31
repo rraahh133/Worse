@@ -1,6 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
 import { Icon, Icons, Divider } from "../components/controls.slint";
+import { CellMeter } from "../components/cells.slint";
 import { ChatUi, OutputRow } from "../chat/globals.slint";
 import { SubagentList, BackgroundTaskList } from "../chat/turns.slint";
 import { PanelGit, PanelNav } from "globals.slint";
@@ -30,11 +31,10 @@ export component SectionHeader inherits Rectangle {
     HorizontalLayout {
         spacing: 6px;
         Text {
-            text: root.text.to-uppercase();
-            font-size: 10px;
+            text: root.text;
+            font-size: Theme.ui-base;
             font-weight: Theme.weight-semibold;
-            letter-spacing: 0.8px;
-            color: hta.has-hover ? Theme.muted : Theme.caps-label;
+            color: Theme.foreground;
             vertical-alignment: center;
         }
         Rectangle {
@@ -42,23 +42,14 @@ export component SectionHeader inherits Rectangle {
         }
         if root.detail != "": Text {
             text: root.detail;
-            font-size: 11px;
+            font-size: Theme.ui-sm;
+            overflow: elide;
             color: Theme.muted;
             vertical-alignment: center;
         }
-        if root.bar >= 0: Rectangle {
+        if root.bar >= 0: CellMeter {
             y: (parent.height - self.height) / 2;
-            width: 28px;
-            height: 4px;
-            border-radius: 2px;
-            background: Theme.border-hover;
-            Rectangle {
-                x: 0;
-                width: parent.width * clamp(root.bar, 0, 1);
-                height: parent.height;
-                border-radius: 2px;
-                background: root.bar > 0.8 ? Theme.warning-surface-foreground : Theme.accent-fg;
-            }
+            value: root.bar;
         }
         if root.collapsible: Icon {
             y: (parent.height - self.height) / 2;
@@ -69,11 +60,14 @@ export component SectionHeader inherits Rectangle {
     }
 }
 
+// One fact about the place the session works in: what it is on the left, the value on the right.
 export component InfoRow inherits HorizontalLayout {
     in property <image> icon;
-    in property <string> text;
+    in property <string> label;
+    in property <string> value;
+    in property <bool> mono;
     spacing: 10px;
-    height: 26px;
+    height: 30px;
     Icon {
         y: (parent.height - self.height) / 2;
         source: root.icon;
@@ -81,13 +75,23 @@ export component InfoRow inherits HorizontalLayout {
         tint: Theme.icon-subtle;
     }
     Text {
-        text: root.text;
-        font-size: 12px;
+        text: root.label;
+        font-size: Theme.ui-caption;
         color: Theme.foreground-subtle;
+        vertical-alignment: center;
+        horizontal-stretch: 0;
+    }
+    if root.value != "": Text {
+        text: root.value;
+        font-family: root.mono ? Theme.mono-font : Theme.ui-font;
+        font-size: root.mono ? Theme.ui-sm : Theme.ui-caption;
+        color: Theme.foreground;
+        horizontal-alignment: right;
         vertical-alignment: center;
         overflow: elide;
         horizontal-stretch: 1;
     }
+    @children
 }
 
 export component LegendRow inherits HorizontalLayout {
@@ -96,17 +100,19 @@ export component LegendRow inherits HorizontalLayout {
     in property <string> amount;
     in property <float> share;
     spacing: 8px;
-    height: 21px;
+    height: 24px;
     Rectangle {
         y: (parent.height - self.height) / 2;
         width: 8px;
         height: 8px;
         border-radius: 2px;
         background: root.swatch;
+        border-width: root.swatch == transparent ? 1px : 0px;
+        border-color: Theme.border-hover;
     }
     Text {
         text: root.label;
-        font-size: 12px;
+        font-size: Theme.ui-sm;
         color: Theme.foreground-subtle;
         vertical-alignment: center;
         overflow: elide;
@@ -114,7 +120,7 @@ export component LegendRow inherits HorizontalLayout {
     }
     Text {
         text: root.amount;
-        font-size: 11px;
+        font-size: Theme.ui-sm;
         color: Theme.muted;
         vertical-alignment: center;
         horizontal-alignment: right;
@@ -122,7 +128,7 @@ export component LegendRow inherits HorizontalLayout {
     }
     Text {
         text: round(root.share * 1000) / 10 + "%";
-        font-size: 11px;
+        font-size: Theme.ui-sm;
         color: Theme.foreground-subtlest;
         vertical-alignment: center;
         horizontal-alignment: right;
@@ -158,7 +164,7 @@ export component OutputItem inherits Rectangle {
         }
         Text {
             text: item.name;
-            font-size: 12px;
+            font-size: Theme.ui-sm;
             color: Theme.foreground-subtle;
             vertical-alignment: center;
             overflow: elide;

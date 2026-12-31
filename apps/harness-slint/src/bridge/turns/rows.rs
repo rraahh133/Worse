@@ -115,12 +115,19 @@ pub(super) fn trails(items: &[SubagentView]) -> Vec<(Vec<String>, u32)> {
 
 pub(in crate::bridge) fn background_row(t: &BackgroundTask) -> BackgroundTaskRow {
     let secs = |ms: i64| i32::try_from(ms / 1000).unwrap_or(i32::MAX);
+    // 修复：多行命令让任务行变得很高，而且名称与描述相同时显示两遍；每处只留一行，相同的描述不再重复。
+    let line = |text: &str| text.trim().lines().next().unwrap_or_default().to_owned();
+    let description = if t.description == t.name {
+        String::new()
+    } else {
+        line(&t.description)
+    };
     BackgroundTaskRow {
         id: sv(&t.id),
         agent: sv(t.agent.as_str()),
-        name: sv(&t.name),
-        description: sv(&t.description),
-        summary: sv(&t.summary),
+        name: sv(&line(&t.name)),
+        description: sv(&description),
+        summary: sv(&line(&t.summary)),
         state: sv(&t.state),
         running: t.is_running(),
         can_stop: t.can_stop,

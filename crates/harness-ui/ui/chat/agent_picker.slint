@@ -1,28 +1,123 @@
 import { AgentRow } from "../models.slint";
-import { DockUi } from "./dock.slint";
-import { MenuItem, MenuShell } from "../components/controls.slint";
+import { DockUi } from "./dock_ui.slint";
+import { ShellUi } from "./shell_ui.slint";
+import { AgentGlyph, AgentLogo } from "../components/agent_logo.slint";
+import { Button, Icon, Icons, MenuShell } from "../components/controls.slint";
+import { KeyCap } from "../components/cells.slint";
+import { MenuHeading, MenuRule } from "./picker_items.slint";
 import { Theme } from "../theme/tokens.slint";
 
+// One agent: who it is, on which plan or why not, and how much of the plan is used.
+component AgentLine inherits Rectangle {
+    in property <AgentRow> agent;
+    in property <int> index;
+    in property <bool> current;
+    callback choose();
+    // 修复：自定义提供商充值后仍显示 Limit reached（无重置时间时要等 5 小时），且只有全部耗尽时才能点。
+    // 现在随时可选：手动选择即清除耗尽标记（hub `on_set_agent`），仍未恢复的话下一次请求会重新标记。
+    property <bool> selectable: root.agent.state == 0 || root.agent.state == 2;
+    property <string> plan: ShellUi.plan-name(root.agent.id, ShellUi.plan-tick);
+    property <int> used: ShellUi.plan-used(root.agent.id, ShellUi.plan-tick);
+    property <string> second: root.agent.state == 1 ? @tr("Not installed")
+        : root.agent.state == 2 ? (root.agent.reset != "" ? @tr("Limit reached, resets {0}", root.agent.reset) : @tr("Limit reached"))
+        : root.agent.state != 0 ? @tr("Not ready")
+        : root.current && DockUi.model-name != "" ? (root.plan != "" ? DockUi.model-name + ", " + root.plan : DockUi.model-name)
+        : root.plan != "" ? root.plan : @tr("Ready");
+    height: 44px;
+    border-radius: Theme.radius-md;
+    background: root.current ? Theme.selected : ta.has-hover && root.selectable ? Theme.menu-hover : Theme.menu-hover.with-alpha(0);
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    accessible-role: button;
+    accessible-label: "agent-option " + root.agent.name;
+    accessible-description: root.current ? @tr("Works in this session; at a usage limit Harness goes on with the next agent in the order")
+        : root.agent.state == 0 ? @tr("Number {0} in the order: takes over when the ones above reach their limit", root.index + 1)
+        : root.agent.state == 2 ? @tr("Limit reached: pick it to use it again, for example after a top-up") : root.second;
+    accessible-enabled: root.selectable;
+    accessible-checked: root.current;
+    accessible-action-default => {
+        if root.selectable {
+            root.choose();
+        }
+    }
+    ta := TouchArea {
+        enabled: root.selectable;
+        mouse-cursor: pointer;
+        clicked => {
+            root.choose();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        Rectangle {
+            width: 16px;
+            opacity: root.selectable ? 1 : 0.45;
+            if AgentLogo.key(root.agent.name) != "": AgentGlyph {
+                name: root.agent.name;
+                size: 16px;
+            }
+            if AgentLogo.key(root.agent.name) == "": Icon {
+                source: Icons.bot;
+                size: 15px;
+                tint: Theme.icon;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 1px;
+            Text {
+                text: root.agent.name;
+                font-size: Theme.ui-caption;
+                font-weight: Theme.weight-medium;
+                color: root.selectable ? Theme.foreground : Theme.foreground-subtlest;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Text {
+                text: root.second;
+                font-size: Theme.ui-sm;
+                color: root.agent.state == 2 ? Theme.turn-ink : root.selectable ? Theme.foreground-subtle : Theme.foreground-subtlest;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+        if root.selectable && root.used > 0: Text { overflow: elide;
+            text: @tr("{0}% used", root.used - 1);
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtlest;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if !root.selectable: Button {
+            y: (parent.height - self.height) / 2;
+            text: @tr("Set up");
+            label: @tr("Set up {0}", root.agent.name);
+            variant: "secondary";
+            size: "sm";
+            clicked => {
+                ShellUi.open-settings("agents");
+            }
+        }
+    }
+}
+
+// Who works in this session, in the order they take over from each other.
 export component AgentPicker inherits HorizontalLayout {
     in property <[AgentRow]> agents;
     in property <string> sticky;
-    // 全部 agent 都耗尽（暂停）时；已耗尽的 agent 现在随时可选（见下），hub 清除标记并恢复暂停的回合。
+    // 全部 agent 都耗尽（暂停）时；已耗尽的 agent 现在随时可选（见上），hub 清除标记并恢复暂停的回合。
     in property <bool> paused;
+    // Height the menu may take; a longer list scrolls.
+    in property <length> room: 10000px;
     callback choose(string);
-    // Above the agent button that opened it (the button sits at the left of the composer).
     alignment: start;
-    // Set from `report` (a plain property: binding it to the position would be a layout loop).
-    property <length> pad;
-    property <length> anchor: DockUi.anchor-x;
-    padding-left: root.pad;
-    changed anchor => {
-        root.report();
-    }
     function report() {
-        DockUi.menu-x = self.absolute-position.x;
-        DockUi.menu-y = self.absolute-position.y;
-        DockUi.menu-w = self.width;
-        root.pad = clamp(DockUi.anchor-x - self.absolute-position.x, 0px, max(0px, self.width - 268px));
+        DockUi.menu-x = root.absolute-position.x;
+        DockUi.menu-y = root.absolute-position.y;
+        DockUi.menu-w = root.width;
+        DockUi.menu-h = root.height;
     }
     init => {
         root.report();
@@ -33,24 +128,70 @@ export component AgentPicker inherits HorizontalLayout {
     changed width => {
         root.report();
     }
+    changed height => {
+        root.report();
+    }
     MenuShell {
-        width: 260px;
-        for a[i] in root.agents: MenuItem {
-            // 修复：自定义提供商充值后仍显示 Limit reached（无重置时间时要等 5 小时），且只有全部耗尽时才能点。
-            // 现在随时可选：手动选择即清除耗尽标记（hub `on_set_agent`），仍未恢复的话下一次请求会重新标记。
-            property <bool> selectable: a.state == 0 || a.state == 2;
-            text: a.name;
-            label: "agent-option " + a.name;
-            detail: a.id == root.sticky ? @tr("Active") : a.state == 0 ? @tr("Fallback #{0}", i + 1) : (a.state == 1 ? @tr("Not installed") : (a.reset != "" ? @tr("Limit reached · resets {0}", a.reset) : @tr("Limit reached")));
-            detail-color: a.state == 2 ? Theme.warning-surface-foreground : Theme.foreground-subtle;
-            description: a.id == root.sticky ? @tr("Active agent; on a usage limit Harness switches automatically down the fallback order") : a.state == 0 ? @tr("Fallback #{0}: used automatically when the agents above hit their limit", i + 1) : a.state == 2 ? "Limit reached: pick it to clear the mark and use it again (for example after a top-up)" : self.detail;
-            enabled: self.selectable;
-            checked: a.id == root.sticky;
-            clicked => {
-                root.choose(a.id);
+        width: 340px;
+        MenuHeading {
+            text: root.paused ? @tr("Every agent is used up. Pick one that works again") : @tr("Who does it");
+        }
+        Flickable {
+            height: clamp(root.agents.length * 46px - 2px, 44px, max(90px, min(460px, root.room - 100px)));
+            content-height: root.agents.length * 46px - 2px;
+            mouse-drag-pan-enabled: false;
+            VerticalLayout {
+                width: parent.width;
+                spacing: 2px;
+                for a[i] in root.agents: AgentLine {
+                    agent: a;
+                    index: i;
+                    current: a.id == root.sticky;
+                    choose => {
+                        root.choose(a.id);
+                    }
+                }
+            }
+        }
+        MenuRule { }
+        settings := Rectangle {
+            height: 34px;
+            border-radius: Theme.radius-md;
+            background: sta.has-hover ? Theme.menu-hover : Theme.menu-hover.with-alpha(0);
+            accessible-role: button;
+            accessible-label: @tr("Agents settings");
+            accessible-action-default => {
+                ShellUi.open-settings("agents");
+            }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 11px;
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    source: Icons.settings;
+                    size: Theme.icon-xs;
+                    tint: Theme.icon-subtle;
+                }
+                Text {
+                    text: @tr("Agents settings");
+                    font-size: Theme.ui-caption;
+                    color: Theme.foreground;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+                KeyCap {
+                    y: (parent.height - self.height) / 2;
+                    text: "Ctrl ,";
+                }
+            }
+            sta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    ShellUi.open-settings("agents");
+                }
             }
         }
     }
 }
-
-// Round send / stop button (ZCode composer: 28px circle, arrow-up; primary when enabled).

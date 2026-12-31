@@ -3,15 +3,21 @@
  * Caches the app shell only, network-first so desktop updates show up immediately.
  * /api/* and any non-GET request always go straight to the network and are never cached.
  */
-const VERSION = 'harness-shell-v47';
+const VERSION = 'harness-shell-v49';
 const SHELL = [
   '/',
   '/assets/app.js',
   '/assets/style.css',
+  '/assets/theme.css',
+  '/assets/theme.js',
+  '/assets/drawer.css',
+  '/assets/drawer.js',
   '/assets/pair.css',
   '/assets/sessions.css',
+  '/assets/sessions.js',
   '/assets/chat.css',
   '/assets/settings.css',
+  '/assets/settings.js',
   '/assets/settings_edit.css',
   '/assets/settings_edit.js',
   '/assets/usage.css',
@@ -19,33 +25,25 @@ const SHELL = [
   '/assets/usage_charts.js',
   '/assets/pulls.css',
   '/assets/pulls.js',
-  '/assets/glass.css',
-  '/assets/refresh.css',
   '/assets/newchat.css',
-  '/assets/avatar.js',
-  '/assets/widgets.js',
-  '/assets/liquid.css',
-  '/assets/liquid_chrome.css',
-  '/assets/motion.css',
-  '/assets/motion.js',
   '/assets/newchat.js',
   '/assets/newchat_sheet.js',
+  '/assets/avatar.js',
+  '/assets/widgets.js',
+  '/assets/motion.css',
+  '/assets/motion.js',
   '/assets/picker.js',
   '/assets/picker.css',
-  '/assets/theme.css',
-  '/assets/theme.js',
   '/assets/appearance.js',
-  '/assets/sessions.js',
-  '/assets/settings.js',
   '/assets/relay.js',
   '/assets/media.js',
   '/assets/media_files.js',
+  '/assets/media.css',
   '/assets/thinking.js',
   '/assets/docview.js',
   '/assets/docview.css',
   '/assets/wallpaper.js',
   '/assets/wallpaper.css',
-  '/assets/media.css',
   '/assets/subagents.js',
   '/assets/subagents.css',
   '/assets/orchestra.js',
@@ -54,9 +52,16 @@ const SHELL = [
   '/assets/orchestra_routing.js',
   '/assets/orchestra.css',
   '/assets/orchestra_sub.css',
+  '/assets/geist-400.woff2',
+  '/assets/geist-500.woff2',
+  '/assets/geist-600.woff2',
+  '/assets/geist-mono-400.woff2',
+  '/assets/glass_fade.png',
   '/assets/manifest.webmanifest',
   '/assets/icon.svg',
 ];
+
+const GLASS_RE = /^\/assets\/glass_[a-z]+\.jpg$/;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -79,7 +84,7 @@ self.addEventListener('activate', (event) => {
 
 function isShell(url, request) {
   if (request.mode === 'navigate') return url.pathname === '/' || url.pathname === '/p';
-  return SHELL.includes(url.pathname);
+  return SHELL.includes(url.pathname) || GLASS_RE.test(url.pathname);
 }
 
 self.addEventListener('fetch', (event) => {

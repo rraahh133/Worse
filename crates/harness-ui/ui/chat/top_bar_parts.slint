@@ -1,30 +1,36 @@
+// Parts of the 48 px bar at the top of the work pane: window buttons, and `PaneHead`, the bar of a page that is not
+// the chat (Board, Inbox, Orchestra, Memory, PRD).
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, MenuItem, MenuShell } from "../components/controls.slint";
-import { ChatUi } from "./globals.slint";
+import { Icon, IconButton, Icons } from "../components/controls.slint";
+import { TitleDrag } from "./title_drag.slint";
 
 export component WindowControls inherits HorizontalLayout {
+    // On the glass of Home the icons stay light in both themes.
+    in property <bool> on-glass;
     callback window-action(string);
-    spacing: 2px;
     for w in [
-        { id: "minimize", icon: Icons.minus, label: "Minimize" },
-        { id: "maximize", icon: Icons.square, label: "Maximize" },
-        { id: "close", icon: Icons.x, label: "Close" },
+        { id: "minimize", icon: Icons.minus, label: "Minimize", size: 14px },
+        { id: "maximize", icon: Icons.square, label: "Maximize", size: 12px },
+        { id: "close", icon: Icons.x, label: "Close", size: 15px },
     ]: Rectangle {
         y: (parent.height - self.height) / 2;
-        width: 40px;
-        height: 30px;
-        border-radius: Theme.radius-lg;
-        background: wta.has-hover ? (w.id == "close" ? #e5484d : Theme.surface-hover) : transparent;
-        animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
+        width: 32px;
+        height: 28px;
+        border-radius: Theme.radius-row;
+        background: wta.has-hover ? (w.id == "close" ? Theme.close-hover : root.on-glass ? Theme.glass-hover : Theme.hover) : transparent;
+        animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
         accessible-role: button;
         accessible-label: w.label;
         accessible-action-default => {
             root.window-action(w.id);
         }
         Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            height: self.size;
             source: w.icon;
-            size: w.id == "maximize" ? Theme.icon-xs : Theme.icon-sm;
-            tint: wta.has-hover && w.id == "close" ? #ffffff : Theme.icon;
+            size: w.size;
+            tint: root.on-glass || (wta.has-hover && w.id == "close") ? Theme.glass-ink : wta.has-hover ? Theme.icon : Theme.icon-subtle;
         }
         wta := TouchArea {
             clicked => {
@@ -34,64 +40,90 @@ export component WindowControls inherits HorizontalLayout {
     }
 }
 
-export component PanelsMenu inherits MenuShell {
-    in-out property <bool> files-open;
-    in-out property <string> side-tab;
-    callback close();
-    MenuItem {
-        text: "Background tasks";
-        has-icon: true;
-        icon: Icons.list-todo;
-        show-check: false;
-        detail: ChatUi.subagents-running + ChatUi.background-tasks-running > 0 ? ChatUi.subagents-running + ChatUi.background-tasks-running + "" : ChatUi.subagents.length + ChatUi.background-tasks.length > 0 ? ChatUi.subagents.length + ChatUi.background-tasks.length + "" : "";
-        clicked => {
-            root.side-tab = "overview";
-            root.files-open = true;
-            root.close();
+// The hairline that sets the window buttons apart from the buttons of the page.
+export component BarRule inherits Rectangle {
+    width: 1px;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: 1px;
+        height: 16px;
+        background: Theme.border-hover;
+    }
+}
+
+// "worse / Board", the buttons of the page (children), and the window buttons.
+export component PaneHead inherits Rectangle {
+    in property <string> project;
+    in property <string> title;
+    in property <bool> narrow;
+    in property <bool> native-frame;
+    in property <length> window-width;
+    in property <bool> win-maximized;
+    callback window-action(string);
+    // Narrow windows: opens the sidebar drawer.
+    callback show-sidebar();
+    height: Theme.topbar-height;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+    TitleDrag {
+        enabled: !root.native-frame;
+        bar-width: root.window-width;
+        maximized: root.win-maximized;
+        action(a) => {
+            root.window-action(a);
         }
     }
-    MenuItem {
-        text: "Diff";
-        has-icon: true;
-        icon: Icons.file-diff;
-        checked: root.side-tab == "diff";
-        clicked => {
-            root.side-tab = "diff";
-            root.files-open = true;
-            root.close();
+    HorizontalLayout {
+        padding-left: root.narrow ? 8px : 18px;
+        padding-right: root.native-frame ? 12px : 6px;
+        spacing: 8px;
+        if root.narrow: IconButton {
+            y: (parent.height - self.height) / 2;
+            icon: Icons.panel-left;
+            label: @tr("Show sidebar");
+            clicked => {
+                root.show-sidebar();
+            }
         }
-    }
-    MenuItem {
-        text: "Terminal";
-        has-icon: true;
-        icon: Icons.terminal;
-        checked: root.side-tab == "terminal";
-        clicked => {
-            root.side-tab = "terminal";
-            root.files-open = true;
-            root.close();
+        if root.project != "" && !root.narrow: Text {
+            text: root.project;
+            font-size: Theme.ui-caption;
+            color: Theme.foreground-subtle;
+            vertical-alignment: center;
+            max-width: 200px;
+            overflow: elide;
+            accessible-role: none;
         }
-    }
-    MenuItem {
-        text: "Git";
-        has-icon: true;
-        icon: Icons.git-branch;
-        checked: root.side-tab == "git";
-        clicked => {
-            root.side-tab = "git";
-            root.files-open = true;
-            root.close();
+        if root.project != "" && !root.narrow: Text {
+            text: "/";
+            font-size: Theme.ui-caption;
+            color: Theme.foreground-subtlest;
+            vertical-alignment: center;
+            accessible-role: none;
         }
-    }
-    MenuItem {
-        text: "Search";
-        has-icon: true;
-        icon: Icons.search;
-        checked: root.side-tab == "search";
-        clicked => {
-            root.side-tab = "search";
-            root.files-open = true;
-            root.close();
+        Text {
+            text: root.title;
+            font-size: Theme.ui-caption;
+            font-weight: Theme.weight-semibold;
+            color: Theme.foreground;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        @children
+        if !root.native-frame: HorizontalLayout {
+            spacing: 8px;
+            BarRule {}
+            WindowControls {
+                window-action(a) => {
+                    root.window-action(a);
+                }
+            }
         }
     }
 }

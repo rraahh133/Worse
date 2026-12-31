@@ -2,7 +2,7 @@
 //! `<home>/agent-store/` and records them in `installed.json`; [`apply`] turns them into agents at hub start.
 //!
 //! Owner: this module is the only writer of `<home>/agent-store/`. Nothing is installed without an explicit
-//! `Install` call, and nothing updates by itself.
+//! `Install` call; [`update`] replaces an installed one when [`crate::managed`] finds a newer version.
 
 mod auth;
 mod custom;
@@ -11,6 +11,7 @@ mod install;
 mod installed;
 mod registry;
 mod specs;
+mod update;
 
 use std::path::{Path, PathBuf};
 
@@ -18,7 +19,9 @@ use harness_core_api::{
     AgentId, AgentStore, AgentStoreOp, ApiError, ApiResult, EventKind, InstalledAgent, StoreEntry,
 };
 
+pub(crate) use install::npm_into;
 pub(crate) use specs::apply;
+pub(crate) use update::{installed_agents, newest, update};
 
 use crate::hub::Hub;
 use installed::InstalledFile;
@@ -38,12 +41,28 @@ pub(crate) fn dir(home: &Path) -> PathBuf {
 
 /// Runs `op` and answers with the fresh listing.
 pub(crate) async fn run(hub: &Hub, op: AgentStoreOp) -> ApiResult<AgentStore> {
+    if matches!(
+        op,
+        AgentStoreOp::Updates
+            | AgentStoreOp::CheckUpdates
+            | AgentStoreOp::Update { .. }
+            | AgentStoreOp::RemoveOldCopies
+    ) {
+        return Ok(AgentStore {
+            updates: Some(crate::managed::run(hub, op).await),
+            ..AgentStore::default()
+        });
+    }
     let store_dir = dir(&hub.ctx.config.home);
     let refresh = matches!(op, AgentStoreOp::List { refresh: true });
     let changes_agents = !matches!(op, AgentStoreOp::List { .. } | AgentStoreOp::SignIn { .. });
     let mut sign_in = None;
     match op {
-        AgentStoreOp::List { .. } => {}
+        AgentStoreOp::List { .. }
+        | AgentStoreOp::Updates
+        | AgentStoreOp::CheckUpdates
+        | AgentStoreOp::Update { .. }
+        | AgentStoreOp::RemoveOldCopies => {}
         AgentStoreOp::Install { id } => install_agent(hub, &store_dir, &id).await?,
         AgentStoreOp::Uninstall { id } => uninstall(hub, &store_dir, &id).await?,
         AgentStoreOp::SetFailover { id, on } => set_failover(hub, &store_dir, &id, on).await?,
@@ -235,6 +254,7 @@ async fn listing(hub: &Hub, store_dir: &Path, refresh: bool) -> ApiResult<AgentS
         entries,
         installed,
         sign_in: None,
+        updates: None,
     })
 }
 

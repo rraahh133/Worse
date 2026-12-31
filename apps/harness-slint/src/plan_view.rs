@@ -36,7 +36,7 @@ fn peak(p: &PlanLimit) -> f32 {
     top.clamp(0.0, 1.0)
 }
 
-fn pct(v: f32) -> i32 {
+pub(crate) fn pct(v: f32) -> i32 {
     #[allow(clippy::cast_possible_truncation)]
     let n = (v * 100.0).round() as i32;
     n
@@ -146,6 +146,8 @@ pub fn render(window: &AppWindow, all: &[PlanLimit], agy_active: &HashSet<String
     chat.set_plan_current(ModelRc::new(VecModel::from(current)));
     chat.set_plan_limits(ModelRc::new(VecModel::from(limits)));
     chat.set_plan_simple(ModelRc::new(VecModel::from(simple)));
+    let shell = window.global::<crate::ui::ShellUi>();
+    shell.set_plan_tick(shell.get_plan_tick().wrapping_add(1));
     // Extra chat widgets show their own agent's rows (`grid_layout/chats.rs`).
     crate::grid_layout::panes_changed();
 }

@@ -1,6 +1,7 @@
 import { Theme } from "../theme/tokens.slint";
 import { Icons, MenuItem, MenuShell } from "../components/controls.slint";
 import { ChatUi } from "./globals.slint";
+import { MembersUi } from "./members_ui.slint";
 
 export component NewSessionMenu inherits MenuShell {
     callback close();
@@ -36,6 +37,26 @@ export component NewSessionMenu inherits MenuShell {
         icon: Icons.folder-open;
         clicked => {
             root.pick-folder();
+        }
+    }
+    MenuItem {
+        text: @tr("New group");
+        show-check: false;
+        has-icon: true;
+        icon: Icons.layers;
+        clicked => {
+            root.close();
+            ChatUi.group-action("new", "");
+        }
+    }
+    MenuItem {
+        text: @tr("New agent…");
+        show-check: false;
+        has-icon: true;
+        icon: Icons.bot;
+        clicked => {
+            root.close();
+            MembersUi.create();
         }
     }
 }
@@ -244,6 +265,8 @@ export component SessionMenu inherits MenuShell {
 export component HeaderMenu inherits MenuShell {
     in property <bool> has-chat;
     callback close();
+    // A tab of the side panel that its own bar does not show ("diff" | "search" | "live" | "work").
+    callback open-panel(string);
     accessible-role: AccessibleRole.groupbox;
     accessible-label: @tr("Session actions");
     MenuItem {
@@ -342,6 +365,31 @@ export component HeaderMenu inherits MenuShell {
         clicked => {
             root.close();
             ChatUi.reveal();
+        }
+    }
+    Rectangle {
+        height: 9px;
+        Rectangle {
+            x: 6px;
+            y: 4px;
+            width: parent.width - 12px;
+            height: 1px;
+            background: Theme.border;
+        }
+    }
+    for p in [
+        { id: "diff", text: @tr("Show the diff"), icon: Icons.file-diff },
+        { id: "live", text: @tr("Watch the files live"), icon: Icons.eye },
+        { id: "search", text: @tr("Search in files"), icon: Icons.search },
+        { id: "work", text: @tr("Slides, sheets and documents"), icon: Icons.file-text },
+    ]: MenuItem {
+        text: p.text;
+        show-check: false;
+        has-icon: true;
+        icon: p.icon;
+        clicked => {
+            root.close();
+            root.open-panel(p.id);
         }
     }
 }

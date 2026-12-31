@@ -1,245 +1,85 @@
-import { Theme } from "../../theme/tokens.slint";
-import { Icon, Icons } from "../../components/controls.slint";
+// The lists of the config pages: MCP servers, subagents and commands. One row an entry, straight on the page.
+import { Icons } from "../../components/controls.slint";
 import { ConfigUi } from "../globals.slint";
-import { SetLook } from "../look.slint";
 import { Switch } from "../parts.slint";
-import { ConfigCopy } from "./types.slint";
-import { Pill, Dot, DCard } from "./parts.slint";
-import { RowBg, GroupRow, EmptyBody, IconTile, RowChevron } from "./list_row.slint";
+import { ItemRow, RowNote } from "../rows.slint";
+import { GroupRow, EmptyList } from "./list_row.slint";
 
-// Settings v2 frame 04 list surface: leading 36x36 icon tile, headline + live/status dot + mono command, trailing switch.
-export component McpTable inherits DCard {
-    VerticalLayout {
-        if ConfigUi.rows.length == 0: EmptyBody { }
-        for r[i] in ConfigUi.rows: VerticalLayout {
-            if r.group != "" && (i == 0 || ConfigUi.rows[i - 1].group != r.group): GroupRow {
-                text: r.group;
-            }
-            RowBg {
-                index: i;
-                height: 64px;
-                selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
-                clickable: !r.builtin;
-                clicked => {
-                    ConfigUi.edit(r.name);
-                }
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    spacing: 14px;
-                    alignment: start;
-                    Rectangle {
-                        y: (parent.height - self.height) / 2;
-                        width: 36px;
-                        height: 36px;
-                        border-radius: SetLook.r-sm;
-                        background: r.enabled ? SetLook.surface-high : SetLook.input-search;
-                        border-width: 1px;
-                        border-color: SetLook.hairline-soft;
-                        Icon {
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
-                            source: Icons.cable;
-                            size: 16px;
-                            tint: r.builtin ? SetLook.accent : r.enabled ? SetLook.fg-nav : SetLook.muted;
-                        }
-                    }
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: center;
-                        spacing: 2px;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            alignment: start;
-                            Text {
-                                text: r.name;
-                                font-family: SetLook.font;
-                                font-size: SetLook.t-md;
-                                font-weight: r.enabled ? 600 : 500;
-                                color: r.enabled ? SetLook.fg : SetLook.muted;
-                                vertical-alignment: center;
-                                overflow: elide;
-                            }
-                            VerticalLayout {
-                                alignment: center;
-                                Dot {
-                                    tint: r.builtin ? SetLook.accent : r.enabled ? SetLook.success : SetLook.muted;
-                                }
-                            }
-                            Text {
-                                text: r.builtin ? @tr("Built-in") : r.enabled ? @tr("Enabled") : @tr("Disabled");
-                                font-family: SetLook.font;
-                                font-size: SetLook.t-xs;
-                                font-weight: 500;
-                                color: r.builtin ? SetLook.accent : r.enabled ? SetLook.success : SetLook.muted;
-                                vertical-alignment: center;
-                            }
-                        }
-                        Text {
-                            text: r.detail != "" ? r.detail + " · " + r.summary : r.summary;
-                            font-family: SetLook.mono;
-                            font-size: SetLook.t-xs;
-                            color: SetLook.muted;
-                            overflow: elide;
-                        }
-                    }
-                    if r.toggleable && !r.builtin: VerticalLayout {
-                        alignment: center;
-                        Switch {
-                            label: @tr("Enable {0}", r.name);
-                            checked: r.enabled;
-                            enabled: ConfigUi.can-disable;
-                            toggled(on) => {
-                                ConfigUi.toggle(r.name, on);
-                            }
-                        }
-                    }
-                }
-            }
+export component McpTable inherits VerticalLayout {
+    if ConfigUi.rows.length == 0: EmptyList { }
+    for r[i] in ConfigUi.rows: VerticalLayout {
+        if r.group != "" && (i == 0 || ConfigUi.rows[i - 1].group != r.group): GroupRow {
+            text: r.group;
         }
-    }
-}
-
-// Settings v2 Subagents list (design settings-subagents-a): fork tile, name + "· model" mono, description,
-// trailing switch and chevron.
-export component SubagentTable inherits DCard {
-    VerticalLayout {
-        if ConfigUi.rows.length == 0: EmptyBody { }
-        for r[i] in ConfigUi.rows: RowBg {
-            index: i;
-            height: 68px;
-            selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
-            clicked => {
-                ConfigUi.edit(r.name);
-            }
-            HorizontalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 16px;
-                VerticalLayout {
-                    alignment: center;
-                    IconTile {
-                        icon: Icons.git-fork;
-                        dim: !r.enabled;
-                        tint: r.enabled ? SetLook.fg-nav : SetLook.muted;
-                    }
-                }
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    spacing: 3px;
-                    HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-                        Text {
-                            text: r.name;
-                            font-family: SetLook.font;
-                            font-size: SetLook.t-sm;
-                            font-weight: 500;
-                            color: r.enabled ? SetLook.fg : SetLook.muted;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        Text {
-                            text: "·  " + (r.detail != "" ? r.detail : @tr("inherits model"));
-                            font-family: SetLook.mono;
-                            font-size: 12px + Theme.fs-delta;
-                            color: SetLook.muted;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                    }
-                    Text {
-                        text: r.summary != "" ? r.summary : (r.extra != "" ? r.extra : @tr("Inherits tools and model"));
-                        font-family: SetLook.font;
-                        font-size: SetLook.t-xs;
-                        color: SetLook.muted;
-                        overflow: elide;
-                    }
-                }
-                if r.toggleable: VerticalLayout {
-                    alignment: center;
-                    Switch {
-                        label: @tr("Enable {0}", r.name);
-                        checked: r.enabled;
-                        enabled: ConfigUi.can-disable;
-                        toggled(on) => {
-                            ConfigUi.toggle(r.name, on);
-                        }
-                    }
-                }
-                RowChevron { }
-            }
-        }
-    }
-}
-
-// Settings v2 Commands list (design settings-commands-a): terminal tile, "/name" mono + argument hint,
-// description, scope badge ("Workspace" lime, "User" blue, "Built-in" grey) and chevron when editable.
-export component CommandTable inherits DCard {
-    VerticalLayout {
-        if ConfigUi.rows.length == 0: EmptyBody { }
-        for r[i] in ConfigUi.rows: RowBg {
-            index: i;
-            height: 64px;
+        ItemRow {
+            icon: Icons.cable;
+            title: r.name;
+            detail: r.detail != "" ? r.detail + " · " + r.summary : r.summary;
+            mono-detail: true;
+            dim: !r.enabled;
+            last: i == ConfigUi.rows.length - 1;
             selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
             clickable: !r.builtin;
             clicked => {
                 ConfigUi.edit(r.name);
             }
-            HorizontalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 16px;
-                VerticalLayout {
-                    alignment: center;
-                    IconTile {
-                        icon: Icons.square-terminal;
-                    }
-                }
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    spacing: 3px;
-                    HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-                        Text {
-                            text: "/" + r.name;
-                            font-family: SetLook.mono;
-                            font-size: SetLook.t-xs;
-                            font-weight: 700;
-                            color: SetLook.fg;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        if r.detail != "": Text {
-                            text: r.detail;
-                            font-family: SetLook.mono;
-                            font-size: 12px + Theme.fs-delta;
-                            color: SetLook.muted;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                    }
-                    if r.summary != "": Text {
-                        text: r.summary;
-                        font-family: SetLook.font;
-                        font-size: SetLook.t-xs;
-                        color: SetLook.muted;
-                        overflow: elide;
-                    }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    Pill {
-                        text: r.builtin ? @tr("Built-in") : r.scope == "user" ? @tr("User") : r.scope == "local" ? @tr("Local") : @tr("Workspace");
-                        neutral: r.builtin;
-                        tint: ConfigCopy.scope-tint(r.scope);
-                    }
-                }
-                if !r.builtin: RowChevron { }
+            RowNote {
+                text: r.builtin ? @tr("Built-in") : r.enabled ? "" : @tr("Off");
             }
+            if r.toggleable && !r.builtin: Switch {
+                label: @tr("Enable {0}", r.name);
+                checked: r.enabled;
+                enabled: ConfigUi.can-disable;
+                toggled(on) => {
+                    ConfigUi.toggle(r.name, on);
+                }
+            }
+        }
+    }
+}
+
+export component SubagentTable inherits VerticalLayout {
+    if ConfigUi.rows.length == 0: EmptyList { }
+    for r[i] in ConfigUi.rows: ItemRow {
+        icon: Icons.git-fork;
+        title: r.name;
+        detail: r.summary != "" ? r.summary : (r.extra != "" ? r.extra : @tr("Inherits tools and model"));
+        dim: !r.enabled;
+        last: i == ConfigUi.rows.length - 1;
+        selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
+        clickable: true;
+        clicked => {
+            ConfigUi.edit(r.name);
+        }
+        RowNote {
+            text: r.detail != "" ? r.detail : @tr("inherits model");
+        }
+        if r.toggleable: Switch {
+            label: @tr("Enable {0}", r.name);
+            checked: r.enabled;
+            enabled: ConfigUi.can-disable;
+            toggled(on) => {
+                ConfigUi.toggle(r.name, on);
+            }
+        }
+    }
+}
+
+export component CommandTable inherits VerticalLayout {
+    if ConfigUi.rows.length == 0: EmptyList { }
+    for r[i] in ConfigUi.rows: ItemRow {
+        icon: Icons.square-terminal;
+        title: "/" + r.name;
+        note: r.detail;
+        detail: r.summary;
+        last: i == ConfigUi.rows.length - 1;
+        selected: ConfigUi.editing && !ConfigUi.is-new && ConfigUi.edit-name == r.name;
+        clickable: !r.builtin;
+        clicked => {
+            ConfigUi.edit(r.name);
+        }
+        RowNote {
+            text: r.builtin ? @tr("Built-in") : r.scope == "user" ? @tr("User") : r.scope == "local" ? @tr("Local") : @tr("Workspace");
         }
     }
 }

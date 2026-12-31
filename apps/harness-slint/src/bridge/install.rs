@@ -47,18 +47,12 @@ pub fn install(
     window.set_queue(ModelRc::from(queue.clone()));
     // 修复：启动时不显示上次的工作区（名称/路径），直到打开会话或文件夹为止。
     show_workspace(window, Path::new(""));
-    let mono = if cfg!(target_os = "windows") {
-        "Consolas"
-    } else if cfg!(target_os = "macos") {
-        "Menlo"
-    } else {
-        "DejaVu Sans Mono"
-    };
-    window.global::<Theme>().set_mono_font(mono.into());
+    window.global::<Theme>().set_mono_font("Geist Mono".into());
     // Agent A's panels ask the side pane to switch tabs (a git change row opens the Diff tab).
     let weak = window.as_weak();
     crate::live::install(window);
     crate::wallpaper::install(window);
+    crate::glass_band::install(window);
     let weak_speed = window.as_weak();
     window.global::<crate::ui::ChatUi>().on_speed_tick(move || {
         if let Some(window) = weak_speed.upgrade() {
@@ -75,6 +69,7 @@ pub fn install(
         }
     });
     let state = UiState {
+        live: super::live::Live::install(window),
         window: window.clone_strong(),
         cmd,
         files_tx,
@@ -121,6 +116,7 @@ pub fn install(
     board::wire(window);
     prd::wire(window);
     work::wire(window);
+    super::members::wire(window);
     super::draft::wire(window);
     with_state(|s| s.load_groups());
     super::api::flush_early();

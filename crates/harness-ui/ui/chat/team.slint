@@ -1,7 +1,8 @@
 import { Theme } from "../theme/tokens.slint";
 import { Icon, Icons, IconsFill, Spinner, Button, IconButton, Tag, Divider, Dialog } from "../components/controls.slint";
 import { TextField, TextArea, Switch } from "../settings/parts.slint";
-import { AgentTint, Pill, ProgressTrack, CapsHeader } from "../panels/common.slint";
+import { AgentGlyph } from "../components/agent_logo.slint";
+import { StateMark } from "../components/cells.slint";
 import { ChatUi, ChatImage, ToolPart, ChangeRow, PlanRow, ScheduleRow, SubagentRow } from "globals.slint";
 import { LiveUi } from "../panels/live.slint";
 import { ArtClock } from "../components/ascii.slint";
@@ -10,7 +11,6 @@ import { ArtClock } from "../components/ascii.slint";
 // working, with what it is doing right now and the steps just before. A click opens the subagent's session.
 export component TeamLane inherits Rectangle {
     in property <SubagentRow> s;
-    property <color> tint: AgentTint.of(root.s.agent);
     property <bool> waiting: root.s.status == 1;
     height: root.s.trail.length > 0 ? 44px : 30px;
     border-radius: Theme.radius-md;
@@ -29,16 +29,14 @@ export component TeamLane inherits Rectangle {
         }
     }
     // Who.
-    Rectangle {
+    AgentGlyph {
         x: 8px;
-        y: 11px;
-        width: 8px;
-        height: 8px;
-        border-radius: 4px;
-        background: root.tint;
+        y: 8px;
+        name: root.s.agent;
+        size: 14px;
     }
     Text {
-        x: 24px;
+        x: 30px;
         y: 0;
         height: 30px;
         width: min(self.preferred-width, 120px);
@@ -57,21 +55,19 @@ export component TeamLane inherits Rectangle {
         height: 30px;
         // 修复：右侧时间固定按 96px 预留，字号调大后时间盖住了步骤文字。
         width: max(0px, time-t.x - self.x - 8px);
-        if !root.waiting: Spinner {
+        StateMark {
             x: 0;
             y: (parent.height - self.height) / 2;
-            size: 12px;
-            tint: root.tint;
-            clocked: true;
+            tone: root.waiting ? "turn" : "run";
         }
         Text {
             x: 20px;
             width: parent.width - 20px;
             height: parent.height;
-            text: root.waiting ? @tr("Needs approval — open to answer") : root.s.activity != "" ? root.s.activity : root.s.title != "" ? root.s.title : @tr("Thinking…");
-            font-family: root.waiting || root.s.activity == "" ? "" : Theme.art-font;
+            text: root.waiting ? @tr("Needs your answer") : root.s.activity != "" ? root.s.activity : root.s.title != "" ? root.s.title : @tr("Thinking…");
+            font-family: root.waiting || root.s.activity == "" ? "" : Theme.mono-font;
             font-size: root.waiting || root.s.activity == "" ? Theme.ui-sm : 11px;
-            color: root.waiting ? Theme.warning-surface-foreground : Theme.foreground-subtle;
+            color: root.waiting ? Theme.turn-ink : Theme.foreground-subtle;
             vertical-alignment: center;
             overflow: elide;
             accessible-role: none;
@@ -163,26 +159,21 @@ export component TeamStrip inherits Rectangle {
                     root.open = !root.open;
                 }
             }
-            Text {
-                x: 8px;
-                height: parent.height;
-                text: "▚";
-                font-family: Theme.art-font;
-                font-size: 11px;
-                color: Theme.accent-fg;
-                vertical-alignment: center;
-                accessible-role: none;
+            StateMark {
+                x: 11px;
+                y: (parent.height - self.height) / 2;
+                tone: ChatUi.subagents-waiting > 0 ? "turn" : "run";
             }
             Text {
-                x: 24px;
+                x: 30px;
                 // 修复：窄面板（手机宽度）里标题没有宽度限制，盖住了右边的 "Orchestra ↗"。
                 width: max(0px, orch.x - self.x - 8px);
                 height: parent.height;
                 overflow: elide;
-                text: @tr("Team") + "  ·  " + @tr("{0} working", ChatUi.subagents-active.length) + (ChatUi.subagents-waiting > 0 ? "  ·  " + @tr("{0} waiting for you", ChatUi.subagents-waiting) : "") + (root.done > 0 ? "  ·  " + @tr("{0} finished", root.done) : "");
+                text: @tr("Team") + "  ·  " + @tr("{0} working", max(0, ChatUi.subagents-active.length - ChatUi.subagents-waiting)) + (ChatUi.subagents-waiting > 0 ? "  ·  " + @tr("{0} waiting for you", ChatUi.subagents-waiting) : "") + (root.done > 0 ? "  ·  " + @tr("{0} finished", root.done) : "");
                 font-size: Theme.ui-sm;
                 font-weight: Theme.weight-medium;
-                color: ChatUi.subagents-waiting > 0 ? Theme.warning-surface-foreground : Theme.foreground-subtle;
+                color: Theme.foreground;
                 vertical-alignment: center;
                 accessible-role: none;
             }
@@ -199,7 +190,7 @@ export component TeamStrip inherits Rectangle {
                     root.orchestra();
                 }
                 orch-t := Text {
-                    text: @tr("Orchestra") + " ↗";
+                    text: @tr("Orchestra");
                     font-size: Theme.ui-xs + 1px;
                     color: ota.has-hover ? Theme.foreground : Theme.foreground-subtlest;
                     horizontal-alignment: center;

@@ -1,158 +1,96 @@
-// Frame 01 (Hero Team Tree) and Frame 03 (Empty State with Ghost Helpers) for Settings › Orchestra v3.
-import { Theme } from "../../theme/tokens.slint";
-import { Icon, Icons } from "../../components/controls.slint";
+// Settings › Orchestra › Roles: who leads, who helps (each opens its sheet) and which model uses the computer.
+// Without helpers two examples stand in their place.
+import { Icons } from "../../components/controls.slint";
+import { SettingsUi } from "../globals.slint";
+import { SetLook } from "../look.slint";
+import { Group, Select, SettingRow } from "../parts.slint";
+import { ItemRow, RowNote } from "../rows.slint";
+import { OrchTeamNode } from "./types.slint";
 import { OrchestraUi } from "./ui.slint";
-import { OrLook, OrLogo, OrButton } from "./look.slint";
-import { HelperTreeRow, GhostHelperRow } from "./hero_rows.slint";
+import { OrButton } from "./look.slint";
 
-export component OrchestraHeroTree inherits Rectangle {
-    border-radius: 16px;
-    background: OrLook.surface-container;
-    clip: true;
+component HelperRow inherits ItemRow {
+    in property <OrchTeamNode> item;
+    property <string> who: root.item.model-label != "" ? root.item.name + ", " + root.item.model-label : root.item.name;
+    agent: root.item.agent;
+    title: root.item.headline;
+    note: root.item.role == 2 ? @tr("Reviewer") : root.item.role == 3 ? @tr("Planner") : "";
+    detail: root.item.depth >= 2 && root.item.parent-name != "" ? @tr("{0}, under {1}", root.who, root.item.parent-name) : root.who;
+    label: root.item.headline + " (" + root.item.name + ")";
+    dim: root.item.muted;
+    clickable: true;
+    RowNote {
+        text: root.item.running > 0 ? @tr("{0} running", root.item.running) : root.item.muted ? @tr("Disabled") : @tr("Idle");
+        color: root.item.running > 0 ? SetLook.fg : SetLook.muted;
+    }
+}
 
+component ExampleRow inherits ItemRow {
+    callback use-example;
+    icon: Icons.plus;
     VerticalLayout {
-        spacing: 0px;
+        alignment: center;
+        OrButton {
+            text: @tr("Use example");
+            accessible-name: self.text + ": " + root.title;
+            clicked => { root.use-example(); }
+        }
+    }
+}
 
-        // Lead agent anchor row.
-        HorizontalLayout {
-            padding-left: 24px;
-            padding-right: 24px;
-            padding-top: 20px;
-            padding-bottom: 4px;
-            spacing: 16px;
-            VerticalLayout {
-                alignment: center;
-                if OrchestraUi.primary-leader-id != "": OrLogo {
-                    agent-id: OrchestraUi.primary-leader-agent;
-                    agent-name: OrchestraUi.primary-leader-name;
-                    tile-size: 40px;
-                }
-                if OrchestraUi.primary-leader-id == "": Rectangle {
-                    width: 40px;
-                    height: 40px;
-                    border-radius: 12px;
-                    background: OrLook.surface-low;
-                    Icon {
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        source: Icons.bot;
-                        size: 20px;
-                        tint: OrLook.on-surface-variant;
-                    }
-                }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: 0px;
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    Text {
-                        text: OrchestraUi.primary-leader-id != "" ? OrchestraUi.primary-leader-name : @tr("No leader chosen yet");
-                        font-family: OrLook.font;
-                        font-size: 16px + Theme.fs-delta;
-                        font-weight: 600;
-                        color: OrLook.on-surface;
-                        overflow: elide;
-                    }
-                    if OrchestraUi.primary-leader-model != "": Text {
-                        text: "· " + OrchestraUi.primary-leader-model;
-                        font-family: OrLook.font;
-                        font-size: 15px + Theme.fs-delta;
-                        color: OrLook.on-surface-variant;
-                        vertical-alignment: center;
-                    }
-                }
-                Text {
-                    text: OrchestraUi.helper-count == 0
-                        ? @tr("Leads your chats · No helper agents added yet")
-                        : OrchestraUi.helper-count == 1
-                            ? @tr("Leads your chats and hands tasks to 1 helper below")
-                            : OrchestraUi.leader-count > 1
-                                ? @tr("Leads your chats ({0} leaders total) and hands tasks to {1} helpers below", OrchestraUi.leader-count, OrchestraUi.helper-count)
-                                : @tr("Leads your chats and hands tasks to {0} helpers below", OrchestraUi.helper-count);
-                    font-family: OrLook.font;
-                    font-size: 15px + Theme.fs-delta;
-                    color: OrLook.on-surface-variant;
-                    wrap: word-wrap;
-                }
-            }
-            VerticalLayout {
-                alignment: center;
-                OrButton {
-                    text: OrchestraUi.primary-leader-id != "" ? @tr("Change leader") : @tr("Pick leader");
-                    variant: "tonal";
-                    clicked => { OrchestraUi.open-change-leader(); }
-                }
+export component OrchestraRoles inherits Group {
+    in property <bool> stacked;
+    property <string> executor: SettingsUi.get-string("orchestra.machineExecutor", SettingsUi.rev);
+    title: @tr("Roles");
+    ItemRow {
+        agent: OrchestraUi.primary-leader-agent;
+        icon: Icons.bot;
+        title: OrchestraUi.primary-leader-id != "" ? OrchestraUi.primary-leader-name : @tr("No leader chosen yet");
+        note: OrchestraUi.primary-leader-model;
+        detail: OrchestraUi.leader-count > 1 ? @tr("Leads your chats, with {0} more", OrchestraUi.leader-count - 1) : @tr("Leads: splits the work and checks the result");
+        VerticalLayout {
+            alignment: center;
+            OrButton {
+                text: OrchestraUi.primary-leader-id != "" ? @tr("Change leader") : @tr("Pick leader");
+                clicked => { OrchestraUi.open-change-leader(); }
             }
         }
-
-        // 12px vertical connector stem under leader logo.
-        Rectangle {
-            height: 12px;
-            background: transparent;
-            Rectangle {
-                x: 43px;
-                y: 0px;
-                width: 2px;
-                height: 12px;
-                background: OrchestraUi.any-running ? OrLook.active-branch : OrLook.outline-variant;
-            }
+    }
+    for h in OrchestraUi.helpers: HelperRow {
+        item: h;
+        selected: OrchestraUi.sheet-open && OrchestraUi.sheet-mode == "edit" && OrchestraUi.sheet-node-idx == h.idx;
+        clicked => { OrchestraUi.open-edit-helper(h.idx); }
+    }
+    if !OrchestraUi.has-helpers: ExampleRow {
+        title: @tr("Frontend and UI work");
+        detail: @tr("Give screens, layouts and visual polish to a helper of its own");
+        use-example => {
+            OrchestraUi.open-add-example("Frontend and UI work. Build screens, adjust spacing, and keep components consistent.", "agy", 1);
         }
-
-        // Active branched helpers (Frame 01).
-        if OrchestraUi.has-helpers: VerticalLayout {
-            spacing: 0px;
-            for h[i] in OrchestraUi.helpers: HelperTreeRow {
-                item: h;
-                is-last: i == OrchestraUi.helpers.length - 1;
-                selected: OrchestraUi.sheet-open && OrchestraUi.sheet-mode == "edit" && OrchestraUi.sheet-node-idx == h.idx;
-                clicked => { OrchestraUi.open-edit-helper(h.idx); }
-            }
+    }
+    if !OrchestraUi.has-helpers: ExampleRow {
+        title: @tr("Code review and tests");
+        detail: @tr("Give diff checks and test runs to a reviewer");
+        use-example => {
+            OrchestraUi.open-add-example("Code review and tests. Review diffs, catch regressions, and verify tests pass.", "codex", 2);
         }
-
-        // Ghosted helper slots + primary CTA (Frame 03 Empty State).
-        if !OrchestraUi.has-helpers: VerticalLayout {
-            spacing: 0px;
-            GhostHelperRow {
-                title: @tr("Frontend and UI work");
-                description: @tr("Hand screens, layouts, and visual polish to a dedicated UI helper");
-                use-example => {
-                    OrchestraUi.open-add-example("Frontend and UI work. Build screens, adjust spacing, and keep components consistent.", "agy", 1);
-                }
-            }
-            GhostHelperRow {
-                title: @tr("Code review and tests");
-                description: @tr("Hand diff checks and verification test runs to a reviewer helper");
-                is-last: true;
-                use-example => {
-                    OrchestraUi.open-add-example("Code review and tests. Review diffs, catch regressions, and verify tests pass.", "codex", 2);
-                }
-            }
-            HorizontalLayout {
-                padding-left: 68px;
-                padding-right: 24px;
-                padding-top: 16px;
-                padding-bottom: 24px;
-                spacing: 16px;
-                OrButton {
-                    text: @tr("Add your first helper");
-                    variant: "filled";
-                    has-icon: true;
-                    icon: Icons.plus;
-                    clicked => { OrchestraUi.open-add-helper(OrchestraUi.primary-leader-id); }
-                }
-                Text {
-                    text: @tr("Pick any enabled agent from Settings › Agents");
-                    font-family: OrLook.font;
-                    font-size: 15px + Theme.fs-delta;
-                    color: OrLook.on-surface-variant;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    overflow: elide;
-                }
-            }
+    }
+    SettingRow {
+        first: true;
+        stacked: root.stacked;
+        title: @tr("Uses the computer");
+        description: @tr("Clicks and types when a task needs the screen. Your chat keeps its own model; a fast one here is quicker.");
+        Select {
+            preferred-width: 240px;
+            max-width: 240px;
+            label: @tr("Computer executor");
+            options: OrchestraUi.executor-options;
+            current: root.executor;
+            current-label: OrchestraUi.executor-label(root.executor);
+            reset-label: @tr("Default (Claude Code · Haiku)");
+            placeholder: @tr("Default (Claude Code · Haiku)");
+            empty-text: @tr("No agents found");
+            select(id) => { SettingsUi.set-string("orchestra.machineExecutor", id); }
         }
     }
 }

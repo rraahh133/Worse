@@ -24,7 +24,7 @@ export global PerformanceUi {
 
 export component PerformancePage inherits VerticalLayout {
     in property <bool> stacked;
-    spacing: 16px;
+    spacing: 24px;
 
     PageHeader {
         title: @tr("Performance");
@@ -32,6 +32,7 @@ export component PerformancePage inherits VerticalLayout {
     }
 
     PerfCard {
+        boxed: true;
         title: @tr("Record a trace");
         note: root.stacked ? "" : @tr("Saved to the traces folder of your data directory");
         VerticalLayout {

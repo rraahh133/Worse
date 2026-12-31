@@ -213,7 +213,7 @@ export component InstructionsBody inherits VerticalLayout {
         }
     }
     if DocUi.supported && DocUi.bytes > DocUi.limit: BudgetError {
-        text: @tr("{0} — over the size budget. Trim instructions before writing changes.", root.size-text);
+        text: @tr("{0}, over the size budget. Trim instructions before writing changes.", root.size-text);
     }
     if DocUi.supported && DocUi.dirty: ChangesCard { }
     if DocUi.supported && (DocUi.error != "" || DocUi.saved != ""): StatusLine {

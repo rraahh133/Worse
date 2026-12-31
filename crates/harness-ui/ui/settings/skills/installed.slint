@@ -1,123 +1,45 @@
-// Settings › Skills › Installed (FigCraft frame 8706): agent chips + scope / status filters, the skills of the
+// Settings › Skills › Installed: agent tabs + scope / status filters, the skills of the
 // selected agent and scope with health, update and on/off, and a "Show more" footer.
 import { Theme } from "../../theme/tokens.slint";
-import { Icons, Icon, MenuItem } from "../../components/controls.slint";
+import { Icons, MenuItem } from "../../components/controls.slint";
 import { ConfigUi, SkillsUi, ResRow } from "../globals.slint";
-import { UnsupportedNotice } from "../parts.slint";
+import { UnsupportedNotice, Switch } from "../parts.slint";
 import { Labels } from "../labels.slint";
 import { SetLook } from "../look.slint";
-import { AgLook, AgButton, AgSwitch } from "../agents/ui_parts.slint";
-import { AgentsLook } from "../agents/parts.slint";
-import { PlLook, PlPill, PlMenuButton } from "../plugins/parts.slint";
+import { AgLook, AgButton } from "../agents/ui_parts.slint";
+import { ItemRow, EmptyPlace } from "../rows.slint";
+import { ChipBar } from "../config/parts.slint";
+import { PlPill, PlMenuButton } from "../plugins/parts.slint";
 import { SkLook, SkAgentChip } from "parts.slint";
 import { SideScroll } from "../../components/side_scroll.slint";
 
-component SkillRowView inherits Rectangle {
+component SkillRowView inherits ItemRow {
     in property <ResRow> item;
-    in property <bool> first;
     property <string> grade: SkillsUi.health-of(root.item.name, SkillsUi.rev);
     property <bool> update: SkillsUi.update-of(root.item.name, SkillsUi.rev);
     property <bool> broken: root.grade == "poor";
-    background: root.broken ? PlLook.error-row : ta.has-hover ? SetLook.hover-subtle : transparent;
-    ta := TouchArea {
-        enabled: !root.item.builtin;
-        mouse-cursor: root.item.builtin ? default : pointer;
-        clicked => { ConfigUi.edit(root.item.name); }
+    icon: Icons.layers;
+    title: root.item.name;
+    note: root.item.builtin ? @tr("Built in") : root.item.scope == "workspace" ? @tr("This project") : "";
+    detail: root.broken ? SkillsUi.health-detail-of(root.item.name, SkillsUi.rev) : root.item.summary != "" ? root.item.summary : @tr("No description");
+    dim: !root.item.enabled;
+    clickable: !root.item.builtin;
+    clicked => { ConfigUi.edit(root.item.name); }
+    if root.update: VerticalLayout {
+        alignment: center;
+        PlPill { text: @tr("Update available"); tint: Theme.foreground-subtle; dot: false; }
     }
-    VerticalLayout {
-        if !root.first: Rectangle { height: 1px; background: AgLook.rule; }
-        HorizontalLayout {
-            padding: 16px;
-            spacing: 12px;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: 4px;
-                HorizontalLayout {
-                    spacing: 8px;
-                    Text {
-                        text: root.item.name;
-                        font-family: SetLook.mono;
-                        font-size: SetLook.t-sm;
-                        font-weight: 700;
-                        color: AgLook.fg;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        PlPill {
-                            height: 22px;
-                            dot: false;
-                            text: root.item.builtin ? @tr("Built-in") : root.item.scope == "workspace" ? @tr("Workspace") : @tr("User");
-                            tint: root.item.scope == "workspace" ? AgLook.accent : AgLook.fg-sub;
-                        }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 6px;
-                            height: 6px;
-                            border-radius: 3px;
-                            background: AgentsLook.color-of(ConfigUi.agent);
-                        }
-                    }
-                    Text {
-                        horizontal-stretch: 1;
-                        text: Labels.agent-name(ConfigUi.agent);
-                        font-family: SetLook.font;
-                        font-size: 12px + Theme.fs-delta;
-                        color: AgLook.muted;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                }
-                Text {
-                    text: root.item.summary != "" ? root.item.summary : @tr("No description");
-                    font-family: SetLook.font;
-                    font-size: SetLook.t-xs;
-                    color: AgLook.fg-sub;
-                    overflow: elide;
-                }
-                if root.broken: Text {
-                    text: SkillsUi.health-detail-of(root.item.name, SkillsUi.rev);
-                    font-family: SetLook.font;
-                    font-size: SetLook.t-xs;
-                    color: SetLook.danger;
-                    wrap: word-wrap;
-                }
-            }
-            VerticalLayout {
-                alignment: center;
-                HorizontalLayout {
-                    spacing: 12px;
-                    if root.update: VerticalLayout {
-                        alignment: center;
-                        PlPill { text: @tr("Update available"); tint: Theme.warning; dot: false; }
-                    }
-                    if !root.update && root.grade != "": VerticalLayout {
-                        alignment: center;
-                        PlPill { text: SkLook.grade-text(root.grade); tint: SkLook.grade-color(root.grade); }
-                    }
-                    if !root.update && root.grade == "" && !root.item.enabled: VerticalLayout {
-                        alignment: center;
-                        PlPill { text: @tr("Disabled"); dot: false; }
-                    }
-                    if root.item.toggleable: VerticalLayout {
-                        alignment: center;
-                        AgSwitch {
-                            label: @tr("Enable {0}", root.item.name);
-                            checked: root.item.enabled;
-                            enabled: ConfigUi.can-disable;
-                            toggled(on) => { ConfigUi.toggle(root.item.name, on); }
-                        }
-                    }
-                    if !root.item.builtin: VerticalLayout {
-                        alignment: center;
-                        Icon { source: Icons.chevron-right; size: 16px; tint: AgLook.muted; }
-                    }
-                }
-            }
+    if !root.update && root.grade != "": VerticalLayout {
+        alignment: center;
+        PlPill { text: SkLook.grade-text(root.grade); tint: SkLook.grade-color(root.grade); dot: false; }
+    }
+    if root.item.toggleable: VerticalLayout {
+        alignment: center;
+        Switch {
+            label: @tr("Enable {0}", root.item.name);
+            checked: root.item.enabled;
+            enabled: ConfigUi.can-disable;
+            toggled(on) => { ConfigUi.toggle(root.item.name, on); }
         }
     }
 }
@@ -134,25 +56,28 @@ export component SkillsInstalled inherits VerticalLayout {
     }
     spacing: 16px;
     SideScroll {
-        SkAgentChip {
-            agent-id: "harness"; text: @tr("Harness overlay"); active: ConfigUi.agent == "harness";
-            clicked => { ConfigUi.select-agent("harness"); }
+        ChipBar {
+            SkAgentChip {
+                agent-id: "harness"; text: @tr("Harness overlay"); active: ConfigUi.agent == "harness";
+                clicked => { ConfigUi.select-agent("harness"); }
+            }
+            SkAgentChip {
+                agent-id: "claude-code"; text: "Claude Code"; active: ConfigUi.agent == "claude-code";
+                count: ConfigUi.scope == "user" ? SkillsUi.installed-count("claude-code", SkillsUi.rev) : -1;
+                clicked => { ConfigUi.select-agent("claude-code"); }
+            }
+            SkAgentChip {
+                agent-id: "codex"; text: "Codex"; active: ConfigUi.agent == "codex";
+                count: ConfigUi.scope == "user" ? SkillsUi.installed-count("codex", SkillsUi.rev) : -1;
+                clicked => { ConfigUi.select-agent("codex"); }
+            }
+            SkAgentChip {
+                agent-id: "agy"; text: "Antigravity"; active: ConfigUi.agent == "agy";
+                count: ConfigUi.scope == "user" ? SkillsUi.installed-count("agy", SkillsUi.rev) : -1;
+                clicked => { ConfigUi.select-agent("agy"); }
+            }
         }
-        SkAgentChip {
-            agent-id: "claude-code"; text: "Claude Code"; active: ConfigUi.agent == "claude-code";
-            count: ConfigUi.scope == "user" ? SkillsUi.installed-count("claude-code", SkillsUi.rev) : -1;
-            clicked => { ConfigUi.select-agent("claude-code"); }
-        }
-        SkAgentChip {
-            agent-id: "codex"; text: "Codex"; active: ConfigUi.agent == "codex";
-            count: ConfigUi.scope == "user" ? SkillsUi.installed-count("codex", SkillsUi.rev) : -1;
-            clicked => { ConfigUi.select-agent("codex"); }
-        }
-        SkAgentChip {
-            agent-id: "agy"; text: "Antigravity"; active: ConfigUi.agent == "agy";
-            count: ConfigUi.scope == "user" ? SkillsUi.installed-count("agy", SkillsUi.rev) : -1;
-            clicked => { ConfigUi.select-agent("agy"); }
-        }
+        Rectangle { horizontal-stretch: 1; }
     }
     // 修复：Scope 只在部分 agent 显示且被挤压截断；筛选按钮统一放到这一行，所有 agent 都一样。
     SideScroll {
@@ -218,28 +143,21 @@ export component SkillsInstalled inherits VerticalLayout {
     }
     if ConfigUi.supported && ConfigUi.scope-supported: VerticalLayout {
         spacing: 10px;
-        Rectangle {
-            border-radius: 12px;
-            clip: true;
-            background: PlLook.card;
-            border-width: 1px;
-            border-color: PlLook.border;
-            VerticalLayout {
-                if ConfigUi.rows.length == 0: Text {
-                    height: 76px;
-                    text: ConfigUi.loading ? @tr("Loading skills…") : ConfigUi.query != "" ? @tr("No installed skill matches the search.") : @tr("No skills here yet.");
-                    font-family: SetLook.font;
-                    font-size: SetLook.t-sm;
-                    color: AgLook.muted;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-                for r[i] in ConfigUi.rows: VerticalLayout {
-                    if root.keep(r, SkillsUi.status-filter, SkillsUi.rev): SkillRowView { item: r; first: i == 0; }
-                }
+        if ConfigUi.rows.length == 0: EmptyPlace {
+            icon: Icons.layers;
+            title: ConfigUi.loading ? @tr("Loading skills…") : ConfigUi.query != "" ? @tr("No matches") : @tr("No skills yet");
+            why: ConfigUi.loading ? "" : ConfigUi.query != "" ? @tr("No installed skill matches the search.") : @tr("A skill is a set of instructions an agent opens when a task fits.");
+            if !ConfigUi.loading && ConfigUi.query == "": AgButton {
+                text: @tr("Browse the catalog");
+                clicked => { SkillsUi.view = "catalog"; }
             }
         }
-        HorizontalLayout {
+        VerticalLayout {
+            for r[i] in ConfigUi.rows: VerticalLayout {
+                if root.keep(r, SkillsUi.status-filter, SkillsUi.rev): SkillRowView { item: r; last: i == ConfigUi.rows.length - 1; }
+            }
+        }
+        if ConfigUi.total > 0: HorizontalLayout {
             spacing: 12px;
             padding-top: 4px;
             Text {

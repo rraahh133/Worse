@@ -1,0 +1,165 @@
+// The buttons each page puts into the bar at the top of the work pane (page_host.slint). `room` is the width of the
+// pane: with little of it a page keeps only what cannot be reached another way.
+import { Theme } from "theme/tokens.slint";
+import { Button, IconButton, Icons, MenuShell, MenuItem } from "components/controls.slint";
+import { SegmentedControl } from "settings/parts.slint";
+import { CellMeter } from "components/cells.slint";
+import { BoardUi } from "board/board_ui.slint";
+import { InboxUi } from "settings/inbox_ui.slint";
+import { PrdUi } from "orchestra/prd_ui.slint";
+import { MemoryPageUi, OrchLiveUi } from "pages.slint";
+
+component Middle inherits VerticalLayout {
+    alignment: center;
+    horizontal-stretch: 0;
+}
+
+export component InboxActions inherits HorizontalLayout {
+    in property <length> room;
+    callback settings();
+    spacing: 8px;
+    Middle {
+        Button {
+            text: root.room < 420px ? @tr("Mark read") : @tr("Mark all as read");
+            variant: "ghost";
+            enabled: InboxUi.count-unread > 0;
+            clicked => { InboxUi.action("mark-read", ""); }
+        }
+    }
+    Middle {
+        IconButton {
+            icon: Icons.settings;
+            label: @tr("Inbox settings");
+            clicked => { root.settings(); }
+        }
+    }
+}
+
+export component BoardActions inherits HorizontalLayout {
+    in property <length> room;
+    spacing: 8px;
+    if BoardUi.sync-text != "" && root.room >= 720px: Text {
+        max-width: 280px;
+        text: BoardUi.sync-text;
+        font-size: Theme.ui-sm;
+        color: BoardUi.sync-error ? Theme.destructive-surface-foreground : Theme.foreground-subtlest;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if BoardUi.can-link && !BoardUi.linked && root.room >= 560px: Middle {
+        Button {
+            text: BoardUi.busy ? @tr("Linking…") : @tr("Link GitHub project");
+            variant: "ghost";
+            enabled: !BoardUi.busy;
+            clicked => { BoardUi.action("link", ""); }
+        }
+    }
+    if BoardUi.linked: Middle {
+        Button {
+            text: BoardUi.busy ? @tr("Syncing…") : @tr("Sync now");
+            variant: "ghost";
+            enabled: !BoardUi.busy;
+            clicked => { BoardUi.action("sync", ""); }
+        }
+    }
+    Middle {
+        Button {
+            text: @tr("New task");
+            variant: "primary";
+            clicked => { BoardUi.action("new", ""); }
+        }
+    }
+    if BoardUi.linked || (BoardUi.can-link && root.room < 560px): Middle {
+        IconButton {
+            icon: Icons.ellipsis;
+            label: @tr("More board actions");
+            clicked => { more.show(); }
+        }
+    }
+    more := PopupWindow {
+        x: root.width - 200px;
+        y: root.height;
+        width: 200px;
+        MenuShell {
+            MenuItem {
+                text: BoardUi.linked ? @tr("Unlink GitHub project") : @tr("Link GitHub project");
+                show-check: false;
+                enabled: !BoardUi.busy;
+                clicked => {
+                    BoardUi.action(BoardUi.linked ? "unlink" : "link", "");
+                    more.close();
+                }
+            }
+        }
+    }
+}
+
+export component OrchestraActions inherits HorizontalLayout {
+    in property <length> room;
+    callback settings();
+    callback delegate();
+    spacing: 8px;
+    if root.room >= 560px: Middle {
+        SegmentedControl {
+            label: @tr("Orchestra view");
+            options: [{ id: "lanes", label: @tr("Lanes") }, { id: "graph", label: @tr("Graph") }];
+            current: OrchLiveUi.graph ? "graph" : "lanes";
+            select(id) => { OrchLiveUi.graph = id == "graph"; }
+        }
+    }
+    Middle {
+        Button {
+            text: @tr("Delegate task");
+            clicked => { root.delegate(); }
+        }
+    }
+    Middle {
+        IconButton {
+            icon: Icons.settings;
+            label: @tr("Orchestra settings");
+            clicked => { root.settings(); }
+        }
+    }
+}
+
+// Graph | List | Recall: in the bar, or on top of the page where the bar has no room for it.
+export component MemoryViews inherits SegmentedControl {
+    label: @tr("Memory view");
+    options: [{ id: "graph", label: @tr("Graph") }, { id: "memories", label: @tr("List") }, { id: "sessions", label: @tr("Recall") }];
+    current: MemoryPageUi.mode;
+    select(id) => { MemoryPageUi.show(id); }
+}
+
+export component MemoryActions inherits HorizontalLayout {
+    in property <length> room;
+    callback settings();
+    spacing: 8px;
+    if root.room >= 640px: Middle {
+        MemoryViews { }
+    }
+    Middle {
+        Button {
+            text: MemoryPageUi.adding && MemoryPageUi.mode == "memories" ? @tr("Cancel") : @tr("Add a note");
+            clicked => { MemoryPageUi.toggle-add(); }
+        }
+    }
+    Middle {
+        IconButton {
+            icon: Icons.settings;
+            label: @tr("Memory settings");
+            clicked => { root.settings(); }
+        }
+    }
+}
+
+export component PrdActions inherits HorizontalLayout {
+    in property <length> room;
+    spacing: 12px;
+    if PrdUi.gate-mode != "" && root.room >= 520px: Text {
+        text: (PrdUi.gate-mode == "strict" ? @tr("Strict gate") : @tr("Advisory gate")) + ", " + (PrdUi.gate-passed ? @tr("passed") : @tr("{0} issues", PrdUi.gate-issues));
+        font-size: Theme.ui-sm;
+        color: PrdUi.gate-passed ? Theme.success-surface-foreground : PrdUi.gate-mode == "strict" ? Theme.destructive-surface-foreground : Theme.foreground-subtle;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}

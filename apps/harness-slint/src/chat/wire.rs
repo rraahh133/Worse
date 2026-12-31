@@ -173,14 +173,12 @@ fn install_drop(window: &AppWindow) {
             // Where the pointer is while a text selection is dragged from one block of the chat into the
             // next (`select`).
             WindowEvent::CursorMoved { position, .. } => {
+                let scale = f64::from(shell.scale_factor());
+                #[allow(clippy::cast_possible_truncation)]
+                let (x, y) = ((position.x / scale) as f32, (position.y / scale) as f32);
+                crate::crew::pointer(x, y);
                 if let Some(window) = weak.upgrade() {
-                    let scale = f64::from(shell.scale_factor());
-                    #[allow(clippy::cast_possible_truncation)]
-                    select::moved(
-                        &window,
-                        (position.x / scale) as f32,
-                        (position.y / scale) as f32,
-                    );
+                    select::moved(&window, x, y);
                 }
             }
             WindowEvent::MouseInput {
@@ -188,6 +186,9 @@ fn install_drop(window: &AppWindow) {
                 button: slint::winit_030::winit::event::MouseButton::Left,
                 ..
             } => {
+                if !state.is_pressed() {
+                    crate::crew::released();
+                }
                 if let Some(window) = weak.upgrade() {
                     select::button(&window, state.is_pressed());
                 }

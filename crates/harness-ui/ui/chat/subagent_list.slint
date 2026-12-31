@@ -1,7 +1,8 @@
 import { Theme } from "../theme/tokens.slint";
 import { Icon, Icons, IconsFill, Spinner, Button, IconButton, Tag, Divider, Dialog } from "../components/controls.slint";
 import { TextField, TextArea, Switch } from "../settings/parts.slint";
-import { AgentTint, Pill, ProgressTrack, CapsHeader } from "../panels/common.slint";
+import { AgentMark } from "../components/agent_logo.slint";
+import { StatusChip, StepPulse, StateMark } from "../components/cells.slint";
 import { ChatUi, ChatImage, ToolPart, ChangeRow, PlanRow, ScheduleRow, SubagentRow } from "globals.slint";
 import { BackgroundTaskRow } from "chat_types.slint";
 import { LiveUi } from "../panels/live.slint";
@@ -23,7 +24,7 @@ component ChatLabel inherits HorizontalLayout {
     }
     Text {
         text: @tr("In {0}", root.chat);
-        font-size: 10px;
+        font-size: Theme.ui-sm;
         color: Theme.muted;
         overflow: elide;
         horizontal-stretch: 1;
@@ -31,8 +32,8 @@ component ChatLabel inherits HorizontalLayout {
     }
 }
 
-// One subagent card (frame 01 right panel, 05/14): agent dot + title + status pill, 4px progress track while
-// running, meta line "agent · activity · elapsed" in muted. Expanded card shows the detail and "Open session".
+// One subagent: its agent, what it was asked for, what it does now, one cell per step and the time. A click
+// shows the whole detail and "Open session"; one that waits for the user has the answer button instead of a state.
 component SubagentCard inherits Rectangle {
     in property <SubagentRow> s;
     // The extra chat widget it belongs to ("" = the main chat) and that widget's colour.
@@ -40,16 +41,13 @@ component SubagentCard inherits Rectangle {
     in property <color> chat-tint;
     in property <length> content-width;
         property <bool> open: ChatUi.subagent-expanded == s.id;
-        property <string> detail: s.status == 1 ? @tr("Needs approval — open to answer") : s.status == 0 ? (s.activity != "" ? s.activity : @tr("Thinking…")) : s.preview != "" ? s.preview : s.status == 2 ? @tr("Done") : s.status == 3 ? @tr("Failed") : s.status == 4 ? @tr("Cancelled") : @tr("Interrupted");
-        property <string> pill: s.status == 0 ? @tr("Running") : s.status == 1 ? @tr("Needs approval") : s.status == 2 ? @tr("Done") : s.status == 3 ? @tr("Failed") : s.status == 4 ? @tr("Cancelled") : @tr("Interrupted");
-        property <color> pill-tint: s.status == 0 ? Theme.info : s.status == 1 ? Theme.warning-surface-foreground : s.status == 2 ? Theme.success-surface-foreground : s.status == 3 ? Theme.destructive-surface-foreground : Theme.muted;
+        property <string> detail: s.status == 1 ? @tr("Needs your answer") : s.status == 0 ? (s.activity != "" ? s.activity : @tr("Thinking…")) : s.preview != "" ? s.preview : s.status == 2 ? @tr("Done") : s.status == 3 ? @tr("Failed") : s.status == 4 ? @tr("Cancelled") : @tr("Interrupted");
+        property <string> tone: s.status == 0 ? "run" : s.status == 1 ? "turn" : s.status == 2 ? "ok" : s.status == 3 ? "bad" : "quiet";
         // The press turned into a drag onto the grid: its release must not also toggle the card.
         property <bool> dragged;
-        border-radius: Theme.radius-lg;
-        background: sa.has-hover || self.open ? Theme.raised : Theme.surface;
-        border-width: 1px;
-        border-color: self.open ? Theme.border-hover : Theme.border;
-        animate background, border-color { duration: Theme.dur-hover; easing: ease-out-quint; }
+        border-radius: Theme.radius-md;
+        background: sa.has-hover ? Theme.hover : transparent;
+        animate background { duration: Theme.dur-hover; easing: ease-out-quint; }
         accessible-role: AccessibleRole.button;
         accessible-label: s.title;
         accessible-description: (s.status == 0 ? "running" : s.status == 1 ? "needs approval" : s.status == 2 ? "done" : s.status == 3 ? "failed" : s.status == 4 ? "cancelled" : "interrupted") + " · " + s.agent;
@@ -89,97 +87,98 @@ component SubagentCard inherits Rectangle {
                         }
                     }
                 }
-                head := VerticalLayout {
-                    padding-left: 12px;
-                    padding-right: 10px;
+                head := HorizontalLayout {
                     padding-top: 10px;
                     padding-bottom: 10px;
-                    spacing: 8px;
-                    HorizontalLayout {
-                        spacing: 8px;
-                        Rectangle {
-                            y: (parent.height - self.height) / 2;
-                            width: 7px;
-                            height: 7px;
-                            border-radius: 3.5px;
-                            background: AgentTint.of(s.agent);
-                        }
+                    spacing: 10px;
+                    AgentMark {
+                        y: 11px;
+                        name: s.agent;
+                        size: 28px;
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 1px;
                         Text {
                             text: s.title != "" ? s.title : @tr("Subagent");
-                            font-size: 13px;
+                            font-size: Theme.ui-caption;
                             font-weight: Theme.weight-medium;
                             color: Theme.foreground;
                             overflow: elide;
-                            horizontal-stretch: 1;
-                            vertical-alignment: center;
                             accessible-role: none;
                         }
-                        Pill {
-                            y: (parent.height - self.height) / 2;
-                            text: pill;
-                            tint: pill-tint;
-                        }
-                    }
-                    if s.status == 0: ProgressTrack {
-                        ratio: Theme.reduce-motion ? ChatUi.estimate(s.started-s, s.steps) : -1;
-                        on-busy-clock: true;
-                        tint: Theme.accent-fg;
-                    }
-                    if s.status == 3: ProgressTrack {
-                        ratio: 1;
-                        tint: Theme.destructive-surface-foreground.with-alpha(0.5);
-                    }
-                    if s.scope != "": Text {
-                        text: @tr("Scope: ") + s.scope;
-                        font-size: 10px;
-                        color: Theme.muted;
-                        overflow: elide;
-                        accessible-role: none;
-                    }
-                    if root.chat != "": ChatLabel {
-                        chat: root.chat;
-                        tint: root.chat-tint;
-                    }
-                    HorizontalLayout {
-                        spacing: 6px;
                         Text {
-                            text: s.agent + (open ? "" : " · " + detail);
-                            font-size: 11px;
-                            color: s.status == 1 ? Theme.warning-surface-foreground : Theme.muted;
+                            text: open ? (s.agent-name != "" ? s.agent-name : s.agent) : detail;
+                            font-size: Theme.ui-sm;
+                            color: Theme.foreground-subtle;
                             overflow: elide;
-                            horizontal-stretch: 1;
                             accessible-role: none;
+                        }
+                        if s.scope != "": Text {
+                            text: @tr("Scope: ") + s.scope;
+                            font-size: Theme.ui-sm;
+                            color: Theme.foreground-subtlest;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+                        if root.chat != "": ChatLabel {
+                            chat: root.chat;
+                            tint: root.chat-tint;
+                        }
+                        Rectangle {
+                            height: 16px;
+                            clip: true;
+                            StepPulse {
+                                x: 0px;
+                                y: 9px;
+                                // 修复：格数跟着宽度算时，计时每秒改变宽度，格子每秒全部重建；用固定格数。
+                                of: 20;
+                                steps: s.steps;
+                                tone: root.tone;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: space-between;
+                        if s.status == 1: Button {
+                            text: @tr("Answer");
+                            variant: "accent";
+                            size: "sm";
+                            clicked => {
+                                ChatUi.subagent-action("open", s.id);
+                            }
+                        }
+                        if s.status != 1: StatusChip {
+                            tone: root.tone;
+                            text: s.status == 0 ? @tr("Working") : s.status == 2 ? @tr("Done") : s.status == 3 ? @tr("Failed") : s.status == 4 ? @tr("Stopped") : @tr("Interrupted");
                         }
                         elapsed-t := Text {
                             text: ChatUi.elapsed(s.started-s, s.finished-s);
-                            font-size: 11px;
+                            font-size: Theme.ui-sm;
                             color: Theme.foreground-subtlest;
-                            vertical-alignment: center;
+                            horizontal-alignment: right;
                             accessible-role: none;
                         }
                     }
                 }
             }
             if open: Rectangle {
-                height: 1px;
-                background: Theme.border;
-            }
-            if open: Rectangle {
-                height: body.preferred-height + 10px + bar.preferred-height + 10px + 10px;
+                height: body.preferred-height + 10px + bar.preferred-height + 12px;
                 body := Text {
-                    x: 12px;
-                    y: 10px;
-                    width: max(40px, root.content-width - 24px);
+                    x: 38px;
+                    y: 0px;
+                    width: max(40px, root.content-width - 38px);
                     text: detail;
                     font-size: 12px;
-                    color: s.status == 1 ? Theme.warning-surface-foreground : Theme.foreground-subtle;
+                    color: Theme.foreground-subtle;
                     wrap: word-wrap;
                 }
                 bar := HorizontalLayout {
-                    x: 12px;
-                    y: 10px + body.preferred-height + 10px;
-                    width: max(40px, root.content-width - 24px);
-                    alignment: end;
+                    x: 38px;
+                    y: body.preferred-height + 10px;
+                    width: max(40px, root.content-width - 38px);
+                    alignment: start;
                     Button {
                         text: @tr("Open session");
                         size: "sm";
@@ -238,7 +237,9 @@ component TaskRow inherits Rectangle {
     in property <string> session;
     in property <string> chat;
     in property <color> chat-tint;
-        property <bool> failed: !t.running && t.state != "completed";
+        // 修复：用户自己停止的任务显示成红色的 "Failed"。
+        property <bool> stopped: t.state == "stopped" || t.state == "killed" || t.state == "cancelled";
+        property <bool> failed: !t.running && !self.stopped && t.state != "completed";
         height: row.preferred-height + 12px;
         border-radius: Theme.radius-md;
         background: ta.has-hover ? Theme.hover : self.failed ? Theme.destructive-surface.with-alpha(0.06) : transparent;
@@ -250,22 +251,28 @@ component TaskRow inherits Rectangle {
             y: 6px;
             width: max(40px, root.width - 12px);
             spacing: 10px;
-            if t.running: Spinner {
-                y: 2px;
-                size: 12px;
-                tint: Theme.accent-fg;
-                clocked: true;
-            }
-            if !t.running: Icon {
-                y: 2px;
-                source: t.state == "completed" ? Icons.check : Icons.circle-x;
-                size: 12px;
-                tint: t.state == "completed" ? Theme.success-surface-foreground : Theme.destructive-surface-foreground;
+            // 修复：有 Stop 按钮的行更高，标记固定在顶部，和名称对不齐；现在标记始终对准名称那一行的中线。
+            Rectangle {
+                width: 12px;
+                if t.running: StateMark {
+                    x: (parent.width - self.width) / 2;
+                    y: title-line.y + (title-line.height - self.height) / 2;
+                    tone: "run";
+                    size: 10px;
+                }
+                if !t.running: Icon {
+                    x: 0px;
+                    y: title-line.y + (title-line.height - self.height) / 2;
+                    source: t.state == "completed" ? Icons.check : Icons.circle-x;
+                    size: 12px;
+                    tint: t.state == "completed" ? Theme.success-surface-foreground : root.stopped ? Theme.muted : Theme.destructive-surface-foreground;
+                }
             }
             VerticalLayout {
                 horizontal-stretch: 1;
+                alignment: center;
                 spacing: 2px;
-                HorizontalLayout {
+                title-line := HorizontalLayout {
                     spacing: 6px;
                     Text {
                         text: t.name;
@@ -277,14 +284,21 @@ component TaskRow inherits Rectangle {
                         vertical-alignment: center;
                         accessible-role: none;
                     }
-                    if failed: Pill {
+                    if failed: StatusChip {
                         y: (parent.height - self.height) / 2;
                         text: @tr("Failed");
-                        tint: Theme.destructive-surface-foreground;
+                        tone: "bad";
+                    }
+                    if root.stopped: Text {
+                        text: @tr("Stopped");
+                        font-size: Theme.ui-sm;
+                        color: Theme.muted;
+                        vertical-alignment: center;
+                        accessible-role: none;
                     }
                     elapsed-t := Text {
                         text: ChatUi.elapsed(t.started-s, t.finished-s);
-                        font-size: 11px;
+                        font-size: Theme.ui-sm;
                         color: Theme.foreground-subtlest;
                         vertical-alignment: center;
                         accessible-role: none;
@@ -292,7 +306,7 @@ component TaskRow inherits Rectangle {
                 }
                 if (t.description != "" ? t.description : t.summary) != "": Text {
                     text: t.description != "" ? t.description : t.summary;
-                    font-size: 11px;
+                    font-size: Theme.ui-sm;
                     color: failed ? Theme.destructive-surface-foreground : Theme.muted;
                     overflow: elide;
                     accessible-role: none;

@@ -1,0 +1,229 @@
+// Settings › Agent updates: every installed agent with its version, what Harness does about newer ones, and the earlier
+// installs that its own copy replaces.
+import { Icons, Icon, Spinner } from "../components/controls.slint";
+import { AgentLogo, AgentMark } from "../components/agent_logo.slint";
+import { PageHeader, Group, RowDivider, SettingRow, SetButton, StatusLine, Switch, ConfirmDialog } from "parts.slint";
+import { SetLook } from "look.slint";
+import { EmptyPlace } from "rows.slint";
+import { SettingsUi } from "globals.slint";
+import { AgentUpdateRow, AgentUpdatesUi, OldCopyRow } from "agent_updates_ui.slint";
+
+component Quiet inherits Text {
+    font-family: SetLook.font;
+    font-size: SetLook.t-xs;
+    color: SetLook.fg-nav;
+}
+
+component UpdateRow inherits HorizontalLayout {
+    in property <AgentUpdateRow> agent;
+    in property <bool> stacked;
+    property <string> state: root.agent.state;
+    // Text on the right: what is true now, when there is nothing to press.
+    property <string> status: root.state == "current" ? @tr("Up to date")
+        : root.state == "waiting" ? @tr("Restarts when idle")
+        : root.state == "manual" ? @tr("Managed by you")
+        : root.state == "unchecked" ? @tr("Not checked yet")
+        : "";
+    property <string> line: root.state == "failed" ? root.agent.detail
+        : root.state == "working" ? root.agent.detail
+        : root.state == "missing" ? @tr("Not installed")
+        : root.state == "waiting" ? @tr("Version {0} is ready and starts after the current turn", root.agent.latest)
+        : root.agent.installed == "" && root.state == "available" ? @tr("Newest version is {0}", root.agent.latest)
+        : root.agent.installed == "" ? @tr("Version unknown")
+        : root.state == "available" ? @tr("Version {0}, newest is {1}", root.agent.installed, root.agent.latest)
+        : @tr("Version {0}", root.agent.installed);
+    padding-top: 12px;
+    padding-bottom: 12px;
+    spacing: 12px;
+    VerticalLayout {
+        alignment: start;
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: SetLook.r-sm;
+            background: SetLook.surface-low;
+            if AgentLogo.key(root.agent.name) != "": AgentMark {
+                name: root.agent.name;
+                size: 18px;
+            }
+            if AgentLogo.key(root.agent.name) == "": Icon {
+                source: Icons.terminal;
+                size: 16px;
+                tint: SetLook.fg-nav;
+            }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text {
+            text: root.agent.name;
+            font-family: SetLook.font;
+            font-size: SetLook.t-lg;
+            font-weight: 500;
+            color: SetLook.fg;
+            overflow: elide;
+        }
+        Text {
+            text: root.line;
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: root.state == "failed" ? SetLook.danger : SetLook.fg-nav;
+            wrap: word-wrap;
+            accessible-role: text;
+            accessible-label: root.agent.name + ": " + self.text;
+        }
+        if !root.stacked && (root.agent.source != "" || root.agent.place != ""): Quiet {
+            text: root.agent.source + (root.agent.source != "" && root.agent.place != "" ? "  ·  " : "") + root.agent.place;
+            overflow: elide;
+        }
+    }
+    if root.state == "working": VerticalLayout {
+        alignment: center;
+        Spinner { size: 16px; }
+    }
+    if root.status != "": Quiet {
+        text: root.status;
+        font-size: SetLook.t-sm;
+        vertical-alignment: center;
+    }
+    if root.state == "available" || root.state == "failed" || root.state == "missing": VerticalLayout {
+        alignment: center;
+        SetButton {
+            text: root.state == "failed" ? @tr("Try again") : root.state == "missing" ? @tr("Install") : @tr("Update");
+            label: root.state == "missing" ? @tr("Install {0}", root.agent.name) : @tr("Update {0}", root.agent.name);
+            clicked => { AgentUpdatesUi.update(root.agent.id); }
+        }
+    }
+}
+
+component OldRow inherits VerticalLayout {
+    in property <OldCopyRow> copy;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    spacing: 2px;
+    Text {
+        text: root.copy.version == "" ? root.copy.name : root.copy.name + " " + root.copy.version;
+        font-family: SetLook.font;
+        font-size: SetLook.t-sm;
+        font-weight: 500;
+        color: SetLook.fg;
+        overflow: elide;
+    }
+    Quiet {
+        text: root.copy.place;
+        overflow: elide;
+    }
+}
+
+export component RemoveOldDialog inherits ConfirmDialog {
+    title: @tr("Remove the old copies?");
+    message: @tr("Harness uninstalls only these:") + "\n\n" + AgentUpdatesUi.old-lines + "\n\n"
+        + @tr("Your logins and settings stay, and the agy command keeps working in your terminal. Old copies found after later updates are removed too.");
+    confirm-text: @tr("Remove old copies");
+    close => { AgentUpdatesUi.confirm-remove = false; }
+    confirm => {
+        AgentUpdatesUi.confirm-remove = false;
+        AgentUpdatesUi.remove-old();
+    }
+}
+
+export component AgentUpdatesPage inherits VerticalLayout {
+    in property <bool> stacked;
+    spacing: 24px;
+    PageHeader {
+        title: @tr("Agent updates");
+        description: @tr("Harness runs its own copy of each agent and keeps it on the newest version.");
+    }
+    VerticalLayout {
+        SettingRow {
+            first: true;
+            flush: true;
+            title: @tr("Install new versions automatically");
+            description: @tr("Checked once a day. A running turn is never interrupted.");
+            Switch {
+                label: @tr("Install new versions automatically");
+                checked: SettingsUi.get-bool("setup.autoUpdateAdapters", SettingsUi.rev);
+                toggled(on) => { SettingsUi.set-bool("setup.autoUpdateAdapters", on); }
+            }
+        }
+        SettingRow {
+            flush: true;
+            stacked: root.stacked;
+            title: AgentUpdatesUi.checking ? @tr("Checking for new versions…") : AgentUpdatesUi.checked == "" ? @tr("Not checked yet") : @tr("Last checked {0}", AgentUpdatesUi.checked);
+            HorizontalLayout {
+                spacing: 8px;
+                if AgentUpdatesUi.outdated > 1: SetButton {
+                    text: @tr("Update all");
+                    label: @tr("Update all agents");
+                    variant: "primary";
+                    clicked => { AgentUpdatesUi.update(""); }
+                }
+                SetButton {
+                    text: @tr("Check now");
+                    label: @tr("Check for new agent versions now");
+                    enabled: !AgentUpdatesUi.checking;
+                    clicked => { AgentUpdatesUi.check(); }
+                }
+            }
+        }
+        if AgentUpdatesUi.error != "": StatusLine {
+            text: AgentUpdatesUi.error;
+            error: true;
+        }
+    }
+    Group {
+        title: @tr("Installed agents");
+        if !AgentUpdatesUi.loaded && AgentUpdatesUi.error == "": Text {
+            text: @tr("Reading the installed versions…");
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: SetLook.fg-nav;
+        }
+        if AgentUpdatesUi.loaded && AgentUpdatesUi.agents.length == 0: EmptyPlace {
+            icon: Icons.terminal;
+            title: @tr("No agents yet");
+            why: @tr("Agents you install show up here with their version.");
+            SetButton {
+                text: @tr("Open Agents");
+                clicked => { SettingsUi.open-page("agents"); }
+            }
+        }
+        for agent[i] in AgentUpdatesUi.agents: VerticalLayout {
+            if i > 0: RowDivider { }
+            UpdateRow {
+                agent: agent;
+                stacked: root.stacked;
+            }
+        }
+    }
+    if AgentUpdatesUi.old.length > 0: Group {
+        title: @tr("Old copies");
+        Text {
+            text: @tr("Installed outside Harness and no longer used by it.");
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: SetLook.fg-nav;
+            wrap: word-wrap;
+        }
+        for copy[i] in AgentUpdatesUi.old: VerticalLayout {
+            if i > 0: RowDivider { }
+            OldRow { copy: copy; }
+        }
+        if AgentUpdatesUi.old-error != "": StatusLine {
+            text: AgentUpdatesUi.old-error;
+            error: true;
+        }
+        HorizontalLayout {
+            padding-top: 8px;
+            alignment: start;
+            SetButton {
+                text: AgentUpdatesUi.removing ? @tr("Removing…") : @tr("Remove old copies");
+                variant: "destructive";
+                enabled: !AgentUpdatesUi.removing;
+                clicked => { AgentUpdatesUi.confirm-remove = true; }
+            }
+        }
+    }
+}

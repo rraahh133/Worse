@@ -6,9 +6,10 @@
 //
 // The built-in agents are used (no HARNESS_UI_AGENTS). PATH is replaced by a gate directory holding dummy
 // `claude.cmd` / `codex.cmd` plus the Windows system directories: no npm, node or ACP adapter is on PATH.
-// HARNESS_NPM points to a fake npm (.cmd → node script) that logs its calls, prints progress and, on
-// `install -g <pkg>`, writes `<prefix>/<adapter>.cmd` into a prefix directory that is NOT on PATH, so the gate
-// also proves the hub's re-probe through its adapter search directories. The written adapter starts
+// HARNESS_NPM points to a fake npm (.cmd → node script) that logs its calls, prints progress, answers
+// `view <pkg> version` and, on `install --prefix <dir> … <pkg>@<version>`, writes the package into that folder of
+// the isolated Harness home. Nothing is on PATH, so the gate also proves that a launch uses the copy Harness owns
+// (<home>/tools/acp). The written adapter starts
 // harness-fake-agent, so the installed agent really answers a chat turn without a restart.
 // Prints PHASE9_FIRST_RUN_OK or PHASE9_FIRST_RUN_FAIL <step> <reason> as the last line; report in
 // Worse/.work/phase9/phase9-first-run.json, screenshots next to it.
@@ -119,15 +120,25 @@ if (args[0] === "prefix" && args[1] === "-g") {
   console.log(prefix);
   process.exit(0);
 }
-if (args[0] === "install" && args[1] === "-g" && bins[args[2]]) {
-  const [bin, name] = bins[args[2]];
-  console.log("npm fake: resolving " + args[2]);
+if (args[0] === "view" && bins[args[1]] && args[2] === "version") {
+  console.log("1.0.0");
+  process.exit(0);
+}
+const wanted = args.find((a) => a.startsWith("@") && a.endsWith("@1.0.0"))?.slice(0, -"@1.0.0".length);
+const dir = args[args.indexOf("--prefix") + 1];
+if (args[0] === "install" && args.includes("--prefix") && bins[wanted]) {
+  const [bin, name] = bins[wanted];
+  console.log("npm fake: resolving " + wanted);
   await sleep(400);
   console.error("npm warn fake: deprecated nothing");
   await sleep(400);
-  mkdirSync(prefix, { recursive: true });
-  writeFileSync(path.join(prefix, bin + ".cmd"), "@echo off\r\nset FAKE_AGENT_STATE=" + fakeState + "\r\n\"" + fakeAgent + "\" --name " + name + " %*\r\n");
-  console.log("added 1 package in 1s (" + args[2] + ")");
+  const pkg = path.join(dir, "node_modules", wanted);
+  const binDir = path.join(dir, "node_modules", ".bin");
+  mkdirSync(pkg, { recursive: true });
+  mkdirSync(binDir, { recursive: true });
+  writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ name: wanted, version: "1.0.0", bin: { [bin]: "index.js" } }));
+  writeFileSync(path.join(binDir, bin + ".cmd"), "@echo off\r\nset FAKE_AGENT_STATE=" + fakeState + "\r\n\"" + fakeAgent + "\" --name " + name + " %*\r\n");
+  console.log("added 1 package in 1s (" + wanted + ")");
   await sleep(300);
   process.exit(0);
 }
@@ -326,9 +337,11 @@ async function firstLaunch() {
     await step("fake npm log has exactly the two adapter packages", async () => {
       const installs = npmCalls().filter((a) => a[0] === "install");
       results.npmInstalls = installs;
-      const pkgs = installs.map((a) => a[2]).sort();
-      if (JSON.stringify(pkgs) !== JSON.stringify([CLAUDE_PKG, CODEX_PKG].sort())) throw new Error(`installs: ${JSON.stringify(installs)}`);
-      if (installs.some((a) => a[1] !== "-g")) throw new Error("install without -g");
+      const pkgs = installs.map((a) => a.find((p) => p.startsWith("@"))).sort();
+      const wanted = [`${CLAUDE_PKG}@1.0.0`, `${CODEX_PKG}@1.0.0`].sort();
+      if (JSON.stringify(pkgs) !== JSON.stringify(wanted)) throw new Error(`installs: ${JSON.stringify(installs)}`);
+      const owned = path.join(harnessHome, "tools", "acp").toLowerCase();
+      if (installs.some((a) => a.includes("-g") || !String(a[a.indexOf("--prefix") + 1]).toLowerCase().startsWith(owned))) throw new Error(`install outside the Harness folder: ${JSON.stringify(installs)}`);
     });
     await step("installed adapter answers a chat turn without a restart", async () => {
       await mcp.key("\u001b");

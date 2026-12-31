@@ -28,7 +28,7 @@ impl OrchestraRole {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrchestraNode {
     pub id: String,
@@ -44,6 +44,12 @@ pub struct OrchestraNode {
     /// Model this helper runs with; empty = the agent's default model.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub model: String,
+    /// The user's name for this member (API 0.40.0); empty = the agent's name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Picture shown for it; empty = the logo of its agent.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub avatar: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +95,12 @@ impl Orchestra {
             if node.instructions.chars().count() > MAX_ORCHESTRA_INSTRUCTIONS {
                 return Err(format!(
                     "instructions are limited to {MAX_ORCHESTRA_INSTRUCTIONS} characters"
+                ));
+            }
+            if node.name.chars().count() > crate::MAX_MEMBER_NAME {
+                return Err(format!(
+                    "names are limited to {} characters",
+                    crate::MAX_MEMBER_NAME
                 ));
             }
             if !node.x.is_finite() || !node.y.is_finite() {
@@ -201,10 +213,7 @@ mod tests {
             id: id.into(),
             agent: id.into(),
             role,
-            x: 0.0,
-            y: 0.0,
-            instructions: String::new(),
-            model: String::new(),
+            ..OrchestraNode::default()
         }
     }
 

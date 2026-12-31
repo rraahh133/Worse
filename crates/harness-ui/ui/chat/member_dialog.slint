@@ -1,0 +1,214 @@
+// Everything that opens from an agent's row: its menu, the dialog that makes or changes a personal agent, and the
+// question before one is removed.
+import { Button, Dialog, Icons, MenuItem, MenuShell } from "../components/controls.slint";
+import { ConfirmDialog, Select, StatusLine, TextArea, TextField } from "../settings/parts.slint";
+import { Theme } from "../theme/tokens.slint";
+import { FacePicker } from "./member_parts.slint";
+import { MembersUi } from "./members_ui.slint";
+
+export component MemberMenu inherits MenuShell {
+    property <bool> team: MembersUi.menu-row.id.starts-with("team:");
+    function run(what: string) {
+        MembersUi.menu-open = false;
+        MembersUi.action(MembersUi.menu-row.id, what);
+    }
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: @tr("Agent menu");
+    MenuItem {
+        text: @tr("Open chat");
+        show-check: false;
+        has-icon: true;
+        icon: Icons.message-square;
+        clicked => { root.run("open"); }
+    }
+    MenuItem {
+        text: @tr("New chat");
+        show-check: false;
+        has-icon: true;
+        icon: Icons.plus;
+        clicked => { root.run("fresh"); }
+    }
+    if MembersUi.menu-row.task != "": MenuItem {
+        text: @tr("Latest task");
+        show-check: false;
+        has-icon: true;
+        icon: Icons.list-todo;
+        clicked => { root.run("task"); }
+    }
+    MenuItem {
+        text: root.team ? @tr("Edit in Orchestra") : @tr("Edit agent…");
+        show-check: false;
+        has-icon: true;
+        icon: Icons.pencil;
+        clicked => { root.run("edit"); }
+    }
+    if !root.team: MenuItem {
+        text: @tr("Remove agent…");
+        show-check: false;
+        has-icon: true;
+        icon: Icons.trash-2;
+        clicked => {
+            MembersUi.menu-open = false;
+            MembersUi.remove-open = true;
+        }
+    }
+}
+
+export component MemberRemove inherits ConfirmDialog {
+    title: @tr("Remove {0}?", MembersUi.menu-row.name);
+    message: @tr("Its name and instructions are deleted. Its chat stays in the session list.");
+    confirm-text: @tr("Remove agent");
+    close => { MembersUi.remove-open = false; }
+    confirm => {
+        MembersUi.remove-open = false;
+        MembersUi.action(MembersUi.menu-row.id, "remove");
+    }
+}
+
+component Label inherits Text {
+    font-size: Theme.ui-sm;
+    font-weight: Theme.weight-medium;
+    color: Theme.foreground-subtle;
+}
+
+component Hint inherits Text {
+    font-size: Theme.ui-sm;
+    color: Theme.foreground-subtlest;
+    wrap: word-wrap;
+}
+
+export component MemberDialog inherits FocusScope {
+    property <bool> new: MembersUi.draft-id == "";
+    key-pressed(event) => {
+        if event.text == Key.Escape {
+            MembersUi.dialog-open = false;
+            return accept;
+        }
+        return reject;
+    }
+    Dialog {
+        width: 100%;
+        height: 100%;
+        title: root.new ? @tr("New agent") : @tr("Edit agent");
+        close-label: @tr("Close");
+        dialog-width: 480px;
+        close => { MembersUi.dialog-open = false; }
+        VerticalLayout {
+            spacing: 6px;
+            Label { text: @tr("Name"); }
+            TextField {
+                text <=> MembersUi.draft-name;
+                label: @tr("Agent name");
+                placeholder: @tr("For example Release notes");
+                init => { self.focus(); }
+                accepted => { MembersUi.save(); }
+            }
+        }
+        VerticalLayout {
+            spacing: 6px;
+            Label { text: @tr("Picture"); }
+            FacePicker {
+                avatar: MembersUi.draft-avatar;
+                agent: MembersUi.draft-agent-name;
+                picked(id) => { MembersUi.draft-avatar = id; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 6px;
+                Label { text: @tr("Runs on"); }
+                Select {
+                    label: @tr("Runs on");
+                    options: MembersUi.agents;
+                    current: MembersUi.draft-agent;
+                    current-label: MembersUi.draft-agent-name;
+                    placeholder: @tr("Choose an agent");
+                    empty-text: @tr("No agent is ready yet. Set one up in Settings, Agents.");
+                    select(id) => {
+                        if id != MembersUi.draft-agent {
+                            MembersUi.draft-model = "";
+                        }
+                        MembersUi.draft-agent = id;
+                        MembersUi.draft-changed();
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 6px;
+                Label { text: @tr("Model"); }
+                Select {
+                    label: @tr("Model");
+                    options: MembersUi.models;
+                    current: MembersUi.draft-model;
+                    current-label: MembersUi.draft-model-label;
+                    placeholder: @tr("Agent default");
+                    reset-label: @tr("Agent default");
+                    empty-text: @tr("{0} reports its models after it starts once.", MembersUi.draft-agent-name);
+                    select(id) => {
+                        MembersUi.draft-model = id;
+                        MembersUi.draft-changed();
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 6px;
+            Label { text: @tr("Instructions"); }
+            TextArea {
+                text <=> MembersUi.draft-instructions;
+                label: @tr("Agent instructions");
+                mono: false;
+                min-height: 110px;
+            }
+            Hint { text: @tr("What it does and how it should work. It is told this in every chat."); }
+        }
+        VerticalLayout {
+            spacing: 6px;
+            Label { text: @tr("Folder"); }
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: MembersUi.draft-folder != "" ? MembersUi.draft-folder : @tr("A folder of its own");
+                    font-size: Theme.ui-caption;
+                    color: MembersUi.draft-folder != "" ? Theme.foreground : Theme.foreground-subtle;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if MembersUi.draft-folder != "": Button {
+                    text: @tr("Use its own");
+                    variant: "ghost";
+                    clicked => { MembersUi.draft-folder = ""; }
+                }
+                Button {
+                    text: @tr("Choose folder…");
+                    clicked => { MembersUi.choose-folder(); }
+                }
+            }
+        }
+        if MembersUi.error != "": StatusLine {
+            text: MembersUi.error;
+            error: true;
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button {
+                text: @tr("Cancel");
+                size: "lg";
+                clicked => { MembersUi.dialog-open = false; }
+            }
+            Button {
+                text: root.new ? @tr("Create agent") : @tr("Save changes");
+                variant: "primary";
+                size: "lg";
+                enabled: MembersUi.draft-name != "" && MembersUi.draft-agent != "" && !MembersUi.saving;
+                clicked => { MembersUi.save(); }
+            }
+        }
+    }
+}

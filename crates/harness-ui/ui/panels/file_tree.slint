@@ -37,13 +37,13 @@ export component FileTree inherits Rectangle {
                                 tint: Theme.icon-subtle;
                             }
                         }
-                        FileIcon {
+                        if !f.is-dir: FileIcon {
                             index: f.icon;
                         }
                         Text {
                             text: f.name;
-                            font-size: Theme.ui-base;
-                            color: Theme.foreground;
+                            font-size: Theme.ui-caption;
+                            color: f.is-dir ? Theme.foreground-subtle : Theme.foreground;
                             vertical-alignment: center;
                             overflow: elide;
                             horizontal-stretch: 1;

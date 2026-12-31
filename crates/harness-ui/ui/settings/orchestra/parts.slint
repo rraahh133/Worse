@@ -170,14 +170,14 @@ export component OButton inherits Rectangle {
 export component OPill inherits Rectangle {
     in property <string> text;
     in property <color> tint: Theme.accent-fg;
-    height: 17px;
+    height: 20px;
     width: pl.preferred-width + 16px;
-    border-radius: 999px;
+    border-radius: Theme.radius-sm;
     background: root.tint.with-alpha(0.12);
     pl := Text {
         text: root.text;
-        font-size: 12px + Theme.fs-delta;
-        font-weight: Theme.weight-semibold;
+        font-size: Theme.ui-sm;
+        font-weight: Theme.weight-medium;
         color: root.tint;
     }
 }

@@ -12,6 +12,7 @@
 mod accounts;
 mod agent_login;
 pub mod agent_store;
+pub mod agent_updates;
 mod agents;
 mod agents_modes;
 pub mod agy;
@@ -214,6 +215,7 @@ fn wire(window: &AppWindow) {
     accounts::wire(window);
     agy::wire(window);
     agent_store::wire(window);
+    agent_updates::wire(window);
     presets::install(window);
     config::wire(window);
     form::wire(window);

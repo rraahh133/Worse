@@ -1,0 +1,46 @@
+// State of Settings › Agent updates, shared between `ui/settings/agent_updates.slint` and
+// `apps/harness-slint/src/settings/agent_updates.rs`. The hub owns the list; Rust mirrors it, the page calls callbacks.
+
+export struct AgentUpdateRow {
+    id: string,
+    name: string,
+    // Versions; "" = not known.
+    installed: string,
+    latest: string,
+    // "unchecked" | "current" | "available" | "working" | "waiting" | "failed" | "manual" | "missing"
+    state: string,
+    // The step of a running update, or why it failed.
+    detail: string,
+    place: string,
+    source: string,
+}
+
+export struct OldCopyRow {
+    name: string,
+    version: string,
+    place: string,
+}
+
+export global AgentUpdatesUi {
+    in property <[AgentUpdateRow]> agents;
+    in property <[OldCopyRow]> old;
+    in property <bool> loaded;
+    in property <bool> checking;
+    // "" = never checked.
+    in property <string> checked;
+    // Why the last check did not complete.
+    in property <string> error;
+    // Agents with a newer version that no update is running for.
+    in property <int> outdated;
+    // Why an old copy is still there.
+    in property <string> old-error;
+    // The old copies with their places, one on each line.
+    in property <string> old-lines;
+    in property <bool> removing;
+    // The question before old copies are removed.
+    in-out property <bool> confirm-remove;
+    callback check();
+    // The id of an agent, or "" for every outdated one.
+    callback update(string);
+    callback remove-old();
+}

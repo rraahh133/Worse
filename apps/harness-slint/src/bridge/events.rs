@@ -2,6 +2,7 @@ use super::{
     dock, history, one_line, thumbs, tool_status, turn_status, ComponentHandle, Event, Item, Model,
     UiState,
 };
+use crate::ui::ChatUi;
 
 impl UiState {
     // One flat match over the event kinds; each arm is short.
@@ -61,6 +62,7 @@ impl UiState {
                 }
                 self.summaries = list;
                 self.refresh_sessions();
+                super::members::refresh();
                 // 打开着的会话不应显示未读：hub 在回合结束时标记未读，这里立即清除。
                 // 修复：用户在打开的会话上“标为未读”后，下一次 Sessions 事件会立刻把它清掉；
                 // 用户主动标记的会话在切换到别的会话之前保持未读。
@@ -284,6 +286,7 @@ impl UiState {
                     );
                 }
             }
+            Event::Elsewhere { session, doing } => self.live_elsewhere(&session, &doing),
             Event::Thought {
                 session,
                 agent,
@@ -339,11 +342,7 @@ impl UiState {
             Event::Board { workspace_key } => self.board_event(&workspace_key),
             Event::Inbox => crate::inbox::changed(),
             Event::Schedules => {
-                if self
-                    .window
-                    .global::<crate::ui::ChatUi>()
-                    .get_schedules_open()
-                {
+                if self.window.global::<ChatUi>().get_schedules_open() {
                     self.load_schedules();
                 }
             }

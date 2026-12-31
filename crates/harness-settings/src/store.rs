@@ -208,7 +208,15 @@ fn parse(text: &str) -> Result<(Settings, u64), String> {
         .get("schemaVersion")
         .and_then(serde_json::Value::as_u64)
         .unwrap_or(SCHEMA_VERSION);
-    let settings: Settings = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    // 修复：旧文件里存着改版前的侧边栏选项（无标志、图标式新会话），新版侧边栏因此和设计不一致；只重置一次，
+    // 下次保存写入 sidebarDesign，之后用户的选择照旧保留。
+    let old_sidebar = value
+        .get("appearance")
+        .is_some_and(|a| a.get("sidebarDesign").is_none());
+    let mut settings: Settings = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    if old_sidebar {
+        settings.appearance.adopt_sidebar_design();
+    }
     Ok((settings.normalized(), version))
 }
 

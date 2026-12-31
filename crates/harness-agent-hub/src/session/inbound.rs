@@ -101,7 +101,8 @@ impl SessionActor {
                 else {
                     return;
                 };
-                let mut text = text.to_owned();
+                // 修复：停止后台任务的提示带着整段多行命令，占满聊天；只留第一行。
+                let mut text = background::stopped_task(update).unwrap_or_else(|| text.to_owned());
                 if kind == "agent_message_chunk" {
                     let after_thought = self.flush_thought().await;
                     let Some(running) = self.running.as_mut() else {

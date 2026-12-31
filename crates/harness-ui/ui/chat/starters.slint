@@ -1,0 +1,86 @@
+// Four ways to begin when nothing is written yet: a click puts the sentence in the message box.
+import { Theme } from "../theme/tokens.slint";
+import { Icon, Icons } from "../components/controls.slint";
+
+struct Start {
+    icon: image,
+    label: string,
+    text: string,
+}
+
+component StartChip inherits Rectangle {
+    in property <Start> start;
+    callback clicked();
+    height: 32px;
+    border-radius: Theme.radius-track;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.border-hover : Theme.border;
+    background: ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
+    transform-scale: ta.pressed ? 0.97 : 1;
+    animate background, border-color { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    animate transform-scale { duration: Theme.dur-press; easing: Theme.ease-out; }
+    accessible-role: button;
+    accessible-label: root.start.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 11px;
+        spacing: 7px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            source: root.start.icon;
+            size: 14px;
+            tint: ta.has-hover ? Theme.icon-subtle : Theme.icon-subtlest;
+        }
+        Text {
+            text: root.start.label;
+            font-size: Theme.ui-caption;
+            color: ta.has-hover ? Theme.foreground : Theme.foreground-subtle;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component Starters inherits VerticalLayout {
+    // Two rows of two.
+    in property <bool> wrapped;
+    in property <bool> centered;
+    callback pick(string);
+    property <[Start]> all: [
+        { icon: Icons.file-text, label: @tr("Explain this repo"), text: "Explain how this codebase is organized: the main modules, how they connect, and where to start reading." },
+        { icon: Icons.file-diff, label: @tr("Review my changes"), text: "Review the uncommitted changes in this repository and point out bugs or risky edits." },
+        { icon: Icons.search, label: @tr("Find and fix a bug"), text: "Find and fix this bug: " },
+        { icon: Icons.list-ordered, label: @tr("Plan a feature"), text: "Plan this feature step by step before writing code: " },
+    ];
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: root.centered ? center : start;
+        spacing: 8px;
+        for i in root.wrapped ? 2 : 4: StartChip {
+            start: root.all[i];
+            clicked => {
+                root.pick(root.all[i].text);
+            }
+        }
+    }
+    if root.wrapped: HorizontalLayout {
+        alignment: root.centered ? center : start;
+        spacing: 8px;
+        for i in 2: StartChip {
+            start: root.all[i + 2];
+            clicked => {
+                root.pick(root.all[i + 2].text);
+            }
+        }
+    }
+}

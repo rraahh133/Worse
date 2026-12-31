@@ -3,7 +3,7 @@
 //! Owner: this module owns the table of known adapters, the process-wide adapter search directories (read by
 //! [`crate::agents::resolve_program`]) and the single-flight set of running installs. Missing CLIs Harness can
 //! download (Claude Code, Codex, agy) and Node.js come from their official channels into `<home>/tools` ([`crate::tools`]);
-//! adapters are installed with `npm install -g <package>` under the Harness npm prefix. Probing never runs a program.
+//! the ACP adapters and agy are installed and kept up to date by [`crate::managed`]. Probing never runs a program.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -15,7 +15,6 @@ use harness_core_api::{
     AdapterInstallResult, AdapterInstallStatus, AgentId, ApiError, ApiResult, Availability,
     EventKind, GhSetup, SetupAgent, SetupState, SetupStatus,
 };
-use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 
 use crate::agents::{resolve_program, AgentSpec};
@@ -23,6 +22,8 @@ use crate::hub::Hub;
 
 mod download;
 mod install;
+
+pub(crate) use download::npm_or_download;
 
 /// An agent CLI Harness knows, with the npm package of its ACP adapter (`None`: the CLI speaks ACP itself).
 #[derive(Debug, Clone, Copy)]
@@ -67,8 +68,7 @@ pub const NPM_STEPS: &str =
 Node.js LTS from https://nodejs.org, then install the adapters again.";
 
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(600);
-const PREFIX_TIMEOUT: Duration = Duration::from_secs(30);
-const LINE_MAX: usize = 300;
+const ERROR_LINES: usize = 6;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -194,32 +194,18 @@ pub(crate) fn npm(program: &Path, args: &[&str]) -> Command {
     command
 }
 
-fn clip(line: &str) -> String {
-    let line = line.trim_end();
-    match line.char_indices().nth(LINE_MAX) {
-        Some((end, _)) => format!("{}…", &line[..end]),
-        None => line.to_owned(),
-    }
-}
-
-/// `npm prefix -g` → the global bin directory (`<prefix>` on Windows, `<prefix>/bin` elsewhere).
-pub(crate) async fn global_bin_dir(program: &Path) -> Option<PathBuf> {
-    let output = tokio::time::timeout(PREFIX_TIMEOUT, npm(program, &["prefix", "-g"]).output())
+/// Runs npm and returns its output; a failure carries the last lines npm printed.
+pub(crate) async fn npm_output(program: &Path, args: &[&str]) -> Result<String, String> {
+    let name = args.first().copied().unwrap_or_default();
+    let output = tokio::time::timeout(INSTALL_TIMEOUT, npm(program, args).output())
         .await
-        .ok()?
-        .ok()?;
+        .map_err(|_| format!("npm {name} timed out"))?
+        .map_err(|e| format!("cannot run npm: {e}"))?;
     if !output.status.success() {
-        return None;
+        let err = String::from_utf8_lossy(&output.stderr);
+        let lines: Vec<&str> = err.lines().filter(|l| !l.trim().is_empty()).collect();
+        let tail = &lines[lines.len().saturating_sub(ERROR_LINES)..];
+        return Err(format!("npm {name} failed:\n{}", tail.join("\n")));
     }
-    let prefix = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(str::trim)
-        .rfind(|l| !l.is_empty())?
-        .to_owned();
-    let prefix = PathBuf::from(prefix);
-    Some(if cfg!(windows) {
-        prefix
-    } else {
-        prefix.join("bin")
-    })
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

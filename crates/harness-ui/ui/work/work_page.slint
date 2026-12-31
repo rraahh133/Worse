@@ -1,5 +1,7 @@
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, IconButton, Spinner, MenuItem, MenuShell } from "../components/controls.slint";
+import { Icon, Icons, IconButton, MenuItem, MenuShell } from "../components/controls.slint";
+import { StateMark } from "../components/cells.slint";
+import { DashedBox } from "../components/dashed_box.slint";
 
 export struct WorkItemCard {
     slug: string,
@@ -29,17 +31,18 @@ export global WorkLibraryUi {
 
 component KindIcon inherits Rectangle {
     in property <string> kind;
-    property <color> tone: kind == "sheet" ? #1f9d55 : kind == "deck" ? #d9622b : kind == "doc" ? #2b6cd9 : #8b5cf6;
     width: 30px;
     height: 30px;
     border-radius: Theme.radius-md;
-    background: tone.with-alpha(0.16);
+    background: Theme.tile;
+    border-width: 1px;
+    border-color: Theme.border;
     Icon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         source: kind == "sheet" ? Icons.table : kind == "deck" ? Icons.monitor : kind == "doc" ? Icons.file-text : Icons.scan;
         size: Theme.icon-sm;
-        tint: tone;
+        tint: Theme.icon-subtle;
     }
 }
 
@@ -85,55 +88,32 @@ component ItemTile inherits Rectangle {
     }
 }
 
-// Dashed "+ Add" button (Slint has no dashed borders: dashes are small rectangles).
+// The empty place at the end of the list: a file or a template goes there.
 component AddButton inherits Rectangle {
     callback clicked();
-    height: 40px;
-    border-radius: Theme.radius-md;
+    height: 48px;
+    border-radius: Theme.radius-lg;
     background: ta.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
     accessible-role: button;
-    accessible-label: "Add";
+    accessible-label: @tr("New document");
     accessible-action-default => { root.clicked(); }
-    for i in floor(root.width / 8px): Rectangle {
-        x: i * 8px + 2px;
-        y: 0;
-        width: 4px;
-        height: 1px;
-        background: Theme.foreground-subtle;
-    }
-    for i in floor(root.width / 8px): Rectangle {
-        x: i * 8px + 2px;
-        y: root.height - 1px;
-        width: 4px;
-        height: 1px;
-        background: Theme.foreground-subtle;
-    }
-    for i in floor(root.height / 8px): Rectangle {
-        x: 0;
-        y: i * 8px + 2px;
-        width: 1px;
-        height: 4px;
-        background: Theme.foreground-subtle;
-    }
-    for i in floor(root.height / 8px): Rectangle {
-        x: root.width - 1px;
-        y: i * 8px + 2px;
-        width: 1px;
-        height: 4px;
-        background: Theme.foreground-subtle;
+    DashedBox {
+        width: parent.width;
+        height: parent.height;
     }
     HorizontalLayout {
         alignment: center;
-        spacing: 6px;
+        spacing: 8px;
         Icon {
             y: (parent.height - self.height) / 2;
             source: Icons.plus;
-            size: Theme.icon-xs;
-            tint: Theme.foreground-subtle;
+            size: Theme.icon-sm;
+            tint: Theme.icon-subtle;
         }
         Text {
-            text: @tr("Add");
-            font-size: Theme.ui-xs;
+            text: @tr("New document");
+            font-size: Theme.ui-sm;
             color: Theme.foreground-subtle;
             vertical-alignment: center;
         }
@@ -149,14 +129,14 @@ export component WorkLibraryPanel inherits Rectangle {
     property <int> recent: 6;
     property <int> shown: root.see-all ? WorkLibraryUi.items.length : min(root.recent, WorkLibraryUi.items.length);
     property <length> gap: 8px;
-    property <length> tile-w: (root.width - 20px - root.gap) / 2;
+    property <length> tile-w: (root.width - 32px - root.gap) / 2;
     property <length> tile-h: 48px;
     property <int> grid-rows: ceil(root.shown / 2);
 
     init => { WorkLibraryUi.refresh(); }
 
     add-menu := PopupWindow {
-        x: 10px;
+        x: 16px;
         y: 40px;
         width: min(root.width - 20px, 280px);
         MenuShell {
@@ -214,6 +194,8 @@ export component WorkLibraryPanel inherits Rectangle {
 
     VerticalLayout {
         padding: 10px;
+        padding-left: 16px;
+        padding-right: 16px;
         spacing: 8px;
 
         // Header: section title, "See all (N)" toggle, refresh.
@@ -221,21 +203,21 @@ export component WorkLibraryPanel inherits Rectangle {
             height: 28px;
             spacing: 6px;
             Text {
-                text: root.see-all ? @tr("ALL ITEMS") : @tr("RECENT");
-                font-size: Theme.ui-xs;
+                text: root.see-all ? @tr("All documents") : @tr("Recent");
+                font-size: Theme.ui-base;
                 font-weight: Theme.weight-semibold;
-                color: Theme.foreground-subtle;
+                color: Theme.foreground;
                 vertical-alignment: center;
             }
-            if WorkLibraryUi.loading: Spinner {
+            if WorkLibraryUi.loading: StateMark {
                 y: (parent.height - self.height) / 2;
-                size: 12px;
+                tone: "run";
             }
             Rectangle { horizontal-stretch: 1; }
             if WorkLibraryUi.items.length > root.recent || root.see-all: Text {
                 text: root.see-all ? @tr("Show less") : @tr("See all ({0})", WorkLibraryUi.items.length);
-                font-size: Theme.ui-xs;
-                color: see-ta.has-hover ? Theme.foreground : Theme.accent-fg;
+                font-size: Theme.ui-sm;
+                color: see-ta.has-hover ? Theme.foreground : Theme.foreground-subtle;
                 vertical-alignment: center;
                 see-ta := TouchArea {
                     mouse-cursor: pointer;
@@ -243,22 +225,22 @@ export component WorkLibraryPanel inherits Rectangle {
                 }
             }
             IconButton {
-                icon: Icons.rotate-ccw;
+                icon: Icons.refresh-cw;
                 label: @tr("Refresh");
                 clicked => { WorkLibraryUi.refresh(); }
             }
         }
 
         if WorkLibraryUi.items.length == 0 && !WorkLibraryUi.loading: Text {
-            text: @tr("No Work items yet. Add an Office file or a template, or ask the agent to create a deck, sheet, or doc.");
-            font-size: Theme.ui-xs;
-            color: Theme.muted;
+            text: @tr("Slides, sheets and documents of this project show here. Ask an agent for one, or start from a file or a template.");
+            font-size: Theme.ui-sm;
+            color: Theme.foreground-subtle;
             wrap: word-wrap;
         }
 
         Flickable {
             vertical-stretch: 1;
-            content-height: root.grid-rows * (root.tile-h + root.gap) + 40px;
+            content-height: root.grid-rows * (root.tile-h + root.gap) + 48px;
             for item[i] in WorkLibraryUi.items: ItemTile {
                 visible: i < root.shown;
                 x: mod(i, 2) * (root.tile-w + root.gap);
@@ -270,7 +252,7 @@ export component WorkLibraryPanel inherits Rectangle {
             AddButton {
                 x: 0;
                 y: root.grid-rows * (root.tile-h + root.gap);
-                width: root.width - 20px;
+                width: root.width - 32px;
                 clicked => { add-menu.show(); }
             }
         }

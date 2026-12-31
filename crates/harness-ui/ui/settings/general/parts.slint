@@ -1,7 +1,7 @@
 import { Theme } from "../../theme/tokens.slint";
 import { Look } from "../../theme/look.slint";
 import { ThinkGlyph, GlyphAnim, AsciiArt } from "../../components/ascii.slint";
-import { Button } from "../../components/controls.slint";
+import { Button, Icon, Icons } from "../../components/controls.slint";
 import { SettingsUi } from "../globals.slint";
 import { PageHeader, Group, SettingRow, Switch, TextField, Stepper, RangeSlider, Select, SetButton, Pill, SegmentedControl, CapsLabel, Dot } from "../parts.slint";
 
@@ -52,103 +52,89 @@ export component SectionCaps inherits HorizontalLayout {
     }
 }
 
-export component MockLine inherits Rectangle {
-    in property <color> tint;
-    height: 6px;
-    border-radius: 3px;
-    background: root.tint;
+component MockPage inherits Rectangle {
+    in property <bool> light;
+    in property <bool> rail: true;
+    background: root.light ? #ffffff : #17191d;
+    if root.rail: Rectangle {
+        x: 0px;
+        width: parent.width * 0.25;
+        background: root.light ? #f1f1ef : #0b0d10;
+        Rectangle { x: 10px; y: 12px; width: parent.width - 20px; height: 5px; border-radius: 2px; background: root.light ? #d6d6d3 : #33363c; }
+        Rectangle { x: 10px; y: 24px; width: (parent.width - 20px) * 0.7; height: 5px; border-radius: 2px; background: root.light ? #d6d6d3 : #33363c; }
+    }
+    Rectangle {
+        x: root.rail ? parent.width * 0.25 + 14px : 14px;
+        width: parent.width - self.x - 14px;
+        Rectangle { x: 0px; y: 24px; width: parent.width * 0.55; height: 6px; border-radius: 2px; background: root.light ? #15171a : #f3f4f5; }
+        Rectangle { x: 0px; y: 38px; width: parent.width * 0.85; height: 5px; border-radius: 2px; background: root.light ? #dcdcd9 : #3a3d43; }
+        Rectangle { x: 0px; y: 54px; width: 14px; height: 14px; border-radius: 3px; background: Theme.turn; }
+    }
 }
 
-export component ThemeOption inherits Rectangle {
+// A theme as a small picture of the window, its name below.
+export component ThemeOption inherits VerticalLayout {
     in property <string> title;
     in property <bool> selected;
     // 0 = split (System), 1 = dark, 2 = light.
     in property <int> kind;
     callback picked;
     horizontal-stretch: 1;
-    min-width: 150px;
-    height: 157px;
-    border-radius: 10px;
-    background: Theme.surface;
-    border-width: 1px;
-    border-color: root.selected ? Theme.accent-fg : (ta.has-hover ? Theme.border-hover : Theme.border);
-    animate border-color { duration: Theme.dur-hover; }
+    spacing: 8px;
     accessible-role: radio-button;
     accessible-label: root.title;
     accessible-checked: root.selected;
     accessible-action-default => {
         root.picked();
     }
-    VerticalLayout {
-        padding: 10px;
-        spacing: 8px;
+    Rectangle {
+        height: 96px;
+        min-width: 80px;
+        border-radius: Theme.radius-lg;
+        clip: true;
+        if root.kind != 0: MockPage {
+            light: root.kind == 2;
+        }
+        if root.kind == 0: HorizontalLayout {
+            MockPage { rail: false; }
+            MockPage { rail: false; light: true; }
+        }
         Rectangle {
-            height: 110px;
-            border-radius: 6px;
-            clip: true;
-            background: root.kind == 2 ? #f3f2ee : #08090a;
-            if root.kind != 0: HorizontalLayout {
-                Rectangle {
-                    width: 34px;
-                    background: root.kind == 2 ? #e7e5df : #131416;
+            border-radius: Theme.radius-lg;
+            border-width: fs.has-focus || root.selected ? 2px : 1px;
+            border-color: fs.has-focus || root.selected ? Theme.foreground : ta.has-hover ? Theme.border-hover : Theme.border;
+            animate border-color { duration: Theme.dur-hover; }
+        }
+        fs := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Return || event.text == " " {
+                    root.picked();
+                    return accept;
                 }
-                VerticalLayout {
-                    padding-top: 18px;
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    spacing: 8px;
-                    alignment: start;
-                    HorizontalLayout { alignment: start; MockLine { width: 150px; tint: root.kind == 2 ? #d5d3cc : #2c2d31; } }
-                    HorizontalLayout { alignment: start; MockLine { width: 110px; tint: root.kind == 2 ? #d5d3cc : #2c2d31; } }
-                    HorizontalLayout { alignment: start; MockLine { width: 70px; tint: root.kind == 2 ? #d5d3cc : #2c2d31; } }
+                return reject;
+            }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.picked();
                 }
             }
-            if root.kind == 0: HorizontalLayout {
-                Rectangle {
-                    background: #08090a;
-                    HorizontalLayout {
-                        Rectangle { width: 16px; background: #131416; }
-                        VerticalLayout {
-                            padding-top: 14px;
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 6px;
-                            alignment: start;
-                            HorizontalLayout { alignment: start; MockLine { width: 78px; height: 5px; tint: #2c2d31; } }
-                            HorizontalLayout { alignment: start; MockLine { width: 58px; height: 5px; tint: #2c2d31; } }
-                            HorizontalLayout { alignment: start; MockLine { width: 36px; height: 5px; tint: #2c2d31; } }
-                        }
-                    }
-                }
-                Rectangle {
-                    background: #f3f2ee;
-                    HorizontalLayout {
-                        Rectangle { width: 16px; background: #e7e5df; }
-                        VerticalLayout {
-                            padding-top: 14px;
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 6px;
-                            alignment: start;
-                            HorizontalLayout { alignment: start; MockLine { width: 78px; height: 5px; tint: #d5d3cc; } }
-                            HorizontalLayout { alignment: start; MockLine { width: 58px; height: 5px; tint: #d5d3cc; } }
-                            HorizontalLayout { alignment: start; MockLine { width: 36px; height: 5px; tint: #d5d3cc; } }
-                        }
-                    }
-                }
-            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        if root.selected: VerticalLayout {
+            alignment: center;
+            Icon { source: Icons.check; size: 14px; tint: Theme.foreground; }
         }
         Text {
             text: root.title;
             font-size: Theme.ui-sm;
+            font-weight: root.selected ? 500 : 400;
             color: root.selected ? Theme.foreground : Theme.muted;
+            overflow: elide;
             accessible-role: none;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.picked();
         }
     }
 }
@@ -160,10 +146,10 @@ export component Swatch inherits Rectangle {
     callback picked;
     width: 28px;
     height: 28px;
-    border-radius: 14px;
+    border-radius: Theme.radius-md;
     background: transparent;
     border-width: fs.has-focus || root.selected ? 2px : 0px;
-    border-color: fs.has-focus ? Theme.accent-fill : root.tint;
+    border-color: Theme.foreground;
     accessible-role: radio-button;
     accessible-label: root.hex;
     accessible-checked: root.selected;
@@ -184,7 +170,7 @@ export component Swatch inherits Rectangle {
         y: (parent.height - self.height) / 2;
         width: 20px;
         height: 20px;
-        border-radius: 10px;
+        border-radius: Theme.radius-xs;
         background: root.tint;
     }
     TouchArea {
@@ -208,7 +194,7 @@ export component ThinkTile inherits Rectangle {
     border-radius: 10px;
     background: tta.has-hover ? Theme.surface-hover : Theme.surface;
     border-width: 1px;
-    border-color: root.selected ? Theme.accent-fg : (tta.has-hover ? Theme.border-hover : Theme.border);
+    border-color: root.selected ? Theme.foreground : (tta.has-hover ? Theme.border-hover : Theme.border);
     animate border-color, background { duration: Theme.dur-hover; }
     accessible-role: radio-button;
     accessible-label: root.title;
@@ -262,7 +248,7 @@ export component FieldTile inherits Rectangle {
     border-radius: 10px;
     background: fta.has-hover ? Theme.surface-hover : Theme.surface;
     border-width: 1px;
-    border-color: root.selected ? Theme.accent-fg : (fta.has-hover ? Theme.border-hover : Theme.border);
+    border-color: root.selected ? Theme.foreground : (fta.has-hover ? Theme.border-hover : Theme.border);
     animate border-color, background { duration: Theme.dur-hover; }
     accessible-role: radio-button;
     accessible-label: root.title;

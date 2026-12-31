@@ -173,16 +173,16 @@ async fn binary_install_checks_the_sha_and_unpacks() {
     let (agent, plan) = binary_agent(&url, &sha);
     let record = install(&store, &agent, plan, &|_| {}).await.unwrap();
     assert!(Path::new(&record.program).is_file());
-    assert!(Path::new(&record.program).starts_with(store.join("bin").join("fake")));
+    assert!(Path::new(&record.program).starts_with(store.join("bin").join("fake@0_1_0")));
     assert_eq!(record.args, ["acp"]);
-    assert_eq!(record.dir.as_deref(), Some("bin/fake"));
+    assert_eq!(record.dir.as_deref(), Some("bin/fake@0_1_0"));
 
     let bad = temp_dir("bad");
     let (agent, plan) = binary_agent(&url, &"00".repeat(32));
     let error = install(&bad, &agent, plan, &|_| {}).await.unwrap_err();
     assert!(error.contains("checksum"), "{error}");
     assert!(
-        !bad.join("bin").join("fake").exists(),
+        !bad.join("bin").join("fake@0_1_0").exists(),
         "nothing is installed"
     );
     let _ = std::fs::remove_dir_all(store);

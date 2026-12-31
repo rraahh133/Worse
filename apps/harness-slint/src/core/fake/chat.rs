@@ -5,7 +5,7 @@
 use harness_core_api as api;
 
 use super::{emit, FakeCore};
-use crate::core::{ChatCall, Event, FindMatch, Item, SessionId, SessionSummary};
+use crate::core::{ChatCall, Event, FindMatch, Item, MembersCall, SessionId, SessionSummary};
 
 fn unsupported<T>(reply: crate::core::Reply<T>, what: &str) {
     let _ = reply.send(Err(api::ApiError::Internal(format!(
@@ -167,6 +167,12 @@ impl FakeCore {
                 unsupported(reply, "schedules");
             }
             ChatCall::RunScheduleNow(_, reply) => unsupported(reply, "schedules"),
+            ChatCall::Members(MembersCall::Load(reply)) => {
+                let _ = reply.send(Ok(crate::core::members::demo()));
+            }
+            ChatCall::Members(MembersCall::Save(_, reply)) => unsupported(reply, "agents"),
+            ChatCall::Members(MembersCall::Delete(_, reply)) => unsupported(reply, "agents"),
+            ChatCall::Members(MembersCall::Open { reply, .. }) => unsupported(reply, "agents"),
             ChatCall::GetOrchestra(reply) => {
                 let _ = reply.send(Ok(api::Orchestra::default()));
             }

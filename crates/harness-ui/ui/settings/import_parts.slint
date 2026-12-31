@@ -64,9 +64,11 @@ export component TableHead inherits HorizontalLayout {
     in property <bool> sub-mono: true;
     // false: note sits on the far right (Source card "Detected agent history folders").
     in property <bool> sub-inline: true;
-    height: 48px;
-    padding-left: 16px;
-    padding-right: 16px;
+    // Straight on the page instead of at the top of a card.
+    in property <bool> flat;
+    height: root.flat ? 32px : 48px;
+    padding-left: root.flat ? SetLook.row-x : 16px;
+    padding-right: self.padding-left;
     spacing: 10px;
     Text {
         text: root.title;

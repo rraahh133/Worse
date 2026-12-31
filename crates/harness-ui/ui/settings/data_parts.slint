@@ -6,15 +6,17 @@ import { Icon, Icons } from "../components/controls.slint";
 import { SetLook } from "look.slint";
 import { AgLook } from "agents/ui_parts.slint";
 
-// Bordered table card (design: 12 radius, #131518 surface, #232730 hairline).
+// List straight on the page.
 export component DtCard inherits Rectangle {
-    background: AgLook.surface;
+    // One object with an edge of its own (the table of sessions to import).
+    in property <bool> boxed;
+    background: root.boxed ? AgLook.surface : transparent;
     border-radius: SetLook.r-md;
-    border-width: 1px;
+    border-width: root.boxed ? 1px : 0px;
     border-color: AgLook.border;
-    clip: true;
+    clip: root.boxed;
     VerticalLayout {
-        padding: 1px;
+        padding: root.boxed ? 1px : 0px;
         @children
     }
 }
@@ -25,8 +27,8 @@ export component TableHead inherits HorizontalLayout {
     in property <string> sub;
     in property <bool> sub-mono;
     height: 48px;
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: SetLook.row-x;
+    padding-right: SetLook.row-x;
     spacing: 10px;
     Text {
         text: root.title;
@@ -139,30 +141,6 @@ export component DtTag inherits Rectangle {
     }
 }
 
-// Mono count pill (design "142 sessions": info tint, mono 12).
-export component MonoPill inherits Rectangle {
-    in property <string> text;
-    in property <color> tint: Theme.info;
-    height: 22px;
-    preferred-width: mt.preferred-width + 16px;
-    min-width: self.preferred-width;
-    max-width: self.preferred-width;
-    horizontal-stretch: 0;
-    border-radius: 6px;
-    background: root.tint.with-alpha(0.14);
-    accessible-role: AccessibleRole.text;
-    accessible-label: root.text;
-    mt := Text {
-        text: root.text;
-        font-family: SetLook.mono;
-        font-size: 12px + Theme.fs-delta;
-        color: root.tint;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        accessible-role: none;
-    }
-}
-
 // Primary action with a leading icon (design "+ Add folder": 36px, 10 radius, accent fill).
 export component DtButton inherits Rectangle {
     in property <string> text;
@@ -251,20 +229,6 @@ export component EmptyBody inherits VerticalLayout {
         color: AgLook.muted;
         horizontal-alignment: center;
         wrap: word-wrap;
-    }
-}
-
-// Standalone empty card (design "Empty projects state" / "Empty archive state").
-export component EmptyCard inherits Rectangle {
-    in property <string> title;
-    in property <string> hint;
-    background: AgLook.surface;
-    border-radius: SetLook.r-md;
-    border-width: 1px;
-    border-color: AgLook.border;
-    EmptyBody {
-        title: root.title;
-        hint: root.hint;
     }
 }
 

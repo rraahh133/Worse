@@ -244,6 +244,27 @@ impl SessionActor {
         });
     }
 
+    /// What the next prompt tells `agent` about Harness and about itself: `fresh` for a new session of it, else only
+    /// what it lost or what changed. `system`: it has the brief as its system prompt.
+    async fn brief_for(
+        &self,
+        agent: &AgentId,
+        fresh: Option<String>,
+        system: bool,
+    ) -> Option<String> {
+        // The user renamed this agent or gave it other instructions while its session was open.
+        let changed = crate::members::changed(&self.ctx, &self.row.id).await;
+        if fresh.is_some() {
+            return fresh;
+        }
+        // 修复：不支持 systemPrompt 的 agent 压缩上下文后，Harness 说明、回复风格和工作规则也一起被压掉，这里重新带上。
+        if self.recompact.contains(agent) && !system {
+            let cwd = &self.row.workspace_path;
+            return Some(brief::text(&self.ctx, agent, &self.row.id, cwd).await);
+        }
+        changed
+    }
+
     pub(super) async fn on_ready(&mut self, key: u64, result: Result<Ready, AgentErrorInfo>) {
         let Some(running) = self.running.as_ref().filter(|r| r.key == key) else {
             if let Ok(ready) = result {
@@ -305,14 +326,8 @@ impl SessionActor {
         let (image, embedded) = ready.connection.prompt_capabilities();
         let caps = crate::context::Caps { image, embedded };
         self.ctx.chat.set_caps(&agent, caps);
-        let mut brief = ready.brief;
-        // 修复：不支持 systemPrompt 的 agent 压缩上下文后，Harness 说明、回复风格和工作规则也一起被压掉，这里重新带上。
-        if brief.is_none()
-            && self.recompact.contains(&agent)
-            && !ready.connection.supports_system_prompt()
-        {
-            brief = Some(brief::text(&self.ctx, &self.row.id, &self.row.workspace_path).await);
-        }
+        let system = ready.connection.supports_system_prompt();
+        let brief = self.brief_for(&agent, ready.brief, system).await;
         let blocks = self
             .prompt_blocks(
                 &turn_id,

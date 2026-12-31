@@ -23,7 +23,7 @@ pub(super) fn tool_status(status: Option<ToolCallStatus>) -> ToolStatus {
     }
 }
 
-pub(super) fn outcome_status(outcome: &TurnOutcome) -> TurnStatus {
+pub(in crate::core) fn outcome_status(outcome: &TurnOutcome) -> TurnStatus {
     match outcome {
         TurnOutcome::Completed { .. } => TurnStatus::Done,
         TurnOutcome::Cancelled => TurnStatus::Cancelled,

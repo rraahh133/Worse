@@ -23,6 +23,8 @@ mod icons;
 mod load;
 mod rows;
 
+pub(crate) use load::block_on;
+
 /// Discover rows shown before "show more".
 const PAGE: usize = 30;
 /// Key prefix of the plugins shipped inside Harness.

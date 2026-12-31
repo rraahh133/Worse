@@ -1,0 +1,35 @@
+import { Theme } from "../theme/tokens.slint";
+
+// On is ink, off is an empty track; the thumb slides. The row round it carries the words.
+export component Toggle inherits Rectangle {
+    in property <bool> checked;
+    in property <string> label;
+    callback toggled();
+    width: 36px;
+    height: 20px;
+    border-radius: Theme.radius-control;
+    background: root.checked ? Theme.switch-on : Theme.cell-off;
+    animate background { duration: Theme.dur-enter; easing: Theme.ease-out; }
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => {
+        root.toggled();
+    }
+    Rectangle {
+        x: root.checked ? 18px : 2px;
+        y: 2px;
+        width: ta.pressed ? 18px : 16px;
+        height: 16px;
+        border-radius: Theme.radius-md;
+        background: root.checked ? Theme.on-accent : Theme.dark ? Theme.foreground-subtle : Theme.glass-ink;
+        animate x, background { duration: Theme.dur-enter; easing: Theme.ease-out; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.toggled();
+        }
+    }
+}

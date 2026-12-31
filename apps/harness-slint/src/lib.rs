@@ -11,9 +11,11 @@ mod browser_view;
 mod chat;
 mod computer_mcp;
 mod core;
+mod crew;
 mod debug_view;
 mod files;
 mod gitui;
+mod glass_band;
 mod grid_layout;
 mod highlight;
 mod import;
@@ -30,6 +32,7 @@ mod panels;
 
 mod codex_usage;
 mod perf;
+mod pets;
 mod plan_usage;
 mod plan_view;
 mod plugins;
@@ -161,6 +164,10 @@ pub fn run() -> ExitCode {
     #[cfg(feature = "automation")]
     test_window_size(&window);
     let first_run_done = initial.setup.first_run_done;
+    // Before the settings: their first snapshot says which pets the crew wears.
+    // 修复：角色舞台要先于设置建立，否则启动时读到的“已移除的默认宠物”会丢失，角色仍会出现。
+    crew::install(&window);
+    pets::install(&window, &data_dir, use_fake);
     settings::install(&window, settings_tx.clone(), initial, &data_dir);
     settings::recall::install(&window, &data_dir, &workspace_dir);
     settings::graph::install(&window, &data_dir, &workspace_dir);

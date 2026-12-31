@@ -50,7 +50,6 @@ pub(crate) async fn download_cli(cli: &str, progress: Progress<'_>) -> Result<Pa
     match cli {
         "claude" => claude(progress).await,
         "codex" => codex(progress).await,
-        "agy" => agy(progress).await,
         other => Err(format!("Harness cannot download `{other}`")),
     }
 }
@@ -95,7 +94,14 @@ async fn claude(progress: Progress<'_>) -> Result<PathBuf, String> {
     Ok(dir.join("bin").join(file))
 }
 
-async fn agy(progress: Progress<'_>) -> Result<PathBuf, String> {
+/// The newest agy release for this machine.
+pub(crate) struct AgyRelease {
+    pub(crate) version: String,
+    url: String,
+    sha512: String,
+}
+
+pub(crate) async fn agy_release() -> Result<AgyRelease, String> {
     let client = fetch::client()?;
     let os = match os()? {
         "win32" => "windows",
@@ -112,30 +118,45 @@ async fn agy(progress: Progress<'_>) -> Result<PathBuf, String> {
             "the agy release manifest for {platform} has no download"
         ));
     }
-    let label = format!("agy {version}");
-    let data = fetch::bytes(&client, &url, &label, progress).await?;
-    fetch::verify(&label, &fetch::sha512_hex(&data), &sha512)?;
+    Ok(AgyRelease {
+        version,
+        url,
+        sha512,
+    })
+}
+
+/// Downloads `release` into the existing folder `dir` and returns the executable.
+pub(crate) async fn agy_into(
+    dir: &Path,
+    release: &AgyRelease,
+    progress: Progress<'_>,
+) -> Result<PathBuf, String> {
+    let label = format!("agy {}", release.version);
+    let data = fetch::bytes(&fetch::client()?, &release.url, &label, progress).await?;
     progress(format!("Installing {label}"));
     let file = super::exe("agy");
-    let dir = fetch::place(&root()?, "agy", |tmp| {
-        let bin = tmp.join("bin");
-        std::fs::create_dir_all(&bin)
-            .map_err(|e| format!("cannot create {}: {e}", bin.display()))?;
-        let path = bin.join(&file);
-        if url.contains(".tar.gz") {
-            let found = fetch::untar_gz(&data, &bin, &|p: &Path| {
+    let path = dir.join(&file);
+    let (archive, sha512) = (release.url.contains(".tar.gz"), release.sha512.clone());
+    let (dir, exe) = (dir.to_path_buf(), path.clone());
+    // 330 MB 的校验和写盘放到阻塞线程，避免卡住 hub 的事件循环。
+    tokio::task::spawn_blocking(move || {
+        fetch::verify(&label, &fetch::sha512_hex(&data), &sha512)?;
+        if archive {
+            let found = fetch::untar_gz(&data, &dir, &|p: &Path| {
                 (p.file_name().is_some_and(|n| n == "antigravity")).then(|| PathBuf::from(&file))
             })?;
             if found == 0 {
                 return Err("the agy archive has no `antigravity` binary".to_owned());
             }
         } else {
-            std::fs::write(&path, &data)
-                .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+            std::fs::write(&exe, &data)
+                .map_err(|e| format!("cannot write {}: {e}", exe.display()))?;
         }
-        fetch::make_executable(&path)
-    })?;
-    Ok(dir.join("bin").join(file))
+        fetch::make_executable(&exe)
+    })
+    .await
+    .map_err(|e| format!("install task failed: {e}"))??;
+    Ok(path)
 }
 
 async fn codex(progress: Progress<'_>) -> Result<PathBuf, String> {

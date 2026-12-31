@@ -1,22 +1,14 @@
-// Overview of the extra chat widgets on the grid: one card per chat (slot colour, title, agent and state, its own
+// Overview of the extra chat widgets on the grid: one card per chat (agent, title, state, its own
 // context window). The Overview panel scrolls, so every chat is listed however many there are.
 // 修复：Overview 只显示主聊天的信息；多个额外聊天时也要能在这里看到每一个。
 import { Theme } from "../theme/tokens.slint";
 import { GridUi, PeekView } from "../layout/grid_ui.slint";
 import { SectionHeader } from "./overview_parts.slint";
-import { ArtClock } from "../components/ascii.slint";
+import { AgentGlyph } from "../components/agent_logo.slint";
 
 component ChatCard inherits Rectangle {
     in property <PeekView> view;
     property <bool> empty: root.view.session == "";
-    property <int> pulse;
-    Timer {
-        interval: 90ms;
-        running: !root.empty && (root.view.running || root.view.procs.lines.length > 0) && ArtClock.visible && !Theme.reduce-motion;
-        triggered => {
-            root.pulse = mod(root.pulse + 1, 1000);
-        }
-    }
     property <float> used: root.view.usage.known ? clamp(root.view.usage.ratio, 0, 1) : 0;
     height: col.preferred-height;
     border-radius: Theme.radius-md;
@@ -48,13 +40,10 @@ component ChatCard inherits Rectangle {
         spacing: 4px;
         HorizontalLayout {
             spacing: 8px;
-            Rectangle {
+            if !root.empty: AgentGlyph {
                 y: (parent.height - self.height) / 2;
-                width: 8px;
-                height: 8px;
-                border-radius: 4px;
-                background: GridUi.slot-color(root.view.cell.slot);
-                opacity: root.view.running ? 0.45 + 0.55 * abs(sin(root.pulse * 18deg)) : 1;
+                size: 14px;
+                name: root.view.sticky;
             }
             Text {
                 text: root.view.cell.title;
@@ -74,9 +63,9 @@ component ChatCard inherits Rectangle {
             text: (root.view.paused ? @tr("Paused") : root.view.running ? @tr("Working…") : @tr("Idle"))
                 + (root.view.agent != "" ? "  ·  " + root.view.agent : "")
                 + (root.view.queued > 0 ? "  ·  " + @tr("{0} queued", root.view.queued) : "")
-                + (root.view.perm-visible ? "  ·  " + @tr("needs permission") : "");
+                + (root.view.perm-visible ? "  ·  " + @tr("needs your answer") : "");
             font-size: 11px;
-            color: root.view.perm-visible ? Theme.destructive-surface-foreground : Theme.muted;
+            color: root.view.perm-visible ? Theme.turn-ink : Theme.foreground-subtle;
             overflow: elide;
         }
         // Subagents and background tasks of this chat's session; the running ones are listed by name.
@@ -93,14 +82,6 @@ component ChatCard inherits Rectangle {
             for line in root.view.procs.lines: HorizontalLayout {
                 spacing: 6px;
                 padding-left: 2px;
-                Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    width: 5px;
-                    height: 5px;
-                    border-radius: 2.5px;
-                    background: GridUi.slot-color(root.view.cell.slot);
-                    opacity: 0.45 + 0.55 * abs(sin(root.pulse * 18deg));
-                }
                 Text {
                     text: line;
                     font-size: 11px;
@@ -121,7 +102,7 @@ component ChatCard inherits Rectangle {
                     x: 0;
                     width: parent.width * root.used;
                     height: parent.height;
-                    background: GridUi.slot-color(root.view.cell.slot);
+                    background: Theme.icon-subtle;
                 }
             }
             Text {

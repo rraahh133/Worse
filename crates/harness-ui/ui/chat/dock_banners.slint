@@ -1,40 +1,35 @@
 import { Theme } from "../theme/tokens.slint";
-import { Icon, Icons, Button, IconButton, MenuShell, MenuItem, SectionLabel } from "../components/controls.slint";
-import { ProgressTrack } from "../panels/common.slint";
+import { Icons, Button, IconButton } from "../components/controls.slint";
+import { Notice } from "../components/notice.slint";
+import { StateMark } from "../components/cells.slint";
 import { DockUi } from "./dock_ui.slint";
 
-// Typed error banner (frame 13): tinted card with a round "!" badge, title 13 semibold + message 12 muted,
-// Retry (secondary) / Details / Copy / Dismiss on the right. Rate-limit / network errors use the warning tint.
+// A message that did not go through: what happened, what helps, and the next step as a button. The text is kept.
 export component FailureBanner inherits Rectangle {
-    property <bool> soft: DockUi.failure-kind == "transient";
-    property <color> tone: self.soft ? Theme.warning-surface-foreground : Theme.destructive-surface-foreground;
+    // Opens the agent menu.
+    callback other-agent();
+    property <bool> waits: DockUi.failure-wait > 0;
     vertical-stretch: 0;
-    background: Theme.dark ? root.tone.with-alpha(0.07) : root.tone.with-alpha(0.08);
+    preferred-height: col.preferred-height;
+    background: Theme.destructive-surface;
     border-radius: Theme.radius-lg;
-    border-width: 1px;
-    border-color: root.tone.with-alpha(0.35);
     accessible-role: AccessibleRole.groupbox;
     accessible-label: "failure " + DockUi.failure-kind + " " + DockUi.failure-message;
-    VerticalLayout {
-        padding: 12px;
+    col := VerticalLayout {
         padding-left: 14px;
-        spacing: 10px;
+        padding-right: 10px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 11px;
         HorizontalLayout {
-            spacing: 12px;
+            spacing: 11px;
             Rectangle {
-                y: 1px;
-                width: 22px;
-                height: 22px;
-                border-radius: 11px;
-                background: root.tone;
-                Text {
-                    text: "!";
-                    font-size: 13px;
-                    font-weight: 700;
-                    color: Theme.dark ? Theme.canvas : #ffffff;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    accessible-role: none;
+                width: 10px;
+                StateMark {
+                    x: 0px;
+                    y: 4px;
+                    size: 10px;
+                    tone: "bad";
                 }
             }
             VerticalLayout {
@@ -42,146 +37,162 @@ export component FailureBanner inherits Rectangle {
                 spacing: 3px;
                 Text {
                     text: DockUi.failure-title(DockUi.failure-kind);
-                    font-size: 13px;
+                    font-size: Theme.ui-caption;
                     font-weight: Theme.weight-semibold;
                     color: Theme.foreground;
+                    wrap: word-wrap;
                     accessible-role: none;
                 }
-                Text {
-                    text: DockUi.failure-message;
-                    wrap: word-wrap;
-                    font-size: 12px;
-                    color: Theme.muted;
-                    accessible-role: none;
+                if DockUi.failure-message != "": Flickable {
+                    height: min(message.preferred-height, 108px);
+                    content-height: message.preferred-height;
+                    mouse-drag-pan-enabled: false;
+                    message := Text {
+                        width: parent.width;
+                        text: DockUi.failure-message;
+                        wrap: word-wrap;
+                        font-size: Theme.ui-caption;
+                        color: Theme.foreground-subtle;
+                        accessible-role: none;
+                    }
                 }
                 if DockUi.failure-retry == "login": Text {
                     text: @tr("Sign in to the agent's CLI in a terminal, then retry.");
                     wrap: word-wrap;
-                    font-size: 11px;
-                    color: root.tone;
+                    font-size: Theme.ui-caption;
+                    color: Theme.foreground-subtle;
                     accessible-role: AccessibleRole.text;
                 }
             }
+            VerticalLayout {
+                alignment: start;
+                IconButton {
+                    icon: Icons.x;
+                    label: @tr("Dismiss error");
+                    size: Theme.control-sm;
+                    icon-size: Theme.icon-xs;
+                    clicked => {
+                        DockUi.failure-action("dismiss");
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 21px;
+            spacing: 7px;
+            alignment: start;
             if DockUi.failure-retry != "no": Button {
-                y: 0;
-                variant: "outline";
+                variant: "primary";
                 size: "sm";
-                text: DockUi.failure-wait > 0 ? @tr("Retry in {0} s", DockUi.failure-wait) : @tr("Retry");
+                text: root.waits ? @tr("Send again in {0} s", DockUi.failure-wait) : @tr("Send again");
                 label: @tr("Retry");
-                enabled: DockUi.failure-wait <= 0;
+                enabled: !root.waits;
                 clicked => {
                     DockUi.failure-action("retry");
                 }
             }
-            IconButton {
-                icon: Icons.x;
-                label: @tr("Dismiss error");
-                size: Theme.control-sm;
-                icon-size: Theme.icon-sm;
-                clicked => {
-                    DockUi.failure-action("dismiss");
-                }
-            }
-        }
-        if soft && DockUi.failure-wait > 0: ProgressTrack {
-            ratio: -1;
-            tint: root.tone;
-        }
-        HorizontalLayout {
-            padding-left: 34px;
-            spacing: 6px;
-            alignment: start;
-            if DockUi.failure-details != "": Button {
-                variant: "ghost";
+            Button {
+                variant: "secondary";
                 size: "sm";
-                text: DockUi.failure-expanded ? @tr("Hide details") : @tr("Details");
-                trailing-chevron: true;
+                text: @tr("Use another agent");
                 clicked => {
-                    DockUi.failure-expanded = !DockUi.failure-expanded;
+                    DockUi.anchor-x = self.absolute-position.x;
+                    root.other-agent();
                 }
             }
             Button {
                 variant: "ghost";
                 size: "sm";
-                text: @tr("Copy");
-                has-icon: true;
-                icon: Icons.copy;
+                text: @tr("Copy the error");
                 label: @tr("Copy error");
                 clicked => {
                     DockUi.failure-action("copy");
                 }
             }
+            if DockUi.failure-details != "": Button {
+                variant: "ghost";
+                size: "sm";
+                text: DockUi.failure-expanded ? @tr("Hide details") : @tr("Details");
+                clicked => {
+                    DockUi.failure-expanded = !DockUi.failure-expanded;
+                }
+            }
         }
         if DockUi.failure-expanded && DockUi.failure-details != "": Rectangle {
-            background: Theme.card;
+            height: min(180px, details.preferred-height + 18px);
+            background: Theme.main;
             border-radius: Theme.radius-md;
-            border-width: 1px;
-            border-color: Theme.border;
             clip: true;
-            details := TextInput {
-                x: 10px;
-                y: 8px;
-                width: parent.width - 20px;
-                text: DockUi.failure-details;
-                read-only: true;
-                single-line: false;
-                wrap: word-wrap;
-                font-family: Theme.mono-font;
-                font-size: 11px;
-                color: Theme.foreground-subtle;
-                accessible-label: @tr("Error details");
+            Flickable {
+                content-height: details.preferred-height + 18px;
+                mouse-drag-pan-enabled: false;
+                details := TextInput {
+                    x: 12px;
+                    y: 9px;
+                    width: parent.width - 24px;
+                    text: DockUi.failure-details;
+                    read-only: true;
+                    single-line: false;
+                    wrap: word-wrap;
+                    font-family: Theme.mono-font;
+                    font-size: Theme.code-size;
+                    color: Theme.foreground-subtle;
+                    selection-background-color: Theme.selected;
+                    accessible-label: @tr("Error details");
+                }
             }
-            height: min(180px, details.preferred-height + 16px);
         }
     }
 }
 
-// `/btw` side question: the question, then the answer from a throwaway agent session (not in the transcript).
-// The conversation keeps running meanwhile. Copy / Dismiss on the right.
+// `/btw`: a question on the side, answered by a session that is thrown away. The conversation goes on meanwhile.
 export component BtwCard inherits Rectangle {
     vertical-stretch: 0;
+    preferred-height: col.preferred-height;
     background: Theme.card;
     border-radius: Theme.radius-lg;
     border-width: 1px;
-    border-color: DockUi.btw-failed ? Theme.destructive-surface-foreground.with-alpha(0.35) : Theme.border;
+    border-color: Theme.border;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: "side question " + DockUi.btw-question;
-    VerticalLayout {
-        padding: 12px;
+    col := VerticalLayout {
         padding-left: 14px;
+        padding-right: 10px;
+        padding-top: 10px;
+        padding-bottom: 12px;
         spacing: 8px;
         HorizontalLayout {
-            spacing: 8px;
+            spacing: 11px;
             Rectangle {
-                width: badge.preferred-width + 12px;
-                height: 18px;
-                y: 1px;
-                border-radius: 9px;
-                background: Theme.link.with-alpha(0.15);
-                badge := Text {
-                    text: "btw";
-                    font-size: 11px;
-                    font-weight: 600;
-                    color: Theme.link;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    accessible-role: none;
+                width: 10px;
+                StateMark {
+                    x: 0px;
+                    y: 8px;
+                    size: 10px;
+                    tone: DockUi.btw-busy ? "run" : DockUi.btw-failed ? "bad" : "ok";
                 }
             }
             Text {
                 horizontal-stretch: 1;
                 text: DockUi.btw-question;
                 wrap: word-wrap;
-                font-size: 13px;
-                font-weight: Theme.weight-semibold;
+                font-size: Theme.ui-caption;
+                font-weight: Theme.weight-medium;
                 color: Theme.foreground;
+                vertical-alignment: center;
                 accessible-role: none;
+            }
+            if DockUi.btw-busy: Text {
+                text: @tr("Asking on the side");
+                font-size: Theme.ui-sm;
+                color: Theme.run-ink;
+                vertical-alignment: center;
             }
             if !DockUi.btw-busy && !DockUi.btw-failed: IconButton {
                 icon: Icons.copy;
                 label: @tr("Copy answer");
                 size: Theme.control-sm;
-                icon-size: Theme.icon-sm;
+                icon-size: Theme.icon-xs;
                 clicked => {
                     DockUi.btw-action("copy");
                 }
@@ -190,94 +201,59 @@ export component BtwCard inherits Rectangle {
                 icon: Icons.x;
                 label: @tr("Dismiss side question");
                 size: Theme.control-sm;
-                icon-size: Theme.icon-sm;
+                icon-size: Theme.icon-xs;
                 clicked => {
                     DockUi.btw-action("dismiss");
                 }
             }
         }
-        if DockUi.btw-busy: VerticalLayout {
-            spacing: 6px;
-            Text {
-                text: @tr("Asking without interrupting the conversation…");
-                font-size: 12px;
-                color: Theme.muted;
-                accessible-role: AccessibleRole.text;
-            }
-            ProgressTrack {
-                ratio: -1;
-                tint: Theme.link;
-            }
-        }
-        if !DockUi.btw-busy: Flickable {
-            height: min(260px, answer.preferred-height);
-            viewport-height: answer.preferred-height;
-            answer := TextInput {
-                width: parent.width;
-                text: DockUi.btw-answer;
-                read-only: true;
-                single-line: false;
-                wrap: word-wrap;
-                font-size: 13px;
-                color: DockUi.btw-failed ? Theme.destructive-surface-foreground : Theme.foreground;
-                accessible-label: @tr("Side answer");
+        if !DockUi.btw-busy: HorizontalLayout {
+            padding-left: 21px;
+            padding-right: 4px;
+            Flickable {
+                height: min(260px, answer.preferred-height);
+                content-height: answer.preferred-height;
+                mouse-drag-pan-enabled: false;
+                answer := TextInput {
+                    width: parent.width;
+                    text: DockUi.btw-answer;
+                    read-only: true;
+                    single-line: false;
+                    wrap: word-wrap;
+                    font-size: Theme.ui-caption;
+                    color: DockUi.btw-failed ? Theme.destructive-surface-foreground : Theme.foreground;
+                    selection-background-color: Theme.selected;
+                    accessible-label: @tr("Side answer");
+                }
             }
         }
     }
 }
 
-// Resumable-run banner (docs/specs/harness/resumable-runs.md Â§6): the hub stopped before the turn
-// finished, so the finished tool calls are recorded. Resume starts a new turn that skips them;
-// Discard drops the offer. Mirrors the failure banner, in the warning tint.
-export component ResumeBanner inherits Rectangle {
-    vertical-stretch: 0;
-    background: Theme.dark ? Theme.warning-surface-foreground.with-alpha(0.07) : Theme.warning-surface-foreground.with-alpha(0.08);
-    border-radius: Theme.radius-lg;
-    border-width: 1px;
-    border-color: Theme.warning-surface-foreground.with-alpha(0.35);
-    accessible-role: AccessibleRole.groupbox;
-    accessible-label: "resumable run " + DockUi.resume-title;
-    HorizontalLayout {
-        padding: 12px;
-        padding-left: 14px;
-        spacing: 12px;
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 3px;
-            Text {
-                text: @tr("Run interrupted");
-                font-size: 13px;
-                font-weight: Theme.weight-semibold;
-                color: Theme.foreground;
-                accessible-role: none;
-            }
-            Text {
-                text: DockUi.resume-title;
-                wrap: word-wrap;
-                font-size: 12px;
-                color: Theme.muted;
-                accessible-role: none;
-            }
+// The hub stopped before the turn finished (docs/specs/harness/resumable-runs.md §6): going on starts a new turn that
+// skips the steps that are done, leaving it drops the offer.
+export component ResumeBanner inherits Notice {
+    tone: "turn";
+    title: @tr("The last run did not finish");
+    text: DockUi.resume-title;
+    Button {
+        y: (parent.height - self.height) / 2;
+        variant: "ghost";
+        size: "sm";
+        text: @tr("Leave it");
+        label: @tr("Discard the interrupted run");
+        clicked => {
+            DockUi.resume-action("discard");
         }
-        Button {
-            y: 0;
-            variant: "primary";
-            size: "sm";
-            text: @tr("Resume run");
-            label: @tr("Resume run");
-            clicked => {
-                DockUi.resume-action("resume");
-            }
-        }
-        Button {
-            y: 0;
-            variant: "ghost";
-            size: "sm";
-            text: @tr("Discard");
-            label: @tr("Discard the interrupted run");
-            clicked => {
-                DockUi.resume-action("discard");
-            }
+    }
+    Button {
+        y: (parent.height - self.height) / 2;
+        variant: "accent";
+        size: "sm";
+        text: @tr("Go on");
+        label: @tr("Resume run");
+        clicked => {
+            DockUi.resume-action("resume");
         }
     }
 }

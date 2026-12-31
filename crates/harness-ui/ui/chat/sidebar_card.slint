@@ -1,20 +1,15 @@
-import { Theme } from "../theme/tokens.slint";
+// The sidebar column. Docked it lies straight on the window (the shell has one surface, app.slint paints it); as a
+// grid widget it is a card of its own.
 import { Look } from "../theme/look.slint";
 import { Glass } from "../components/controls.slint";
 import { SessionRow } from "../models.slint";
-import { SettingsUi } from "../settings/globals.slint";
-import { Sidebar } from "./sidebar.slint";
-import { SidebarActions } from "./sidebar_actions.slint";
-import { SidebarNav } from "./sidebar_nav.slint";
-import { SidebarTop } from "./sidebar_top.slint";
+import { SidebarBody } from "./sidebar.slint";
 
-export component SidebarCard inherits VerticalLayout {
+export component SidebarCard inherits Rectangle {
     in property <bool> native-frame;
     in property <length> window-width;
     in property <bool> win-maximized;
     in property <[SessionRow]> sessions;
-    in property <string> workspace-initial;
-    in property <string> workspace-name;
     // 修复：网格模式下 Sessions 卡片发暗：它画在网格框之前，框的半透明填充盖在内容上。现在卡片自己在内容下面画
     // 和网格框相同的填充（finish "pane"，无偏移阴影），GridFrames 不再给 Sessions 填充。
     in property <bool> in-grid;
@@ -23,37 +18,31 @@ export component SidebarCard inherits VerticalLayout {
     callback window-action(string);
     callback hide-sidebar();
     callback show-settings();
+    callback home();
     callback new-session();
-    callback new-worktree-session();
     callback open-session(string);
     callback archive-session(string);
     callback open-new-menu(length, length);
     callback open-menu(string, length, length);
     callback open-group-menu(string, length, length);
-    Glass {
-        // Docked (not a grid widget): part of the window, so no corners, rim, glow or shadow; only a divider.
-        radius: root.in-grid ? Look.card-radius : 0px;
-        finish: root.in-grid ? "pane" : Look.sidebar-style;
+    if root.in-grid: Glass {
+        radius: Look.card-radius;
+        finish: "pane";
         shadow: false;
-        rim: root.in-grid;
-        highlight: root.in-grid;
         tint: Look.sidebar-tint;
         tinted: Look.sidebar-tinted;
-        clip: true;
-        if !root.in-grid: Rectangle {
-            x: Look.sidebar-right ? 0px : parent.width - self.width;
-            width: 1px;
-            height: parent.height;
-            background: Theme.border;
-            accessible-role: none;
-        }
-        VerticalLayout {
-            padding-top: root.top-pad;
-    // Top row: icons only (new, search, back / forward … settings, Control computer, hide).
-    SidebarTop {
+    }
+    SidebarBody {
+        // Docked, the column keeps the window's 8px margin above and below, like the work pane beside it.
+        property <length> edge: root.in-grid ? 0px : 8px;
+        y: root.top-pad + self.edge;
+        width: root.width;
+        height: root.height - root.top-pad - 2 * self.edge;
+        list-only: root.in-grid;
         native-frame: root.native-frame;
         window-width: root.window-width;
         win-maximized: root.win-maximized;
+        sessions: root.sessions;
         window-action(a) => {
             root.window-action(a);
         }
@@ -63,53 +52,26 @@ export component SidebarCard inherits VerticalLayout {
         show-settings => {
             root.show-settings();
         }
-        open-new-menu(x, y) => {
-            root.open-new-menu(x, y);
+        home => {
+            root.home();
         }
-    }
-    SidebarActions {
         new-session => {
             root.new-session();
         }
+        open-session(id) => {
+            root.open-session(id);
+        }
+        archive-session(id) => {
+            root.archive-session(id);
+        }
         open-new-menu(x, y) => {
             root.open-new-menu(x, y);
         }
-    }
-    SidebarNav {}
-    Sidebar {
-        vertical-stretch: 1;
-        sessions: root.sessions;
-    initial: root.workspace-initial;
-    workspace: root.workspace-name;
-    new-session => {
-        root.new-session();
-    }
-    new-worktree-session => {
-        root.new-worktree-session();
-    }
-    open-session(id) => {
-        root.open-session(id);
-    }
-    archive-session(id) => {
-        root.archive-session(id);
-    }
-    menu(id, x, y) => {
-        root.open-menu(id, x, y);
-    }
-    new-menu(x, y) => {
-        root.open-new-menu(x, y);
-    }
-    group-menu(id, x, y) => {
-        root.open-group-menu(id, x, y);
-    }
-    open-page(id) => {
-        root.show-settings();
-        SettingsUi.open-page(id);
-    }
-    open-settings => {
-        root.show-settings();
-    }
-    }
+        open-menu(id, x, y) => {
+            root.open-menu(id, x, y);
+        }
+        open-group-menu(id, x, y) => {
+            root.open-group-menu(id, x, y);
         }
     }
 }

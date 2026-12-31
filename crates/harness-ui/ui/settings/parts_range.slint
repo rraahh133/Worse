@@ -131,7 +131,7 @@ export component Stepper inherits Rectangle {
         y: 1px;
         width: 28px;
         height: 28px;
-        border-radius: 7px;
+        border-radius: Theme.radius-row;
         background: dta.has-hover && root.value > root.minimum ? Theme.hover : transparent;
         accessible-role: button;
         accessible-label: @tr("Decrease");
@@ -170,7 +170,7 @@ export component Stepper inherits Rectangle {
         y: 1px;
         width: 28px;
         height: 28px;
-        border-radius: 7px;
+        border-radius: Theme.radius-row;
         background: ita.has-hover && root.value < root.maximum ? Theme.hover : transparent;
         accessible-role: button;
         accessible-label: @tr("Increase");

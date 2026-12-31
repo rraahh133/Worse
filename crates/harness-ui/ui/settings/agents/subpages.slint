@@ -14,10 +14,6 @@ import { StorePage } from "./store.slint";
 import { AgButton, AgBackLink } from "./ui_parts.slint";
 
 export component AgentsStoreView inherits VerticalLayout {
-    padding-top: 26px;
-    padding-bottom: 36px;
-    padding-left: 44px;
-    padding-right: 44px;
     spacing: 20px;
     HorizontalLayout {
         alignment: start;
@@ -83,10 +79,6 @@ export component AgentsProvidersView inherits VerticalLayout {
             || p.endpoint.to-lowercase().starts-with(q.to-lowercase())
             || p.id.to-lowercase().starts-with(q.to-lowercase());
     }
-    padding-top: 24px;
-    padding-bottom: 40px;
-    padding-left: 44px;
-    padding-right: 44px;
     spacing: 24px;
     HorizontalLayout {
         alignment: start;

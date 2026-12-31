@@ -16,15 +16,15 @@ component Line inherits Text {
 component Row inherits HorizontalLayout {
     padding-top: 12px;
     padding-bottom: 12px;
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: SetLook.row-x;
+    padding-right: SetLook.row-x;
     spacing: 12px;
 }
 
 export component GeminiCard inherits RCard {
     in property <bool> running;
     title: "Web AI apps";
-    note: RemoteUi.gemini-connected > 0 ? RemoteUi.gemini-connected + " connected" : "USES YOUR CHATGPT OR GEMINI PLAN";
+    note: RemoteUi.gemini-connected > 0 ? RemoteUi.gemini-connected + " connected" : "Uses your ChatGPT or Gemini plan";
     ToggleRow {
         title: "Let ChatGPT or Gemini work in a project";
         description: "Chat on chatgpt.com or gemini.google.com with your own plan; the app reads, edits and runs commands here and can hand work to your Harness agents. Works through Remote Control (or your own tunnel under Advanced); needs Developer Mode in ChatGPT or a personal Google account with Developer Mode in Gemini.";
@@ -235,8 +235,8 @@ export component GeminiCard inherits RCard {
             VerticalLayout {
                 padding-top: 10px;
                 padding-bottom: 12px;
-                padding-left: 16px;
-                padding-right: 16px;
+                padding-left: SetLook.row-x;
+                padding-right: SetLook.row-x;
                 spacing: 4px;
                 Text {
                     text: "Recent AI app actions";

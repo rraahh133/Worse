@@ -52,6 +52,9 @@ VIAddVersionKey "LegalCopyright" "${APP} contributors"
 
 !define MUI_ICON "harness.ico"
 !define MUI_UNICON "harness.ico"
+; The glass and the mascot of the first run, beside "Start Harness" (twice the size, for sharp screens).
+!define MUI_WELCOMEFINISHPAGE_BITMAP "finish.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH FitControl
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Start ${APP}"
 

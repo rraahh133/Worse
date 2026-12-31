@@ -52,6 +52,8 @@ impl Hub {
         let machine = crate::machine::Machine::load(&config.home).await;
         crate::gh::set_home(&config.home);
         crate::tools::set_home(&config.home);
+        crate::agy_profile::restore_logins(&config.home);
+        let managed = crate::managed::Managed::load(&config.home);
         let specs = super::roster::Roster::new(base, config.clone());
         let ctx = Arc::new(HubCtx {
             config,
@@ -69,6 +71,7 @@ impl Hub {
             machine,
             routers: crate::inbox::Routers::default(),
             agy: crate::agy_ops::AgyState::default(),
+            managed,
             rotation: Mutex::new(HashMap::new()),
         });
         let hub = Arc::new_cyclic(|me| Self {
@@ -88,7 +91,7 @@ impl Hub {
         hub.ensure_inbox().await;
         tokio::spawn(crate::board_sync::track(hub.me.clone()));
         hub.ensure_board_sync().await;
-        tokio::spawn(crate::adapter_update::track(hub.me.clone()));
+        tokio::spawn(crate::managed::track(hub.me.clone()));
         Ok(hub)
     }
 

@@ -3,8 +3,8 @@ import { Theme } from "../../theme/tokens.slint";
 import { Icons, Icon } from "../../components/controls.slint";
 import { SetLook } from "../look.slint";
 import { AgLook } from "../agents/ui_parts.slint";
-import { AgentsLook } from "../agents/parts.slint";
-import { PlLook } from "../plugins/parts.slint";
+import { AgentLogo, AgentMark } from "../../components/agent_logo.slint";
+import { EmptyPlace } from "../rows.slint";
 
 export global SkLook {
     // grade: "good" | "warning" | "poor"
@@ -26,19 +26,19 @@ export global SkLook {
     }
 }
 
-// "• Claude Code 38" agent filter chip.
+// "Claude Code 38": tab of an agent, with its logo.
 export component SkAgentChip inherits Rectangle {
     in property <string> agent-id;
     in property <string> text;
     in property <int> count: -1;
     in property <bool> active;
     callback clicked;
-    height: 32px;
+    height: 34px;
     horizontal-stretch: 0;
-    border-radius: 8px;
-    background: root.active ? AgLook.surface-hover : ta.has-hover ? AgLook.surface-hi : PlLook.card;
-    border-width: fs.has-focus ? 2px : 1px;
-    border-color: fs.has-focus ? AgLook.accent : root.active ? AgLook.border-ctl : AgLook.border;
+    border-radius: Theme.radius-track;
+    background: root.active ? SetLook.surface-active : ta.has-hover ? SetLook.hover : SetLook.hover.with-alpha(0);
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: AgLook.accent;
     animate background { duration: SetLook.dur; }
     accessible-role: button;
     accessible-label: root.text;
@@ -58,16 +58,14 @@ export component SkAgentChip inherits Rectangle {
         clicked => { root.clicked(); }
     }
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 9px;
+        padding-right: 11px;
         spacing: 8px;
-        VerticalLayout {
+        if root.agent-id != "harness" && AgentLogo.key(root.agent-id) != "": VerticalLayout {
             alignment: center;
-            Rectangle {
-                width: 6px;
-                height: 6px;
-                border-radius: 3px;
-                background: AgentsLook.color-of(root.agent-id);
+            AgentMark {
+                name: root.agent-id;
+                size: 16px;
             }
         }
         Text {
@@ -88,7 +86,6 @@ export component SkAgentChip inherits Rectangle {
     }
 }
 
-// Centred state card: icon tile, title, text, optional children (buttons, skeleton).
 export component SkIconButton inherits Rectangle {
     in property <string> text;
     in property <image> icon;
@@ -152,51 +149,9 @@ export component SkIconButton inherits Rectangle {
     }
 }
 
-export component SkStateCard inherits Rectangle {
-    in property <image> icon;
-    in property <color> tint: AgLook.fg-sub;
-    in property <string> title;
+// What a list says while it has nothing to show: why, and the way on (children).
+export component SkStateCard inherits EmptyPlace {
+    in property <color> tint;
     in property <string> text;
-    border-radius: 12px;
-    background: PlLook.card;
-    border-width: 1px;
-    border-color: PlLook.border;
-    VerticalLayout {
-        padding: 28px;
-        spacing: 10px;
-        alignment: center;
-        HorizontalLayout {
-            alignment: center;
-            Rectangle {
-                width: 40px;
-                height: 40px;
-                border-radius: 10px;
-                background: AgLook.surface-hi;
-                border-width: 1px;
-                border-color: AgLook.border;
-                Icon { source: root.icon; size: 18px; tint: root.tint; }
-            }
-        }
-        Text {
-            text: root.title;
-            font-family: SetLook.font;
-            font-size: SetLook.t-md;
-            font-weight: 600;
-            color: AgLook.fg;
-            horizontal-alignment: center;
-        }
-        Text {
-            text: root.text;
-            font-family: SetLook.font;
-            font-size: SetLook.t-xs;
-            color: AgLook.muted;
-            horizontal-alignment: center;
-            wrap: word-wrap;
-        }
-        HorizontalLayout {
-            alignment: center;
-            padding-top: 4px;
-            @children
-        }
-    }
+    why: root.text;
 }

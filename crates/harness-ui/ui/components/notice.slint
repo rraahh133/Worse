@@ -1,0 +1,77 @@
+import { Theme } from "../theme/tokens.slint";
+import { Icons } from "icons.slint";
+import { IconButton } from "controls_basic.slint";
+import { StateMark } from "cells.slint";
+
+// Something to know about, above a message box: the mark says of what kind, one line what happened, a second one what
+// it means. Buttons are the children, at the right; `close` adds the x.
+export component Notice inherits Rectangle {
+    // "turn" | "run" | "ok" | "bad" | "quiet"
+    in property <string> tone: "quiet";
+    in property <string> title;
+    in property <string> text;
+    // A failure lies on red.
+    in property <bool> filled;
+    in property <string> close-label;
+    callback close();
+    vertical-stretch: 0;
+    border-radius: Theme.radius-lg;
+    background: root.filled ? Theme.destructive-surface : Theme.card;
+    border-width: root.filled ? 0px : 1px;
+    border-color: Theme.border;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: root.title + (root.text != "" ? " " + root.text : "");
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 11px;
+        Rectangle {
+            width: 10px;
+            StateMark {
+                x: 0px;
+                y: root.text != "" ? 4px : (parent.height - self.height) / 2;
+                size: 10px;
+                tone: root.tone;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.title;
+                font-size: Theme.ui-caption;
+                font-weight: Theme.weight-medium;
+                color: Theme.foreground;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            if root.text != "": Text {
+                text: root.text;
+                font-size: Theme.ui-sm;
+                color: Theme.foreground-subtle;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                @children
+                if root.close-label != "": IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.x;
+                    label: root.close-label;
+                    size: Theme.control-sm;
+                    icon-size: Theme.icon-xs;
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+        }
+    }
+}

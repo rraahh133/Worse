@@ -1,0 +1,213 @@
+// What stays of the sidebar while it is hidden: the mascot (app menu), the way back, New session, the pages as
+// icons, and at the foot the settings.
+import { Theme } from "../theme/tokens.slint";
+import { Icon, Icons } from "../components/controls.slint";
+import { Mascot } from "../components/mascot.slint";
+import { SettingsUi } from "../settings/globals.slint";
+import { Pages } from "../pages.slint";
+import { NavPages } from "./sidebar_nav.slint";
+import { AppMenu } from "./sidebar_top.slint";
+import { TitleDrag } from "./title_drag.slint";
+
+component RailButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> raised;
+    // The orange cell: something in there waits for you.
+    in property <bool> turn;
+    callback clicked();
+    callback options(length, length);
+    width: 34px;
+    height: 34px;
+    border-radius: root.raised ? Theme.radius-track : Theme.radius-md;
+    background: root.active ? Theme.selected : root.raised ? (ta.has-hover ? Theme.surface-hover : Theme.raised) : ta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
+    transform-scale: ta.pressed ? 0.94 : 1;
+    animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+    animate transform-scale { duration: Theme.dur-press; easing: Theme.ease-out; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checked: root.active;
+    accessible-action-default => {
+        root.clicked();
+    }
+    // The page you are on.
+    if root.active: Rectangle {
+        x: -7px;
+        y: 10px;
+        width: 3px;
+        height: 14px;
+        border-radius: 1.5px;
+        background: Theme.foreground;
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        height: self.size;
+        source: root.icon;
+        size: 17px;
+        tint: root.active || root.raised || ta.has-hover ? Theme.icon : Theme.icon-subtle;
+    }
+    if root.turn: Rectangle {
+        x: 25px;
+        y: 5px;
+        width: 6px;
+        height: 6px;
+        border-radius: 1.5px;
+        background: Theme.turn;
+    }
+    // Icons alone do not say what they are: the name comes after a moment under the pointer.
+    Rectangle {
+        x: parent.width + 9px;
+        y: (parent.height - self.height) / 2;
+        width: name.preferred-width + 16px;
+        height: 26px;
+        border-radius: Theme.radius-sm;
+        background: Theme.menu;
+        border-width: 1px;
+        border-color: Theme.border-hover;
+        drop-shadow-blur: Theme.shadow-md-blur;
+        drop-shadow-offset-y: Theme.shadow-md-y;
+        drop-shadow-color: Theme.shadow-md-color;
+        opacity: 0;
+        visible: self.opacity > 0;
+        states [
+            on when ta.has-hover && !ta.pressed: {
+                opacity: 1;
+                in {
+                    animate opacity { delay: 400ms; duration: 120ms; }
+                }
+            }
+        ]
+        name := Text { overflow: elide;
+            text: root.label;
+            font-size: Theme.ui-sm;
+            color: Theme.foreground;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                root.options(root.absolute-position.x + root.width + 6px, root.absolute-position.y);
+            }
+        }
+    }
+}
+
+export component SidebarRail inherits Rectangle {
+    in property <bool> native-frame;
+    in property <length> window-width;
+    in property <bool> win-maximized;
+    callback window-action(string);
+    callback show-sidebar();
+    callback show-settings();
+    callback home();
+    callback new-session();
+    // x, y in window coordinates
+    callback open-new-menu(length, length);
+    width: 48px;
+    TitleDrag {
+        height: 44px;
+        enabled: !root.native-frame;
+        bar-width: root.window-width;
+        maximized: root.win-maximized;
+        action(a) => {
+            root.window-action(a);
+        }
+    }
+    VerticalLayout {
+        padding: 7px;
+        // 修复：图标列比工作区窗格高出一截，上下都不对齐；设计稿里它在窗口 8px 边距之内。
+        padding-top: 14px;
+        padding-bottom: 16px;
+        spacing: 6px;
+        Rectangle {
+            width: 34px;
+            height: 34px;
+            border-radius: Theme.radius-md;
+            background: mta.has-hover ? Theme.hover : Theme.hover.with-alpha(0);
+            animate background { duration: Theme.dur-hover; easing: Theme.ease-out; }
+            accessible-role: button;
+            accessible-label: @tr("Account menu");
+            accessible-action-default => {
+                app-menu.show();
+            }
+            Mascot {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                size: 26px;
+            }
+            mta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    app-menu.show();
+                }
+            }
+            app-menu := PopupWindow {
+                x: 0px;
+                y: parent.height + 4px;
+                width: 236px;
+                AppMenu {
+                    close => { app-menu.close(); }
+                    open-settings => { root.show-settings(); }
+                    open-page(id) => {
+                        root.show-settings();
+                        SettingsUi.open-page(id);
+                    }
+                }
+            }
+        }
+        // Under the mascot, where the open sidebar has its own button to close it.
+        RailButton {
+            icon: Icons.panel-left;
+            label: @tr("Show sidebar");
+            clicked => {
+                root.show-sidebar();
+            }
+        }
+        Rectangle {
+            height: 2px;
+        }
+        RailButton {
+            icon: Icons.square-pen;
+            label: @tr("New session");
+            raised: true;
+            clicked => {
+                root.new-session();
+            }
+            options(x, y) => {
+                root.open-new-menu(x, y);
+            }
+        }
+        for p in NavPages.rows: RailButton {
+            icon: p.icon;
+            label: p.text;
+            active: NavPages.active(p.id);
+            turn: p.id == "inbox" && NavPages.count(p.id) > 0;
+            clicked => {
+                if p.id == "home" {
+                    root.home();
+                } else {
+                    Pages.show(p.id);
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+        }
+        RailButton {
+            icon: Icons.settings;
+            label: @tr("Settings");
+            clicked => {
+                root.show-settings();
+            }
+        }
+    }
+}

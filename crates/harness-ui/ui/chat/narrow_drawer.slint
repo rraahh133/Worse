@@ -1,88 +1,79 @@
+// The sidebar of a narrow window: it slides in over the work pane and closes on every pick or a click beside it.
 import { Theme } from "../theme/tokens.slint";
+import { Enter } from "../components/enter.slint";
 import { SessionRow } from "../models.slint";
-import { SettingsUi } from "../settings/globals.slint";
-import { Sidebar } from "./sidebar.slint";
-import { SidebarNav } from "./sidebar_nav.slint";
+import { SidebarBody } from "./sidebar.slint";
 
 export component NarrowDrawer inherits Rectangle {
     in property <[SessionRow]> sessions;
-    in property <string> workspace-initial;
-    in property <string> workspace-name;
     callback close();
     callback show-settings();
+    callback home();
     callback new-session();
-    callback new-worktree-session();
     callback open-session(string);
     callback archive-session(string);
     callback open-new-menu(length, length);
     callback open-menu(string, length, length);
     callback open-group-menu(string, length, length);
-    background: Theme.scrim;
+    property <bool> shown: enter.shown;
+    enter := Enter {}
+    background: root.shown ? Theme.scrim : Theme.scrim.with-alpha(0);
+    animate background { duration: Theme.dur-panel; easing: Theme.ease-out; }
     TouchArea {
         clicked => {
             root.close();
         }
     }
     Rectangle {
-        x: Theme.frame-gap;
-        y: Theme.frame-gap;
+        x: root.shown ? 8px : 8px - self.width * 0.35;
+        y: 8px;
         width: min(300px, parent.width - 48px);
-        height: parent.height - Theme.frame-gap * 2;
-        background: Theme.glass-strong;
-        border-radius: Theme.radius-2xl;
+        height: parent.height - 16px;
+        opacity: root.shown ? 1 : 0;
+        animate x { duration: Theme.dur-panel; easing: Theme.ease-sheet; }
+        animate opacity { duration: Theme.dur-enter; easing: Theme.ease-out; }
+        background: Theme.side;
+        border-radius: Theme.radius-lg;
         border-width: 1px;
-        border-color: Theme.glass-rim;
+        border-color: Theme.border-hover;
         drop-shadow-blur: Theme.shadow-lg-blur;
         drop-shadow-offset-y: Theme.shadow-lg-y;
         drop-shadow-color: Theme.shadow-lg-color;
         clip: true;
-        VerticalLayout {
-            padding-top: 6px;
-            SidebarNav {
-                picked => {
-                    root.close();
-                }
+        // Clicks between the rows must not close the drawer.
+        TouchArea {}
+        SidebarBody {
+            width: parent.width;
+            height: parent.height;
+            can-hide: false;
+            sessions: root.sessions;
+            picked => {
+                root.close();
             }
-            Sidebar {
-                vertical-stretch: 1;
-                show-new: true;
-                sessions: root.sessions;
-                initial: root.workspace-initial;
-                workspace: root.workspace-name;
-                new-session => {
-                    root.close();
-                    root.new-session();
-                }
-                new-worktree-session => {
-                    root.close();
-                    root.new-worktree-session();
-                }
-                open-session(id) => {
-                    root.close();
-                    root.open-session(id);
-                }
-                archive-session(id) => {
-                    root.archive-session(id);
-                }
-                menu(id, x, y) => {
-                    root.open-menu(id, x, y);
-                }
-                new-menu(x, y) => {
-                    root.close();
-                    root.open-new-menu(x, y);
-                }
-                group-menu(id, x, y) => {
-                    root.open-group-menu(id, x, y);
-                }
-                open-page(id) => {
-                    root.close();
-                    root.show-settings();
-                    SettingsUi.open-page(id);
-                }
-                open-settings => {
-                    root.close();
-                    root.show-settings();
-                }
+            show-settings => {
+                root.show-settings();
+            }
+            home => {
+                root.home();
+            }
+            new-session => {
+                root.new-session();
+            }
+            open-session(id) => {
+                root.open-session(id);
+            }
+            archive-session(id) => {
+                root.archive-session(id);
+            }
+            open-new-menu(x, y) => {
+                root.close();
+                root.open-new-menu(x, y);
+            }
+            open-menu(id, x, y) => {
+                root.open-menu(id, x, y);
+            }
+            open-group-menu(id, x, y) => {
+                root.open-group-menu(id, x, y);
             }
         }
     }

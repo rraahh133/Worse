@@ -1,54 +1,26 @@
-// Settings › Projects (FigCraft settings-projects-a/b): title row with "+ Add folder", count line with a mono
-// sessions pill, undo strip, and the "Workspace folders" table card (Project / Path / Sessions / Last opened).
-import { Theme } from "../theme/tokens.slint";
+// Projects page: the folders Harness has opened, newest first, with "Add folder" in the header.
 import { Icons } from "../components/controls.slint";
 import { ProjectsUi } from "globals.slint";
-import { PageHeader, UnsupportedNotice, Dot } from "parts.slint";
+import { PageHeader, UnsupportedNotice, SetButton } from "parts.slint";
 import { SetLook } from "look.slint";
 import { AgLook } from "agents/ui_parts.slint";
-import { Rule, TableHead, ActionBar, LinkText, DtCard, ColHead, DtTag, MonoPill, DtButton, EmptyCard, DtIconButton } from "./data_parts.slint";
+import { ItemRow, RowNote, EmptyPlace } from "./rows.slint";
+import { ActionBar, LinkText, DtTag, DtButton, DtIconButton } from "./data_parts.slint";
 
 export component ProjectsPage inherits VerticalLayout {
     in property <bool> stacked;
     callback request-remove(bool);
     callback add-folder();
-    // Design project dots: orange, accent, blue, purple, green (cycled).
-    property <[color]> dots: [Theme.ember, AgLook.accent, Theme.info, Theme.violet, SetLook.success];
-    spacing: 20px;
-    // Title row (design: title + description left, primary "+ Add folder" top right).
-    VerticalLayout {
-        spacing: 14px;
-        HorizontalLayout {
-            spacing: 16px;
-            PageHeader {
-                horizontal-stretch: 1;
-                title: @tr("Projects");
-                description: @tr("Workspace folders Harness has opened. Each keeps its own sessions, memory and instructions.");
-            }
-            VerticalLayout {
-                alignment: start;
-                DtButton {
-                    text: @tr("Add folder");
-                    icon: Icons.plus;
-                    clicked => {
-                        root.add-folder();
-                    }
-                }
-            }
-        }
-        // Count line (design: "4 projects" 13 muted + blue mono pill "142 sessions").
-        HorizontalLayout {
-            spacing: 12px;
-            alignment: start;
-            Text {
-                text: @tr("{0} projects", ProjectsUi.rows.length);
-                font-family: SetLook.font;
-                font-size: SetLook.t-xs;
-                color: AgLook.muted;
-                vertical-alignment: center;
-            }
-            MonoPill {
-                text: @tr("{0} sessions", ProjectsUi.total-sessions);
+    spacing: 24px;
+    PageHeader {
+        title: @tr("Projects");
+        description: @tr("Folders Harness knows. Removing one keeps its files.");
+        DtButton {
+            height: 32px;
+            text: @tr("Add folder");
+            icon: Icons.plus;
+            clicked => {
+                root.add-folder();
             }
         }
     }
@@ -65,136 +37,53 @@ export component ProjectsPage inherits VerticalLayout {
             }
         }
     }
-    if ProjectsUi.rows.length == 0: EmptyCard {
+    if ProjectsUi.rows.length == 0: EmptyPlace {
+        icon: Icons.folder;
         title: @tr("No projects yet");
-        hint: @tr("Open a folder in Harness and it shows up here with its sessions, memory and instructions.");
+        why: @tr("Open a folder in Harness and it shows up here with its sessions, memory and instructions.");
+        SetButton {
+            text: @tr("Add folder");
+            clicked => {
+                root.add-folder();
+            }
+        }
     }
-    if ProjectsUi.rows.length > 0: DtCard {
-        TableHead {
-            title: @tr("Workspace folders");
-            sub: @tr("Ordered by last opened");
-        }
-        Rule { }
-        // Column labels (design: 36px, sentence case; Sessions / Last opened right-aligned).
-        HorizontalLayout {
-            height: 36px;
-            padding-left: 16px;
-            padding-right: 16px;
-            spacing: 16px;
-            ColHead {
-                text: @tr("Project");
-                preferred-width: 0px;
-                horizontal-stretch: 1;
+    if ProjectsUi.rows.length > 0: VerticalLayout {
+        for p[i] in ProjectsUi.rows: ItemRow {
+            icon: Icons.folder;
+            title: p.name;
+            detail: p.path;
+            mono-detail: true;
+            last: i == ProjectsUi.rows.length - 1;
+            if p.current: VerticalLayout {
+                alignment: center;
+                DtTag {
+                    text: @tr("Open");
+                    tint: SetLook.success;
+                }
             }
-            if !root.stacked: ColHead {
-                text: @tr("Path");
-                preferred-width: 0px;
-                horizontal-stretch: 1;
+            if p.unused && !p.current: VerticalLayout {
+                alignment: center;
+                DtTag {
+                    text: @tr("Unused");
+                    tint: AgLook.muted;
+                }
             }
-            if !root.stacked: ColHead {
-                text: @tr("Sessions");
-                width: 72px;
-                horizontal-alignment: right;
+            if !root.stacked: RowNote {
+                text: p.sessions == 1 ? @tr("1 session") : @tr("{0} sessions", p.sessions);
             }
-            ColHead {
-                text: @tr("Last opened");
-                width: 110px;
-                horizontal-alignment: right;
+            RowNote {
+                min-width: 84px;
+                text: p.last-used;
             }
-            Rectangle {
-                width: 24px;
-            }
-        }
-        for p[i] in ProjectsUi.rows: VerticalLayout {
-            Rule { }
-            Rectangle {
-                height: 60px;
-                background: rta.has-hover ? SetLook.hover-subtle : transparent;
-                animate background { duration: SetLook.dur; }
-                rta := TouchArea { }
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    spacing: 16px;
-                    // Project: dot + name (14 fg) + "Open" / "Unused" tag.
-                    HorizontalLayout {
-                        preferred-width: 0px;
-                        horizontal-stretch: 1;
-                        spacing: 8px;
-                        VerticalLayout {
-                            alignment: center;
-                            Dot {
-                                size: 7px;
-                                tint: root.dots[Math.mod(i, root.dots.length)];
-                            }
-                        }
-                        Text {
-                            text: p.name;
-                            font-family: SetLook.font;
-                            font-size: SetLook.t-sm;
-                            font-weight: 500;
-                            color: AgLook.fg;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        if p.current: VerticalLayout {
-                            alignment: center;
-                            DtTag {
-                                text: @tr("Open");
-                                tint: SetLook.success;
-                            }
-                        }
-                        if p.unused: VerticalLayout {
-                            alignment: center;
-                            DtTag {
-                                text: @tr("Unused");
-                                tint: AgLook.muted;
-                            }
-                        }
-                        Rectangle {
-                            horizontal-stretch: 1;
-                        }
-                    }
-                    if !root.stacked: Text {
-                        preferred-width: 0px;
-                        horizontal-stretch: 1;
-                        text: p.path;
-                        font-family: SetLook.mono;
-                        font-size: SetLook.t-xs;
-                        color: AgLook.fg-sub;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    if !root.stacked: Text {
-                        width: 72px;
-                        text: p.sessions;
-                        font-family: SetLook.font;
-                        font-size: SetLook.t-xs;
-                        font-weight: 500;
-                        color: AgLook.fg;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        width: 110px;
-                        text: p.last-used;
-                        font-family: SetLook.font;
-                        font-size: SetLook.t-xs;
-                        color: AgLook.muted;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        DtIconButton {
-                            label: @tr("Remove {0}", p.name);
-                            enabled: ProjectsUi.available;
-                            clicked => {
-                                ProjectsUi.select-only(p.id);
-                                root.request-remove(false);
-                            }
-                        }
+            VerticalLayout {
+                alignment: center;
+                DtIconButton {
+                    label: @tr("Remove {0}", p.name);
+                    enabled: ProjectsUi.available;
+                    clicked => {
+                        ProjectsUi.select-only(p.id);
+                        root.request-remove(false);
                     }
                 }
             }

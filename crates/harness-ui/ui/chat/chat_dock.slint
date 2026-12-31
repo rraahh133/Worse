@@ -1,7 +1,7 @@
 import { Theme } from "../theme/tokens.slint";
 import { Icon, IconButton, Icons, IconsFill, MenuShell } from "../components/controls.slint";
 import { AgentRow, PermOption, QueueRow } from "../models.slint";
-import { OrchLiveUi } from "../orchestra/live.slint";
+import { OrchLiveUi } from "../pages.slint";
 import { ChatUi } from "./globals.slint";
 import { BtwCard, DockUi, FailureBanner, PickerMenu, ResumeBanner } from "./dock.slint";
 import { StatusPanel, SubagentBar, TeamStrip } from "./turns.slint";
@@ -11,8 +11,11 @@ import { QueueList } from "./queue_list.slint";
 import { AgentPicker } from "./agent_picker.slint";
 import { WorkingLine } from "./working_line.slint";
 import { Composer } from "./composer.slint";
+import { CrewUi } from "./crew_ui.slint";
 
 export component ChatDock inherits HorizontalLayout {
+    in property <bool> home;
+    in property <string> project;
     in property <length> chat-pad;
     // Height its menus may take above the composer.
     in property <length> room: 10000px;
@@ -40,12 +43,34 @@ export component ChatDock inherits HorizontalLayout {
     callback restart-for-update();
     callback do-send();
     callback stop();
+    // 修复：Agent 菜单开着时点 Model / Mode，两个菜单同时显示并叠在一起往上顶；后打开的菜单关掉前一个。
+    property <string> option-menu: DockUi.picker-open;
+    changed option-menu => {
+        if root.option-menu != "" {
+            root.picker-open = false;
+        }
+    }
+    // The crew stands on top of it.
+    property <length> crew-x: root.absolute-position.x + root.chat-pad;
+    property <length> crew-y: root.absolute-position.y + 4px;
+    function crew-place() {
+        CrewUi.dock-x = root.crew-x;
+        CrewUi.dock-y = root.crew-y;
+        CrewUi.dock-w = root.width - 2 * root.chat-pad;
+        CrewUi.dock-h = root.height;
+    }
+    init => { root.crew-place(); }
+    changed crew-x => { root.crew-place(); }
+    changed crew-y => { root.crew-place(); }
+    changed width => { root.crew-place(); }
+    changed height => { root.crew-place(); }
     vertical-stretch: 0;
     padding-left: root.chat-pad;
     padding-right: root.chat-pad;
     padding-bottom: 12px;
     padding-top: 4px;
     VerticalLayout {
+        width: max(0px, root.width - 2 * root.chat-pad);
         horizontal-stretch: 1;
         vertical-stretch: 0;
         spacing: 8px;
@@ -121,6 +146,12 @@ export component ChatDock inherits HorizontalLayout {
             title: root.perm-title;
             detail: root.perm-detail;
             options: root.perm-options;
+            agent: root.sticky-name;
+            property <string> action-name: root.perm-title.to-lowercase();
+            kind: self.action-name.starts-with("run") || self.action-name.starts-with("bash") ? "run"
+                : self.action-name.starts-with("delete") ? "delete"
+                : self.action-name.starts-with("edit") ? "edit"
+                : self.action-name.starts-with("read") ? "read" : "";
             answer(allow) => {
                 root.permission(root.perm-request, allow);
             }
@@ -144,20 +175,24 @@ export component ChatDock inherits HorizontalLayout {
                 root.cancel-queued(id);
             }
         }
+        // 修复：模型 / 努力程度菜单放在 0 高度的容器里，浮在聊天上面挡住消息；现在菜单占用自己的高度，聊天列表上移。
+        // 高度不超过 room，输入框不会被挤出底部；首页没有聊天，菜单仍浮在输入框上方。
         if DockUi.picker-open != "" && !root.perm-visible: Rectangle {
-            height: 0px;
+            vertical-stretch: 0;
+            height: root.home ? 0px : min(pm.preferred-height, root.room);
             pm := PickerMenu {
                 x: 0;
-                y: -self.preferred-height - 4px;
+                y: parent.height - self.height - (root.home ? 4px : 0px);
                 width: parent.width;
                 height: self.preferred-height;
                 room: root.room;
             }
         }
-        if root.picker-open: AgentPicker {
+        if root.picker-open && root.option-menu == "": AgentPicker {
             agents: root.agents;
             sticky: root.sticky-agent;
             paused: root.paused;
+            room: root.home ? 10000px : root.room;
             choose(id) => {
                 root.choose-agent(id);
                 root.picker-open = false;
@@ -184,7 +219,8 @@ export component ChatDock inherits HorizontalLayout {
             }
         }
         // The team at work: the subagents this session delegated to and what each is doing.
-        if ChatUi.subagents-active.length > 0 && ChatUi.parent-id == "": TeamStrip {
+        // Not while a menu is open: the menu needs the room, and sits right above the message box then.
+        if ChatUi.subagents-active.length > 0 && ChatUi.parent-id == "" && DockUi.picker-open == "" && !root.picker-open: TeamStrip {
             orchestra => {
                 OrchLiveUi.open = true;
             }
@@ -245,7 +281,9 @@ export component ChatDock inherits HorizontalLayout {
             agents: root.agents;
             draft <=> root.draft;
             running: root.running;
-            queued: root.queued;
+            home: root.home;
+            project: root.project;
+            agent-open: root.picker-open;
             sticky-name: root.sticky-name;
             send => {
                 root.stick-bottom = true;

@@ -1,7 +1,7 @@
 import { Theme } from "../../theme/tokens.slint";
 import { SetLook } from "../look.slint";
 import { ConfigUi, DocUi, ResRow, FormField, SettingsUi, RecallUi, RecallRow, GraphUi } from "../globals.slint";
-import { ConfigCopy, AgentDot } from "./types.slint";
+import { AgentLogo, AgentMark } from "../../components/agent_logo.slint";
 
 // Settings v2 badge (designs settings-commands/-hooks: 20px tall, radius 5, tinted 14% fill, 12px label).
 // `neutral` = grey raised badge ("Built-in").
@@ -180,22 +180,21 @@ export component Muted inherits Text {
 
 // ---- agent switcher ------------------------------------------------------------------------------------------
 
-// Standalone agent / tab chip with a coloured dot (designs settings-instructions/-subagents: 32 tall, radius 8,
-// card fill + hairline; active = raised fill + strong hairline, label fg).
+// Tab of an agent, with its logo. A chip that is not an agent shows its text alone.
 export component AgentChip inherits Rectangle {
     in property <string> agent-id;
     in property <string> text;
     in property <bool> active;
-    in property <color> dot: AgentDot.color-of(root.agent-id);
+    property <bool> logo: root.agent-id != "harness" && AgentLogo.key(root.agent-id) != "";
     callback picked;
-    height: 32px;
+    height: 34px;
     preferred-width: row.preferred-width;
     horizontal-stretch: 0;
-    border-radius: SetLook.r-sm;
-    background: root.active ? SetLook.surface-active : (ta.has-hover ? SetLook.surface-high : SetLook.surface);
-    border-width: fs.has-focus ? 2px : 1px;
-    border-color: fs.has-focus ? SetLook.accent : root.active ? SetLook.hairline-strong : SetLook.hairline;
-    animate background, border-color { duration: SetLook.dur; }
+    border-radius: Theme.radius-track;
+    background: root.active ? SetLook.surface-active : ta.has-hover ? SetLook.hover : SetLook.hover.with-alpha(0);
+    border-width: fs.has-focus ? 2px : 0px;
+    border-color: SetLook.accent;
+    animate background { duration: SetLook.dur; }
     accessible-role: radio-button;
     accessible-label: root.text;
     accessible-checked: root.active;
@@ -218,35 +217,36 @@ export component AgentChip inherits Rectangle {
         }
     }
     row := HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: root.logo ? 9px : 11px;
+        padding-right: 11px;
         spacing: 8px;
         alignment: center;
-        VerticalLayout {
+        if root.logo: VerticalLayout {
             alignment: center;
-            Dot {
-                tint: root.dot;
+            AgentMark {
+                name: root.agent-id;
+                size: 16px;
             }
         }
         Text {
             text: root.text;
             font-family: SetLook.font;
-            font-size: SetLook.t-xs;
+            font-size: SetLook.t-sm;
             font-weight: root.active ? 600 : 500;
-            color: root.active ? SetLook.fg : (ta.has-hover ? SetLook.fg-nav : SetLook.muted);
+            color: root.active ? SetLook.fg : SetLook.fg-nav;
             vertical-alignment: center;
             accessible-role: none;
         }
     }
 }
 
-// Row of standalone chips (8px gap, no tray).
+// Row of tabs (no tray).
 export component ChipBar inherits Rectangle {
-    height: 32px;
+    height: 34px;
     preferred-width: chips.preferred-width;
     horizontal-stretch: 0;
     chips := HorizontalLayout {
-        spacing: 8px;
+        spacing: 4px;
         @children
     }
 }

@@ -1,103 +1,19 @@
-// Settings v2 Memory body (design settings-memory-a): search, entries list + selected entry card, "Use memory".
-import { ScrollView } from "std-widgets.slint";
+// Settings › Memory: search, the notes as a list, and the picked note opened under its row.
+import { Icons, IconButton } from "../../components/controls.slint";
 import { Theme } from "../../theme/tokens.slint";
 import { DocUi } from "../globals.slint";
 import { SetLook } from "../look.slint";
-import { Group, SettingRow, Switch, TextArea, SearchField, UnsupportedNotice, StatusLine } from "../parts.slint";
-import { Pill, Btn, Hairline, DCard, CardHead } from "./parts.slint";
-
-// Memory entry row (design: inset 8, radius 8, title 14 + scope badge, two-line muted summary; selected = raised).
-export component MemoryRow inherits Rectangle {
-    in property <string> title;
-    in property <string> detail;
-    in property <bool> selected;
-    callback picked;
-    border-radius: SetLook.r-sm;
-    background: root.selected ? SetLook.surface-active : (ta.has-hover ? SetLook.hover-subtle : transparent);
-    animate background { duration: SetLook.dur; }
-    accessible-role: list-item;
-    accessible-label: root.title;
-    accessible-item-selected: root.selected;
-    accessible-action-default => {
-        root.picked();
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.picked();
-        }
-    }
-    VerticalLayout {
-        padding-top: 10px;
-        padding-bottom: 10px;
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 4px;
-        HorizontalLayout {
-            spacing: 8px;
-            Text {
-                text: root.title;
-                font-family: SetLook.font;
-                font-size: SetLook.t-xs;
-                font-weight: 500;
-                color: SetLook.fg;
-                vertical-alignment: center;
-                overflow: elide;
-                horizontal-stretch: 1;
-            }
-            if root.selected: VerticalLayout {
-                alignment: center;
-                Pill {
-                    small: true;
-                    text: DocUi.scope == "workspace" ? @tr("Project") : @tr("Global");
-                    tint: DocUi.scope == "workspace" ? Theme.accent-fg : Theme.info;
-                }
-            }
-        }
-        Text {
-            text: root.detail;
-            font-family: SetLook.font;
-            font-size: 12px + Theme.fs-delta;
-            color: SetLook.muted;
-            wrap: word-wrap;
-            overflow: elide;
-            max-height: 34px;
-        }
-    }
-}
-
-// Key / value line of the selected entry ("Scope", "Source", "Size").
-component Fact inherits HorizontalLayout {
-    in property <string> key;
-    in property <string> value;
-    in property <bool> mono;
-    in property <color> tint: SetLook.fg-nav;
-    spacing: 12px;
-    Text {
-        width: 72px;
-        text: root.key;
-        font-family: SetLook.font;
-        font-size: 12px + Theme.fs-delta;
-        color: SetLook.muted;
-        vertical-alignment: center;
-    }
-    Text {
-        text: root.value;
-        font-family: root.mono ? SetLook.mono : SetLook.font;
-        font-size: 12px + Theme.fs-delta;
-        color: root.tint;
-        vertical-alignment: center;
-        overflow: elide;
-        horizontal-stretch: 1;
-    }
-}
+import { TextArea, SearchField, UnsupportedNotice, StatusLine } from "../parts.slint";
+import { ItemRow, RowNote, EmptyPlace } from "../rows.slint";
+import { Btn } from "./parts.slint";
 
 export component MemoryBody inherits VerticalLayout {
-    in property <bool> memory-enabled;
-    callback set-memory-enabled(bool);
-    property <string> scope-label: DocUi.scope == "workspace" ? @tr("Project") : @tr("Global");
-    // Title of the picked section (set when a row is picked; entries can be filtered so index ≠ position).
-    property <string> selected-title: "Memory";
+    // The picked note is open under its row.
+    in-out property <bool> open;
+    property <string> scope: DocUi.scope;
+    changed scope => {
+        root.open = false;
+    }
     spacing: 16px;
     SearchField {
         placeholder: DocUi.scope == "workspace" ? @tr("Search project memory entries…") : @tr("Search global memory entries…");
@@ -110,167 +26,104 @@ export component MemoryBody inherits VerticalLayout {
         title: @tr("Memory is not available for this scope");
         reason: DocUi.error;
     }
-    if DocUi.supported: HorizontalLayout {
-        spacing: 16px;
-        // Fixed height so the entries list scrolls; grows by one line while a status message shows.
-        height: DocUi.error != "" || DocUi.saved != "" ? 412px : 376px;
-        // Entries list.
-        DCard {
-            preferred-width: 0px;
-            // 修复：220px 的最小宽度在窄窗口里把右边的详情卡推出屏幕。
-            min-width: 120px;
-            horizontal-stretch: 0.38;
-            VerticalLayout {
-                HorizontalLayout {
-                    height: 44px;
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    Text {
-                        text: @tr("Entries");
-                        overflow: elide;
-                        font-family: SetLook.font;
-                        font-size: SetLook.t-sm;
-                        font-weight: 500;
-                        color: SetLook.fg;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
-                    Text {
-                        text: DocUi.entry-count == 1 ? @tr("1 memory") : @tr("{0} memories", DocUi.entry-count);
-                        font-family: SetLook.mono;
-                        font-size: 12px + Theme.fs-delta;
-                        color: SetLook.muted;
-                        vertical-alignment: center;
+    // Stays above the list, so a change can be saved while its note is closed or filtered out.
+    if DocUi.supported && (DocUi.dirty || DocUi.error != "" || DocUi.saved != ""): HorizontalLayout {
+        spacing: 8px;
+        if DocUi.error != "" || DocUi.saved != "": StatusLine {
+            horizontal-stretch: 1;
+            text: DocUi.error != "" ? DocUi.error : DocUi.saved;
+            error: DocUi.error != "";
+        }
+        if DocUi.error == "" && DocUi.saved == "": Text {
+            horizontal-stretch: 1;
+            text: DocUi.bytes > DocUi.limit ? @tr("Over the size limit. Shorten or delete a note to save.") : @tr("Changes are not saved yet.");
+            font-family: SetLook.font;
+            font-size: SetLook.t-sm;
+            color: DocUi.bytes > DocUi.limit ? SetLook.danger : SetLook.fg-nav;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if DocUi.dirty: Btn {
+            text: @tr("Discard");
+            clicked => {
+                DocUi.revert();
+                DocUi.select-entry(DocUi.selected);
+            }
+        }
+        if DocUi.dirty: Btn {
+            text: @tr("Save");
+            label: @tr("Save memory");
+            primary: true;
+            enabled: DocUi.bytes <= DocUi.limit;
+            clicked => {
+                DocUi.save();
+            }
+        }
+    }
+    if DocUi.supported && DocUi.entries.length == 0: EmptyPlace {
+        icon: Icons.brain;
+        title: DocUi.query != "" ? @tr("No matches") : @tr("No memories yet");
+        why: DocUi.query != "" ? @tr("No note has these words.") : @tr("Agents write here what they should know next time. You can add a note too.");
+        if DocUi.query == "": Btn {
+            text: @tr("Write the first one");
+            clicked => {
+                DocUi.new-entry();
+                root.open = true;
+            }
+        }
+    }
+    if DocUi.supported && DocUi.entries.length > 0: VerticalLayout {
+        for e[i] in DocUi.entries: VerticalLayout {
+            property <bool> shown: root.open && e.index == DocUi.selected;
+            ItemRow {
+                icon: Icons.file-text;
+                title: e.title;
+                detail: e.detail;
+                clickable: true;
+                last: shown || i == DocUi.entries.length - 1;
+                clicked => {
+                    if shown {
+                        root.open = false;
+                    } else {
+                        DocUi.select-entry(e.index);
+                        root.open = true;
                     }
                 }
-                Hairline { }
-                ScrollView {
-                    vertical-stretch: 1;
-                    VerticalLayout {
-                        padding: 8px;
-                        spacing: 2px;
-                        alignment: start;
-                        for e in DocUi.entries: MemoryRow {
-                            title: e.title;
-                            detail: e.detail;
-                            selected: e.index == DocUi.selected;
-                            picked => {
-                                root.selected-title = e.title;
-                                DocUi.select-entry(e.index);
-                            }
-                        }
-                        if DocUi.entries.length == 0: Text {
-                            height: 54px;
-                            text: DocUi.query != "" ? @tr("No matches") : @tr("No memories yet");
-                            font-family: SetLook.font;
-                            font-size: SetLook.t-xs;
-                            color: SetLook.muted;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
+                if shown: IconButton {
+                    icon: Icons.trash-2;
+                    label: @tr("Delete");
+                    clicked => {
+                        DocUi.delete-entry();
+                        root.open = false;
                     }
                 }
             }
-        }
-        // Selected entry.
-        DCard {
-            preferred-width: 0px;
-            horizontal-stretch: 0.62;
-            VerticalLayout {
-                alignment: start;
-                CardHead {
-                    inline-sub: true;
-                    title: DocUi.selected >= 0 && DocUi.entry-text != "" ? (DocUi.entries.length > 0 ? root.selected-title : "Memory") : @tr("No entry selected");
-                    sub: root.scope-label + " · " + (DocUi.exists ? (DocUi.dirty ? @tr("unsaved changes") : @tr("saved")) : @tr("new file"));
-                    VerticalLayout {
-                        alignment: center;
-                        Pill {
-                            text: root.scope-label;
-                            tint: DocUi.scope == "workspace" ? Theme.accent-fg : Theme.info;
-                        }
-                    }
-                }
-                Hairline { }
-                VerticalLayout {
-                    padding: 16px;
-                    spacing: 16px;
-                    TextArea {
-                        height: 132px;
-                        label: @tr("Memory content");
-                        mono: false;
-                        read-only: DocUi.selected < 0;
-                        text <=> DocUi.entry-text;
-                        edited(v) => {
-                            DocUi.entry-edited(v);
-                        }
-                    }
-                    VerticalLayout {
-                        spacing: 8px;
-                        Fact {
-                            key: @tr("Scope");
-                            value: root.scope-label;
-                        }
-                        Fact {
-                            key: @tr("Source");
-                            value: DocUi.path;
-                            mono: true;
-                        }
-                        Fact {
-                            key: @tr("Size");
-                            value: (round(DocUi.bytes / 102.4) / 10) + " / " + (DocUi.limit / 1024) + " KB";
-                            mono: true;
-                            tint: DocUi.bytes > DocUi.limit ? SetLook.danger : SetLook.fg-nav;
-                        }
-                    }
-                    if DocUi.error != "" || DocUi.saved != "": StatusLine {
-                        text: DocUi.error != "" ? DocUi.error : DocUi.saved;
-                        error: DocUi.error != "";
-                    }
-                    HorizontalLayout {
-                        spacing: 8px;
-                        alignment: start;
-                        Btn {
-                            text: @tr("Save");
-                            label: @tr("Save memory");
-                            primary: true;
-                            enabled: DocUi.dirty && DocUi.bytes <= DocUi.limit;
-                            clicked => {
-                                DocUi.save();
-                            }
-                        }
-                        Btn {
-                            text: @tr("Discard");
-                            enabled: DocUi.dirty;
-                            clicked => {
-                                DocUi.revert();
-                                DocUi.select-entry(DocUi.selected);
-                            }
-                        }
-                        Btn {
-                            text: @tr("Delete");
-                            danger: true;
-                            enabled: DocUi.selected >= 0;
-                            clicked => {
-                                DocUi.delete-entry();
-                            }
-                        }
+            if shown: VerticalLayout {
+                padding-left: 44px;
+                padding-bottom: 14px;
+                TextArea {
+                    height: 180px;
+                    label: @tr("Memory content");
+                    mono: false;
+                    text <=> DocUi.entry-text;
+                    edited(v) => {
+                        DocUi.entry-edited(v);
                     }
                 }
             }
         }
     }
-    Group {
-        SettingRow {
-            first: true;
-            title: @tr("Use memory");
-            description: @tr("Give agents the Harness memory MCP server in new sessions.");
-            Switch {
-                label: @tr("Use memory");
-                checked: root.memory-enabled;
-                toggled(on) => {
-                    root.set-memory-enabled(on);
-                }
-            }
+    if DocUi.supported && DocUi.entries.length > 0: HorizontalLayout {
+        spacing: 12px;
+        RowNote {
+            horizontal-stretch: 1;
+            horizontal-alignment: left;
+            font-family: SetLook.mono;
+            text: DocUi.path;
+        }
+        RowNote {
+            text: (round(DocUi.bytes / 102.4) / 10) + " / " + (DocUi.limit / 1024) + " KB";
+            color: DocUi.bytes > DocUi.limit ? SetLook.danger : SetLook.muted;
         }
     }
 }

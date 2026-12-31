@@ -95,3 +95,21 @@ async fn corrupt_file_is_backed_up() -> R {
     assert_eq!(backups, 1);
     Ok(())
 }
+
+#[tokio::test]
+async fn old_sidebar_options_are_reset_once_and_later_choices_stay() -> R {
+    let dir = tempfile::tempdir()?;
+    std::fs::write(
+        dir.path().join(SETTINGS_FILE),
+        r##"{"appearance": {"brand": "none", "sidebarActions": "icons", "accentColor": "#F2708A"}}"##,
+    )?;
+    let store = SettingsStore::open(dir.path()).await?;
+    let look = store.snapshot().appearance.clone();
+    assert_eq!(look.brand, "full");
+    assert_eq!(look.sidebar_actions, "button");
+    assert_eq!(look.accent_color, "#F2708A");
+    store.patch(|s| s.appearance.brand = "logo".into()).await?;
+    let reopened = SettingsStore::open(dir.path()).await?;
+    assert_eq!(reopened.snapshot().appearance.brand, "logo");
+    Ok(())
+}

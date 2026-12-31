@@ -2,7 +2,8 @@
 import { Theme } from "../../theme/tokens.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Icons } from "../../components/controls.slint";
-import { TextArea, Select } from "../parts.slint";
+import { TextArea, TextField, Select } from "../parts.slint";
+import { FacePicker } from "../../chat/member_parts.slint";
 import { OrchestraUi } from "./ui.slint";
 import { OrLook, OrButton, OrIconButton } from "./look.slint";
 import { RoleRadioCard, SheetAgentPicker } from "./sheet_fields.slint";
@@ -88,6 +89,29 @@ export component OrchestraHelperSheet inherits Rectangle {
                     spacing: 20px;
 
                     SheetAgentPicker { }
+
+                    if !root.is-leader-mode: VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: @tr("Name and picture");
+                            font-family: OrLook.font;
+                            font-size: 13px + Theme.fs-delta;
+                            font-weight: 600;
+                            color: OrLook.on-surface-variant;
+                        }
+                        TextField {
+                            height: 40px;
+                            text <=> OrchestraUi.sheet-name;
+                            label: @tr("Helper name");
+                            placeholder: OrchestraUi.sheet-agent-name;
+                            edited(text) => { OrchestraUi.sheet-set-name(text); }
+                        }
+                        FacePicker {
+                            avatar: OrchestraUi.sheet-avatar;
+                            agent: OrchestraUi.sheet-agent-name;
+                            picked(id) => { OrchestraUi.sheet-set-avatar(id); }
+                        }
+                    }
 
                     // Helpers pick their own model; "" = the agent's default model.
                     if !root.is-leader-mode && OrchestraUi.sheet-agent != "": VerticalLayout {

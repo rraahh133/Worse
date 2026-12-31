@@ -1,10 +1,11 @@
 import { Theme } from "../theme/tokens.slint";
 import { Icon, Icons, IconsFill, Spinner, Button, IconButton, Tag, Divider, Dialog } from "../components/controls.slint";
 import { TextField, TextArea, Switch } from "../settings/parts.slint";
-import { AgentTint, Pill, ProgressTrack, CapsHeader } from "../panels/common.slint";
+import { AgentTint, Pill, ProgressTrack } from "../panels/common.slint";
 import { ChatUi, ChatImage, ToolPart, ChangeRow, PlanRow, ScheduleRow, SubagentRow } from "globals.slint";
 import { LiveUi } from "../panels/live.slint";
 import { ArtClock } from "../components/ascii.slint";
+import { StateMark } from "../components/cells.slint";
 
 // Thinking block (live agent_thought_chunk): collapsed to one line, expands to the full text.
 export component ThinkingRow inherits VerticalLayout {
@@ -241,67 +242,140 @@ export component ChangesCard inherits Rectangle {
     }
 }
 
-// Status panel above the composer: the agent's plan / todo list (collapsible) and the context meter.
+// The agent's plan above the message box: one mark a task, and how many are done. A click on the head folds it.
 export component StatusPanel inherits Rectangle {
-    property <int> done: 0;
+    // Every row says whether it is done; the head adds them up (no loops in expressions).
+    property <int> done;
+    property <string> now;
     border-radius: Theme.radius-lg;
     border-width: 1px;
     border-color: Theme.border;
-    background: Theme.surface;
+    background: Theme.card;
+    preferred-height: col.preferred-height;
+    vertical-stretch: 0;
     accessible-role: AccessibleRole.groupbox;
     accessible-label: @tr("Plan");
-    VerticalLayout {
-        HorizontalLayout {
-            height: 32px;
-            padding-left: 10px;
-            padding-right: 4px;
-            spacing: 8px;
-            Icon {
-                source: Icons.list-todo;
-                size: Theme.icon-sm;
-                tint: Theme.icon-subtle;
+    for e in ChatUi.plan: Rectangle {
+        property <int> one: e.status == 2 ? 1 : 0;
+        property <bool> current: e.status == 1;
+        property <int> counted;
+        visible: false;
+        width: 0px;
+        height: 0px;
+        init => {
+            self.counted = self.one;
+            root.done += self.one;
+            if self.current {
+                root.now = e.text;
             }
-            Text {
-                text: @tr("Plan");
-                font-size: 13px;
-                font-weight: Theme.weight-medium;
-                color: Theme.foreground;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
+        }
+        changed one => {
+            root.done += self.one - self.counted;
+            self.counted = self.one;
+        }
+        changed current => {
+            if self.current {
+                root.now = e.text;
             }
-            IconButton {
-                y: (parent.height - self.height) / 2;
-                icon: ChatUi.plan-open ? Icons.chevron-down : Icons.chevron-up;
-                label: ChatUi.plan-open ? @tr("Collapse plan") : @tr("Expand plan");
-                size: Theme.control-sm;
-                icon-size: Theme.icon-xs;
+        }
+    }
+    property <int> total: ChatUi.plan.length;
+    changed total => {
+        // Rows that went away took their share with them.
+        root.done = min(root.done, root.total);
+    }
+    col := VerticalLayout {
+        Rectangle {
+            height: 38px;
+            accessible-role: button;
+            accessible-label: ChatUi.plan-open ? @tr("Collapse plan") : @tr("Expand plan");
+            accessible-action-default => {
+                ChatUi.plan-open = !ChatUi.plan-open;
+            }
+            head := TouchArea {
+                mouse-cursor: pointer;
                 clicked => {
                     ChatUi.plan-open = !ChatUi.plan-open;
                 }
             }
-        }
-        if ChatUi.plan-open: VerticalLayout {
-            padding-left: 10px;
-            padding-right: 10px;
-            padding-bottom: 6px;
-            for e in ChatUi.plan: HorizontalLayout {
-                spacing: 8px;
-                padding-top: 2px;
-                padding-bottom: 2px;
-                accessible-role: AccessibleRole.text;
-                accessible-label: (e.status == 2 ? "done " : e.status == 1 ? "doing " : "todo ") + e.text;
-                Icon {
-                    source: e.status == 2 ? Icons.circle-check : e.status == 1 ? Icons.loader-circle : Icons.square;
-                    size: Theme.icon-sm;
-                    tint: e.status == 2 ? Theme.success-surface-foreground : e.status == 1 ? Theme.accent-fg : Theme.icon-subtle;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 12px;
+                spacing: 10px;
+                Text {
+                    text: @tr("Plan");
+                    font-size: Theme.ui-caption;
+                    font-weight: Theme.weight-semibold;
+                    color: Theme.foreground;
+                    vertical-alignment: center;
+                    accessible-role: none;
                 }
                 Text {
-                    text: e.text;
-                    wrap: word-wrap;
+                    text: ChatUi.plan-open ? "" : root.now;
+                    font-size: Theme.ui-caption;
+                    color: Theme.foreground-subtle;
+                    vertical-alignment: center;
+                    overflow: elide;
                     horizontal-stretch: 1;
-                    font-size: Theme.ui-sm;
-                    color: e.status == 2 ? Theme.foreground-subtlest : Theme.foreground;
                     accessible-role: none;
+                }
+                Text { overflow: elide;
+                    text: @tr("{0} of {1} done", min(root.done, ChatUi.plan.length), ChatUi.plan.length);
+                    font-size: Theme.ui-sm;
+                    color: Theme.foreground-subtlest;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                Image {
+                    y: (parent.height - self.height) / 2;
+                    width: 13px;
+                    height: 13px;
+                    source: Icons.chevron-right;
+                    colorize: Theme.icon-subtlest;
+                    transform-rotation: ChatUi.plan-open ? 90deg : 0deg;
+                    animate transform-rotation { duration: Theme.dur-enter; easing: Theme.ease-out; }
+                    accessible-role: none;
+                }
+            }
+        }
+        if ChatUi.plan-open: Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+        if ChatUi.plan-open: Flickable {
+            height: min(rows.preferred-height, 190px);
+            content-height: rows.preferred-height;
+            mouse-drag-pan-enabled: false;
+            rows := VerticalLayout {
+                width: parent.width;
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 5px;
+                padding-bottom: 7px;
+                for e in ChatUi.plan: HorizontalLayout {
+                    spacing: 10px;
+                    padding-top: 5px;
+                    padding-bottom: 5px;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: (e.status == 2 ? "done " : e.status == 1 ? "doing " : "todo ") + e.text;
+                    Rectangle {
+                        width: 9px;
+                        StateMark {
+                            x: 0px;
+                            y: 5px;
+                            size: 9px;
+                            tone: e.status == 2 ? "ok" : e.status == 1 ? "run" : "quiet";
+                        }
+                    }
+                    Text {
+                        text: e.text;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                        font-size: Theme.ui-caption;
+                        font-weight: Theme.weight-medium;
+                        color: e.status == 0 ? Theme.foreground-subtlest : Theme.foreground;
+                        accessible-role: none;
+                    }
                 }
             }
         }

@@ -67,6 +67,12 @@ pub(super) fn install_v3_callbacks(ui: &OrchestraUi<'_>) {
     ui.on_sheet_set_model(|id| {
         edit(false, |s| s.sheet.model = id.to_string());
     });
+    ui.on_sheet_set_name(|text| {
+        STATE.with(|cell| cell.borrow_mut().sheet.name = text.to_string());
+    });
+    ui.on_sheet_set_avatar(|id| {
+        edit(false, |s| s.sheet.avatar = id.to_string());
+    });
     ui.on_sheet_set_role(|role| {
         edit(false, |s| s.sheet.role = role);
     });
@@ -144,5 +150,26 @@ pub(super) fn install_v3_callbacks(ui: &OrchestraUi<'_>) {
                 s.confirm_clear = false;
             }
         });
+    });
+}
+
+/// Reads the team and then opens the sheet of `node` ("" = a new helper).
+pub fn open_at(node: &str) {
+    STATE.with(|s| s.borrow_mut().pending = Some(node.to_owned()));
+    // 设置页切换也会调用 `open`；下一帧再读一次，以最后一次的结果为准。
+    slint::Timer::single_shot(Duration::ZERO, super::open);
+}
+
+pub(super) fn open_pending() {
+    let agents = crate::bridge::orchestra_agents();
+    STATE.with(|cell| {
+        let s = &mut *cell.borrow_mut();
+        let Some(node) = s.pending.take() else {
+            return;
+        };
+        match s.graph.nodes.iter().position(|n| n.id == node) {
+            Some(at) => s.sheet.open_edit(&s.graph, i32::try_from(at).unwrap_or(-1)),
+            None => s.sheet.open_add(&s.graph, &agents, "", "", "", 1),
+        }
     });
 }

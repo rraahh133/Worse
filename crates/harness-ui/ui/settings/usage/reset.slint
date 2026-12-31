@@ -5,7 +5,6 @@ import { ChatUi } from "../../chat/globals.slint";
 import { SetLook } from "../look.slint";
 import { AgLook, AgButton } from "../agents/ui_parts.slint";
 import { UsageAccount, UsageUi } from "ui.slint";
-import { UsageLook } from "parts.slint";
 
 export component UsageResetBanner inherits Rectangle {
     in property <UsageAccount> acc;
@@ -22,10 +21,10 @@ export component UsageResetBanner inherits Rectangle {
     property <string> action: ChatUi.codex-reset-check
         ? (root.redeeming ? @tr("Checking…") : @tr("Check status"))
         : (root.redeeming ? @tr("Redeeming…") : ChatUi.codex-reset-retry ? @tr("Retry") : @tr("Redeem"));
-    border-radius: 10px;
-    background: UsageLook.reset-bg;
+    border-radius: Theme.radius-md;
+    background: Theme.card;
     border-width: 1px;
-    border-color: UsageLook.reset-border;
+    border-color: SetLook.hairline;
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 8px;
@@ -35,29 +34,28 @@ export component UsageResetBanner inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Icon {
-                source: Icons.sparkles;
+                source: Icons.clock;
                 size: 16px;
                 tint: AgLook.accent;
             }
         }
-        HorizontalLayout {
+        VerticalLayout {
             horizontal-stretch: 1;
-            spacing: 8px;
+            alignment: center;
+            spacing: 1px;
             Text {
                 text: root.title;
                 font-family: SetLook.font;
                 font-size: SetLook.t-sm;
                 font-weight: 600;
                 color: AgLook.fg;
-                vertical-alignment: center;
+                wrap: word-wrap;
             }
             Text {
-                horizontal-stretch: 1;
                 text: root.desc;
                 font-family: SetLook.font;
                 font-size: SetLook.t-xs;
                 color: AgLook.muted;
-                vertical-alignment: center;
                 wrap: word-wrap;
             }
         }

@@ -4,10 +4,8 @@
 // 修复：额外的聊天组件只显示几行摘要；现在和主聊天一样显示完整对话、工具调用和权限请求，可以同时开多个。
 import { GridUi, PeekView } from "grid_ui.slint";
 import { Theme } from "../theme/tokens.slint";
-import { ArtClock } from "../components/ascii.slint";
-import { Icon, Icons } from "../components/controls.slint";
 import { ChatTranscript } from "../chat/transcript.slint";
-import { HeadButton } from "chat_peek_parts.slint";
+import { PaneTitle } from "chat_peek_parts.slint";
 import { PaneChatDock } from "pane_dock.slint";
 
 export component ChatPeek inherits Rectangle {
@@ -15,15 +13,6 @@ export component ChatPeek inherits Rectangle {
     property <int> slot: root.view.cell.slot;
     property <bool> stick: true;
     property <string> draft;
-    // 修复：运行中的圆点改用 busy 时钟后，只有额外聊天在运行时那个时钟不走，圆点停住；现在组件自己计时。
-    property <int> pulse;
-    Timer {
-        interval: 90ms;
-        running: root.view.running && ArtClock.visible && !Theme.reduce-motion;
-        triggered => {
-            root.pulse = mod(root.pulse + 1, 1000);
-        }
-    }
     x: GridUi.x(root.view.cell);
     y: GridUi.body-y(root.view.cell);
     width: GridUi.w(root.view.cell);
@@ -46,74 +35,64 @@ export component ChatPeek inherits Rectangle {
             }
         }
         VerticalLayout {
-            padding: 10px;
-            padding-top: 8px;
-            spacing: 8px;
-            HorizontalLayout {
-                height: 24px;
-                spacing: 6px;
-                Rectangle {
-                    y: (parent.height - self.height) / 2;
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: root.view.running ? GridUi.slot-color(root.slot) : Theme.foreground.with-alpha(0.25);
-                    opacity: root.view.running ? 0.45 + 0.55 * abs(sin(root.pulse * 18deg)) : 1;
+            PaneTitle {
+                agent: root.view.sticky;
+                title: root.view.cell.title;
+                running: root.view.running;
+                waiting: root.view.perm-visible;
+                paused: root.view.paused;
+                can-open: root.view.session != "";
+                open => {
+                    GridUi.focus(root.view.cell.id);
                 }
-                Text {
-                    text: root.view.session == "" ? "" : root.view.paused ? @tr("Paused") : root.view.running ? @tr("Working…") : root.view.agent;
+                close => {
+                    GridUi.close(root.view.cell.id);
+                }
+            }
+            VerticalLayout {
+                vertical-stretch: 1;
+                padding: 10px;
+                padding-top: 8px;
+                spacing: 8px;
+                if root.view.session == "" || !root.view.loaded: Text {
+                    vertical-stretch: 1;
+                    text: root.view.session == "" ? @tr("Drag a session here from the Sessions list, or Ctrl+click one.") : @tr("Loading…");
                     font-size: Theme.ui-sm;
                     color: Theme.muted;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
                     vertical-alignment: center;
-                    overflow: elide;
-                    horizontal-stretch: 1;
                 }
-                if root.view.session != "": HeadButton {
-                    label: @tr("Open");
-                    icon: Icons.external-link;
-                    clicked => {
-                        GridUi.focus(root.view.cell.id);
+                if root.view.session != "" && root.view.loaded && root.view.chat.length == 0: Text {
+                    vertical-stretch: 1;
+                    text: @tr("No messages yet.");
+                    font-size: Theme.ui-sm;
+                    color: Theme.muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                if root.view.session != "" && root.view.loaded && root.view.chat.length > 0: ChatTranscript {
+                    vertical-stretch: 1;
+                    pane: true;
+                    chat: root.view.chat;
+                    chat-pad: 2px;
+                    bubble-max: max(120px, (root.width - 24px) * 0.85);
+                    running: root.view.running;
+                    stick-bottom <=> root.stick;
+                    draft <=> root.draft;
+                    open-link(url) => {
+                        GridUi.open-link(url);
                     }
                 }
-            }
-            if root.view.session == "" || !root.view.loaded: Text {
-                vertical-stretch: 1;
-                text: root.view.session == "" ? @tr("Drag a session here from the Sessions list, or Ctrl+click one.") : @tr("Loading…");
-                font-size: Theme.ui-sm;
-                color: Theme.muted;
-                wrap: word-wrap;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-            if root.view.session != "" && root.view.loaded && root.view.chat.length == 0: Text {
-                vertical-stretch: 1;
-                text: @tr("No messages yet.");
-                font-size: Theme.ui-sm;
-                color: Theme.muted;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-            if root.view.session != "" && root.view.loaded && root.view.chat.length > 0: ChatTranscript {
-                vertical-stretch: 1;
-                pane: true;
-                chat: root.view.chat;
-                chat-pad: 2px;
-                bubble-max: max(120px, (root.width - 24px) * 0.85);
-                running: root.view.running;
-                stick-bottom <=> root.stick;
-                draft <=> root.draft;
-                open-link(url) => {
-                    GridUi.open-link(url);
-                }
-            }
-            // Same dock as the main chat (permission, queue, pickers, working line, composer) for this session.
-            // 修复：额外聊天的输入区和主聊天不一样；现在用 PaneChatDock（主聊天 ChatDock 的 1:1 复制）。
-            if root.view.session != "": PaneChatDock {
-                view: root.view;
-                // Room above the composer for its menus (a small widget scrolls them).
-                room: max(96px, root.height - self.height - 24px);
-                sent => {
-                    root.stick = true;
+                // Same dock as the main chat (permission, queue, pickers, working line, composer) for this session.
+                // 修复：额外聊天的输入区和主聊天不一样；现在用 PaneChatDock（主聊天 ChatDock 的 1:1 复制）。
+                if root.view.session != "": PaneChatDock {
+                    view: root.view;
+                    // Room for the composer's menus, which push the messages up; a taller one scrolls.
+                    room: max(96px, root.height * 0.5);
+                    sent => {
+                        root.stick = true;
+                    }
                 }
             }
         }

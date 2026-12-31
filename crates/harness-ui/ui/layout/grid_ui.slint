@@ -2,6 +2,7 @@
 // files, terminal, git, live, overview, work). Drag a widget by its header, resize it from any edge or corner,
 // close it, or add it back from the top bar's layout menu. Rust (`grid_layout.rs`) owns the placement, rejects
 // a drop on a taken spot and saves the layout in `appearance.gridLayout`.
+import { Theme } from "../theme/tokens.slint";
 import { AgentRow, ChatItem, PermOption, QueueRow } from "../models.slint";
 import { OptionRow } from "../chat/dock_ui.slint";
 import { PlanLimit, PlanSimple, SubagentRow, BackgroundTaskRow } from "../chat/chat_types.slint";
@@ -206,14 +207,18 @@ export global GridUi {
     callback close(string);
     callback add(string);
     callback reset();
+    // Top bar 1 | 2 | 3 | 4: that many chats share the grid evenly (the most recent sessions fill the new ones).
+    callback set-chats(int);
 
-    // Colour of a chat slot, shared by the widget edge and the session row it shows.
+    // The mark on the session row of a chat that is on the grid. Ink for all of them: colour means a state.
     pure public function slot-color(slot: int) -> color {
-        // Extra chats past the palette reuse its colours in turn.
-        slot < 1 ? transparent : slot == 1 ? #5b8cff : root.extra-color(Math.mod(slot - 2, 6))
+        slot < 1 ? transparent : Theme.icon-subtle
     }
-    pure function extra-color(i: int) -> color {
-        i == 0 ? #34c28a : i == 1 ? #f2a33a : i == 2 ? #b07cff : i == 3 ? #ef6b8a : i == 4 ? #3cc4d6 : #d6c23c
+    // The main chat gets a head like the others (agent, title, state) once it shares the grid with them.
+    out property <bool> main-head: root.peeks.length > 0 && root.chat.shown;
+    out property <length> head-h: 34px;
+    pure function top(c: GridCell) -> length {
+        root.header + (c.slot == 1 && root.main-head ? root.head-h : 0px)
     }
     // The pointer of a session drag is over the grid, and the cell under it.
     pure public function link-over() -> bool {
@@ -249,10 +254,10 @@ export global GridUi {
     }
     // The widget's content, below its header.
     pure public function body-y(c: GridCell) -> length {
-        root.y(c) + root.header
+        root.y(c) + root.top(c)
     }
     pure public function body-h(c: GridCell) -> length {
-        root.h(c) - root.header
+        root.h(c) - root.top(c)
     }
     // Grid cell a dragged widget would land on.
     pure public function drop-col(c: GridCell) -> int {
